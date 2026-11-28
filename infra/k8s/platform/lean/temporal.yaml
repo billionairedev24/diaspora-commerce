@@ -120,6 +120,9 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels: {app.kubernetes.io/part-of: afrotransact}
+        # Temporal itself: the auto-setup creates the default namespace through the Service (TEMPORAL_ADDRESS). Without this the
+        # call was refused and the namespace "afrotransact" was never created (core then failed: "Namespace afrotransact is not found").
+        - podSelector: {}
       ports:
         - {port: 7233}
     # Grafana Alloy (namespace observability) scrapes metrics.
