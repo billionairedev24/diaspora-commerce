@@ -75,6 +75,10 @@ R2_ACCESS_KEY_ID|cluster|1|nonblank|public bucket token id
 R2_SECRET_ACCESS_KEY|cluster|1|nonblank|public bucket token secret
 R2_PRIVATE_ACCESS_KEY_ID|cluster|1|nonblank|private (KYC) bucket token id
 R2_PRIVATE_SECRET_ACCESS_KEY|cluster|1|nonblank|private (KYC) bucket token secret
+R2COPY_R2_MEDIA_KEY_ID|cluster|1|nonblank|READ-ONLY token id, media bucket (nightly R2 -> B2 backup)
+R2COPY_R2_MEDIA_SECRET|cluster|1|nonblank|READ-ONLY token secret, media bucket
+R2COPY_R2_KYC_KEY_ID|cluster|1|nonblank|READ-ONLY token id, kyc-evidence bucket
+R2COPY_R2_KYC_SECRET|cluster|1|nonblank|READ-ONLY token secret, kyc-evidence bucket
 CLOUDFLARED_TUNNEL_TOKEN|cluster|1|nonblank|from `cloudflared tunnel token <id>`
 GRAFANA_ENV|cluster|1|uatenv|uat
 GRAFANA_PROM_URL|cluster|1|promurl|public https://prometheus-prod-NN-<region>.grafana.net/api/prom/push (not an internal host, must end in /api/prom/push)
