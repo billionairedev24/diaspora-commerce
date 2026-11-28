@@ -52,6 +52,9 @@ spec:
     spec:
       serviceAccountName: {{ include "at-service.name" . }}
       automountServiceAccountToken: false
+      # No <SERVICE>_PORT=tcp://... variables from Kubernetes service links: afrotransact-go reads AFROTRANSACT_GO_PORT as its
+      # listen port and got "tcp://10.x.x.x:80" from the Service of the same name. Everything resolves Services by DNS.
+      enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
         runAsUser: {{ if eq .Values.service.runtime "java" }}1000{{ else }}65532{{ end }}
