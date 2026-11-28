@@ -4,7 +4,7 @@
 # One replica means workflows pause (and resume) during a restart; they are durable in Postgres.
 # Secret "temporal" (namespace temporal; infra/ops/secrets/apply.sh): POSTGRES_SEEDS (Layerbase host), DB_PORT, POSTGRES_USER
 # (temporal_app), POSTGRES_PWD. Both databases are created by infra/tofu/scripts/postgres-bootstrap.sh BEFORE this starts
-# (SKIP_DB_CREATE=true). Connections: DB_CONNECT_MAX_CONNS=5 per database, so at most 10 (docs/runbooks/release-1-go-live.md).
+# (SKIP_DB_CREATE=true). Connections: SQL_MAX_CONNS=2 per service per database: 4 services x 2 databases = at most 16.
 apiVersion: v1
 kind: Service
 metadata:
@@ -81,7 +81,12 @@ spec:
             - {name: NUM_HISTORY_SHARDS, value: "4"}
             - {name: SKIP_ADD_CUSTOM_SEARCH_ATTRIBUTES, value: "true"}
             - {name: TEMPORAL_ADDRESS, value: "temporal.temporal.svc.cluster.local:7233"}
-            - {name: DB_CONNECT_MAX_CONNS, value: "5"}
+            # The server reads SQL_MAX_CONNS / SQL_MAX_IDLE_CONNS (config_template.yaml), NOT DB_CONNECT_MAX_CONNS: without them each of the
+            # four services opened up to 20 connections per database at start, which tripped Layerbase's direct-port limit (20 new
+            # connections per 10 s per IP) and showed as "connection reset by peer". 2 x 4 services x 2 databases = 16 at most.
+            - {name: SQL_MAX_CONNS, value: "2"}
+            - {name: SQL_MAX_IDLE_CONNS, value: "2"}
+            - {name: SQL_MAX_CONN_TIME, value: "1h"}
             - {name: PROMETHEUS_ENDPOINT, value: "0.0.0.0:9090"}
             - {name: HOME, value: /tmp}   # CLI/tools may write ~/.config; the image home is on the read-only root
           readinessProbe:
