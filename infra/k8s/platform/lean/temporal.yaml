@@ -70,6 +70,12 @@ spec:
             - {name: VISIBILITY_DBNAME, value: temporal_visibility}
             - {name: SKIP_DB_CREATE, value: "true"}
             - {name: POSTGRES_TLS_ENABLED, value: "true"}
+            # The schema setup reads POSTGRES_TLS_*, the SERVER reads SQL_TLS_* (config_template.yaml): without these the server
+            # connects in plain text and Layerbase refuses it ("no usable database connection found"). No host verification
+            # until the Layerbase CA is in hand (docs/runbooks/postgres-tls.md); the connection is still encrypted (sslmode=require).
+            - {name: SQL_TLS_ENABLED, value: "true"}
+            - {name: SQL_TLS, value: "true"}
+            - {name: SQL_HOST_VERIFICATION, value: "false"}
             - {name: DEFAULT_NAMESPACE, value: afrotransact}
             - {name: DEFAULT_NAMESPACE_RETENTION, value: 7d}
             - {name: NUM_HISTORY_SHARDS, value: "4"}
