@@ -39,6 +39,21 @@ spec:
       containers:
         - name: clamav
           image: clamav/clamav:1.4
+          # Not the image's entrypoint: it chowns /var/lib/clamav and writes /run/lock and /var/lock, which a non-root container
+          # with a read-only root and no capabilities cannot do ("chown: Operation not permitted"). This does what it does for
+          # our case: first signature download, the freshclam daemon, then clamd in the foreground.
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              if [ ! -f /var/lib/clamav/main.cvd ] && [ ! -f /var/lib/clamav/main.cld ]; then
+                echo "Updating initial database"
+                sed -e 's|^\(TestDatabases \)|#\1|' -e '$a TestDatabases no' -e 's|^\(NotifyClamd \)|#\1|' \
+                  /etc/clamav/freshclam.conf > /tmp/freshclam_initial.conf
+                freshclam --foreground --stdout --config-file=/tmp/freshclam_initial.conf
+                rm -f /tmp/freshclam_initial.conf
+              fi
+              freshclam --checks=1 --daemon --foreground --stdout &
+              exec clamd --foreground
           env:
             - {name: CLAMAV_NO_MILTERD, value: "true"}
             - {name: CLAMAV_NO_CLAMD, value: "false"}
