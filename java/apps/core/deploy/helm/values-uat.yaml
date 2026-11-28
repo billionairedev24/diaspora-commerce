@@ -27,3 +27,7 @@ extraEnv:
   TEMPORAL_NAMESPACE: "afrotransact"
   TEMPORAL_TARGET: "temporal.temporal.svc.cluster.local:7233"
   # END module-env
+image:
+  tag: 70a76cbf70e58bd61a34984b7ec019c6ccba4499
+  digest: sha256:01f179b631edef840ce0dc596b47fcd141a34c6cb259e04cc198690cda7ee1e2
+  unverified: true
