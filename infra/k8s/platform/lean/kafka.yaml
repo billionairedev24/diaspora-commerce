@@ -76,7 +76,8 @@ spec:
             - {name: KAFKA_AUTO_CREATE_TOPICS_ENABLE, value: "true"}
             - {name: KAFKA_NUM_PARTITIONS, value: "3"}
             - {name: KAFKA_LOG_RETENTION_HOURS, value: "72"}
-            - {name: KAFKA_LOG_DIRS, value: /var/lib/kafka/data}
+            # A SUBDIRECTORY of the volume: a fresh ext4 volume (OVH Cinder) has lost+found at its root, which Kafka refuses as a log dir.
+            - {name: KAFKA_LOG_DIRS, value: /var/lib/kafka/data/logs}
             - {name: KAFKA_HEAP_OPTS, value: "-Xms256m -Xmx384m"}
           readinessProbe:
             tcpSocket: {port: 9092}

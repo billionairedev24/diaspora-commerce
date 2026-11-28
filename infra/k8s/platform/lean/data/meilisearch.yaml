@@ -41,7 +41,8 @@ spec:
           env:
             - {name: MEILI_ENV, value: production}
             - {name: MEILI_NO_ANALYTICS, value: "true"}
-            - {name: MEILI_DB_PATH, value: /meili_data}
+            # A SUBDIRECTORY of the volume: lost+found at the root of a fresh ext4 volume makes Meilisearch fail to "infer the version".
+            - {name: MEILI_DB_PATH, value: /meili_data/db}
             - {name: MEILI_MAX_INDEXING_MEMORY, value: 256MiB}
             # /metrics (Prometheus) is experimental in v1.12 and needs the master key as bearer token: scraped by Alloy.
             - {name: MEILI_EXPERIMENTAL_ENABLE_METRICS, value: "true"}
