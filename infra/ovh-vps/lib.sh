@@ -53,6 +53,20 @@ gen() { # gen NAME [bytes]  -> prints the value
   printf '%s' "$v"
 }
 
+aes_key() { # aes_key NAME -> a standard base64 encoding of exactly 32 random bytes (AES-256), kept in generated.env
+  # gen() strips / + = and so does NOT decode to 32 bytes; IDENTITY_DATA_KEY and FIELD_ENCRYPTION_KEY are refused unless they do.
+  # An existing value that does not decode to 32 bytes is replaced: the apps refuse such a key, so nothing was ever encrypted with it.
+  local name="$1" file="$STATE_DIR/generated.env" v n
+  install -d -m 700 "$STATE_DIR"; touch "$file"; chmod 600 "$file"
+  v="$(grep -E "^${name}=" "$file" | head -1 | cut -d= -f2- || true)"
+  n=0; [[ -z "$v" ]] || n="$(printf '%s' "$v" | openssl base64 -d -A 2>/dev/null | wc -c | tr -d ' ')"
+  if [[ "$n" != 32 ]]; then
+    v="$(openssl rand -base64 32 | tr -d '\n')"
+    { grep -v -E "^${name}=" "$file" || true; printf '%s=%s\n' "$name" "$v"; } > "$file.tmp" && chmod 600 "$file.tmp" && mv "$file.tmp" "$file"
+  fi
+  printf '%s' "$v"
+}
+
 # Drops documents of the given kinds from a multi-document YAML stream (External Secrets and Prometheus CRDs are not
 # installed on this server; the Secrets they would make are created by secrets.sh).
 strip_kinds() {

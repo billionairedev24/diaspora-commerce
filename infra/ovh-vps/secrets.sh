@@ -210,7 +210,7 @@ service_keys() {
     geo)              out+=("GOOGLE_PLACES_API_KEY=${GOOGLE_PLACES_API_KEY:-}" "GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY:-}"
                       ${OSRM_URL:+"OSRM_URL=$OSRM_URL"}) ;;     # OSRM_URL: optional routing engine, rendered only when set
     identity)
-      out+=("${common[@]}" "SIGNING_KEY_PEM=$(signing_key)" "IDENTITY_DATA_KEY=$(gen IDENTITY_DATA_KEY)" "IDENTITY_DATA_KEY_ID=k1" "IDENTITY_DATA_KEYS_PREVIOUS="
+      out+=("${common[@]}" "SIGNING_KEY_PEM=$(signing_key)" "IDENTITY_DATA_KEY=$(aes_key IDENTITY_DATA_KEY)" "IDENTITY_DATA_KEY_ID=k1" "IDENTITY_DATA_KEYS_PREVIOUS="
         "BOOTSTRAP_ADMIN_EMAIL=${ADMIN_EMAIL:-admin@example.com}" "BOOTSTRAP_ADMIN_PASSWORD=${ADMIN_PASSWORD:-}" "BOOTSTRAP_ADMIN_PHONE=${ADMIN_PHONE:-}"
         "GOOGLE_CLIENT_ID=" "GOOGLE_CLIENT_SECRET=" "APPLE_CLIENT_ID=" "APPLE_CLIENT_SECRET=" "FACEBOOK_CLIENT_ID=" "FACEBOOK_CLIENT_SECRET=")
       local c
@@ -245,7 +245,7 @@ service_keys() {
     promise)          out+=("REDIS_URL=$REDIS_URL") ;;
     retail)           out+=("${common[@]}" "RETAIL_CLIENT_SECRET=$(gen RETAIL_CLIENT_SECRET)") ;;
     search)           out+=("KAFKA_BOOTSTRAP=$KAFKA" "SEARCH_PROVIDER=meilisearch" "MEILISEARCH_URL=http://meilisearch.data.svc.cluster.local:7700" "MEILISEARCH_API_KEY=$MEILI_KEY" "ES_URLS=http://elasticsearch.invalid:9200" "ES_API_KEY=" "ADS_TOKEN_KEY=$(gen ADS_TOKEN_KEY)" "SEARCH_CLIENT_SECRET=$(gen SEARCH_CLIENT_SECRET)") ;;
-    seller)           out+=("${common[@]}" "STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}" "STRIPE_CONNECT_WEBHOOK_SECRET=${STRIPE_CONNECT_WEBHOOK_SECRET:-}" "FIELD_ENCRYPTION_KEY=$(gen FIELD_ENCRYPTION_KEY)") ;;
+    seller)           out+=("${common[@]}" "STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}" "STRIPE_CONNECT_WEBHOOK_SECRET=${STRIPE_CONNECT_WEBHOOK_SECRET:-}" "FIELD_ENCRYPTION_KEY=$(aes_key FIELD_ENCRYPTION_KEY)") ;;
     tax-returns)      out+=("${common[@]}" "TAX_RETURNS_CLIENT_SECRET=$(gen TAX_RETURNS_CLIENT_SECRET)") ;;
     trust-ops)        out+=("${common[@]}" "TRUSTOPS_CLIENT_SECRET=$(gen TRUSTOPS_CLIENT_SECRET)") ;;
     *)                die "no secret keys defined for $svc (add it to secrets.sh)" ;;
