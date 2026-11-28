@@ -255,7 +255,10 @@ stage_split() {
   write_env "$ROOT/infra/ovh-vps/config.env" $cfg && ok "wrote infra/ovh-vps/config.env (git-ignored, mode 600)"
   # shellcheck disable=SC2086
   write_env "$ROOT/infra/ovh-vps/secrets.local.env" $sec && ok "wrote infra/ovh-vps/secrets.local.env (git-ignored, mode 600)"
-  git -C "$ROOT" check-ignore -q infra/ovh-vps/config.env infra/ovh-vps/secrets.local.env && ok "both are git-ignored" || bad "a written file is NOT git-ignored: do not commit it"
+  local f
+  for f in infra/ovh-vps/config.env infra/ovh-vps/secrets.local.env; do   # check-ignore -q takes ONE path
+    git -C "$ROOT" check-ignore -q "$f" && ok "$f is git-ignored" || bad "$f is NOT git-ignored: do not commit it"
+  done
   echo "Next (runbook section 6): export PROFILE=uat DB_LAYOUT=schema STATE_DIR=\$HOME/.afrotransact-uat SECRETS_OUT=\$(mktemp -d); cd infra/ovh-vps; ./secrets.sh platform && ./secrets.sh services"
 }
 
