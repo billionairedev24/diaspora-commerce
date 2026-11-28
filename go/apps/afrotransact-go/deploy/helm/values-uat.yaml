@@ -7,10 +7,14 @@ autoscaling:
 rollout:
   enabled: false
 monitoring:
-  serviceMonitor: false     # no in-cluster Prometheus on the lean footprint: Alloy scrapes the pod annotations
+  serviceMonitor: false # no in-cluster Prometheus on the lean footprint: Alloy scrapes the pod annotations
 telemetry:
   otlpEndpoint: otel-collector.observability:4318
   sampling: "0.25"
 extraEnv:
   # UAT searches with the in-cluster Meilisearch (infra/k8s/platform/lean/data/meilisearch.yaml), like prod: no Elasticsearch on the lean platform.
   SEARCH_PROVIDER: "meilisearch"
+image:
+  tag: 2db9494fc430ebd9b8822fe77d10ecac11565270
+  digest: sha256:a7a13922dc459dfb5cb8b626163c1a825d37dde60f6a994fd573bc6a9cf9dd3b
+  unverified: true
