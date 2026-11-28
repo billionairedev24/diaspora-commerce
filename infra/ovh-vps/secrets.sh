@@ -25,6 +25,10 @@
 #     afrotransact-go-secrets: the union of the modules' keys, with CORE_DB_URL and <MODULE>_DB_USER / <MODULE>_DB_PASSWORD for Java and
 #     <MODULE>_DB_URL for Go (docs/runbooks/release-1-deploy.md)
 set -euo pipefail
+# Associative arrays and `mapfile -d` need bash 4.4+; macOS /bin/bash is 3.2 (brew install bash, then put $(brew --prefix)/bin first in PATH).
+if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
+  echo "secrets.sh needs bash 4.4 or newer (this is $BASH_VERSION). macOS: brew install bash; export PATH=\"\$(brew --prefix)/bin:\$PATH\"" >&2; exit 2
+fi
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 load_config
 
