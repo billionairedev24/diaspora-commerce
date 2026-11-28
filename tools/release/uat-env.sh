@@ -50,7 +50,8 @@ IMAGE_REGISTRY|cluster|1|nonblank|ghcr.io/<owner>/<repo>
 IMAGE_TAG|cluster|1|sha40|40 hex characters
 DB_MODE|cluster|1|nonblank|external
 DB_LAYOUT|cluster|1|nonblank|schema
-EXTERNAL_PG_HOST|cluster|1|host|Layerbase Postgres host name
+EXTERNAL_PG_HOST|cluster|1|host|Layerbase Postgres host name (of the DIRECT connection string)
+EXTERNAL_PG_PORT|cluster|1|port|DIRECT port (Pooled toggle OFF); not 5432, the pooler refuses SQL-created roles
 EXTERNAL_PG_ADMIN_USER|cluster|1|nonblank|Layerbase admin user
 EXTERNAL_PG_ADMIN_PASSWORD|cluster|1|nonblank|Layerbase admin password
 EXTERNAL_PG_SSLMODE|cluster|1|sslmode|require | verify-ca | verify-full
@@ -131,6 +132,7 @@ valid_value() {
     mode)     [[ "$v" =~ ^(sweep|lifecycle|off)$ ]] ;;
     domain)   [[ "$v" =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] ;;
     host)     [[ "$v" =~ ^[A-Za-z0-9.-]+$ ]] ;;
+    port)     [[ "$v" =~ ^[0-9]{2,5}$ ]] && [[ "$v" -ge 1 && "$v" -le 65535 ]] ;;
     ghuser)   [[ "$v" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$ ]] && ! looks_secret "$v" ;;
     ghtoken)  [[ "$v" =~ ^(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})$ ]] ;;
     *)        return 0 ;;
@@ -324,7 +326,7 @@ stage_drift() {
 # ---------------------------------------------------------------------------------------------------------------------------
 TTY_IN="${SETUP_TTY:-/dev/tty}"
 # names whose value is not secret: echoed back so you can catch a typo. Everything else is typed hidden.
-PLAIN_RE='^(DOMAIN|IMAGE_REGISTRY|IMAGE_TAG|DB_MODE|DB_LAYOUT|EXTERNAL_PG_HOST|EXTERNAL_PG_ADMIN_USER|EXTERNAL_PG_SSLMODE|GHCR_USER|ADMIN_EMAIL|ADMIN_PHONE|OVH_SERVICE_NAME|OVH_ADMIN_CIDR|CLOUDFLARE_ACCOUNT_ID|GITOPS_APP_ID|GRAFANA_ENV|GRAFANA_[A-Z_]*_URL|GRAFANA_[A-Z_]*_USER|GRAFANA_OTLP_ENDPOINT|GRAFANA_INSTANCE_ID|BACKUP_AGE_RECIPIENT|BACKUP_B2_BUCKET|BACKUP_B2_ENDPOINT|BACKUP_RETENTION_[A-Z]*|BACKUP_PUSHGATEWAY_URL|BACKUP_HEALTHCHECK_URL|R2_ACCOUNT_ID|[A-Z_]*_FILE)$'
+PLAIN_RE='^(DOMAIN|IMAGE_REGISTRY|IMAGE_TAG|DB_MODE|DB_LAYOUT|EXTERNAL_PG_HOST|EXTERNAL_PG_PORT|EXTERNAL_PG_ADMIN_USER|EXTERNAL_PG_SSLMODE|GHCR_USER|ADMIN_EMAIL|ADMIN_PHONE|OVH_SERVICE_NAME|OVH_ADMIN_CIDR|CLOUDFLARE_ACCOUNT_ID|GITOPS_APP_ID|GRAFANA_ENV|GRAFANA_[A-Z_]*_URL|GRAFANA_[A-Z_]*_USER|GRAFANA_OTLP_ENDPOINT|GRAFANA_INSTANCE_ID|BACKUP_AGE_RECIPIENT|BACKUP_B2_BUCKET|BACKUP_B2_ENDPOINT|BACKUP_RETENTION_[A-Z]*|BACKUP_PUSHGATEWAY_URL|BACKUP_HEALTHCHECK_URL|R2_ACCOUNT_ID|[A-Z_]*_FILE)$'
 
 hash_of() { if command -v sha256sum >/dev/null 2>&1; then printf '%s' "$1" | sha256sum | cut -d' ' -f1; else printf '%s' "$1" | shasum -a 256 | cut -d' ' -f1; fi; }
 

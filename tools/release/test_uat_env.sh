@@ -31,7 +31,7 @@ fill_all() {
   fill CLOUDFLARE_ACCOUNT_ID 0123456789abcdef0123456789abcdef; fill CLOUDFLARE_DEPLOY_TOKEN "$S_DEP"; fill CLOUDFLARE_INFRA_TOKEN "$S_INF"
   fill OVH_APPLICATION_KEY ovhkeySENTINEL; fill OVH_APPLICATION_SECRET ovhsecretSENTINEL; fill OVH_CONSUMER_KEY ovhconsumerSENTINEL
   fill OVH_SERVICE_NAME 0123456789abcdef; fill OVH_ADMIN_CIDR 203.0.113.7/32
-  fill EXTERNAL_PG_HOST db.example.layerbase.test; fill EXTERNAL_PG_ADMIN_USER admin; fill EXTERNAL_PG_ADMIN_PASSWORD "\"$S_PW\""
+  fill EXTERNAL_PG_HOST db.example.layerbase.test; fill EXTERNAL_PG_PORT 31452; fill EXTERNAL_PG_ADMIN_USER admin; fill EXTERNAL_PG_ADMIN_PASSWORD "\"$S_PW\""
   fill EXTERNAL_REDIS_URL 'rediss://user:SENTINELpw@cache.example.test:6380'
   fill GHCR_USER octo; fill GHCR_TOKEN ghp_SENTINELghcrtoken0000000000000000000
   fill ADMIN_EMAIL owner@example.test; fill ADMIN_PASSWORD 'SENTINEL-admin-password-16+'

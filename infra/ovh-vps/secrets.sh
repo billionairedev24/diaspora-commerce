@@ -32,9 +32,12 @@ fi
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 load_config
 
-PG_HOST="postgres.data.svc.cluster.local"; PG_SSL="disable"; PG_ADMIN="at_admin"
+PG_HOST="postgres.data.svc.cluster.local"; PG_PORT=5432; PG_SSL="disable"; PG_ADMIN="at_admin"
 PG_SSLROOTCERT=""   # path of the CA bundle INSIDE the pods; only set when the sslmode verifies the server (F11)
-if [[ "$DB_MODE" == external ]]; then PG_HOST="$EXTERNAL_PG_HOST"; PG_SSL="${EXTERNAL_PG_SSLMODE:-require}"; PG_ADMIN="$EXTERNAL_PG_ADMIN_USER"; fi
+# EXTERNAL_PG_PORT: the DIRECT port. Layerbase's 5432 is its shared PgBouncer endpoint, which only admits users created in its
+# dashboard (the release-1 roles are created with SQL and are refused there), so the apps use the direct port.
+if [[ "$DB_MODE" == external ]]; then PG_HOST="$EXTERNAL_PG_HOST"; PG_PORT="${EXTERNAL_PG_PORT:-5432}"; PG_SSL="${EXTERNAL_PG_SSLMODE:-require}"; PG_ADMIN="$EXTERNAL_PG_ADMIN_USER"; fi
+[[ "$PG_PORT" =~ ^[0-9]{2,5}$ ]] || { echo "EXTERNAL_PG_PORT must be a port number" >&2; exit 2; }
 # F11: verify-ca / verify-full need the provider's CA bundle: EXTERNAL_PG_CA_FILE (operator side, PEM) becomes the Secret pg-ca
 # (key ca.crt), which the at-service chart mounts at the directory of EXTERNAL_PG_SSLROOTCERT (chart value postgresCA.enabled).
 case "$PG_SSL" in
@@ -66,7 +69,7 @@ psql_admin() { # psql_admin DB SQL...   through the Postgres pod (cluster) or fr
   if [[ "$DB_MODE" == cluster ]]; then
     kubectl -n data exec postgres-0 -- env PGPASSWORD="$(pg_admin_password)" psql -h 127.0.0.1 -U "$PG_ADMIN" -d "$db" -v ON_ERROR_STOP=1 -qtA "$@"
   else
-    env PGPASSWORD="$(pg_admin_password)" PGSSLMODE="$PG_SSL" ${EXTERNAL_PG_CA_FILE:+PGSSLROOTCERT="$EXTERNAL_PG_CA_FILE"} psql -h "$PG_HOST" -U "$PG_ADMIN" -d "$db" -v ON_ERROR_STOP=1 -qtA "$@"
+    env PGPASSWORD="$(pg_admin_password)" PGSSLMODE="$PG_SSL" ${EXTERNAL_PG_CA_FILE:+PGSSLROOTCERT="$EXTERNAL_PG_CA_FILE"} psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_ADMIN" -d "$db" -v ON_ERROR_STOP=1 -qtA "$@"
   fi
 }
 
@@ -84,8 +87,8 @@ layout_db() { # layout_db SERVICE DB
 }
 layout_name() { if [[ "$DB_LAYOUT" == schema ]]; then schema_of "$1"; else printf '%s' "$2"; fi; }   # the role / password stem
 pg_ssl_params() { printf 'sslmode=%s' "$PG_SSL"; [[ -z "$PG_SSLROOTCERT" ]] || printf '&sslrootcert=%s' "$PG_SSLROOTCERT"; }
-jdbc_url() { printf 'jdbc:postgresql://%s:5432/%s?%s' "$PG_HOST" "$1" "$(pg_ssl_params)"; }
-go_url() { printf 'postgres://%s:%s@%s:5432/%s?%s' "$(role_of "$1")" "$(db_password "$1")" "$PG_HOST" "${2:-$1}" "$(pg_ssl_params)"; }
+jdbc_url() { printf 'jdbc:postgresql://%s:%s/%s?%s' "$PG_HOST" "$PG_PORT" "$1" "$(pg_ssl_params)"; }
+go_url() { printf 'postgres://%s:%s@%s:%s/%s?%s' "$(role_of "$1")" "$(db_password "$1")" "$PG_HOST" "$PG_PORT" "${2:-$1}" "$(pg_ssl_params)"; }
 
 ensure_namespaces() {
   [[ -z "${SECRETS_OUT:-}" ]] || return 0   # render-only mode: no cluster
@@ -103,7 +106,7 @@ platform() {
   secret data meilisearch "MEILI_MASTER_KEY=$MEILI_KEY"
   local tdb_pw ofga_pw
   tdb_pw="$(db_password temporal)"
-  secret temporal temporal "POSTGRES_SEEDS=$PG_HOST" "DB_PORT=5432" "POSTGRES_USER=$(role_of temporal)" "POSTGRES_PWD=$tdb_pw"
+  secret temporal temporal "POSTGRES_SEEDS=$PG_HOST" "DB_PORT=$PG_PORT" "POSTGRES_USER=$(role_of temporal)" "POSTGRES_PWD=$tdb_pw"
   if [[ "$PROD_LIKE" == true ]]; then
     # Production extras (no OpenFGA). Values come from secrets.local.env; an empty value is a mistake the apply step refuses.
     secret ingress cloudflared "token=${CLOUDFLARED_TUNNEL_TOKEN:-}"
@@ -117,7 +120,7 @@ platform() {
       "GRAFANA_TOKEN=${GRAFANA_ALLOY_TOKEN:-}" "VALKEY_PASSWORD=$VALKEY_PW" "MEILI_MASTER_KEY=$MEILI_KEY"
     # Nightly backup job (infra/k8s/platform/lean/backup): admin read access, the PUBLIC age key and this environment's Backblaze B2
     # bucket with its bucket-scoped key (pg-backup.sh builds the rclone remote from B2_*; docs/runbooks/backups-backblaze.md).
-    secret ops pg-backup "PGHOST=$PG_HOST" "PGPORT=5432" "PGUSER=$PG_ADMIN" "PGPASSWORD=$(pg_admin_password)" "PGSSLMODE=$PG_SSL" \
+    secret ops pg-backup "PGHOST=$PG_HOST" "PGPORT=$PG_PORT" "PGUSER=$PG_ADMIN" "PGPASSWORD=$(pg_admin_password)" "PGSSLMODE=$PG_SSL" \
       "AGE_RECIPIENT=${BACKUP_AGE_RECIPIENT:-}" "B2_KEY_ID=${BACKUP_B2_KEY_ID:-}" "B2_APPLICATION_KEY=${BACKUP_B2_APPLICATION_KEY:-}" \
       "B2_BUCKET=${BACKUP_B2_BUCKET:-afrotransact-${PROFILE}-backups}" "B2_ENDPOINT=${BACKUP_B2_ENDPOINT:-}" \
       "RETENTION_DAYS=${BACKUP_RETENTION_DAYS:-14}" "RETENTION_MODE=${BACKUP_RETENTION_MODE:-sweep}" "BACKUP_ENV=${GRAFANA_ENV:-$PROFILE}" \
@@ -136,7 +139,7 @@ platform() {
   fi
   ofga_pw="$(db_password openfga)"
   secret openfga openfga \
-    "OPENFGA_DATASTORE_URI=postgres://$(role_of openfga):${ofga_pw}@${PG_HOST}:5432/openfga?sslmode=${PG_SSL}" \
+    "OPENFGA_DATASTORE_URI=postgres://$(role_of openfga):${ofga_pw}@${PG_HOST}:${PG_PORT}/openfga?sslmode=${PG_SSL}" \
     "OPENFGA_AUTHN_PRESHARED_KEYS=$FGA_TOKEN"
 }
 
