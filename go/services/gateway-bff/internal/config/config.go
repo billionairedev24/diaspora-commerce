@@ -15,8 +15,9 @@ import (
 type Upstream struct {
 	URL     string        `yaml:"url"`
 	Timeout time.Duration `yaml:"timeout"`
-	// Disabled marks an optional upstream that is not deployed (<NAME>_DISABLED=true). Only promise is optional: with
-	// it disabled the BFF makes no promise calls and shows its own delivery estimates.
+	// Disabled marks an optional upstream that is not deployed (<NAME>_DISABLED=true; see optionalUpstreams). Promise
+	// disabled: the BFF shows its own delivery estimates. delivery_runs / retail disabled: no calls; their storefront
+	// reads answer empty and everything else answers 404 MODULE_DISABLED (never a 503, which stays for real outages).
 	Disabled bool `yaml:"disabled"`
 	// SlowTimeout bounds calls that wait for a downstream saga or call chain (orders: POST /v1/checkout and its
 	// confirm, above orders' checkout-response-timeout; deliveryRuns: late pre-order adds, above its 15s orders
@@ -327,6 +328,10 @@ func (c *Config) MediaRewrite() (string, string) {
 // store TTL would end those sessions before the policy does.
 const MinSessionTTL = 90 * 24 * time.Hour
 
+// optionalUpstreams may be switched off (<NAME>_DISABLED=true): promise (the BFF shows its own estimates), delivery_runs
+// (pre-orders and delivery runs) and retail (AfroTransact's own buying), which release 1 does not run in uat and prod.
+var optionalUpstreams = map[string]bool{"promise": true, "delivery_runs": true, "retail": true}
+
 // Validate checks the settings the BFF cannot run without.
 func (c *Config) Validate(env string) error {
 	if env != "local" {
@@ -336,8 +341,8 @@ func (c *Config) Validate(env string) error {
 		return fmt.Errorf("config: CHECKOUT_SHIPPING_ALLOCATION must be PROPORTIONAL or FIRST_LINE, not %q", c.Checkout.ShippingAllocation)
 	}
 	for name, u := range c.Upstreams.Named() {
-		if u.Disabled && name != "promise" {
-			return fmt.Errorf("config: upstream %s cannot be disabled; only promise is optional", name)
+		if u.Disabled && !optionalUpstreams[name] {
+			return fmt.Errorf("config: upstream %s cannot be disabled; only promise, delivery_runs and retail are optional", name)
 		}
 	}
 	if c.RedisURL == "" {

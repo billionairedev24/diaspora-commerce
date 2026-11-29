@@ -84,6 +84,11 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	metrics := httpclient.NewMetrics(reg)
 	client := func(name string, u config.Upstream) httpclient.Client {
+		if u.Disabled {
+			// Switched off on purpose here (<NAME>_DISABLED=true): no calls, empty reads, MODULE_DISABLED for the rest.
+			log.Info("upstream module switched off in this environment", "upstream", name)
+			return httpclient.NewDisabled(name, disabledReads[name])
+		}
 		return httpclient.New(httpclient.Options{Name: name, BaseURL: u.URL, Timeout: u.Timeout, SlowTimeout: u.SlowTimeout, Retries: u.Retries,
 			BreakerFailures: u.Breaker.Failures, BreakerCooldown: u.Breaker.Cooldown, Metrics: metrics})
 	}
@@ -325,4 +330,14 @@ func (v valkeyCheck) Check(ctx context.Context) error {
 		return fmt.Errorf("ping: %w", err)
 	}
 	return nil
+}
+
+// disabledReads are the storefront reads of an optional module that answer "nothing" when the module is switched off,
+// in the shape the storefront expects (contracts/openapi/gateway-bff.yaml): the feature then simply shows nothing.
+var disabledReads = map[string]map[string]string{
+	"delivery-runs": {
+		"/v1/public/preorders/open":    `{"windows":[]}`,
+		"/v1/public/preorders/resolve": `{}`,
+		"/v1/public/advertorials":      `{"items":[]}`,
+	},
 }

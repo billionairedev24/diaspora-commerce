@@ -12,6 +12,10 @@ telemetry:
   otlpEndpoint: otel-collector.observability:4318
   sampling: "0.25"
 extraEnv:
+  # Release 1 does not run delivery-runs (pre-orders, delivery runs) or retail (AfroTransact's own buying): the BFF makes no
+  # calls to them, answers their storefront reads empty and the rest 404 MODULE_DISABLED (a 503 stays for real outages).
+  DELIVERY_RUNS_DISABLED: "true"
+  RETAIL_DISABLED: "true"
   # UAT searches with the in-cluster Meilisearch (infra/k8s/platform/lean/data/meilisearch.yaml), like prod: no Elasticsearch on the lean platform.
   SEARCH_PROVIDER: "meilisearch"
 image:
