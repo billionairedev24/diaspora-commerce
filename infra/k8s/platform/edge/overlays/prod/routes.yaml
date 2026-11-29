@@ -14,48 +14,88 @@ spec:
       filters:
         - type: URLRewrite
           urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /}}
+        # Public traffic only reaches the edge through Cloudflare (TLS) and the tunnel, which talks to Envoy in plain http; Envoy
+        # rewrites X-Forwarded-Proto to that hop's scheme. Set it back so identity builds https redirects (else the browser
+        # blocks the login form post: CSP form-action) and links.
+        - type: RequestHeaderModifier
+          requestHeaderModifier: {set: [{name: X-Forwarded-Proto, value: https}, {name: X-Forwarded-Port, value: "443"}]}
       backendRefs: [{name: gateway-bff, port: 80}]
     # mobile devices / notification preferences (EXPO_PUBLIC_IDENTITY_URL)
     - matches: [{path: {type: PathPrefix, value: /identity}}]
       filters:
         - type: URLRewrite
           urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /}}
+        # Public traffic only reaches the edge through Cloudflare (TLS) and the tunnel, which talks to Envoy in plain http; Envoy
+        # rewrites X-Forwarded-Proto to that hop's scheme. Set it back so identity builds https redirects (else the browser
+        # blocks the login form post: CSP form-action) and links.
+        - type: RequestHeaderModifier
+          requestHeaderModifier: {set: [{name: X-Forwarded-Proto, value: https}, {name: X-Forwarded-Port, value: "443"}]}
       backendRefs: [{name: identity, port: 80}]
     # customer app bookings
     - matches: [{path: {type: PathPrefix, value: /bookings}}]
       filters:
         - type: URLRewrite
           urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /}}
+        # Public traffic only reaches the edge through Cloudflare (TLS) and the tunnel, which talks to Envoy in plain http; Envoy
+        # rewrites X-Forwarded-Proto to that hop's scheme. Set it back so identity builds https redirects (else the browser
+        # blocks the login form post: CSP form-action) and links.
+        - type: RequestHeaderModifier
+          requestHeaderModifier: {set: [{name: X-Forwarded-Proto, value: https}, {name: X-Forwarded-Port, value: "443"}]}
       backendRefs: [{name: bookings, port: 80}]
     # driver app
     - matches: [{path: {type: PathPrefix, value: /fulfilment}}]
       filters:
         - type: URLRewrite
           urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /}}
+        # Public traffic only reaches the edge through Cloudflare (TLS) and the tunnel, which talks to Envoy in plain http; Envoy
+        # rewrites X-Forwarded-Proto to that hop's scheme. Set it back so identity builds https redirects (else the browser
+        # blocks the login form post: CSP form-action) and links.
+        - type: RequestHeaderModifier
+          requestHeaderModifier: {set: [{name: X-Forwarded-Proto, value: https}, {name: X-Forwarded-Port, value: "443"}]}
       backendRefs: [{name: fulfilment, port: 80}]
     # driver proof photos, upload signing
     - matches: [{path: {type: PathPrefix, value: /media}}]
       filters:
         - type: URLRewrite
           urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /}}
+        # Public traffic only reaches the edge through Cloudflare (TLS) and the tunnel, which talks to Envoy in plain http; Envoy
+        # rewrites X-Forwarded-Proto to that hop's scheme. Set it back so identity builds https redirects (else the browser
+        # blocks the login form post: CSP form-action) and links.
+        - type: RequestHeaderModifier
+          requestHeaderModifier: {set: [{name: X-Forwarded-Proto, value: https}, {name: X-Forwarded-Port, value: "443"}]}
       backendRefs: [{name: media, port: 80}]
     # provider webhooks (Resend, SendGrid, Twilio), PUBLIC_BASE_URL
     - matches: [{path: {type: PathPrefix, value: /notifications}}]
       filters:
         - type: URLRewrite
           urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /}}
+        # Public traffic only reaches the edge through Cloudflare (TLS) and the tunnel, which talks to Envoy in plain http; Envoy
+        # rewrites X-Forwarded-Proto to that hop's scheme. Set it back so identity builds https redirects (else the browser
+        # blocks the login form post: CSP form-action) and links.
+        - type: RequestHeaderModifier
+          requestHeaderModifier: {set: [{name: X-Forwarded-Proto, value: https}, {name: X-Forwarded-Port, value: "443"}]}
       backendRefs: [{name: notifications, port: 80}]
     # Stripe webhooks only (rewritten to /v1/webhooks)
     - matches: [{path: {type: PathPrefix, value: /payments/v1/webhooks}}]
       filters:
         - type: URLRewrite
           urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /v1/webhooks}}
+        # Public traffic only reaches the edge through Cloudflare (TLS) and the tunnel, which talks to Envoy in plain http; Envoy
+        # rewrites X-Forwarded-Proto to that hop's scheme. Set it back so identity builds https redirects (else the browser
+        # blocks the login form post: CSP form-action) and links.
+        - type: RequestHeaderModifier
+          requestHeaderModifier: {set: [{name: X-Forwarded-Proto, value: https}, {name: X-Forwarded-Port, value: "443"}]}
       backendRefs: [{name: payments, port: 80}]
     # seller Stripe webhook, Connect (account.updated, payouts: STRIPE_CONNECT_WEBHOOK_SECRET): this exact path only, signature-verified by the service
     - matches: [{path: {type: PathPrefix, value: /seller/v1/webhooks/stripe-connect}}]
       filters:
         - type: URLRewrite
           urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /v1/webhooks/stripe-connect}}
+        # Public traffic only reaches the edge through Cloudflare (TLS) and the tunnel, which talks to Envoy in plain http; Envoy
+        # rewrites X-Forwarded-Proto to that hop's scheme. Set it back so identity builds https redirects (else the browser
+        # blocks the login form post: CSP form-action) and links.
+        - type: RequestHeaderModifier
+          requestHeaderModifier: {set: [{name: X-Forwarded-Proto, value: https}, {name: X-Forwarded-Port, value: "443"}]}
       backendRefs: [{name: seller, port: 80}]
     # DENY operational paths under every published prefix (security audit F3): the longest matching prefix wins, so these beat the
     # service prefix above. /bff/healthz stays reachable on purpose (external uptime checks); every other healthz is denied.
@@ -194,7 +234,13 @@ spec:
   parentRefs: [{name: edge, namespace: ingress}]
   hostnames: [auth.afrotransact.com]
   rules:
-    - backendRefs: [{name: identity, port: 80}]
+    - filters:
+        # Public traffic only reaches the edge through Cloudflare (TLS) and the tunnel, which talks to Envoy in plain http; Envoy
+        # rewrites X-Forwarded-Proto to that hop's scheme. Set it back so identity builds https redirects (else the browser
+        # blocks the login form post: CSP form-action) and links.
+        - type: RequestHeaderModifier
+          requestHeaderModifier: {set: [{name: X-Forwarded-Proto, value: https}, {name: X-Forwarded-Port, value: "443"}]}
+      backendRefs: [{name: identity, port: 80}]
     # DENY operational paths on the auth host (security audit F3)
     - matches:
       - {path: {type: PathPrefix, value: /actuator}}
