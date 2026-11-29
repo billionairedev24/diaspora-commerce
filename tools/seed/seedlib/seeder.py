@@ -100,7 +100,10 @@ def service_endpoints(env: dict[str, str]) -> dict[str, tuple[str, str]]:
         else:
             url = legacy
         if mono and name in JAVA_MODULES and not explicit:
-            health = f"{core_url(env)}/actuator/health/{name}"
+            # uat/prod-shaped deployments serve actuator on core's management port (9090), not the entry port:
+            # CORE_MANAGEMENT_URL points there (a port-forward); locally it is the entry port.
+            mgmt = (env.get("CORE_MANAGEMENT_URL") or core_url(env)).rstrip("/")
+            health = f"{mgmt}/actuator/health/{name}"
         out[name] = (url.rstrip("/"), health)
     return out
 

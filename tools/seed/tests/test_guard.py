@@ -55,6 +55,39 @@ class TargetGuard(unittest.TestCase):
                 seed.guard_not_production()
         self.assertIn("refusing", str(ctx.exception))
 
+    def test_uat_needs_both_the_target_and_the_confirmation(self) -> None:
+        url = {"CATALOG_URL": "http://localhost:8120/modules/catalog", "AUTH_ISSUER_URL": "https://auth-uat.afrotransact.com"}
+        self.assertIsNotNone(seed.target_problem(url))
+        self.assertIn("SEED_CONFIRM", seed.target_problem({**url, "SEED_TARGET": "uat"}))
+        self.assertIn("SEED_CONFIRM", seed.target_problem({**url, "SEED_TARGET": "uat", "SEED_CONFIRM": "yes"}))
+        ok = {**url, "SEED_TARGET": "UAT", "SEED_CONFIRM": seed.UAT_CONFIRM, "APP_ENV": "uat", "SEED_ALLOW_REMOTE": "1"}
+        self.assertIsNone(seed.target_problem(ok))
+
+    def test_the_uat_opt_in_never_opens_production_or_the_trial(self) -> None:
+        opt = {"SEED_TARGET": "uat", "SEED_CONFIRM": seed.UAT_CONFIRM, "SEED_ALLOW_REMOTE": "1"}
+        for env in ({"APP_ENV": "prod"}, {"ENVIRONMENT": "uat,prod"}, {"ENV": "trial"},
+                    {"CATALOG_URL": "https://api.afrotransact.com"}, {"AUTH_ISSUER_URL": "https://auth.afrotransact.com"},
+                    {"CATALOG_URL": "https://api-test.afrotransact.com"}, {"CATALOG_URL": "https://afrotransact.com"},
+                    {"CATALOG_URL": "https://uat.afrotransact.com.attacker.example"}):
+            with self.subTest(env=env):
+                self.assertIsNotNone(seed.target_problem({**opt, **env}))
+        for target in ("prod", "production", "trial"):
+            with self.subTest(target=target):
+                self.assertIsNotNone(seed.target_problem({"SEED_TARGET": target, "SEED_CONFIRM": seed.UAT_CONFIRM}))
+
+    def test_uat_runs_only_the_catalogue_steps(self) -> None:
+        import os
+        from unittest import mock
+
+        opt = {"SEED_TARGET": "uat", "SEED_CONFIRM": seed.UAT_CONFIRM}
+        for argv in (["--only", "ops"], ["--only", "users"], ["--only", "products,preorders"], ["--if-empty"]):
+            with self.subTest(argv=argv), mock.patch.dict(os.environ, opt, clear=False):
+                with self.assertRaises(SystemExit) as ctx:
+                    seed.main(argv)
+                self.assertEqual(ctx.exception.code, 2)
+        self.assertNotIn("ops", seed.UAT_STEPS)
+        self.assertNotIn("users", seed.UAT_STEPS)
+
 
 if __name__ == "__main__":
     unittest.main()
