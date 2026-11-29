@@ -4,6 +4,7 @@ package config
 
 import (
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -355,6 +356,13 @@ type Providers struct {
 
 // Resolve fills the settings derived from the shared platform URLs; call it after Load. Explicit values win.
 func (c *Config) Resolve() {
+	// The platform names the brokers KAFKA_BOOTSTRAP (every other Go module and the deployables); notifications reads
+	// KAFKA_BROKERS. Without this the uat/prod default "kafka:9092" (no such host) kept the consumer from ever joining.
+	if os.Getenv("KAFKA_BROKERS") == "" {
+		if v := strings.TrimSpace(os.Getenv("KAFKA_BOOTSTRAP")); v != "" {
+			c.Kafka.Brokers = strings.Split(v, ",")
+		}
+	}
 	c.PublicBaseURL = pkgconfig.FirstNonEmpty(c.PublicBaseURL, pkgconfig.JoinURL(c.APIBaseURL, "/notifications"))
 	c.Links.ProviderHub = pkgconfig.FirstNonEmpty(c.Links.ProviderHub, c.Links.SellerCenter)
 	c.Brand.AssetBaseURL = pkgconfig.FirstNonEmpty(c.Brand.AssetBaseURL, pkgconfig.JoinURL(c.Links.Storefront, "/email"))
