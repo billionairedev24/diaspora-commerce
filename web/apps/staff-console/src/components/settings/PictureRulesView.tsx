@@ -180,6 +180,7 @@ function Editor({ view }: { view: View }) {
       </h2>
       <div role="radiogroup" aria-labelledby="pr-edit-title" className="flex flex-col gap-2">
         {PROFILES.map((p) => (
+          // eslint-disable-next-line jsx-a11y/label-has-associated-control -- the radio is inside; its name is the profile title two spans down (the rule stops at depth 2)
           <label key={p} className={`flex cursor-pointer items-start gap-3 rounded-md border p-3 ${profile === p ? 'border-ink-1000 bg-surface-muted' : 'border-border'}`}>
             <input
               type="radio"
