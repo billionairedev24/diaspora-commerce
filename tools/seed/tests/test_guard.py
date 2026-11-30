@@ -88,6 +88,18 @@ class TargetGuard(unittest.TestCase):
         self.assertNotIn("ops", seed.UAT_STEPS)
         self.assertNotIn("users", seed.UAT_STEPS)
 
+    def test_a_failed_token_stops_a_uat_run(self) -> None:
+        from unittest import mock
+
+        from seedlib.auth import TokenProvider
+
+        tp = TokenProvider({"SEED_TARGET": "uat", "SEED_CLIENT_ID": "uat-seeder", "SEED_CLIENT_SECRET": "x",
+                            "AUTH_TOKEN_URL": "http://127.0.0.1:9/oauth2/token"}, log=lambda m: None)
+        with mock.patch.object(TokenProvider, "_fetch", side_effect=ValueError("token endpoint answered 403")):
+            with self.assertRaises(SystemExit) as ctx:
+                tp()
+        self.assertIn("stopping", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

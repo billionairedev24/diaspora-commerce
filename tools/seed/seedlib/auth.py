@@ -15,6 +15,8 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 
+from seedlib.http import USER_AGENT
+
 # Scopes the seeder's client asks for (identity grants only what the client is registered with).
 SCOPES = ("catalog:retail catalog:moderate offers:write inventory:receive content:placements.edit "
           "content:placements.approve content:ads.edit media:write preorders:manage sellers:provision "
@@ -58,6 +60,9 @@ class TokenProvider:
             self._fetch()
             self.log(f"auth: client-credentials token for {self._client()[0]}")
         except (OSError, ValueError) as e:
+            if self.env.get("SEED_TARGET", "").strip():
+                # A remote target (UAT) has security on: without a token every write fails, so stop instead.
+                raise SystemExit(f"seed: client credentials for {self._client()[0]} failed ({e}); stopping") from None
             self._mode, self._token = "none", None
             self.log(f"auth: client credentials for {self._client()[0]} failed ({e}); continuing without a token")
 
@@ -76,7 +81,9 @@ class TokenProvider:
                                        "scope": self.env.get("SEED_SCOPES", SCOPES)}).encode()
         basic = base64.b64encode(f"{urllib.parse.quote(cid)}:{urllib.parse.quote(secret)}".encode()).decode()
         req = urllib.request.Request(self.token_url(), data=data, method="POST", headers={
-            "Authorization": "Basic " + basic, "Content-Type": "application/x-www-form-urlencoded"})
+            "Authorization": "Basic " + basic, "Content-Type": "application/x-www-form-urlencoded",
+            # Cloudflare refuses urllib's default agent (403) on the public auth host.
+            "User-Agent": USER_AGENT, "Accept": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=10) as res:
                 body = json.loads(res.read().decode())
