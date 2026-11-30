@@ -113,3 +113,46 @@ func TestVerifierAcceptsScopeAsStringOrArray(t *testing.T) {
 		}
 	}
 }
+
+// Identity issues each token for the client that asked (aud = client id). A module verifier accepts its own name and
+// the clients in AUTH_TRUSTED_AUDIENCES, and still refuses every other audience and a token with none.
+func TestModuleVerifierAcceptsItsOwnAndTrustedAudiencesOnly(t *testing.T) {
+	ks := &keyServer{}
+	key := ks.swap(t)
+	srv := httptest.NewServer(ks)
+	defer srv.Close()
+	t.Setenv(TrustedAudiencesEnv, " orders-service, ,gateway-bff ")
+	v := NewModuleVerifier(srv.URL, "cart", srv.Client())
+	strict := NewJWKSVerifier(srv.URL, "cart", srv.Client())
+	tokenFor := func(aud any) string {
+		claims := jwt.MapClaims{"iss": srv.URL, "sub": "orders-service", "pt": "SERVICE", "exp": time.Now().Add(time.Minute).Unix()}
+		if aud != nil {
+			claims["aud"] = aud
+		}
+		tok := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+		tok.Header["kid"] = "identity-1"
+		raw, err := tok.SignedString(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	ctx := context.Background()
+	for _, aud := range []any{"cart", "orders-service", []string{"x", "gateway-bff"}} {
+		if _, err := v.Verify(ctx, tokenFor(aud)); err != nil {
+			t.Fatalf("aud %v: %v", aud, err)
+		}
+	}
+	for _, aud := range []any{"uat-seeder", nil, ""} {
+		if _, err := v.Verify(ctx, tokenFor(aud)); err == nil {
+			t.Fatalf("aud %v must be refused", aud)
+		}
+	}
+	if _, err := strict.Verify(ctx, tokenFor("orders-service")); err == nil {
+		t.Fatal("NewJWKSVerifier keeps checking its one audience")
+	}
+	t.Setenv(TrustedAudiencesEnv, "")
+	if _, err := NewModuleVerifier(srv.URL, "cart", srv.Client()).Verify(ctx, tokenFor("orders-service")); err == nil {
+		t.Fatal("without the list only the module's own audience passes")
+	}
+}

@@ -191,7 +191,7 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 	// ---- HTTP ----
 	var verifier auth.Verifier
 	if cfg.Auth.Enabled {
-		verifier = auth.NewJWKSVerifier(cfg.Auth.Issuer, cfg.Auth.Audience, &http.Client{Timeout: 5 * time.Second})
+		verifier = auth.NewModuleVerifier(cfg.Auth.Issuer, cfg.Auth.Audience, &http.Client{Timeout: 5 * time.Second})
 	}
 	if err := auth.RequireVerifier(loader.Env(), verifier); err != nil {
 		return Module{}, fmt.Errorf("auth: %w", err)
