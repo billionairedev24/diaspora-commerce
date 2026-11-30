@@ -344,7 +344,13 @@ prometheus.relabel "guard" {
 			"meilisearch_(db_size_bytes|used_db_size_bytes|index_count|http_requests_total|nb_tasks|last_update)", "meilisearch_http_response_time_seconds_(count|sum)",
 			"workflow_(success|failed|timeout|terminate|cancel)(_total)?",
 			// cloudflared tunnel, kube-state-metrics, kubelet volumes, cadvisor, Alloy itself
-			"cloudflared_tunnel_(ha_connections|request_errors|total_requests)", "kube_.*",
+			"cloudflared_tunnel_(ha_connections|request_errors|total_requests)",
+			// kube-state-metrics: only what the rules and dashboards read (kube_.* alone is thousands of series and pushed the
+			// free Grafana Cloud tier over its active-series limit: 429 err-mimir-max-active-series).
+			"kube_cronjob_(created|spec_suspend|status_last_schedule_time|status_last_successful_time)",
+			"kube_job_(status_failed|status_succeeded|status_start_time|owner)",
+			"kube_pod_container_status_(restarts_total|last_terminated_reason)", "kube_node_status_(allocatable|condition)",
+			"kube_deployment_(spec_replicas|status_replicas_available)",
 			"kubelet_volume_stats_(used_bytes|capacity_bytes|available_bytes|inodes_used|inodes)",
 			"container_(memory_working_set_bytes|spec_memory_limit_bytes|cpu_usage_seconds_total|oom_events_total)",
 			"prometheus_remote_storage_(samples_failed_total|samples_dropped_total|samples_pending|highest_timestamp_in_seconds|queue_highest_sent_timestamp_seconds)",
