@@ -15,6 +15,7 @@ import { searchHref, searchQueries } from '@/lib/api/queries';
 import { signInHref } from '@/lib/links';
 import { communityLabel, departmentLabel } from '@/lib/nav/labels';
 import { setAttribution } from '@/lib/preorder/attribution';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
 
 import styles from './AllMenu.module.css';
 import { programRows } from './allMenuModel';
@@ -63,6 +64,7 @@ export interface AllMenuProps {
  */
 export function AllMenu({ navigation, locale, me, preorder, deliverLabel, onDeliverTo }: AllMenuProps) {
   const t = useT();
+  const feat = useFeatures();
   const { dir } = useI18n();
   const pathname = usePathname();
   const signOut = useSignOut();
@@ -225,7 +227,8 @@ export function AllMenu({ navigation, locale, me, preorder, deliverLabel, onDeli
     const programs: Row[] = programRows({
       navigation,
       me,
-      preorder: preorder !== null
+      preorder: preorder !== null,
+      features: feat
     }).map((p) => {
       const label = t(p.label);
       return {

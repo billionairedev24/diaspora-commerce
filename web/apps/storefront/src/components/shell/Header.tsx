@@ -14,6 +14,7 @@ import { useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
 import { accountQueries, cartQueries, membershipQueries, searchHref, siteQueries } from '@/lib/api/queries';
 import { departmentLabel } from '@/lib/nav/labels';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
 import { setAttribution } from '@/lib/preorder/attribution';
 import { useOpenPreorders, usePreorderResolution } from '@/lib/preorder/usePreorder';
 
@@ -108,7 +109,8 @@ export function Header() {
   const activeDept = pathname === '/s' ? params.get('dept') : null;
   const { data: preorder } = usePreorderResolution();
   const { data: openPreorders } = useOpenPreorders();
-  const showPreorderNav = !!preorder?.on || (openPreorders?.windows.length ?? 0) > 0;
+  const feat = useFeatures();
+  const showPreorderNav = feat.preorders && (!!preorder?.on || (openPreorders?.windows.length ?? 0) > 0);
 
   return (
     <>
@@ -188,7 +190,7 @@ export function Header() {
                 </Link>
               </li>
             ))}
-            {nav.services.available && (
+            {feat.services && nav.services.available && (
               <li>
                 <Link href={nav.services.href} className={styles.navItem}>
                   <CalendarCheck aria-hidden />
@@ -202,17 +204,19 @@ export function Header() {
                 {t('nav.sell')}
               </a>
             </li>
-            <li>
-              <a href="/provide" className={styles.navItem}>
-                <CalendarCheck aria-hidden />
-                {t('nav.provide')}
-              </a>
-            </li>
+            {feat.services && (
+              <li>
+                <a href="/provide" className={styles.navItem}>
+                  <CalendarCheck aria-hidden />
+                  {t('nav.provide')}
+                </a>
+              </li>
+            )}
           </ul>
         </nav>
       </header>
       <AnnouncementBar />
-      <PreorderBanners />
+      {feat.preorders && <PreorderBanners />}
       <AttributionCapture />
       <LocationPicker open={locOpen} onOpenChange={setLocOpen} anchorRef={locRef} />
     </>

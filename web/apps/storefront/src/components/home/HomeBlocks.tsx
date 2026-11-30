@@ -3,6 +3,7 @@ import { type ReactNode } from 'react';
 
 import { PreorderHome } from '@/components/preorder/PreorderHome';
 import { getLocale, getT } from '@/i18n/server';
+import { features, type Features } from '@/lib/features/flags';
 import { localizeBlock } from '@/lib/home/copy';
 
 import { Deals, Occasions, PromoBand, Spotlight } from './blocks/OrganicBlocks';
@@ -55,13 +56,19 @@ export const MODULE_REGISTRY: Record<string, ModuleRenderer> = {
  * Renders the composed home body by block type, in the order the gateway sent (DOM order is visual order: nothing is
  * reordered with CSS). Each organic module is wrapped for impression and click counting (Analytics consent only).
  */
+/** Home modules of features that are not launched (FEATURE_SERVICES / FEATURE_PREORDERS): never drawn, whatever the gateway sends. */
+const FEATURE_MODULES: Record<string, keyof Features> = { 'service-cards': 'services', 'services-near-you': 'services', preorders: 'preorders' };
+
 export async function HomeBlocks({ blocks, lcpTiles = false }: { blocks: HomeBlock[]; lcpTiles?: boolean }) {
   const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const launched = features();
   const out: ReactNode[] = [];
   let lcpAvailable = lcpTiles;
   for (const raw of blocks) {
     const render = MODULE_REGISTRY[raw.type];
     if (!render) continue;
+    const gate = FEATURE_MODULES[raw.type];
+    if (gate && !launched[gate]) continue;
     const block = localizeBlock(raw, t, locale);
     const lcp = lcpAvailable && raw.type === 'department-tiles';
     const node = await render({ block, lcp });

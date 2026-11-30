@@ -18,6 +18,8 @@ import { SignInPending } from '@/components/shell/SignInPending';
 import { messagesFor } from '@/i18n/catalogs';
 import { getLocale, getT } from '@/i18n/server';
 import { publicWebUrl } from '@/lib/config';
+import { features } from '@/lib/features/flags';
+import { FeaturesProvider } from '@/lib/features/FeaturesProvider';
 import { CONSENT_COOKIE, headerGpc, parseConsent } from '@/lib/consent/consent';
 import { ConsentGate } from '@/lib/consent/ConsentProvider';
 import { maintenanceNow } from '@/lib/maintenance';
@@ -60,17 +62,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <a href="#main" className="at-skip-link">
           {t('a11y.skip')}
         </a>
-        <I18nProvider locale={locale} messages={messagesFor(locale)}>
-          <SignInPending />
-          <ServiceWorkerRegistration />
-          <Providers consent={consent} gpc={headerGpc(h.get('sec-gpc'))}>
-            {/* Page-performance measurement is an analytics cookie category: only with consent (S192). */}
-            <ConsentGate category="analytics">
-              <WebVitalsReporter />
-            </ConsentGate>
-            {maintenance ? <MaintenanceScreen {...maintenanceProps(maintenance, locale, t)} /> : children}
-          </Providers>
-        </I18nProvider>
+        <FeaturesProvider value={features()}>
+          <I18nProvider locale={locale} messages={messagesFor(locale)}>
+            <SignInPending />
+            <ServiceWorkerRegistration />
+            <Providers consent={consent} gpc={headerGpc(h.get('sec-gpc'))}>
+              {/* Page-performance measurement is an analytics cookie category: only with consent (S192). */}
+              <ConsentGate category="analytics">
+                <WebVitalsReporter />
+              </ConsentGate>
+              {maintenance ? <MaintenanceScreen {...maintenanceProps(maintenance, locale, t)} /> : children}
+            </Providers>
+          </I18nProvider>
+        </FeaturesProvider>
       </body>
     </html>
   );
