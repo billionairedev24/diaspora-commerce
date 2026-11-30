@@ -45,7 +45,7 @@ spec:
             - name: backup
               # Tools image (infra/ops/backup-tools/Dockerfile, built by .github/workflows/backup-tools-image.yml): pg client, rclone, age, curl
               # are baked in, so nothing is installed at run time and the container needs no root.
-              image: ghcr.io/billionairedev24/diaspora-commerce/backup-tools:1.0.0
+              image: ghcr.io/billionairedev24/diaspora-commerce/backup-tools:1.0.1
               command: ["/bin/sh", "/scripts/pg-backup.sh"]
               env:
                 - {name: SKIP_APK, value: "1"}   # the tools are in the image
