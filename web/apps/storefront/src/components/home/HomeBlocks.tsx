@@ -3,7 +3,7 @@ import { type ReactNode } from 'react';
 
 import { PreorderHome } from '@/components/preorder/PreorderHome';
 import { getLocale, getT } from '@/i18n/server';
-import { features, type Features } from '@/lib/features/flags';
+import { type Features, features } from '@/lib/features/flags';
 import { localizeBlock } from '@/lib/home/copy';
 
 import { Deals, Occasions, PromoBand, Spotlight } from './blocks/OrganicBlocks';

@@ -12,10 +12,10 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
 import { searchHref, searchQueries } from '@/lib/api/queries';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
 import { signInHref } from '@/lib/links';
 import { communityLabel, departmentLabel } from '@/lib/nav/labels';
 import { setAttribution } from '@/lib/preorder/attribution';
-import { useFeatures } from '@/lib/features/FeaturesProvider';
 
 import styles from './AllMenu.module.css';
 import { programRows } from './allMenuModel';

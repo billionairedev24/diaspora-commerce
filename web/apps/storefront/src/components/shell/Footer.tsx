@@ -10,8 +10,8 @@ import { type FormEvent, type ReactNode, useId, useState } from 'react';
 
 import { type MessageKey, type Translator, useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
-import { useFeatures } from '@/lib/features/FeaturesProvider';
 import { searchHref, siteQueries } from '@/lib/api/queries';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
 import { useMediaQuery } from '@/lib/ui/useMediaQuery';
 
 import styles from './Footer.module.css';

@@ -13,8 +13,8 @@ import { PREORDER_PATH, PreorderBanners } from '@/components/preorder/PreorderBa
 import { useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
 import { accountQueries, cartQueries, membershipQueries, searchHref, siteQueries } from '@/lib/api/queries';
-import { departmentLabel } from '@/lib/nav/labels';
 import { useFeatures } from '@/lib/features/FeaturesProvider';
+import { departmentLabel } from '@/lib/nav/labels';
 import { setAttribution } from '@/lib/preorder/attribution';
 import { useOpenPreorders, usePreorderResolution } from '@/lib/preorder/usePreorder';
 
