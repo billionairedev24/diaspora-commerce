@@ -71,7 +71,9 @@ moderation:
   maxPixels: 40000000
   duplicateDistance: 6
   ai:
-    enabled: true
+    # OFF by owner decision (2026-11-30): images are never sent to an AI model. Public images are checked by the purpose
+    # rules, EXIF/XMP stripping, the malware scan and perceptual-hash duplicates only.
+    enabled: false
     baseUrl: http://ai-gateway:8080
     failMode: closed
     timeout: 10s

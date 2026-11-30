@@ -95,11 +95,15 @@ spec:
     matchLabels: {app.kubernetes.io/name: clamav}
   policyTypes: [Ingress]
   ingress:
-    # Only media talks to clamd.
+    # Only media talks to clamd: the media service, or afrotransact-go where media runs as a module (uat, prod).
     - from:
         - namespaceSelector:
             matchLabels: {app.kubernetes.io/part-of: afrotransact}
           podSelector:
             matchLabels: {app.kubernetes.io/name: media}
+        - namespaceSelector:
+            matchLabels: {app.kubernetes.io/part-of: afrotransact}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: afrotransact-go}
       ports:
         - {port: 3310}
