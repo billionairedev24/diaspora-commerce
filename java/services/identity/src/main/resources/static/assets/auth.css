@@ -22,10 +22,10 @@
 .ad-head { margin: 0; font-size: clamp(32px, 3.6vw, 52px); line-height: 1.04; font-weight: var(--at-weight-black); letter-spacing: var(--at-tracking-tight); text-wrap: balance; }
 .ad-sub { margin: 0; max-width: 44ch; font-size: var(--at-text-md); line-height: 1.55; color: var(--at-ink-200); }
 .points { display: flex; flex-direction: column; gap: var(--at-space-4); margin: var(--at-space-2) 0 0; padding: 0; list-style: none; }
-.point { display: flex; gap: var(--at-space-3); align-items: flex-start; font-size: var(--at-text-sm); line-height: 1.4; }
-.point strong { display: block; font-weight: var(--at-weight-semibold); }
-.point-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid rgba(255, 212, 0, 0.25); border-radius: var(--at-radius-md); background: rgba(255, 212, 0, 0.08); }
-.point-icon svg { width: 18px; height: 18px; fill: var(--at-gold-500); }
+.point { display: flex; gap: var(--at-space-4); align-items: center; font-size: var(--at-text-sm); line-height: 1.4; }
+.point strong { display: block; font-size: var(--at-text-md); font-weight: var(--at-weight-semibold); }
+.point-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(140deg, var(--at-gold-300), var(--at-gold-600)); box-shadow: 0 6px 18px rgba(255, 212, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.point-icon svg { width: 22px; height: 22px; fill: var(--at-ink-1000); }
 .point-sub { display: block; color: var(--at-ink-300); }
 .aside-foot { display: flex; align-items: center; gap: var(--at-space-2); margin: 0; font-size: var(--at-text-xs); color: var(--at-ink-300); }
 .aside-foot svg { width: 14px; height: 14px; fill: var(--at-gold-500); }
