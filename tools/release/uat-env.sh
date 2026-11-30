@@ -367,9 +367,9 @@ rand_hex() { if command -v openssl >/dev/null 2>&1; then openssl rand -hex 24; e
 stage_fill() {
   local group="all" only=""
   case "${1:-}" in
-    --only) only="${2:-}"; [[ -n "$only" ]] || { echo "usage: fill --only NAME" >&2; exit 2; } ;;
+    --only) only="${2:-}"; [[ -n "$only" ]] || { echo "usage: fill --only NAME[,NAME...]" >&2; exit 2; } ;;
     github|tofu|cluster|all|"") group="${1:-all}" ;;
-    *) echo "usage: fill [github|tofu|cluster|all] | fill --only NAME" >&2; exit 2 ;;
+    *) echo "usage: fill [github|tofu|cluster|all] | fill --only NAME[,NAME...]" >&2; exit 2 ;;
   esac
   if [[ ! -r "$ENV_FILE" ]]; then
     echo "No file yet at $ENV_FILE."; stage_init || exit 1
@@ -380,7 +380,7 @@ stage_fill() {
   local name grp req chk hint v attempt done_ok n_set=0 n_skip=0 n_have=0 hidden
   while IFS='|' read -r name grp req chk hint; do
     [[ -n "$name" ]] || continue
-    if [[ -n "$only" ]]; then [[ "$name" == "$only" ]] || continue; else [[ "$group" == "all" || "$group" == "$grp" ]] || continue; fi
+    if [[ -n "$only" ]]; then [[ ",${only// /}," == *",$name,"* ]] || continue; else [[ "$group" == "all" || "$group" == "$grp" ]] || continue; fi
     if [[ -n "$(envfile_get "$ENV_FILE" "$name")" && "${FORCE:-0}" != "1" ]]; then n_have=$((n_have+1)); continue; fi
     printf '\n[%s] %s%s\n' "$grp" "$name" "$([[ "$req" == "0" ]] && echo '  (optional)')"
     example_help "$name"
