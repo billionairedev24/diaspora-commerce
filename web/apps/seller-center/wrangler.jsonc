@@ -16,7 +16,7 @@
       "name": "seller-center-dev",
       "vars": { "CSP_MODE": "report-only", "MEDIA_PUBLIC_URL": "https://media-dev.afrotransact.com", "API_MOCKS": "1", "BFF_ORIGIN": "", "PUBLIC_WEB_URL": "https://dev.afrotransact.com" }
     },
-    "uat": { "name": "seller-center-uat", "vars": {"CSP_MODE": "enforce", "MEDIA_PUBLIC_URL": "https://media-uat.afrotransact.com", "BFF_ORIGIN": "https://api-uat.afrotransact.com/bff", "PUBLIC_WEB_URL": "https://uat.afrotransact.com"} },
-    "prod": { "name": "seller-center-prod", "vars": {"CSP_MODE": "enforce", "MEDIA_PUBLIC_URL": "https://media.afrotransact.com", "BFF_ORIGIN": "https://api.afrotransact.com/bff", "PUBLIC_WEB_URL": "https://afrotransact.com"} }
+    "uat": { "name": "seller-center-uat", "vars": {"CSP_MODE": "enforce", "FEATURE_SERVICES": "0", "FEATURE_PREORDERS": "0", "MEDIA_PUBLIC_URL": "https://media-uat.afrotransact.com", "BFF_ORIGIN": "https://api-uat.afrotransact.com/bff", "PUBLIC_WEB_URL": "https://uat.afrotransact.com"} },
+    "prod": { "name": "seller-center-prod", "vars": {"CSP_MODE": "enforce", "FEATURE_SERVICES": "0", "FEATURE_PREORDERS": "0", "MEDIA_PUBLIC_URL": "https://media.afrotransact.com", "BFF_ORIGIN": "https://api.afrotransact.com/bff", "PUBLIC_WEB_URL": "https://afrotransact.com"} }
   }
 }
