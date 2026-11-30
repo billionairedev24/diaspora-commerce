@@ -32,7 +32,7 @@ interface Group {
  * is one, a live fact in small text (credit balance, membership, default address, default card). Flat, no tiles.
  */
 export function AccountHome() {
-  const { services } = useFeatures();
+  const { services, deliveryQuotes } = useFeatures();
   const t = useT();
   const at = useAccountT();
   const fmt = useFormatters();
@@ -54,7 +54,7 @@ export function AccountHome() {
       title: 'acct.group.orders',
       entries: [
         { id: 'orders', href: '/orders', title: 'hub.orders', sub: 'hub.ordersSub' },
-        { id: 'deliveryQuotes', href: '/account/delivery-quotes', title: 'hub.deliveryQuotes', sub: 'hub.deliveryQuotesSub' },
+        ...(deliveryQuotes ? [{ id: 'deliveryQuotes', href: '/account/delivery-quotes', title: 'hub.deliveryQuotes', sub: 'hub.deliveryQuotesSub' } satisfies Entry] : []),
         ...(services ? [{ id: 'bookings', href: '/account/bookings', title: 'hub.bookings', sub: 'hub.bookingsSub' } satisfies Entry] : [])
       ]
     },

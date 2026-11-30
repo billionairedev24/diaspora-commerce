@@ -29,6 +29,7 @@ import { useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
 import { shopperQueries } from '@/lib/api/queries';
 import { useCart } from '@/lib/cart/useCart';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
 import { type ConfirmResult, confirmWithSavedMethod, stripePaymentMethodTypes } from '@/lib/payments/stripe';
 import { readAttribution } from '@/lib/preorder/attribution';
 
@@ -69,6 +70,7 @@ const addressLine = (a: Address) => `${a.line1}${a.line2 ? ` ${a.line2}` : ''}, 
  */
 export function CheckoutView() {
   const t = useT();
+  const launched = useFeatures();
   const api = browserApi();
   const qc = useQueryClient();
   const toast = useToast();
@@ -492,7 +494,7 @@ export function CheckoutView() {
     <div className={styles.layout}>
       <div className={styles.mainCol}>
         <AppliedQuoteNotice applied={applied} />
-        {address && !applied.usable && s.packages.some((p) => p.deliveryOptions.some((o) => (o.key as string) === 'quote_required')) && (
+        {launched.deliveryQuotes && address && !applied.usable && s.packages.some((p) => p.deliveryOptions.some((o) => (o.key as string) === 'quote_required')) && (
           <AskForQuote addressId={address.id} place={`${address.city}, ${address.state} ${address.zip}`} />
         )}
 

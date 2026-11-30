@@ -30,13 +30,13 @@
     "uat": {
       "name": "storefront-uat",
       "routes": [{ "pattern": "uat.afrotransact.com/*", "zone_name": "afrotransact.com" }],
-      "vars": { "APP_ENV": "uat", "CSP_MODE": "enforce", "FEATURE_SERVICES": "0", "FEATURE_PREORDERS": "0", "MEDIA_PUBLIC_URL": "https://media-uat.afrotransact.com", "API_MOCKS": "0", "PUBLIC_WEB_URL": "https://uat.afrotransact.com", "BFF_ORIGIN": "https://api-uat.afrotransact.com/bff", "SELLER_CENTER_URL": "https://seller-uat.afrotransact.com", "STAFF_CONSOLE_URL": "https://admin-uat.afrotransact.com" }
+      "vars": { "APP_ENV": "uat", "CSP_MODE": "enforce", "FEATURE_SERVICES": "0", "FEATURE_PREORDERS": "0", "FEATURE_RETAIL": "0", "FEATURE_DISPATCH": "0", "FEATURE_DELIVERY_QUOTES": "0", "MEDIA_PUBLIC_URL": "https://media-uat.afrotransact.com", "API_MOCKS": "0", "PUBLIC_WEB_URL": "https://uat.afrotransact.com", "BFF_ORIGIN": "https://api-uat.afrotransact.com/bff", "SELLER_CENTER_URL": "https://seller-uat.afrotransact.com", "STAFF_CONSOLE_URL": "https://admin-uat.afrotransact.com" }
     },
     "prod": {
       "name": "storefront-prod",
       // Prod: afrotransact.com, the one canonical host (no www in the host map). The only environment that may be indexed.
       "routes": [{ "pattern": "afrotransact.com/*", "zone_name": "afrotransact.com" }],
-      "vars": { "APP_ENV": "prod", "CSP_MODE": "enforce", "FEATURE_SERVICES": "0", "FEATURE_PREORDERS": "0", "MEDIA_PUBLIC_URL": "https://media.afrotransact.com", "API_MOCKS": "0", "PUBLIC_WEB_URL": "https://afrotransact.com", "BFF_ORIGIN": "https://api.afrotransact.com/bff", "SELLER_CENTER_URL": "https://seller.afrotransact.com", "STAFF_CONSOLE_URL": "https://admin.afrotransact.com" }
+      "vars": { "APP_ENV": "prod", "CSP_MODE": "enforce", "FEATURE_SERVICES": "0", "FEATURE_PREORDERS": "0", "FEATURE_RETAIL": "0", "FEATURE_DISPATCH": "0", "FEATURE_DELIVERY_QUOTES": "0", "MEDIA_PUBLIC_URL": "https://media.afrotransact.com", "API_MOCKS": "0", "PUBLIC_WEB_URL": "https://afrotransact.com", "BFF_ORIGIN": "https://api.afrotransact.com/bff", "SELLER_CENTER_URL": "https://seller.afrotransact.com", "STAFF_CONSOLE_URL": "https://admin.afrotransact.com" }
     }
   }
 }

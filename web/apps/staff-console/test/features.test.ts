@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { featuresFrom, launchedOnly } from '@/lib/features';
+import { ALL_FEATURES as ALL, featuresFrom, launchedOnly } from '@/lib/features';
 
 const session = {
   navGroups: [
@@ -16,8 +16,8 @@ describe('launch flags (FEATURE_PREORDERS)', () => {
   });
 
   it('take the pre-orders module out of the session (and an emptied group with it)', () => {
-    const out = launchedOnly(session, { services: false, preorders: false });
+    const out = launchedOnly(session, { services: false, preorders: false, retail: false, dispatch: false, deliveryQuotes: false });
     expect(out.navGroups).toEqual([{ key: 'ops', modules: [{ key: 'orders' }] }]);
-    expect(launchedOnly(session, { services: true, preorders: true })).toEqual(session);
+    expect(launchedOnly(session, ALL)).toEqual(session);
   });
 });
