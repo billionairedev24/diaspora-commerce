@@ -71,6 +71,12 @@ RESEND_WEBHOOK_SECRET|cluster|1|whsec|whsec_ value of the Resend webhook
 OPENROUTER_API_KEY|cluster|1|nonblank|OpenRouter key (set its spend limit in the dashboard)
 GOOGLE_PLACES_API_KEY|cluster|0|nonblank|optional
 GOOGLE_MAPS_API_KEY|cluster|0|nonblank|optional
+GOOGLE_CLIENT_ID|cluster|0|nonblank|optional: Google sign-in OAuth client id (redirect https://auth-<env>.afrotransact.com/login/oauth2/code/google)
+GOOGLE_CLIENT_SECRET|cluster|0|nonblank|optional: Google sign-in OAuth client secret
+APPLE_CLIENT_ID|cluster|0|nonblank|optional: Sign in with Apple Services ID
+APPLE_CLIENT_SECRET|cluster|0|nonblank|optional: Sign in with Apple client-secret JWT (expires after at most 6 months)
+FACEBOOK_CLIENT_ID|cluster|0|nonblank|optional: Facebook Login app id
+FACEBOOK_CLIENT_SECRET|cluster|0|nonblank|optional: Facebook Login app secret
 R2_ACCOUNT_ID|cluster|0|hex32|blank = CLOUDFLARE_ACCOUNT_ID
 R2_ACCESS_KEY_ID|cluster|1|nonblank|public bucket token id
 R2_SECRET_ACCESS_KEY|cluster|1|nonblank|public bucket token secret
