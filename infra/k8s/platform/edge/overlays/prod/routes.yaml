@@ -19,6 +19,9 @@ spec:
         # blocks the login form post: CSP form-action) and links.
         - type: RequestHeaderModifier
           requestHeaderModifier: {set: [{name: X-Forwarded-Proto, value: https}, {name: X-Forwarded-Port, value: "443"}]}
+      # Envoy's default route timeout is 15 s: Lola's turns (several model calls, or a streamed answer) take longer and were
+      # cut off (BFF logged 499 at 15001 ms). 100 s = Cloudflare's own limit on a proxied request; other routes keep 15 s.
+      timeouts: {request: 100s, backendRequest: 100s}
       backendRefs: [{name: gateway-bff, port: 80}]
     # mobile devices / notification preferences (EXPO_PUBLIC_IDENTITY_URL)
     - matches: [{path: {type: PathPrefix, value: /identity}}]
