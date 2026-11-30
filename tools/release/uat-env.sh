@@ -319,6 +319,13 @@ stage_drift() {
     [[ -n "$n" ]] || continue
     grep -qx "$n" <<<"$known" || { echo "DRIFT: $n is in uat.all.env.example but not in the central spec"; fail=1; }
   done < <(envfile_names "$EXAMPLE")
+  # every cluster-group name reaches the cluster: split writes only the names in config/secrets.uat.env.example, so a spec
+  # row missing from both is saved in the env file and silently dropped (social sign-in credentials were, once)
+  local cfgsec; cfgsec="$( { envfile_names "$CFG_EX"; envfile_names "$SEC_EX"; echo EXTERNAL_PG_CA_FILE; } | sort -u)"   # split adds the CA file itself
+  while IFS='|' read -r n grp _; do
+    [[ -n "$n" && "$grp" == "cluster" ]] || continue
+    grep -qx "$n" <<<"$cfgsec" || { echo "DRIFT: $n (cluster group) is in neither config.uat.env.example nor secrets.uat.env.example: split would drop it"; fail=1; }
+  done < <(spec)
   # every GitHub secret the UAT setup script handles is covered
   for n in GITOPS_APP_ID GITOPS_APP_PRIVATE_KEY_FILE CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_DEPLOY_TOKEN; do
     grep -qx "$n" <<<"$known" || { echo "DRIFT: github item $n missing from the spec"; fail=1; }
