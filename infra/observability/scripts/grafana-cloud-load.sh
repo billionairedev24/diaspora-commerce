@@ -22,6 +22,7 @@
 #   PROM_DS_UID            dashboards: uid of the Prometheus data source (default grafanacloud-prom, UNVERIFIED: see Connections > Data sources)
 #   LOKI_DS_UID            dashboards: uid of the Loki data source (default grafanacloud-logs, UNVERIFIED)
 #   DEFAULT_ENV            dashboards: value the `env` variable starts with (default prod)
+#   GRAFANA_FOLDER_UID     dashboards: an existing folder to upload into (its uid from the URL /dashboards/f/<uid>/); skips creating "AfroTransact"
 # Needs: python3 (PyYAML), curl for dashboards, mimirtool for rules (https://grafana.com/docs/mimir/latest/manage/tools/mimirtool/).
 set -euo pipefail
 
@@ -134,9 +135,10 @@ alertmanager() {
 
 dashboards() {
   need python3; need curl; [[ -n "$DRY_RUN" ]] || req GRAFANA_SA_TOKEN
-  local d payload folder_uid="afrotransact"
-  if [[ -z "$DRY_RUN" ]]; then
-    # Folder "AfroTransact" (create if missing; a 412/409 means it exists).
+  local d payload folder_uid="${GRAFANA_FOLDER_UID:-afrotransact}"
+  if [[ -z "$DRY_RUN" && -z "${GRAFANA_FOLDER_UID:-}" ]]; then
+    # Folder "AfroTransact" (create if missing; a 412/409 means it exists). Stacks where the service account may not create
+    # top-level folders (folders:create): create the folder by hand, give the account Edit on it, pass GRAFANA_FOLDER_UID.
     curl -sS -o /dev/null -X POST "$GRAFANA_URL/api/folders" -H "Authorization: Bearer $GRAFANA_SA_TOKEN" -H 'Content-Type: application/json' \
       -d "{\"uid\":\"$folder_uid\",\"title\":\"AfroTransact\"}" || true
   fi
