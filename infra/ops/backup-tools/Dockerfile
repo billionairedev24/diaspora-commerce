@@ -1,8 +1,10 @@
-# Tools image of the nightly backup CronJobs (infra/k8s/platform/lean/backup): pg_dump/pg_restore/pg_dumpall (postgres:17-alpine), plus
+# Tools image of the nightly backup CronJobs (infra/k8s/platform/lean/backup): pg_dump/pg_restore/pg_dumpall (postgres:19-alpine), plus
 # rclone, age and curl, installed at BUILD time so the CronJobs run as a non-root user with a read-only root filesystem and no
 # capabilities (they used to run `apk add` as root at every start: Trivy KSV-0014 / KSV-0118). Built by
 # .github/workflows/backup-tools-image.yml; the scripts run with SKIP_APK=1 because everything is already here.
-FROM postgres:17-alpine
+# The client major must be >= the server's: Layerbase runs Postgres 19 (pg_dump 17 aborts with "server version mismatch").
+# Newer pg_dump reads older servers, so bump this with the server, never behind it.
+FROM postgres:19-alpine
 # apk upgrade takes the base image's packages to their fixed releases (libxml2 HIGHs in 2.13.9-r2). gosu comes with the postgres
 # image for its root entrypoint, which these jobs never use (they start as uid 70); it is an old Go build Trivy flags, so it goes.
 RUN apk upgrade --no-cache \
