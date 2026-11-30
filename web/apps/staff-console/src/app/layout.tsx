@@ -15,6 +15,7 @@ import { SignInPending } from '@/components/shell/SignInPending';
 import { messagesFor } from '@/i18n/catalogs';
 import { getLocale, getT } from '@/i18n/server';
 import { docsPortalUrl, storefrontUrl } from '@/lib/config';
+import { features } from '@/lib/features';
 import { Providers } from '@/lib/query/Providers';
 import { RuntimeConfigProvider } from '@/lib/runtime-config';
 
@@ -47,7 +48,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <I18nProvider locale={locale} messages={messagesFor(locale)}>
           <SignInPending />
           <WebVitalsReporter />
-          <RuntimeConfigProvider value={{ storefrontUrl: storefrontUrl(), docsUrl: docsPortalUrl() }}>
+          <RuntimeConfigProvider value={{ storefrontUrl: storefrontUrl(), docsUrl: docsPortalUrl(), features: features() }}>
             <Providers>{children}</Providers>
           </RuntimeConfigProvider>
         </I18nProvider>
