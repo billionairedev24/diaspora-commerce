@@ -157,8 +157,11 @@ print(json.dumps({"dashboard": dash, "folderUid": folder, "overwrite": True, "me
 PY
 )"
     if [[ -n "$DRY_RUN" ]]; then echo "DRY RUN: POST $GRAFANA_URL/api/dashboards/db  $d ($(wc -c <<<"$payload") bytes)"; continue; fi
-    curl -sS -f -X POST "$GRAFANA_URL/api/dashboards/db" -H "Authorization: Bearer $GRAFANA_SA_TOKEN" -H 'Content-Type: application/json' \
-      -d "$payload" >/dev/null || die "upload failed for $d (token role, folder uid or data-source uid wrong?)"
+    local resp code
+    resp="$(curl -sS -w '\n%{http_code}' -X POST "$GRAFANA_URL/api/dashboards/db" -H "Authorization: Bearer $GRAFANA_SA_TOKEN" \
+      -H 'Content-Type: application/json' -d "$payload")"
+    code="${resp##*$'\n'}"
+    [[ "$code" == 2* ]] || die "upload failed for $d: HTTP $code ${resp%$'\n'*} (a glsa_ service-account token whose account has role Editor; GRAFANA_URL = your stack)"
     echo "uploaded $d"
   done
 }
