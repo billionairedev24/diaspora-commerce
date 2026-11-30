@@ -64,7 +64,9 @@ PLATFORM_DOMAIN = "afrotransact.com"
 UAT_CONFIRM = "UAT-DEMO-DATA"
 UAT_HOSTS = ("uat.afrotransact.com",)
 UAT_SUFFIXES = ("-uat.afrotransact.com",)
-UAT_STEPS = ("sellers", "size-charts", "locations", "products", "content", "ads")
+# No "ads": content's ad campaigns admit staff members only (PrincipalType.STAFF), never a service client, by design;
+# sponsored products in UAT are made by hand in the staff console.
+UAT_STEPS = ("sellers", "size-charts", "locations", "products", "content")
 
 
 def url_host(url: str) -> str:
