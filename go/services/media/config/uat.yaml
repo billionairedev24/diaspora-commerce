@@ -1,34 +1,46 @@
-# media · uat. Product images go to UploadThing; private files to the primary cloud's object-locked bucket.
-# The private store below is AWS S3; for GCP use name: gcs + endpoint https://storage.googleapis.com (HMAC keys),
-# for Azure use kind: azure-blob with account + AZURE_STORAGE_KEY. Cloudflare R2 is the alternative public store.
+# media · uat (same shape as prod): Cloudflare R2 for everything, two buckets with two least-privilege API tokens (docs/runbooks/r2-buckets.md).
+#   public bucket  afrotransact-uat-media        product images + storefront media, served from media-uat.afrotransact.com
+#   private bucket afrotransact-uat-kyc-evidence KYC / identity documents, proof and return photos, POs, resumes,
+#                                                 exports: no public access, no custom domain, short-lived signed URLs
+# UploadThing, MinIO and AWS S3 are not used in prod; Config.Validate refuses to start if prod selects them, if a
+# credential is missing or if the ACCOUNT_ID placeholder is left in an endpoint.
+# Endpoint: R2_ACCOUNT_ID (Cloudflare account id) or R2_ENDPOINT (full https://<id>.r2.cloudflarestorage.com).
 port: 8080
 # Public API base (shared API_BASE_URL, injected by the Helm library); publicBaseUrl defaults to <apiBaseUrl>/media,
 # the base of media-hosted long-lived links.
 apiBaseUrl: https://api-uat.afrotransact.com
 docsEnabled: true
-uploadthing:
-  appId: afrotransact-uat
 stores:
-  uploadthing:
-    kind: uploadthing
   r2:
     kind: s3
     name: r2
-    endpoint: https://ACCOUNT_ID.r2.cloudflarestorage.com
+    endpoint: https://ACCOUNT_ID.r2.cloudflarestorage.com   # placeholder: R2_ENDPOINT / R2_ACCOUNT_ID must override it
+    endpointEnv: R2_ENDPOINT
+    accountIdEnv: R2_ACCOUNT_ID
     region: auto
     bucket: afrotransact-uat-media
+    bucketEnv: R2_PUBLIC_BUCKET          # optional override of the bucket name (docs/runbooks/r2-buckets.md); unset in prod
     publicBaseUrl: https://media-uat.afrotransact.com
     publicBaseUrlEnv: MEDIA_PUBLIC_URL   # shared media CDN URL from the Helm library wins when set
     accessKeyEnv: R2_ACCESS_KEY_ID
     secretKeyEnv: R2_SECRET_ACCESS_KEY
   private:
     kind: s3
-    name: s3
-    region: us-east-1
-    bucket: afrotransact-uat-kyc-evidence
+    name: r2
+    endpoint: https://ACCOUNT_ID.r2.cloudflarestorage.com
+    endpointEnv: R2_ENDPOINT
+    accountIdEnv: R2_ACCOUNT_ID
+    region: auto
+    bucket: afrotransact-uat-kyc-evidence   # no publicBaseUrl: never served publicly
+    bucketEnv: R2_PRIVATE_BUCKET             # optional override of the bucket name; unset in prod
+    accessKeyEnv: R2_PRIVATE_ACCESS_KEY_ID
+    secretKeyEnv: R2_PRIVATE_SECRET_ACCESS_KEY
+# Unreleased public images (quarantine/...) are uploaded to the PRIVATE bucket and copied into the public bucket only
+# after moderation passes, so the public bucket and media-uat.afrotransact.com never hold or serve quarantine/.
+quarantineStore: private
 purposes:
-  product-image: uploadthing
-  storefront: uploadthing
+  product-image: r2
+  storefront: r2
   proof-photo: private
   return-photo: private
   kyc-document: private
@@ -38,7 +50,7 @@ purposes:
   export: private
 # Signed download links of private assets: 5 minutes by default; purchase orders, shipping documents, résumés and
 # exports may ask for longer ones (GET /v1/assets/{id}?urlTtlSeconds=) up to maxLongTtl. The store caps them too
-# (S3-compatible stores and UploadThing sign for at most 7 days).
+# (R2 and other S3-compatible stores sign for at most 7 days). KYC documents and photos never get long links.
 # Long links (above defaultTtl) are media-hosted redirect links <publicBaseUrl>/v1/l/<token> when LINK_SIGNING_KEY
 # (secret) is set: they last up to maxLongTtl on every cloud; each click gets a fresh storage URL of redirectTtl.
 links:
@@ -104,12 +116,15 @@ images:
 telemetry:
   otlpEndpoint: otel-collector.observability:4318
   sampleRatio: 0.5
-# F10: malware scan (see dev.yaml). uat rehearses prod: switch documents to required once clamav is deployed there.
+# F10: malware scan of every upload before it can be served. ClamAV in the cluster (infra/k8s/platform/lean/data/clamav.yaml,
+# ~1.25 GiB request) or a hosted scanner (provider http, MEDIA_SCAN_URL + MEDIA_SCAN_TOKEN). documents: required is
+# fail-closed: while the scanner is down, résumés, KYC, purchase orders, shipping documents and proofs stay quarantined and
+# the uploader sees "We are checking this file". Validate refuses provider none and documents other than required.
 scan:
   provider: clamd
   address: clamav.data.svc.cluster.local:3310
   timeout: 30s
-  documents: best-effort
+  documents: required
   images: best-effort
 # Platform picture rules (profile strict | startup | testing; staff change them in Settings > Picture rules, owned by catalog,
 # docs/engineering/picture-rules.md). `profile` is only the FALLBACK until catalog has answered; uat starts on startup.
