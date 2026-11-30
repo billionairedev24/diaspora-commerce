@@ -20,7 +20,8 @@ from seedlib.http import USER_AGENT
 # Scopes the seeder's client asks for (identity grants only what the client is registered with).
 SCOPES = ("catalog:retail catalog:moderate offers:write inventory:receive content:placements.edit "
           "content:placements.approve content:ads.edit media:write preorders:manage sellers:provision "
-          "bookings:services:write catalog:write catalog:read seller:ship-from geo:zones:write")
+          "bookings:services:write catalog:write catalog:read seller:ship-from geo:zones:write offers:read inventory:read "
+          "tax:read tax:classify-admin content:placements.view content:ads.view media:read")
 
 
 class TokenProvider:
