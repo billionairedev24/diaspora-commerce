@@ -141,6 +141,11 @@ at:
       key: ${IDENTITY_DATA_KEY:}
       previous-keys: ${IDENTITY_DATA_KEYS_PREVIOUS:}
       seal-on-startup: true
+    # Sign-in brand panel media (hosted pages): a self-hosted MP4 (muted loop) and its poster under static/assets/hero/,
+    # e.g. /assets/hero/shop.mp4 and /assets/hero/shop.jpg. Blank = the brand ground only. CSP allows media from 'self' only.
+    hero:
+      video: ${AUTH_HERO_VIDEO:}
+      poster: ${AUTH_HERO_POSTER:}
     social:
       google:
         client-id: ${GOOGLE_CLIENT_ID:}
