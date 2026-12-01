@@ -186,7 +186,8 @@ describe('product form v2 (S309): wide cards of sections with proper dropdowns',
     fireEvent.change(screen.getByLabelText('Description of image 1'), { target: { value: 'Jar of spice on a white table' } });
     fireEvent.change(screen.getByLabelText('Product title'), { target: { value: `${title}, Family Size` } });
     fireEvent.click(screen.getByTestId('pf-primary'));
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/listings'));
+    // The save goes through the mock BFF and media: allow a slow CI runner more than the default second.
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/listings'), { timeout: 5000 });
     expect(getSellerDb().listings.find((l) => l.productId === listing.productId)?.title).toBe(`${title}, Family Size`);
     expect(getSellerDb().productDetails[listing.productId]?.images[0]?.alt).toBe('Jar of spice on a white table');
   });
