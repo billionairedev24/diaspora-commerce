@@ -570,6 +570,8 @@ def _coverage() -> list[Product]:
     for path, cat in CD.coverage_titles():
         if path in have:
             continue
+        if path.split(" › ")[0] == "Services":
+            continue  # services are booked from providers, never stock AfroTransact sells and fulfils
         try:
             variant, behaviour = CD.minimal_facts(cat)
         except ValueError:

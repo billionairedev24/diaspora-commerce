@@ -47,3 +47,16 @@ export function features(): Features {
     FEATURE_DELIVERY_QUOTES: process.env['FEATURE_DELIVERY_QUOTES']
   });
 }
+
+/** The catalog's Services department (and its categories): bookable services, never goods AfroTransact ships. */
+export function isServicesDepartment(name: string | null | undefined, key?: string | null): boolean {
+  const n = (name ?? '').trim().toLowerCase();
+  return (key ?? '').trim().toLowerCase() === 'services' || n === 'services' || n.startsWith('services ›') || n.startsWith('services >');
+}
+
+/** The site navigation without the Services department while Services is not launched (bar, All menu, footer, search). */
+export function launchedNavigation<N extends { bar: D[]; all: D[] }, D extends { name: string; key: string }>(nav: N, f: Pick<Features, 'services'>): N {
+  if (f.services) return nav;
+  const keep = (d: D) => !isServicesDepartment(d.name, d.key);
+  return { ...nav, bar: nav.bar.filter(keep), all: nav.all.filter(keep) };
+}

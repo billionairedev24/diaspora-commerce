@@ -19,3 +19,22 @@ describe('launch flags (FEATURE_*)', () => {
     expect(featuresFrom({ APP_ENV: 'dev', FEATURE_RETAIL: '0', FEATURE_DISPATCH: 'off' })).toEqual({ ...ALL_FEATURES, retail: false, dispatch: false });
   });
 });
+
+describe('Services department while Services is not launched', () => {
+  const dept = (name: string, key: string) => ({ name, key });
+  const nav = { bar: [dept('Groceries', 'groceries'), dept('Services', 'services')], all: [dept('Groceries', 'groceries'), dept('Services', 'services')] };
+
+  it('leaves the Services department out of the bar and the All menu', async () => {
+    const { launchedNavigation } = await import('@/lib/features/flags');
+    expect(launchedNavigation(nav, { services: false }).bar.map((d) => d.name)).toEqual(['Groceries']);
+    expect(launchedNavigation(nav, { services: false }).all.map((d) => d.name)).toEqual(['Groceries']);
+    expect(launchedNavigation(nav, { services: true })).toBe(nav);
+  });
+
+  it('knows the Services department and its categories', async () => {
+    const { isServicesDepartment } = await import('@/lib/features/flags');
+    expect(isServicesDepartment('Services')).toBe(true);
+    expect(isServicesDepartment('Services › Laundry & Dry Cleaning')).toBe(true);
+    expect(isServicesDepartment('Groceries')).toBe(false);
+  });
+});

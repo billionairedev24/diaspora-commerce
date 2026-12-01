@@ -12,6 +12,7 @@ import { type MessageKey, type Translator, useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
 import { searchHref, siteQueries } from '@/lib/api/queries';
 import { useFeatures } from '@/lib/features/FeaturesProvider';
+import { launchedNavigation } from '@/lib/features/flags';
 import { useMediaQuery } from '@/lib/ui/useMediaQuery';
 
 import styles from './Footer.module.css';
@@ -218,7 +219,7 @@ export function FooterView({ config, navigation = EMPTY_NAVIGATION, locale, year
             </ul>
           )}
         </div>
-        {footerColumns(navigation, locale ?? active, services, dispatch).map((col) => (
+        {footerColumns(launchedNavigation(navigation, { services }), locale ?? active, services, dispatch).map((col) => (
           <FooterColumn key={col.title} title={t(col.title)} collapsible={narrow}>
             {col.links.map((l) => (
               <li key={l.href + l.label}>
