@@ -115,7 +115,7 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 	}
 	repo := pgrepo.New(pool)
 	// S308: catalog-service imports the images of bulk product uploads from their URLs (public addresses only).
-	opts := []app.Option{app.WithLogger(log), app.WithFetcher(urlfetch.New(urlfetch.Options{})), app.WithLibrary(repo)}
+	opts := []app.Option{app.WithLogger(log), app.WithFetcher(urlfetch.New(urlfetch.Options{})), app.WithLibrary(repo), app.WithRetailOrg(cfg.RetailOrgID)}
 	opts = append(opts, moderation(cfg, log, repo)...)
 	if cfg.QuarantineStore != "" {
 		qs, ok := named[cfg.QuarantineStore]

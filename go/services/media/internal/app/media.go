@@ -160,12 +160,17 @@ func WithPictureRules(src picturerules.Source) Option {
 }
 
 // WithClock replaces time.Now (tests).
+// WithRetailOrg names AfroTransact Retail's organisation: staff with catalog:retail upload product photos as it.
+func WithRetailOrg(orgID string) Option { return func(s *mediaServiceImpl) { s.retailOrg = orgID } }
+
 func WithClock(now func() time.Time) Option { return func(s *mediaServiceImpl) { s.now = now } }
 
 // WithLogger sets the logger (default slog.Default()).
 func WithLogger(log *slog.Logger) Option { return func(s *mediaServiceImpl) { s.log = log } }
 
 type mediaServiceImpl struct {
+	// retailOrg is AfroTransact Retail's organisation (staff with catalog:retail upload as it); empty: off.
+	retailOrg string
 	stores    map[domain.Purpose]port.ObjectStore
 	repo      port.AssetRepository
 	inspector port.Inspector
@@ -231,6 +236,19 @@ func ownerOf(a auth.Actor) string {
 		return a.OrgID
 	}
 	return "user:" + a.Subject
+}
+
+// retailPermission lets staff list products as AfroTransact Retail (catalog's catalog:retail).
+const retailPermission = "catalog:retail"
+
+// owner is the organisation an upload belongs to: the actor's organisation; for staff who list products as
+// AfroTransact Retail (catalog:retail, staff console › Inventory › New product), AfroTransact Retail, so catalog
+// accepts the photos on the product it owns; anyone else, their own user.
+func (s *mediaServiceImpl) owner(a auth.Actor) string {
+	if a.OrgID == "" && a.Type == "STAFF" && s.retailOrg != "" && a.Can(retailPermission) {
+		return s.retailOrg
+	}
+	return ownerOf(a)
 }
 
 func (s *mediaServiceImpl) store(p domain.Purpose) (port.ObjectStore, error) {
@@ -313,7 +331,7 @@ func (s *mediaServiceImpl) requestUpload(ctx context.Context, actor auth.Actor, 
 	now := s.now().UTC()
 	id := uuid.NewString()
 	ext := strings.ToLower(path.Ext(fileName))
-	key := fmt.Sprintf("%s/%s/%s/%s%s", p, sanitize(ownerOf(actor)), now.Format("2006/01"), id, ext)
+	key := fmt.Sprintf("%s/%s/%s/%s%s", p, sanitize(s.owner(actor)), now.Format("2006/01"), id, ext)
 	moderated := s.moderated(p)
 	if moderated {
 		// Not public until moderation releases it.
@@ -326,7 +344,7 @@ func (s *mediaServiceImpl) requestUpload(ctx context.Context, actor auth.Actor, 
 	if moderated {
 		up.PublicURL = ""
 	}
-	a := domain.Asset{ID: id, OwnerOrg: ownerOf(actor), UploadedBy: actor.Subject, Purpose: p, Provider: st.Name(),
+	a := domain.Asset{ID: id, OwnerOrg: s.owner(actor), UploadedBy: actor.Subject, Purpose: p, Provider: st.Name(),
 		Key: up.Key, URL: up.PublicURL, FileName: fileName, ContentType: contentType, Bytes: size,
 		Status: domain.StatusPending, Flags: []string{}, CreatedAt: now, Library: library}
 	if p == domain.PurposeProductImage {
@@ -1003,7 +1021,7 @@ func (s *mediaServiceImpl) read(ctx context.Context, st port.ObjectStore, key st
 }
 
 func (s *mediaServiceImpl) List(ctx context.Context, actor auth.Actor, p domain.Purpose) ([]domain.Asset, error) {
-	as, err := s.repo.ListByOrg(ctx, ownerOf(actor), p, 100)
+	as, err := s.repo.ListByOrg(ctx, s.owner(actor), p, 100)
 	if err != nil {
 		return nil, fmt.Errorf("list assets: %w", err)
 	}

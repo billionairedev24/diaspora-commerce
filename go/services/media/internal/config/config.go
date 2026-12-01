@@ -104,7 +104,10 @@ type Config struct {
 	// it is APIBaseURL + "/media"; APIBaseURL is the shared API_BASE_URL (docs/engineering/environments.md).
 	PublicBaseURL string `yaml:"publicBaseUrl" env:"PUBLIC_BASE_URL"`
 	APIBaseURL    string `yaml:"apiBaseUrl" env:"API_BASE_URL"`
-	UploadThing   struct {
+	// RetailOrgID is AfroTransact Retail's organisation: staff with catalog:retail upload product photos as it (staff
+	// console › Inventory › New product). Empty: staff uploads stay their own.
+	RetailOrgID string `yaml:"retailOrgId" env:"RETAIL_ORG_ID"`
+	UploadThing struct {
 		APIKey string `env:"UPLOADTHING_API_KEY"`
 		AppID  string `yaml:"appId" env:"UPLOADTHING_APP_ID"`
 		// Token is the dashboard's UPLOADTHING_TOKEN (base64 JSON with apiKey and appId); it fills APIKey / AppID

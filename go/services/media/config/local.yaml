@@ -113,3 +113,5 @@ scan:
 pictureRules:
   catalogUrl: http://localhost:8101
   profile: testing
+# AfroTransact Retail: staff with catalog:retail upload product photos as it (staff console › New product).
+retailOrgId: org_afrotransact_retail
