@@ -532,6 +532,8 @@ type RecordAction struct {
 	Permission string  `json:"permission"`
 	Confirm    *string `json:"confirm"`
 	Form       *Form   `json:"form"`
+	// More puts the action in the sheet's "More" menu (housekeeping such as claim or reassign) instead of a button.
+	More bool `json:"more"`
 }
 
 // RecordShipment is one package of an order sheet: what it holds, where it is, and the statuses staff may set now.

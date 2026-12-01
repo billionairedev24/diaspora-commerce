@@ -198,7 +198,9 @@ export const RecordActionSchema = z.object({
   reason: nullableString,
   permission: z.string(),
   confirm: nullableString,
-  form: StaffFormSchema.nullable()
+  form: StaffFormSchema.nullable(),
+  /** Listed under the sheet's More menu (claim, reassign …) instead of as a button. */
+  more: z.boolean().default(false)
 });
 export type RecordAction = z.infer<typeof RecordActionSchema>;
 export const RecordLinkSchema = z.object({ label: z.string(), href: z.string(), external: z.boolean().optional() });

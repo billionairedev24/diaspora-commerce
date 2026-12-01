@@ -261,8 +261,8 @@ func applicationsResource() *staffResource {
 		}
 		return form, run
 	}
-	approveForm, approveRun := decision("/review", "APPROVE", "Approve for final review (step 1)", "Approve",
-		"The documents and details check out. The application goes to a different approver for the final decision; the applicant is not told yet.", false)
+	approveForm, approveRun := decision("/review", "APPROVE", "Approve (step 1 of 2)", "Approve",
+		"The documents and details check out. The application goes to a different person for the final approval; the applicant is not told yet.", false)
 	flagForm, flagRun := decision("/review", "FLAG", "Flag for senior review", "Flag",
 		"Something does not check out and needs a senior decision. The application moves to the final approver with the failed checks and your note. The applicant is not told, and cannot change anything until someone uses Return to applicant (you can, even though you flagged it).", false,
 		withOptions(ff("failedChecks", "Failed checks", "multiselect", true), domain.StaffOptions("TIN_MISMATCH", "IDENTITY_UNVERIFIED", "DOCUMENT_UNREADABLE", "PROHIBITED_CATEGORY", "ADDRESS_UNVERIFIED")))
@@ -296,7 +296,7 @@ func applicationsResource() *staffResource {
 	stepOneDone := past("AWAITING_FINAL_APPROVAL", "FLAGGED", "INFO_REQUESTED", "APPROVED", "REJECTED")
 	decided := past("APPROVED", "REJECTED")
 	return &staffResource{
-		key: "applications", module: "apps", title: "Applications", statusKey: "status", exportable: true,
+		key: "applications", module: "apps", title: "Applications", statusKey: "status", exportable: true, onlyAvailable: true,
 		columns: []domain.Column{col("reference", "Reference", "mono", 11), col("displayName", "Business", "strong", 16), col("kind", "Kind", "text", 7),
 			col("with", "With", "text", 12), col("waiting", "Waiting", "duration", 8), col("sla", "SLA", "text", 8), col("escalation", "Escalation", "text", 9),
 			col("planCode", "Plan", "text", 7), col("submittedAt", "Submitted", "date", 10), col("status", "Status", "status", 12)},
@@ -318,7 +318,10 @@ func applicationsResource() *staffResource {
 		banner:   returnedBanner,
 		activity: func(_ context.Context, _ staffCtx, o jobj) []domain.ActivityEntry { return timelineActivity(o) },
 		sections: func(o jobj) []domain.DetailSection {
-			skip := []string{"workflow", "timeline", "accessLog", "reviewerId", "reviewerName", "finalApproverId", "finalApproverName"}
+			// What a reviewer reads: the business, its owners and documents. Internal bookkeeping (ids, wizard steps,
+			// prefilled field names) stays out; the documents are links at the top of the sheet.
+			skip := []string{"workflow", "timeline", "accessLog", "reviewerId", "reviewerName", "finalApproverId", "finalApproverName",
+				"id", "orgId", "prefilledFields", "steps", "completedSteps", "currentStep", "submissionCount", "documents", "updatedAt", "createdAt"}
 			return append(workflowSections(o), autoSections(o, "status", skip...)...)
 		},
 		// The documents the applicant uploaded open in a new tab for the reviewer; seller logs each opening.
@@ -352,15 +355,18 @@ func applicationsResource() *staffResource {
 		subtitleOf: func(o jobj) string {
 			return strings.TrimSpace(jstr(o, "reference") + " · " + domain.Humanize(jstr(o, "kind")) + " · " + stageLine(o))
 		},
-		actions: append(applicationAssignmentActions(), []staffAction{
-			{key: "review-approve", label: "Approve (step 1)", tone: "primary", permission: "applications:review", level: domain.LevelApprove, form: approveForm, when: inState("PENDING_REVIEW"), settled: stepOneDone, run: approveRun},
-			{key: "review-flag", label: "Flag for senior review", tone: "neutral", permission: "applications:review", level: domain.LevelApprove, form: flagForm, when: inState("PENDING_REVIEW"), settled: stepOneDone, run: flagRun},
-			{key: "review-request-info", label: "Return to applicant", tone: "neutral", permission: "applications:review", level: domain.LevelApprove, form: infoForm, when: inState("PENDING_REVIEW", "FLAGGED"), settled: past("INFO_REQUESTED", "AWAITING_FINAL_APPROVAL", "APPROVED", "REJECTED"), run: infoRun},
+		// Two people, two steps: a reviewer approves (or returns it to the applicant), then a different person gives
+		// the final approval, returns it, sends it back to the reviewer or rejects it. Only the step's own decisions
+		// show as buttons; claiming and reassigning sit under More.
+		actions: append([]staffAction{
+			{key: "review-approve", label: "Approve", tone: "primary", permission: "applications:review", level: domain.LevelApprove, form: approveForm, when: inState("PENDING_REVIEW"), settled: stepOneDone, run: approveRun},
+			{key: "review-request-info", label: "Return to applicant", tone: "neutral", permission: "applications:review", level: domain.LevelApprove, form: infoForm, when: inState("PENDING_REVIEW"), settled: past("INFO_REQUESTED", "AWAITING_FINAL_APPROVAL", "APPROVED", "REJECTED"), run: infoRun},
 			{key: "final-approve", label: "Final approval", tone: "primary", permission: "applications:approve", level: domain.LevelApprove, form: finalForm, when: finalStep, settled: decided, run: finalRun},
-			{key: "final-request-info", label: "Return to applicant (step 2)", tone: "neutral", permission: "applications:approve", level: domain.LevelApprove, form: finalInfoForm, when: finalStep, settled: past("INFO_REQUESTED", "APPROVED", "REJECTED"), run: finalInfoRun},
-			{key: "send-back", label: "Send back", tone: "neutral", permission: "applications:approve", level: domain.LevelApprove, form: backForm, when: finalStep, settled: decided, run: backRun},
+			{key: "final-request-info", label: "Return to applicant", tone: "neutral", permission: "applications:approve", level: domain.LevelApprove, form: finalInfoForm, when: finalStep, settled: past("INFO_REQUESTED", "APPROVED", "REJECTED"), run: finalInfoRun},
+			{key: "send-back", label: "Send back to reviewer", tone: "neutral", permission: "applications:approve", level: domain.LevelApprove, form: backForm, when: finalStep, settled: decided, run: backRun},
 			{key: "reject", label: "Reject", tone: "danger", permission: "applications:approve", level: domain.LevelApprove, form: rejectForm, when: finalStep, settled: decided, run: rejectRun},
-		}...),
+			{key: "review-flag", label: "Flag for senior review", tone: "neutral", more: true, permission: "applications:review", level: domain.LevelApprove, form: flagForm, when: inState("PENDING_REVIEW"), settled: stepOneDone, run: flagRun},
+		}, applicationAssignmentActions()...),
 	}
 }
 

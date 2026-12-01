@@ -51,6 +51,8 @@ type staffAction struct {
 	run     func(ctx context.Context, sc staffCtx, o jobj, v jobj) error
 	// removes reports that the record no longer exists after run (Act skips reload).
 	removes bool
+	// more lists the action under the sheet's "More" menu rather than as a button.
+	more bool
 }
 
 type staffEdit struct {
@@ -105,6 +107,9 @@ type staffResource struct {
 	idsTitle string
 	edit     *staffEdit
 	create   *staffCreate
+	// onlyAvailable leaves out the actions the record's stage or the staff member cannot take now, instead of showing
+	// them locked (applications: each step shows its own decisions only).
+	onlyAvailable bool
 }
 
 func (r *staffResource) id(o jobj) string {

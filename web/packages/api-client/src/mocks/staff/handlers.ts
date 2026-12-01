@@ -242,7 +242,7 @@ function actionView(ctx: Ctx, resource: ResourceKey, r: MockRecord, a: MockActio
     : !lv || RANK[lv] < RANK[min]
       ? `Needs ${min.toLowerCase()} access to ${humanize(RESOURCE_MODULE[resource]).toLowerCase()}.`
       : a.when(r, ctx.action);
-  return { key: a.key, label: a.label, tone: a.tone, allowed: reason === null, reason, permission: a.permission, confirm: a.confirm ?? null, form: a.form ? a.form(r) : null };
+  return { key: a.key, label: a.label, tone: a.tone, allowed: reason === null, reason, permission: a.permission, confirm: a.confirm ?? null, form: a.form ? a.form(r) : null, more: a.more ?? false };
 }
 
 function detail(ctx: Ctx, resource: ResourceKey, r: MockRecord): RecordDetail {
@@ -277,7 +277,8 @@ function detail(ctx: Ctx, resource: ResourceKey, r: MockRecord): RecordDetail {
     ...(def.banner?.(r) ? { banner: def.banner(r) ?? undefined } : {}),
     notes: [],
     notesEnabled: false,
-    actions: def.actions.map((a) => actionView(ctx, resource, r, a)),
+    // Applications show only what can be done now (the BFF's onlyAvailable): each step's own decisions.
+    actions: def.actions.map((a) => actionView(ctx, resource, r, a)).filter((a) => resource !== 'applications' || a.allowed),
     editForm: canEdit && def.edit ? def.edit.form(r) : null,
     links: def.links ? def.links(r) : [],
     version: r.fields.version === undefined || r.fields.version === null ? null : String(r.fields.version),

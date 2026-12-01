@@ -1,8 +1,8 @@
 'use client';
 
 import { definitiveFailure, type FieldValue, isApiError, type OneTimeSecret, type RecordAction, type RecordDetail, type ResourceKey, type StaffForm, staffKeys, staffQueries } from '@afrotransact/api-client';
-import { Button, Dialog, DialogActions, Sheet, SheetTableScroll, useToast } from '@afrotransact/ui';
-import { Check, Copy, LockSimple, PencilSimple } from '@phosphor-icons/react/ssr';
+import { Button, Dialog, DialogActions, Menu, MenuItem, Sheet, SheetTableScroll, useToast } from '@afrotransact/ui';
+import { Check, Copy, DotsThree, LockSimple, PencilSimple } from '@phosphor-icons/react/ssr';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -324,21 +324,43 @@ export function RecordSheet({
                   Edit
                 </Button>
               ) : null}
-              {record.actions.map((a) => (
-                <Button
-                  key={a.key}
-                  size="sm"
-                  variant={a.tone === 'primary' ? 'primary' : 'neutral'}
-                  className={a.tone === 'danger' ? 'text-danger' : undefined}
-                  disabled={!a.allowed || busy}
-                  title={a.reason ?? undefined}
-                  icon={a.allowed ? undefined : <LockSimple size={14} aria-hidden />}
-                  onClick={() => open({ kind: 'action', action: a, key: idempotencyKey() })}
+              {/* The step's decisions are buttons; housekeeping (claim, reassign …) sits under More. */}
+              {record.actions
+                .filter((a) => !a.more)
+                .map((a) => (
+                  <Button
+                    key={a.key}
+                    size="sm"
+                    variant={a.tone === 'primary' ? 'primary' : 'neutral'}
+                    className={a.tone === 'danger' ? 'text-danger' : undefined}
+                    disabled={!a.allowed || busy}
+                    title={a.reason ?? undefined}
+                    icon={a.allowed ? undefined : <LockSimple size={14} aria-hidden />}
+                    onClick={() => open({ kind: 'action', action: a, key: idempotencyKey() })}
+                  >
+                    {a.label}
+                    {a.reason ? <span className="at-visually-hidden"> — {a.reason}</span> : null}
+                  </Button>
+                ))}
+              {record.actions.some((a) => a.more) ? (
+                <Menu
+                  label="More actions"
+                  width={240}
+                  trigger={
+                    <Button size="sm" variant="neutral" disabled={busy} icon={<DotsThree size={14} aria-hidden />}>
+                      More
+                    </Button>
+                  }
                 >
-                  {a.label}
-                  {a.reason ? <span className="at-visually-hidden"> — {a.reason}</span> : null}
-                </Button>
-              ))}
+                  {record.actions
+                    .filter((a) => a.more)
+                    .map((a) => (
+                      <MenuItem key={a.key} danger={a.tone === 'danger'} disabled={a.allowed ? false : (a.reason ?? true)} onSelect={() => open({ kind: 'action', action: a, key: idempotencyKey() })}>
+                        {a.label}
+                      </MenuItem>
+                    ))}
+                </Menu>
+              ) : null}
             </div>
           ) : null}
           {record.actions.some((a) => !a.allowed && a.reason?.startsWith('Needs')) ? (

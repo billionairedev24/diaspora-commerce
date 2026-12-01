@@ -10023,6 +10023,7 @@ components:
         permission: {type: string, description: Permission the upstream checks}
         confirm: {type: [string, 'null'], description: Confirmation question for actions without a form}
         form: {oneOf: [{$ref: '#/components/schemas/Form'}, {type: 'null'}]}
+        more: {type: boolean, description: 'Listed under the sheet''s More menu (housekeeping such as claim or reassign) instead of as a button'}
     RecordLink:
       type: object
       required: [label, href]

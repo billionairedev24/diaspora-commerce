@@ -245,7 +245,11 @@ func (s *staffRecordsImpl) detail(ctx context.Context, r *staffResource, sc staf
 		d.Shipments = r.shipments(sc, o)
 	}
 	for _, a := range r.actionList(o) {
-		d.Actions = append(d.Actions, actionView(ctx, r, sc, a, o))
+		v := actionView(ctx, r, sc, a, o)
+		if r.onlyAvailable && !v.Allowed {
+			continue // this stage does not offer it, or it is not this person's to take: keep the sheet to what can be done
+		}
+		d.Actions = append(d.Actions, v)
 	}
 	if r.edit != nil && sc.access.Can(r.edit.permission) && sc.access.Allows(r.module, domain.LevelEdit) {
 		f := r.edit.form(o)
@@ -288,7 +292,7 @@ func actionReason(r *staffResource, sc staffCtx, a staffAction, o jobj) (reason 
 
 func actionView(ctx context.Context, r *staffResource, sc staffCtx, a staffAction, o jobj) domain.RecordAction {
 	reason, _ := actionReason(r, sc, a, o)
-	v := domain.RecordAction{Key: a.key, Label: a.label, Tone: a.tone, Allowed: reason == "", Permission: a.permission}
+	v := domain.RecordAction{Key: a.key, Label: a.label, Tone: a.tone, Allowed: reason == "", Permission: a.permission, More: a.more}
 	if reason != "" {
 		v.Reason = &reason
 	}

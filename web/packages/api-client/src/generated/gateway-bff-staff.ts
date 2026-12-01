@@ -9409,6 +9409,8 @@ export interface components {
             /** @description Confirmation question for actions without a form */
             confirm: string | null;
             form: components["schemas"]["Form"] | null;
+            /** @description Listed under the sheet's More menu (housekeeping such as claim or reassign) instead of as a button */
+            more?: boolean;
         };
         RecordLink: {
             label: string;
