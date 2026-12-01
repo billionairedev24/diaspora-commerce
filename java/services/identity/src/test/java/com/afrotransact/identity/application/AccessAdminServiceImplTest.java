@@ -115,24 +115,34 @@ class AccessAdminServiceImplTest {
 
     @Test
     void peopleSearchPassesTheRoleFilterToTheQueryAndReturnsTheExactTotal() {
-        when(users.search("ada", "platform.customer_support", 25, 50)).thenReturn(List.of());
-        when(users.count("ada", "platform.customer_support")).thenReturn(61L);
+        when(users.search("ada", "platform.customer_support", null, 25, 50)).thenReturn(List.of());
+        when(users.count("ada", "platform.customer_support", null)).thenReturn(61L);
 
         PageView<UserAccessView> page = service.users(" ada ", " platform.customer_support ", 2, 25);
 
         assertThat(page.total()).isEqualTo(61);
         assertThat(page.page()).isEqualTo(2);
-        verify(users).search("ada", "platform.customer_support", 25, 50);
+        verify(users).search("ada", "platform.customer_support", null, 25, 50);
     }
 
     @Test
     void aBlankRoleMeansNoRoleFilter() {
-        when(users.search("", null, 50, 0)).thenReturn(List.of());
+        when(users.search("", null, null, 50, 0)).thenReturn(List.of());
 
         service.users(null, "  ", 0, 50);
 
-        verify(users).search("", null, 50, 0);
-        verify(users).count("", null);
+        verify(users).search("", null, null, 50, 0);
+        verify(users).count("", null, null);
+    }
+
+    @Test
+    void peopleSearchPassesTheAudience() {
+        when(users.search("", null, "staff", 50, 0)).thenReturn(List.of());
+
+        service.users(null, null, "staff", 0, 50);
+
+        verify(users).search("", null, "staff", 50, 0);
+        verify(users).count("", null, "staff");
     }
 
     @Test

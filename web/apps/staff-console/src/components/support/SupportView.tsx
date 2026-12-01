@@ -71,6 +71,8 @@ export function SupportView() {
         onValueChange={(v) => go({ tab: v })}
         items={[
           { value: 'cases', label: 'Lola hand-offs', content: <ResourceTable resource="support-cases" urlPrefix="cases" /> },
+          // Every customer account (people without a staff role): open one to disable or re-enable it. Staff are in Settings › Staff accounts.
+          { value: 'customers', label: 'Customers', content: tab === 'customers' ? <ResourceTable resource="users" urlPrefix="customers" fixedStatus="CUSTOMERS" /> : null },
           {
             value: 'customer',
             label: 'Customer lookup',

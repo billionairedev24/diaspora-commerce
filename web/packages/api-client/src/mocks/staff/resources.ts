@@ -246,6 +246,8 @@ const reasonForm = (title: string, submit: string) => () => form(title, submit, 
 export const RESOURCES: Record<ResourceKey, MockResource> = {
   users: {
     title: 'People',
+    // Like the BFF: staff by default (Settings › Staff accounts), customers on Customer support › Customers, everyone with ALL.
+    queue: (r, status) => (status === 'ALL' ? true : status === 'CUSTOMERS' ? r.fields.principalType !== 'STAFF' : r.fields.principalType === 'STAFF'),
     columns: [col('name', 'Name', 'strong', 24), col('email', 'Email', 'text', 30), col('principalType', 'Type', 'text', 12), col('roles', 'Roles', 'text', 22), col('status', 'Status', 'status', 12)],
     statusKey: 'status',
     facets: facets('ACTIVE', 'DISABLED'),

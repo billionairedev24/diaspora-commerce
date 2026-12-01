@@ -64,10 +64,19 @@ func usersResource() *staffResource {
 			col("roles", "Roles", "text", 22), col("status", "Status", "status", 12)},
 		status: userStatus,
 		cells:  func(o jobj) map[string]any { return map[string]any{"status": userStatus(o)} },
+		// Staff accounts list the people who work at AfroTransact; customers have their own tab (Customer support ›
+		// Customers, status CUSTOMERS).
 		list: listPaged("/v1/admin/users", upIdentity, func(q staffQuery, v url.Values) {
 			v.Del("status")
 			if q.Q != "" {
 				v.Set("q", q.Q)
+			}
+			switch strings.ToUpper(q.Status) {
+			case "CUSTOMERS":
+				v.Set("audience", "customers")
+			case "ALL":
+			default:
+				v.Set("audience", "staff")
 			}
 		}),
 		get:        getByPath("/v1/admin/users/", upIdentity),
