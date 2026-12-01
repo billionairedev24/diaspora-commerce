@@ -155,7 +155,7 @@ func (s *staffInventoryImpl) applyOwn(ctx context.Context, sc staffCtx, rt opsRo
 			return domain.ValidationProblem(map[string]string{"idempotencyKey": "Send an Idempotency-Key so a retry never receives the stock twice"})
 		}
 		in, _ := call.Body.(map[string]any)
-		delete(in, "ownerOrg")  // AfroTransact Retail's own stock: inventory owns it as the retail organisation
+		delete(in, "ownerOrg")   // AfroTransact Retail's own stock: inventory owns it as the retail organisation
 		delete(in, "inboundRef") // no purchase order or FBA plan behind it
 		call.Body = in
 	}
