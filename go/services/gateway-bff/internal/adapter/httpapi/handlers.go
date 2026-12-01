@@ -15,8 +15,11 @@ import (
 
 // Services are the use cases the handlers call.
 type Services struct {
-	Sessions app.SessionService
-	Auth     app.AuthService
+	// RetailBuilder serves the staff console's product builder (Inventory › New product) as AfroTransact Retail: the
+	// seller builder routes, mounted under /v1/staff/own/seller/ (retailBuilderRoute). Nil: not mounted.
+	RetailBuilder *Services
+	Sessions      app.SessionService
+	Auth          app.AuthService
 	// Native signs the customer and driver apps in with email and password (in-app form, no hosted page); routes are
 	// registered when set.
 	Native   app.NativeAuthService
@@ -225,6 +228,7 @@ func (h *handlersImpl) Register(mux *http.ServeMux) {
 	h.registerShopper(route)
 	// Staff console
 	h.registerStaff(route, auth)
+	h.registerRetailBuilder(route)
 }
 
 // finish issues, rotates or clears the session cookie and echoes an issued guest cart id to app callers.

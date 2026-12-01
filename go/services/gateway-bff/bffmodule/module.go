@@ -292,6 +292,19 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 		Checks: []httpserver.ReadinessCheck{valkeyCheck{store: store}}, Logger: log, Registry: reg,
 	})
 	mediaFrom, mediaTo := cfg.MediaRewrite()
+	// Staff console › Inventory › New product: the same product builder as Seller Center, for staff holding catalog:retail,
+	// always as AfroTransact Retail (/v1/staff/own/seller/…; only the builder's routes are mounted, see
+	// httpapi.retailBuilderRoute). Catalog and media check the staff token again.
+	if cfg.Commerce.RetailOrgID != "" {
+		retailDeps := sellerDeps
+		retailDeps.RetailStaffOrg = cfg.Commerce.RetailOrgID
+		retailDeps.ListingCache = app.NewListingCache(time.Now)
+		retail := httpapi.Services{Sessions: services.Sessions, Maintenance: services.Maintenance,
+			SellerShell: app.NewSellerShellService(retailDeps), SellerCatalog: app.NewSellerCatalogService(retailDeps),
+			SellerListing: app.NewSellerListingService(retailDeps), SellerSizeCharts: app.NewSellerSizeChartService(retailDeps),
+			SellerProductTax: app.NewSellerProductTaxService(retailDeps), SellerScope: app.NewSellerScopeService(retailDeps)}
+		services.RetailBuilder = &retail
+	}
 	httpapi.New(services, store, httpapi.SecurityOptions{
 		MediaRewriteFrom: mediaFrom, MediaRewriteTo: mediaTo,
 		AllowedOrigins: cfg.Web.Origins, LocalDev: loader.Env() == "local", CookieName: cfg.Session.CookieName, CookieSecure: cfg.Session.CookieSecure,

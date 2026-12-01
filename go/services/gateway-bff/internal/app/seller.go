@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -75,6 +76,11 @@ type SellerDeps struct {
 	Location     *time.Location
 	Clock        Clock
 	Log          *slog.Logger
+
+	// RetailStaffOrg turns these services into the staff console's product builder (Inventory › New product): the
+	// caller must be staff holding catalog:retail, and every call acts as this organisation (AfroTransact Retail), never
+	// as anyone else. Empty: the services serve Seller Center members as usual.
+	RetailStaffOrg string
 }
 
 // NewListingCache returns a new scanCache for ListingRow.
@@ -234,7 +240,26 @@ func (r *orgResolver) resolve(ctx context.Context, c *domain.Caller) (sellerCtx,
 	if err != nil {
 		return sellerCtx{}, mapErr("identity", err)
 	}
+	if r.d.RetailStaffOrg != "" {
+		return r.retailStaffContext(m)
+	}
 	return r.contextFor(ctx, c, m)
+}
+
+// RetailPermission is catalog's catalog:retail: staff who list products as AfroTransact Retail.
+const RetailPermission = "catalog:retail"
+
+// retailStaffContext is the staff product builder's context: staff holding catalog:retail act as AfroTransact Retail,
+// with the owner's module access of a seller organisation (catalog, media and seller-service check the staff token
+// again: catalog lists for AfroTransact Retail only, media files the photos under it). Anyone else is refused.
+func (r *orgResolver) retailStaffContext(m port.Member) (sellerCtx, error) {
+	if !slices.Contains(m.Permissions, RetailPermission) && !slices.Contains(m.Permissions, "*") {
+		return sellerCtx{member: m}, domain.NewProblem(http.StatusForbidden, domain.CodeForbidden, "Forbidden",
+			"Adding AfroTransact products needs the "+RetailPermission+" permission.")
+	}
+	org := port.MemberOrg{ID: r.d.RetailStaffOrg, Kind: domain.OrgKindSeller, Name: "AfroTransact Retail", Status: domain.OrgApproved, Role: "seller.owner"}
+	return sellerCtx{member: m, org: org, approved: true,
+		access: domain.Access{Kind: domain.OrgKindSeller, Role: org.Role, Matrix: domain.DefaultMatrix(domain.OrgKindSeller)}}, nil
 }
 
 // require resolves the context and checks approval, organisation kind (when kind != "") and module access.

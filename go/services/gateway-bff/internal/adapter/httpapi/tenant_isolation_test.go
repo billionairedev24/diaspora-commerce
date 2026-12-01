@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/httpapi"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/app"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/testkit"
 )
@@ -111,7 +112,7 @@ func registeredRoutes(t *testing.T) []string {
 		return "", false
 	}
 	// The registration loops, by file: what they range over.
-	dynamic := map[string][]string{"handlers_billing.go": nil, "handlers_staff_inventory.go": nil}
+	dynamic := map[string][]string{"handlers_billing.go": nil, "handlers_staff_inventory.go": nil, "handlers_retail_builder.go": nil}
 	for _, op := range app.StaffPlanOps {
 		dynamic["handlers_billing.go"] = append(dynamic["handlers_billing.go"], op.Route)
 	}
@@ -120,6 +121,7 @@ func registeredRoutes(t *testing.T) []string {
 			dynamic["handlers_staff_inventory.go"] = append(dynamic["handlers_staff_inventory.go"], m+" /v1/staff/"+a+"/{rest...}")
 		}
 	}
+	dynamic["handlers_retail_builder.go"] = httpapi.RetailBuilderPatterns()
 	seen := map[string]bool{}
 	usedDynamic := map[string]bool{}
 	for _, pkg := range pkgs {
