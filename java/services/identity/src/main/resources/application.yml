@@ -115,6 +115,8 @@ at:
       ttl: ${STAFF_INVITATION_TTL:PT72H}
       # POST /v1/admin/users (an account with a temporary password) is off: invitations replace it. Dev tooling only.
       temp-password-enabled: ${STAFF_TEMP_PASSWORD_ENABLED:false}
+      # Only staff-email-domains addresses can be invited. Off until every staff member has a company address.
+      domain-required: ${IDENTITY_STAFF_INVITE_DOMAIN_REQUIRED:false}
     # Email domains reserved for staff (comma-separated; cannot self-register).
     staff-email-domains: ${IDENTITY_STAFF_EMAIL_DOMAINS:afrotransact.com}
     signing:
