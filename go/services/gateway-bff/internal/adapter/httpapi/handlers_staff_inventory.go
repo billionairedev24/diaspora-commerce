@@ -20,6 +20,10 @@ func (h *handlersImpl) registerStaffInventory(route func(pattern string, fn http
 			route(m+" /v1/staff/"+area+"/{rest...}", h.staffOps(area))
 		}
 	}
+	// AfroTransact products: catalog reads, AfroTransact Retail's offers and stock receipts (app/staff_own_products.go).
+	for _, m := range []string{http.MethodGet, http.MethodPost, http.MethodPatch} {
+		route(m+" /v1/staff/own/{rest...}", h.staffOps("own"))
+	}
 }
 
 func (h *handlersImpl) staffInventoryFlow(w http.ResponseWriter, r *http.Request) {

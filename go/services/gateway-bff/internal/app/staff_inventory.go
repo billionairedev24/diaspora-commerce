@@ -70,6 +70,9 @@ type opsRoute struct {
 	level        string
 	query        []string
 	stream       bool
+	// up names the service of an /own route (catalog, offers or inventory) and own what the BFF enforces on it.
+	up  string
+	own ownRule
 }
 
 // route builds one table entry: {name} segments match ids and codes and are substituted, escaped, into the target.
@@ -244,6 +247,9 @@ func (s *staffInventoryImpl) prepare(ctx context.Context, c *domain.Caller, r Op
 	if r.Area == areaRetail {
 		up = sc.up.Retail
 	}
+	if r.Area == areaOwn {
+		up = ownUpstream(sc, rt.up)
+	}
 	if up == nil {
 		return sc, rt, port.StaffCall{}, nil, domain.UpstreamUnavailable(r.Area)
 	}
@@ -253,6 +259,11 @@ func (s *staffInventoryImpl) prepare(ctx context.Context, c *domain.Caller, r Op
 			call.Body = map[string]any{}
 		} else {
 			call.Body = r.Body
+		}
+	}
+	if r.Area == areaOwn {
+		if err := s.applyOwn(ctx, sc, rt, up, &call); err != nil {
+			return sc, rt, port.StaffCall{}, nil, err
 		}
 	}
 	return sc, rt, call, up, nil

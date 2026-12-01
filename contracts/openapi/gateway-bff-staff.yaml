@@ -167,6 +167,8 @@ tags:
       amount (reason required, within the bounds) or declines (reason required); no second person is needed. Module
       `deliveryQuotes` is derived from the permissions `delivery-quotes:view`, `delivery-quotes:agree` and
       `delivery-quotes:assign` (identity migration V41).
+  - name: AfroTransact products
+    description: AfroTransact sells its own stock without Retail (1P) purchasing - catalog reads, AfroTransact Retail offers (no commission) and stock receipts, all forced to AfroTransact Retail.
   - name: Inventory hub
     description: |
       Inventory hub (S281): mirrors inventory-service 1:1 with the staff member's token — inbound shipments (ASNs with
@@ -4960,6 +4962,222 @@ paths:
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/products:
+    get:
+      tags: [AfroTransact products]
+      operationId: getStaffOwnProducts
+      security: [{sessionCookie: []}]
+      summary: catalog `GET /v1/products`
+      description: 'Catalog product search, to pick a product AfroTransact sells (module `inventory` at VIEW or above).'
+      parameters:
+        - {name: q, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string}}
+        - {name: orgId, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredPage'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/products/atin/{atin}:
+    get:
+      tags: [AfroTransact products]
+      operationId: getStaffOwnProductByAtin
+      security: [{sessionCookie: []}]
+      summary: catalog `GET /v1/products/atin/{atin}`
+      description: 'One catalog product by its ATIN, with its variants (module `inventory` at VIEW or above).'
+      parameters:
+        - {name: atin, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/products/{id}:
+    get:
+      tags: [AfroTransact products]
+      operationId: getStaffOwnProduct
+      security: [{sessionCookie: []}]
+      summary: catalog `GET /v1/products/{id}`
+      description: 'One catalog product with its variants (module `inventory` at VIEW or above).'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/offers:
+    get:
+      tags: [AfroTransact products]
+      operationId: getStaffOwnOffers
+      security: [{sessionCookie: []}]
+      summary: offers `GET /v1/offers` of AfroTransact Retail
+      description: 'AfroTransact Retail''s offers only (sellerOrgId is forced) (module `inventory` at VIEW or above).'
+      parameters:
+        - {name: atin, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredPage'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [AfroTransact products]
+      operationId: postStaffOwnOffer
+      security: [{sessionCookie: []}]
+      summary: A new AfroTransact Retail offer
+      description: 'Sells a catalog variant as AfroTransact Retail (module `inventory` at EDIT or above). Only atin, priceMinor, listPriceMinor and currency are taken; the seller (AfroTransact Retail, no commission), Fulfilled by AfroTransact, condition NEW, inventory SKU = ATIN and zero declared quantity are forced: stock comes from receipts.'
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/MirroredBody'}}}
+      responses:
+        '201': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/offers/{id}:
+    patch:
+      tags: [AfroTransact products]
+      operationId: patchStaffOwnOffer
+      security: [{sessionCookie: []}]
+      summary: Reprice an AfroTransact Retail offer
+      description: 'Changes the price of one of AfroTransact Retail''s offers (module `inventory` at EDIT or above). The BFF reads the offer first: another seller''s offer is a 404. Only priceMinor, listPriceMinor and version are relayed.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/MirroredBody'}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/offers/{id}/pause:
+    post:
+      tags: [AfroTransact products]
+      operationId: postStaffOwnOfferPause
+      security: [{sessionCookie: []}]
+      summary: Pause an AfroTransact Retail offer
+      description: 'Pauses one of AfroTransact Retail''s offers (module `inventory` at EDIT or above); another seller''s offer is a 404.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/offers/{id}/resume:
+    post:
+      tags: [AfroTransact products]
+      operationId: postStaffOwnOfferResume
+      security: [{sessionCookie: []}]
+      summary: Resume an AfroTransact Retail offer
+      description: 'Resumes one of AfroTransact Retail''s offers (module `inventory` at EDIT or above); another seller''s offer is a 404.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/offers/{id}/withdraw:
+    post:
+      tags: [AfroTransact products]
+      operationId: postStaffOwnOfferWithdraw
+      security: [{sessionCookie: []}]
+      summary: Withdraw an AfroTransact Retail offer
+      description: 'Withdraws one of AfroTransact Retail''s offers (module `inventory` at EDIT or above); another seller''s offer is a 404.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/nodes:
+    get:
+      tags: [AfroTransact products]
+      operationId: getStaffOwnNodes
+      security: [{sessionCookie: []}]
+      summary: inventory `GET /v1/nodes`
+      description: 'The fulfilment centres stock can be received at (module `inventory` at VIEW or above).'
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredList'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/stock:
+    get:
+      tags: [AfroTransact products]
+      operationId: getStaffOwnStock
+      security: [{sessionCookie: []}]
+      summary: inventory `GET /v1/positions` of AfroTransact Retail
+      description: 'Stock positions of AfroTransact-owned stock only (ownerOrg is forced) (module `inventory` at VIEW or above).'
+      parameters:
+        - {name: sku, in: query, schema: {type: string}}
+        - {name: nodeId, in: query, schema: {type: string}}
+        - {name: lowStock, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredPage'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/receipts:
+    post:
+      tags: [AfroTransact products]
+      operationId: postStaffOwnReceipt
+      security: [{sessionCookie: []}]
+      summary: Receive AfroTransact stock (inventory `POST /v1/receipts`)
+      description: 'A goods receipt of AfroTransact-owned stock straight onto the shelf, without a purchase order (module `inventory` at EDIT or above). Idempotency-Key is required (a retry never receives twice); ownerOrg and inboundRef are dropped. Lines: sku (the variant ATIN), lotNo, qtyGood, qtyDamaged, mfgDate / expDate / shelfLifeDays where the product needs them, unitLandedCostMinor and currency.'
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/MirroredBody'}}}
+      responses:
+        '201': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
         '502': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
   /v1/staff/inventory/nodes:
