@@ -52,21 +52,22 @@ import { sessionHandlers } from '../session';
 import { parseSort, queryRows, type SortKey } from '../table';
 import { accessHandlers } from './access';
 import { aiSpendHandlers } from './ai-spend';
-import { pictureRulesHandlers } from './picture-rules';
 import { contentPageHandlers } from './content-pages';
 import { getStaffDb, type MockRecord, type MockStaffDb, type Scalar } from './db';
+import { deliveryHandlers } from './delivery';
 import { departmentHandlers, pendingDepartmentRequests } from './departments';
 import { canAdvance, planRun } from './dispatch';
 import { feeRateHandlers } from './fee-rates';
 import { activeFeeSchedule, createFeeSchedule, FEE_ORGS, feeRecords, feesOverview, feeView, MOCK_RETAIL_ORG_ID, quoteDelivery, searchFeeOrgs } from './fees';
 import { staffHomeModules } from './home-modules';
-import { deliveryHandlers } from './delivery';
 import { homeSettingsHandlers } from './home-settings';
 import { identityDocuments, inspectToken, retireActiveKeys, sessionsToDrop, stepUpErrors } from './identity';
 import { MOCK_DRIVERS, MOCK_STAFF } from './lookups';
 import { marketHandlers } from './markets';
 import { allows, levelOf, navigation, permissionsOf, refundLimit, RESOURCE_MODULE, roleLabel } from './model';
 import { type MockTemplateRow } from './notification-templates';
+import { ownProductHandlers } from './own-products';
+import { pictureRulesHandlers } from './picture-rules';
 import { planHandlers } from './plans';
 import { ordersOf, PREORDER_ORDER_COLUMNS, preorderHandlers, preorderOrderRow } from './preorders';
 import { type ActionCtx, detailKind, humanize, type MockAction, RESOURCES, toneOf } from './resources';
@@ -1356,6 +1357,7 @@ export const staffHandlers = [
   ...taxonomyHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }),
   /* Plans & billing (S292–S297): the seller service's catalogue, trials, rewards and per-seller billing */
   ...planHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }),
+  ...ownProductHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }),
   ...feeRateHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }, (ctx) => activeFeeSchedule(ctx.db.feeSchedules, ctx.now)),
   /* Inventory hub and AfroTransact Retail (1P) (S281) */
   ...inventoryHubHandlers(W, hubGate, (request) =>
