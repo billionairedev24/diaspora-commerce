@@ -10,6 +10,8 @@ export interface RuntimeConfig {
   storefrontUrl: string;
   /** Developer portal origin (operator guides), e.g. http://localhost:3100. */
   docsUrl?: string;
+  /** Seller Center origin (SELLER_CENTER_URL), e.g. http://localhost:3010. */
+  sellerCenterUrl?: string;
   /** Launch flags (FEATURE_SERVICES / FEATURE_PREORDERS, lib/features.ts). */
   features?: Features;
 }
@@ -29,6 +31,11 @@ export function useStorefrontUrl(): string {
 /** Developer portal origin of this environment (DOCS_PORTAL_URL; http://localhost:3100 locally). */
 export function useDocsUrl(): string {
   return useContext(RuntimeConfigContext).docsUrl ?? 'http://localhost:3100';
+}
+
+/** Seller Center origin of this environment (SELLER_CENTER_URL; http://localhost:3010 locally). */
+export function useSellerCenterUrl(): string {
+  return useContext(RuntimeConfigContext).sellerCenterUrl ?? 'http://localhost:3010';
 }
 
 /** This deployment's launch flags: a feature not launched shows no entry point. */

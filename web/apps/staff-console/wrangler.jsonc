@@ -9,14 +9,14 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "observability": { "enabled": true },
-  "vars": {"CSP_MODE": "report-only", "MEDIA_PUBLIC_URL": "https://media-dev.afrotransact.com", "BFF_ORIGIN": "https://api-dev.afrotransact.com/bff", "PUBLIC_WEB_URL": "https://dev.afrotransact.com"},
+  "vars": {"CSP_MODE": "report-only", "MEDIA_PUBLIC_URL": "https://media-dev.afrotransact.com", "BFF_ORIGIN": "https://api-dev.afrotransact.com/bff", "PUBLIC_WEB_URL": "https://dev.afrotransact.com", "SELLER_CENTER_URL": "https://seller-dev.afrotransact.com"},
   "env": {
     // PR previews: a version of staff-console-dev on the in-process mock BFF.
     "preview": {
       "name": "staff-console-dev",
-      "vars": { "CSP_MODE": "report-only", "MEDIA_PUBLIC_URL": "https://media-dev.afrotransact.com", "API_MOCKS": "1", "BFF_ORIGIN": "", "PUBLIC_WEB_URL": "https://dev.afrotransact.com" }
+      "vars": { "CSP_MODE": "report-only", "MEDIA_PUBLIC_URL": "https://media-dev.afrotransact.com", "API_MOCKS": "1", "BFF_ORIGIN": "", "PUBLIC_WEB_URL": "https://dev.afrotransact.com", "SELLER_CENTER_URL": "https://seller-dev.afrotransact.com" }
     },
-    "uat": { "name": "staff-console-uat", "vars": {"CSP_MODE": "enforce", "FEATURE_SERVICES": "0", "FEATURE_PREORDERS": "0", "FEATURE_RETAIL": "0", "FEATURE_DISPATCH": "0", "FEATURE_DELIVERY_QUOTES": "0", "MEDIA_PUBLIC_URL": "https://media-uat.afrotransact.com", "BFF_ORIGIN": "https://api-uat.afrotransact.com/bff", "PUBLIC_WEB_URL": "https://uat.afrotransact.com"} },
-    "prod": { "name": "staff-console-prod", "vars": {"CSP_MODE": "enforce", "FEATURE_SERVICES": "0", "FEATURE_PREORDERS": "0", "FEATURE_RETAIL": "0", "FEATURE_DISPATCH": "0", "FEATURE_DELIVERY_QUOTES": "0", "MEDIA_PUBLIC_URL": "https://media.afrotransact.com", "BFF_ORIGIN": "https://api.afrotransact.com/bff", "PUBLIC_WEB_URL": "https://afrotransact.com"} }
+    "uat": { "name": "staff-console-uat", "vars": {"CSP_MODE": "enforce", "FEATURE_SERVICES": "0", "FEATURE_PREORDERS": "0", "FEATURE_RETAIL": "0", "FEATURE_DISPATCH": "0", "FEATURE_DELIVERY_QUOTES": "0", "MEDIA_PUBLIC_URL": "https://media-uat.afrotransact.com", "BFF_ORIGIN": "https://api-uat.afrotransact.com/bff", "PUBLIC_WEB_URL": "https://uat.afrotransact.com", "SELLER_CENTER_URL": "https://seller-uat.afrotransact.com"} },
+    "prod": { "name": "staff-console-prod", "vars": {"CSP_MODE": "enforce", "FEATURE_SERVICES": "0", "FEATURE_PREORDERS": "0", "FEATURE_RETAIL": "0", "FEATURE_DISPATCH": "0", "FEATURE_DELIVERY_QUOTES": "0", "MEDIA_PUBLIC_URL": "https://media.afrotransact.com", "BFF_ORIGIN": "https://api.afrotransact.com/bff", "PUBLIC_WEB_URL": "https://afrotransact.com", "SELLER_CENTER_URL": "https://seller.afrotransact.com"} }
   }
 }
