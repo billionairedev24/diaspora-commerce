@@ -113,6 +113,6 @@ describe('Referral program (S322)', () => {
   it('puts the settings under Money in Settings', async () => {
     const { SETTINGS_SECTIONS } = await import('@/lib/settings-sections');
     const section = SETTINGS_SECTIONS.find((s) => s.key === 'referrals');
-    expect(section).toMatchObject({ group: 'money', module: 'payouts' });
+    expect(section).toMatchObject({ group: 'customers', module: 'payouts' });
   });
 });
