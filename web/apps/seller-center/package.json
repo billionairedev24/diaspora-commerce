@@ -20,6 +20,7 @@
     "@afrotransact/api-client": "workspace:*",
     "@afrotransact/data-table": "workspace:*",
     "@afrotransact/i18n": "workspace:*",
+    "@afrotransact/product-builder": "workspace:*",
     "@afrotransact/telemetry": "workspace:*",
     "@afrotransact/tour": "workspace:*",
     "@afrotransact/tokens": "workspace:*",
