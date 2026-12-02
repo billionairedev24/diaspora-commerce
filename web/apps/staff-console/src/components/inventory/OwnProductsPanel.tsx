@@ -37,14 +37,13 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { type ColumnDef } from "@tanstack/react-table";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { ErrorState, problemMessage, Spinner } from "@/components/ui/States";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { staffApi } from "@/lib/api";
 import { idempotencyKey, money, toMinor } from "@/lib/format";
-import { useSellerCenterUrl } from "@/lib/runtime-config";
 
 import { todayIso, useHubAccess } from "./shared";
 
@@ -87,16 +86,18 @@ const rowName = (r: Row) =>
  * Inventory › AfroTransact products: what AfroTransact sells itself, as AfroTransact Retail (no commission), without the
  * Retail (1P) purchasing module. The shared table lists each variant AfroTransact sells with its price and stock; the
  * row's "⋯" menu receives stock, changes the price or pauses it. "Add a product" picks any live catalog product; one
- * that is not in the catalog yet is built in Seller Center's product builder (the one builder), then added here.
+ * that is not in the catalog yet is built in New product (Seller Center's builder, inside the admin portal), which
+ * comes back here with the product chosen (?added=…) so it gets its price straight away.
  * The BFF forces AfroTransact Retail as seller and owner.
  */
 export function OwnProductsPanel() {
   const api = useOwn();
   const { inventoryEdit } = useHubAccess();
-  const state = useTableState({
-    searchParams: useSearchParams(),
-    prefix: "own",
-  });
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const state = useTableState({ searchParams: params, prefix: "own" });
+  const added = params.get("added") ?? "";
   const offers = useQuery(ownProductQueries.offers(api));
   const productIds = useMemo(
     () => [
@@ -113,6 +114,11 @@ export function OwnProductsPanel() {
   });
   const stock = useQuery(ownProductQueries.stock(api));
   const [adding, setAdding] = useState(false);
+  const sheetOpen = adding || Boolean(added);
+  const closeSheet = () => {
+    setAdding(false);
+    if (added) router.replace(`${pathname}?tab=own`, { scroll: false });
+  };
   const [pricing, setPricing] = useState<Row | null>(null);
   const [receiving, setReceiving] = useState<Row | null>(null);
   const [toggling, setToggling] = useState<OwnOffer | null>(null);
@@ -252,8 +258,9 @@ export function OwnProductsPanel() {
         }
       />
       <AddProductSheet
-        open={adding}
-        onClose={() => setAdding(false)}
+        open={sheetOpen}
+        initialProductId={added}
+        onClose={closeSheet}
         existing={new Set(rows.map((r) => r.offer.atin))}
       />
       <PriceDialog row={pricing} onClose={() => setPricing(null)} />
@@ -294,17 +301,22 @@ function OfferStateEffect({
  */
 function AddProductSheet({
   open,
+  initialProductId,
   onClose,
   existing,
 }: {
   open: boolean;
+  initialProductId: string;
   onClose: () => void;
   existing: Set<string>;
 }) {
   const api = useOwn();
-  const sellerCenter = useSellerCenterUrl();
+  const router = useRouter();
   const [q, setQ] = useState("");
-  const [productId, setProductId] = useState("");
+  const [productId, setProductId] = useState(initialProductId);
+  useEffect(() => {
+    if (initialProductId) setProductId(initialProductId);
+  }, [initialProductId]);
   const [atin, setAtin] = useState("");
   const [price, setPrice] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -388,15 +400,10 @@ function AddProductSheet({
                 : "No live product matches"
           }
           footerAction={{
-            label: "Not in the catalog? Create it in Seller Center ↗",
-            onSelect: () =>
-              window.open(
-                `${sellerCenter}/listings/new`,
-                "_blank",
-                "noopener,noreferrer",
-              ),
+            label: "Not in the catalog? Create a new product",
+            onSelect: () => router.push("/inventory/new-product"),
           }}
-          help="A brand-new product is built once in Seller Center as AfroTransact Retail, then added here."
+          help="A brand-new product is built once in New product, then comes back here for its price."
         />
         {search.isError ? (
           <ErrorState

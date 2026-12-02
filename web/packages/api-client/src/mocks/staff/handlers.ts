@@ -71,6 +71,7 @@ import { pictureRulesHandlers } from './picture-rules';
 import { planHandlers } from './plans';
 import { ordersOf, PREORDER_ORDER_COLUMNS, preorderHandlers, preorderOrderRow } from './preorders';
 import { type ActionCtx, detailKind, humanize, type MockAction, RESOURCES, toneOf } from './resources';
+import { retailBuilderHandlers } from './retail-builder';
 import { runHandlers } from './runs';
 import { staffSettingsHandlers } from './settings';
 import { taxHandlers } from './tax';
@@ -695,6 +696,7 @@ const hubGate: HubGate = (request, area, level) => {
 };
 
 export const staffHandlers = [
+  ...retailBuilderHandlers,
   ...sessionHandlers('staff', { withMe: true }),
   // Address fields (Google-like: resolved when picked), as the shopper mocks answer.
   http.get('*/v1/geo/address-suggestions', ({ request }) => {

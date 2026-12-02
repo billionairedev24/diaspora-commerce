@@ -6,6 +6,7 @@
 @source "..";
 /* The shared data table (web/packages/data-table) styles itself with the same token utilities. */
 @source "../../../../packages/data-table/src";
+@source "../../../../packages/product-builder/src";
 /* Stories of this app's components (web/packages/ui/stories/apps/seller-center) use utilities too. */
 @source "../../../../packages/ui/stories/apps/seller-center";
 

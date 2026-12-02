@@ -72,7 +72,7 @@ describe("Inventory › AfroTransact products", () => {
     expect(within(row).getByText("$11.50")).toBeInTheDocument();
   });
 
-  it("offers a brand-new product through Seller Center’s builder from the product picker", async () => {
+  it("offers a brand-new product through New product, inside the admin portal", async () => {
     await renderScreen(<OwnProductsPanel />);
     const user = userEvent.setup();
     await user.click(
@@ -82,11 +82,19 @@ describe("Inventory › AfroTransact products", () => {
       await screen.findByRole("combobox", { name: "Product" }),
       "zobo",
     );
-    expect(
+    await user.click(
       await screen.findByRole("option", {
-        name: /Not in the catalog\? Create it in Seller Center/,
+        name: /Not in the catalog\? Create a new product/,
       }),
-    ).toBeInTheDocument();
+    );
+    expect(nav.push).toHaveBeenCalledWith("/inventory/new-product");
+  });
+
+  it("comes back from New product with the new product chosen, ready for its price", async () => {
+    nav.set("/inventory?tab=own&added=7a000000-0000-4000-8000-000000000001");
+    await renderScreen(<OwnProductsPanel />);
+    const sheet = await screen.findByTestId("own-add-product");
+    expect(await within(sheet).findByLabelText("Variant")).toBeInTheDocument();
   });
 
   it("receives stock by variant, asking for an expiry date on food", async () => {
