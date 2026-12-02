@@ -96,13 +96,33 @@ func usersResource() *staffResource {
 			return out
 		},
 		actions: []staffAction{
-			{key: "assign-role", label: "Assign role", tone: "primary", permission: "access:admin",
-				form: func(context.Context, staffCtx, jobj) *domain.Form {
-					return &domain.Form{Title: "Assign a role", SubmitLabel: "Assign", Fields: []domain.FormField{
-						withOptions(ff("roleKey", "Role", "select", true), platformRoleOptions()), withMax(ff("reason", "Reason", "text", true), 300)}}
+			// Give a person more roles at once (each role unlocks more of the console); the roles they hold are not offered.
+			{key: "assign-role", label: "Add roles", tone: "primary", permission: "access:admin",
+				form: func(_ context.Context, _ staffCtx, o jobj) *domain.Form {
+					held := strs(o, "roles")
+					opts := []domain.FieldOption{}
+					for _, opt := range platformRoleOptions() {
+						if !slices.Contains(held, opt.Value) {
+							opts = append(opts, opt)
+						}
+					}
+					return &domain.Form{Title: "Add roles", SubmitLabel: "Add", Intro: "Each role unlocks more of the console; they take effect the next time the person signs in.", Fields: []domain.FormField{
+						withOptions(ff("roleKeys", "Roles", "multiselect", true), opts), withMax(ff("reason", "Reason", "text", true), 300)}}
 				},
 				run: func(ctx context.Context, sc staffCtx, o jobj, v jobj) error {
-					return sc.call(ctx, sc.up.Identity, port.StaffCall{Method: http.MethodPut, Path: "/v1/admin/users/" + url.PathEscape(jstr(o, "id")) + "/roles/" + url.PathEscape(vs(v, "roleKey")), Query: reasonQ(v)}, nil)
+					keys := vlist(v, "roleKeys")
+					if k := vs(v, "roleKey"); k != "" && !slices.Contains(keys, k) {
+						keys = append(keys, k) // an older console sends one role
+					}
+					if len(keys) == 0 {
+						return domain.ValidationProblem(map[string]string{"roleKeys": "Choose at least one role"})
+					}
+					for _, k := range keys {
+						if err := sc.call(ctx, sc.up.Identity, port.StaffCall{Method: http.MethodPut, Path: "/v1/admin/users/" + url.PathEscape(jstr(o, "id")) + "/roles/" + url.PathEscape(k), Query: reasonQ(v)}, nil); err != nil {
+							return err
+						}
+					}
+					return nil
 				}},
 			{key: "remove-role", label: "Remove role", tone: "neutral", permission: "access:admin",
 				form: func(_ context.Context, _ staffCtx, o jobj) *domain.Form {

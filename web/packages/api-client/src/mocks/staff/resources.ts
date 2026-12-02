@@ -258,13 +258,15 @@ export const RESOURCES: Record<ResourceKey, MockResource> = {
     subtitleOf: (r) => str(r.fields.email),
     actions: [
       {
-        key: 'assign-role', label: 'Assign role', tone: 'primary', permission: 'access:admin', when: () => null,
-        form: () => form('Assign a role', 'Assign', [field('roleKey', 'Role', 'select', true, { options: options('platform.customer_support', 'platform.finance', 'platform.trust_safety', 'platform.marketing', 'platform.auditor') }), field('reason', 'Reason', 'text', true, { maxLength: 300 })]),
+        // Like the BFF: several roles at once, each unlocking more of the console.
+        key: 'assign-role', label: 'Add roles', tone: 'primary', permission: 'access:admin', when: () => null,
+        form: () => form('Add roles', 'Add', [field('roleKeys', 'Roles', 'multiselect', true, { options: options('platform.customer_support', 'platform.finance', 'platform.trust_safety', 'platform.marketing', 'platform.auditor') }), field('reason', 'Reason', 'text', true, { maxLength: 300 })]),
         apply: (r, v, ctx) => {
           const roles = new Set(str(r.fields.roles).split(', ').filter(Boolean));
-          roles.add(str(v.roleKey));
+          const added = (Array.isArray(v.roleKeys) ? v.roleKeys : [v.roleKey]).map(String).filter(Boolean);
+          added.forEach((k) => roles.add(k));
           r.fields.roles = [...roles].join(', ');
-          log(r, ctx, `Assigned ${str(v.roleKey)} — ${str(v.reason)}`);
+          log(r, ctx, `Assigned ${added.join(', ')} — ${str(v.reason)}`);
         }
       },
       { key: 'disable', label: 'Disable account', tone: 'danger', permission: 'access:admin', when: (r) => (r.fields.enabled ? null : 'Already disabled.'), form: reasonForm('Disable the account', 'Disable'), apply: (r, v, ctx) => { r.fields.enabled = false; r.fields.status = 'DISABLED'; log(r, ctx, `Disabled — ${str(v.reason)}`); } },
