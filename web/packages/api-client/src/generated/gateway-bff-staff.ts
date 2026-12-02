@@ -8022,8 +8022,10 @@ export interface components {
              * @description Work email; identity may limit it to the staff domains
              */
             email: string;
-            /** @description A platform (staff) role */
+            /** @description The main platform (staff) role */
             roleKey: string;
+            /** @description More platform roles granted with roleKey when the invitation is accepted */
+            roleKeys?: string[];
             /** @description Kept in the access change log */
             reason: string;
         };

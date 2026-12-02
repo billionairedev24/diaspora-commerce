@@ -6,6 +6,7 @@ import (
 	"net/mail"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -36,7 +37,11 @@ type StaffInvitationsService interface {
 }
 
 // StaffInvite is the body of an invitation.
-type StaffInvite struct{ FirstName, LastName, Email, RoleKey, Reason string }
+type StaffInvite struct {
+	FirstName, LastName, Email, RoleKey, Reason string
+	// RoleKeys are more platform roles granted with RoleKey on acceptance (the console's role multi-select).
+	RoleKeys []string
+}
 
 // StaffInviteAccept is the invitee's side. Its String method never shows the token or the password.
 type StaffInviteAccept struct {
@@ -131,6 +136,20 @@ func (s *staffInvitationsImpl) Invite(ctx context.Context, c *domain.Caller, in 
 	if !accessRoleRE.MatchString(in.RoleKey) || !strings.HasPrefix(in.RoleKey, "platform.") {
 		errs["roleKey"] = "Choose a staff role"
 	}
+	extra := []string{}
+	for _, k := range in.RoleKeys {
+		k = strings.TrimSpace(k)
+		if k == "" || k == in.RoleKey || slices.Contains(extra, k) {
+			continue
+		}
+		if !accessRoleRE.MatchString(k) || !strings.HasPrefix(k, "platform.") {
+			errs["roleKeys"] = "Choose staff roles only"
+		}
+		extra = append(extra, k)
+	}
+	if len(extra) > 9 {
+		errs["roleKeys"] = "Choose up to 10 roles"
+	}
 	if n := utf8.RuneCountInString(strings.TrimSpace(in.Reason)); n < accessReasonMin || n > accessReasonMax {
 		errs["reason"] = "Give a reason of " + strconv.Itoa(accessReasonMin) + " to " + strconv.Itoa(accessReasonMax) + " characters"
 	}
@@ -139,6 +158,9 @@ func (s *staffInvitationsImpl) Invite(ctx context.Context, c *domain.Caller, in 
 	}
 	var out jobj
 	body := jobj{"firstName": strings.TrimSpace(in.FirstName), "lastName": strings.TrimSpace(in.LastName), "email": strings.TrimSpace(in.Email), "roleKey": in.RoleKey, "reason": strings.TrimSpace(in.Reason)}
+	if len(extra) > 0 {
+		body["roleKeys"] = append([]string{in.RoleKey}, extra...)
+	}
 	if err := sc.post(ctx, sc.up.Identity, "/v1/admin/staff-invitations", body, &out); err != nil {
 		return nil, err
 	}

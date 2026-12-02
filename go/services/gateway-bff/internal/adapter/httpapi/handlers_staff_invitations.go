@@ -28,17 +28,20 @@ func (h *handlersImpl) staffInvitationsOpen(w http.ResponseWriter, r *http.Reque
 
 func (h *handlersImpl) staffInvite(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		FirstName string `json:"firstName"`
-		LastName  string `json:"lastName"`
-		Email     string `json:"email"`
-		RoleKey   string `json:"roleKey"`
-		Reason    string `json:"reason"`
+		FirstName string   `json:"firstName"`
+		LastName  string   `json:"lastName"`
+		Email     string   `json:"email"`
+		RoleKey   string   `json:"roleKey"`
+		RoleKeys  []string `json:"roleKeys"`
+		Reason    string   `json:"reason"`
 	}
 	if err := decode(r, &b, false); err != nil {
 		h.reply(w, r, 0, nil, err)
 		return
 	}
-	v, err := h.s.Staff.Invitations.Invite(r.Context(), callerFrom(r.Context()), staffInviteOf(b.FirstName, b.LastName, b.Email, b.RoleKey, b.Reason))
+	in := staffInviteOf(b.FirstName, b.LastName, b.Email, b.RoleKey, b.Reason)
+	in.RoleKeys = b.RoleKeys
+	v, err := h.s.Staff.Invitations.Invite(r.Context(), callerFrom(r.Context()), in)
 	h.reply(w, r, http.StatusCreated, v, err)
 }
 

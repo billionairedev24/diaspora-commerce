@@ -8696,7 +8696,12 @@ components:
         firstName: {type: string, minLength: 1, maxLength: 80}
         lastName: {type: string, minLength: 1, maxLength: 80}
         email: {type: string, format: email, description: Work email; identity may limit it to the staff domains}
-        roleKey: {type: string, pattern: '^platform\.[a-z0-9_]+$', description: A platform (staff) role}
+        roleKey: {type: string, pattern: '^platform\.[a-z0-9_]+$', description: The main platform (staff) role}
+        roleKeys:
+          type: array
+          maxItems: 10
+          description: More platform roles granted with roleKey when the invitation is accepted
+          items: {type: string, pattern: '^platform\.[a-z0-9_]+$'}
         reason: {type: string, minLength: 3, maxLength: 300, description: Kept in the access change log}
     StaffInvitation:
       type: object
