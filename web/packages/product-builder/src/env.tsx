@@ -13,6 +13,11 @@ export interface BuilderRoutes {
   bulk: string | null;
   /** Plan and billing, or null where the host has none. */
   billing: string | null;
+  /**
+   * Maps a Seller Center path the builder links to (/listings/bulk/…, /listings/new, /listings, /inventory) to the host's
+   * own path, or null where the host has no such page (the link is not shown). Seller Center keeps every path.
+   */
+  path?: (sellerCenterPath: string) => string | null;
 }
 
 export interface BuilderEnv {

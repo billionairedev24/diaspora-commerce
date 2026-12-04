@@ -66,6 +66,10 @@ func (r *orgResolver) requireCap(ctx context.Context, c *domain.Caller, kind, mo
 	if err != nil {
 		return sc, err
 	}
+	// AfroTransact Retail (staff builder mode) has no seller plan: every capability is its own.
+	if r.d.RetailStaffOrg != "" && sc.org.ID == r.d.RetailStaffOrg {
+		return sc, nil
+	}
 	e, err := r.entitlements(ctx, c, sc.org.ID)
 	if err != nil {
 		return sc, err

@@ -54,7 +54,11 @@
     "./lib/format": "./src/lib/format.ts",
     "./lib/picture-rules": "./src/lib/picture-rules.ts",
     "./lib/seller-scope": "./src/lib/seller-scope.ts",
-    "./lib/selling-status": "./src/lib/selling-status.ts"
+    "./lib/selling-status": "./src/lib/selling-status.ts",
+    "./components/listings/bulk/BulkUploadView": "./src/components/listings/bulk/BulkUploadView.tsx",
+    "./components/listings/bulk/ImportView": "./src/components/listings/bulk/ImportView.tsx",
+    "./components/listings/bulk/ImportHistory": "./src/components/listings/bulk/ImportHistory.tsx",
+    "./components/HostLink": "./src/components/HostLink.tsx"
   },
   "scripts": {
     "lint": "eslint .",

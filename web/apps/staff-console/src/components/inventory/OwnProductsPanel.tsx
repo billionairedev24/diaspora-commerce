@@ -20,6 +20,7 @@ import {
 } from "@afrotransact/data-table";
 import {
   Button,
+  buttonClassName,
   Combobox,
   Dialog,
   DialogActions,
@@ -28,7 +29,7 @@ import {
   TextField,
   useToast,
 } from "@afrotransact/ui";
-import { Plus } from "@phosphor-icons/react/ssr";
+import { Plus, UploadSimple } from "@phosphor-icons/react/ssr";
 import {
   type MutationFunction,
   useMutation,
@@ -37,6 +38,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { type ColumnDef } from "@tanstack/react-table";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -247,13 +249,21 @@ export function OwnProductsPanel() {
         empty="AfroTransact doesn't sell any products yet."
         toolbar={
           inventoryEdit ? (
-            <Button
-              size="sm"
-              icon={<Plus size={14} aria-hidden />}
-              onClick={() => setAdding(true)}
-            >
-              Add a product
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/inventory/bulk"
+                className={buttonClassName({ variant: "neutral", size: "sm" })}
+              >
+                <UploadSimple size={14} aria-hidden /> Bulk upload
+              </Link>
+              <Button
+                size="sm"
+                icon={<Plus size={14} aria-hidden />}
+                onClick={() => setAdding(true)}
+              >
+                Add a product
+              </Button>
+            </div>
           ) : null
         }
       />
