@@ -11,8 +11,13 @@ variable "environment" {
 }
 
 variable "account_id" {
-  description = "Cloudflare account id."
+  description = "Cloudflare account id (32 hex). The tfvars carry a placeholder: pass the real id with -var account_id=... or TF_VAR_account_id plus no account_id in the tfvars."
   type        = string
+  validation {
+    # A wrong id makes tofu plan to delete and recreate every account-level resource (tunnel, R2 buckets, Turnstile, Access).
+    condition     = can(regex("^[0-9a-f]{32}$", var.account_id))
+    error_message = "account_id must be the real 32-character Cloudflare account id, not the REPLACE_WITH_CLOUDFLARE_ACCOUNT_ID placeholder: add -var account_id=<id> after -var-file."
+  }
 }
 
 variable "zone_name" {

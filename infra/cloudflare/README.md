@@ -29,7 +29,7 @@ would need the paid Advanced Certificate Manager and is **not used**. The scheme
 cd infra/cloudflare
 export CLOUDFLARE_API_TOKEN=...          # Zone: Settings, DNS, WAF, SSL, Workers Routes; Account: Turnstile, R2, Tunnel, Lists, Pages
 tofu init -backend-config=backend.hcl -backend-config="key=cloudflare/uat.tfstate"     # one state per environment
-tofu apply -var-file=envs/uat.tfvars       # dev | uat | prod
+tofu plan  -var-file=envs/uat.tfvars -var account_id=<32-hex account id>   # dev | uat | prod: review, then apply with the same flags
 tofu output r2_buckets                     # the two bucket names
 tofu output web_origins                    # the AllowedOrigins of the private bucket's CORS policy
 tofu output -json turnstile_site_keys      # NEXT_PUBLIC_TURNSTILE_SITE_KEY_* (nothing reads them yet)
