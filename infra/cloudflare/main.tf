@@ -45,6 +45,7 @@ locals {
     auth          = local.role_hosts["auth"]       # identity (Spring Authorization Server)
     media         = local.role_hosts["media"]      # R2 public media
     developers    = local.role_hosts["developers"] # docs portal (Cloudflare Pages, pages.tf)
+    argocd        = local.role_hosts["argocd"]     # Argo CD UI/API (argocd.tf), only when argocd_enabled
   }
   web_apps    = ["storefront", "seller-center", "staff-console"]
   origin_apps = ["api", "auth"]

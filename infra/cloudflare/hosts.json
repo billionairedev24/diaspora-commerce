@@ -7,5 +7,5 @@
     "dev": { "suffix": "dev" }
   },
   "roles": ["seller", "admin", "api", "auth", "media", "developers"],
-  "other_roles": ["grafana", "mcp"]
+  "other_roles": ["grafana", "mcp", "argocd"]
 }

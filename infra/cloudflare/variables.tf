@@ -47,6 +47,25 @@ variable "origin_target" {
   default     = ""
 }
 
+variable "argocd_enabled" {
+  description = "Expose Argo CD at argocd-<env>.<zone> through the tunnel, behind Cloudflare Access (argocd.tf)."
+  type        = bool
+  default     = false
+}
+
+variable "argocd_service" {
+  description = "In-cluster URL of argocd-server (plain http: run it with server.insecure=true)."
+  type        = string
+  default     = "http://argocd-server.argocd.svc.cluster.local:80"
+}
+
+variable "argocd_access_emails" {
+  description = "Who Cloudflare Access lets through to Argo CD. Pass it outside git: TF_VAR_argocd_access_emails='[\"you@example.com\"]'."
+  type        = list(string)
+  default     = []
+  sensitive   = true
+}
+
 variable "tunnel_service" {
   description = "origin_mode = tunnel: in-cluster URL cloudflared forwards to (the Envoy gateway)."
   type        = string

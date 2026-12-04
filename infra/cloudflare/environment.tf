@@ -75,6 +75,15 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
           connect_timeout  = 10
         }
       }],
+      # Argo CD (argocd.tf): straight to argocd-server, behind Cloudflare Access.
+      var.argocd_enabled ? [{
+        hostname = local.hosts["argocd"]
+        service  = var.argocd_service
+        origin_request = {
+          http_host_header = local.hosts["argocd"]
+          connect_timeout  = 10
+        }
+      }] : [],
       [{ service = "http_status:404" }],
     )
   }
