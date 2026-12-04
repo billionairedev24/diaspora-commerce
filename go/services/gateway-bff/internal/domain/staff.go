@@ -29,6 +29,9 @@ func NotStaff() *Problem {
 	return NewProblem(http.StatusForbidden, CodeNotStaff, "Staff only", "The staff console is for AfroTransact staff accounts.")
 }
 
+// CustomersModule is the staff console module key of Customers (shoppers' accounts, apart from staff accounts).
+const CustomersModule = "customers"
+
 // StaffModule is one sidebar entry: console key, identity matrix key, label and the line under the page title.
 type StaffModule struct {
 	Key, Identity, Label, Description string
@@ -59,6 +62,7 @@ var StaffNav = []StaffNavGroupDef{
 	{"partners", "Partners", []StaffModule{
 		{"orgs", "orgs", "Sellers & providers", "Every seller and service-provider organisation on the marketplace, plus Stripe Connect compliance."},
 		{"apps", "apps", "Applications", "Seller and service-provider onboarding queue. Every application goes through two people: a reviewer, then a different approver."},
+		{CustomersModule, "", "Customers", "Shoppers' accounts: find a customer, see their orders and activity, disable or re-enable an account."},
 		{"support", "", "Customer support", "Lola hand-offs, customer lookup, refunds within your limit, notifications and shipments."},
 		{DepartmentRequestsModule, "", "Department requests", "Sellers ask to sell in another catalog department. Approve or reject each request, with the reason the seller reads."},
 		{"rbac", "rbac", "Users & roles", "Who can do what in every back office. Role changes are audited."},
@@ -149,6 +153,16 @@ func (a StaffAccess) Level(module string) string {
 		case a.Can(PermApplicationsApprove):
 			return LevelEdit
 		case a.Can(PermApplicationsReview):
+			return LevelView
+		default:
+			return LevelNone
+		}
+	case CustomersModule:
+		// Derived: account admins change customers' accounts; support and people readers look them up.
+		switch {
+		case a.Can("access:admin"):
+			return LevelEdit
+		case a.CanAny("support:respond", "users:read", "access:read"):
 			return LevelView
 		default:
 			return LevelNone
@@ -337,7 +351,7 @@ func RefundLimitProblem(limit int64) *Problem {
 // ---------------------------------------------------------------- tables and sheets
 
 // ResourceKeys are the tables of the console (contract ResourceKey).
-var ResourceKeys = []string{"users", "roles", "applications", "organisations", "connect-accounts", "orders", "products", "category-requests", "moderation", "product-reviews", "claims", "returns", "payouts",
+var ResourceKeys = []string{"users", "customers", "roles", "applications", "organisations", "connect-accounts", "orders", "products", "category-requests", "moderation", "product-reviews", "claims", "returns", "payouts",
 	"inventory", "purchase-orders", "routes", "support-cases", "audit", "markets", "service-area-rules", "service-zones", "site-settings", "legal-documents", "help-articles", "careers-jobs", "cookie-definitions", "privacy-requests", "announcements",
 	"placements", "home-layout", "identity-providers", "fee-schedules", "tax-rates", "dispatch-shipments", "sos-alerts", "vehicle-defects", "driver-events", "pickup-locations", "coupons",
 	"reconciliation", "reconciliation-runs", "ledger-adjustments", "recoveries", "credit-adjustments", "gift-cards", "credit-liabilities", "money-settings", "membership-tiers", "memberships", "membership-settings", "membership-report", "referrals", "referral-settings", "stripe-lookup", "payment-settings", "maintenance", "tax-filings", "tax-nexus",

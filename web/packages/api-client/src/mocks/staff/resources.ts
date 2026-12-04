@@ -273,6 +273,22 @@ export const RESOURCES: Record<ResourceKey, MockResource> = {
       { key: 'enable', label: 'Enable account', tone: 'neutral', permission: 'access:admin', when: (r) => (r.fields.enabled ? 'Already enabled.' : null), confirm: 'Re-enable this account?', apply: (r, _v, ctx) => { r.fields.enabled = true; r.fields.status = 'ACTIVE'; log(r, ctx, 'Enabled'); } }
     ]
   },
+  // Customers in the sidebar (like the BFF): shoppers' accounts, with the account actions and no staff roles.
+  customers: {
+    title: 'Customers',
+    columns: [col('name', 'Name', 'strong', 28), col('email', 'Email', 'text', 34), col('status', 'Status', 'status', 12)],
+    statusKey: 'status',
+    facets: facets('ACTIVE', 'DISABLED'),
+    search: ['name', 'email'],
+    searchPlaceholder: 'Search by name or email',
+    exportable: true,
+    titleOf: (r) => str(r.fields.name),
+    subtitleOf: (r) => str(r.fields.email),
+    actions: [
+      { key: 'disable', label: 'Disable account', tone: 'danger', permission: 'access:admin', when: (r) => (r.fields.enabled ? null : 'Already disabled.'), form: reasonForm('Disable the account', 'Disable'), apply: (r, v, ctx) => { r.fields.enabled = false; r.fields.status = 'DISABLED'; log(r, ctx, `Disabled — ${str(v.reason)}`); } },
+      { key: 'enable', label: 'Enable account', tone: 'neutral', permission: 'access:admin', when: (r) => (r.fields.enabled ? 'Already enabled.' : null), confirm: 'Re-enable this account?', apply: (r, _v, ctx) => { r.fields.enabled = true; r.fields.status = 'ACTIVE'; log(r, ctx, 'Enabled'); } }
+    ]
+  },
   roles: {
     title: 'Roles',
     columns: [col('name', 'Role', 'strong', 26), col('key', 'Key', 'mono', 28), col('description', 'What it can do', 'text', 46)],

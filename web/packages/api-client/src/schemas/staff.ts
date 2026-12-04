@@ -12,7 +12,7 @@ const nullableString = z.string().nullable();
 /* ── Shell ─────────────────────────────────────────────── */
 
 export const StaffModuleKeySchema = z.enum([
-  'dash', 'exports', 'orders', 'catalog', 'inventory', 'retail', 'dispatch', 'orgs', 'apps', 'deptRequests', 'deliveryQuotes', 'support', 'rbac', 'payouts', 'fees', 'tax', 'marketing', 'disputes',
+  'dash', 'exports', 'orders', 'catalog', 'inventory', 'retail', 'dispatch', 'orgs', 'apps', 'deptRequests', 'deliveryQuotes', 'customers', 'support', 'rbac', 'payouts', 'fees', 'tax', 'marketing', 'disputes',
   'audit', 'markets', 'siteCfg', 'dev', 'identity', 'notifications', 'preorders', 'plans', 'delivery'
 ]);
 export type StaffModuleKey = z.infer<typeof StaffModuleKeySchema>;
@@ -86,7 +86,7 @@ export type StaffDashboard = z.infer<typeof StaffDashboardSchema>;
 /* ── Resources (server-driven tables and detail sheets) ── */
 
 export const ResourceKeySchema = z.enum([
-  'users', 'roles', 'applications', 'organisations', 'connect-accounts', 'orders', 'products', 'category-requests', 'moderation', 'product-reviews', 'claims', 'returns', 'payouts', 'inventory', 'purchase-orders', 'routes',
+  'users', 'customers', 'roles', 'applications', 'organisations', 'connect-accounts', 'orders', 'products', 'category-requests', 'moderation', 'product-reviews', 'claims', 'returns', 'payouts', 'inventory', 'purchase-orders', 'routes',
   'support-cases', 'audit', 'markets', 'site-settings', 'legal-documents', 'help-articles', 'careers-jobs', 'cookie-definitions', 'privacy-requests', 'announcements', 'placements', 'home-layout', 'identity-providers', 'fee-schedules', 'tax-rates',
   'dispatch-shipments', 'sos-alerts', 'vehicle-defects', 'driver-events', 'pickup-locations', 'coupons',
   'reconciliation', 'reconciliation-runs', 'ledger-adjustments', 'recoveries', 'credit-adjustments', 'gift-cards', 'credit-liabilities', 'money-settings', 'membership-tiers', 'memberships', 'membership-settings', 'membership-report', 'referrals', 'referral-settings', 'stripe-lookup', 'payment-settings', 'maintenance', 'tax-filings', 'tax-nexus',

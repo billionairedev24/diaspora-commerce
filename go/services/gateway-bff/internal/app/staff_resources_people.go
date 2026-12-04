@@ -14,7 +14,7 @@ import (
 // staffResources is the registry of every table of the console.
 func staffResources() map[string]*staffResource {
 	all := []*staffResource{
-		usersResource(), rolesResource(), applicationsResource(),
+		usersResource(), customersResource(), rolesResource(), applicationsResource(),
 	}
 	all = append(all, sellingResources()...)
 	all = append(all, partnersResources()...)
@@ -49,6 +49,29 @@ func platformRoleOptions() []domain.FieldOption {
 }
 
 // ---------------------------------------------------------------- users (identity)
+
+// customersResource is Customers in the sidebar: the people table restricted to shoppers (identity's audience=customers),
+// with the account actions and without staff roles.
+func customersResource() *staffResource {
+	r := usersResource()
+	r.key, r.module, r.title = "customers", domain.CustomersModule, "Customers"
+	r.columns = []domain.Column{col("name", "Name", "strong", 28), col("email", "Email", "text", 34), col("status", "Status", "status", 12)}
+	r.list = listPaged("/v1/admin/users", upIdentity, func(q staffQuery, v url.Values) {
+		v.Del("status")
+		if q.Q != "" {
+			v.Set("q", q.Q)
+		}
+		v.Set("audience", "customers")
+	})
+	actions := []staffAction{}
+	for _, a := range r.actions {
+		if a.key != "assign-role" && a.key != "remove-role" {
+			actions = append(actions, a)
+		}
+	}
+	r.actions = actions
+	return r
+}
 
 func usersResource() *staffResource {
 	userStatus := func(o jobj) string {

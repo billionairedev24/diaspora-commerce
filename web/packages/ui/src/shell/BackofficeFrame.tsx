@@ -20,11 +20,13 @@ export interface BackofficeFrameProps {
   menuLabel?: string;
   expandLabel?: string;
   collapseLabel?: string;
+  /** Accessible name of the dimmed page behind the phone menu (tapping it closes the menu). */
+  closeLabel?: string;
 }
 
 /**
- * Back-office layout (Seller Center, staff console). Phones get a "Menu" disclosure in the header that expands the
- * navigation inline under it — no overlay, the page stays where it is — and closes again on navigation. Tablets get a
+ * Back-office layout (Seller Center, staff console). Phones get a "Menu" button in the header that slides the navigation
+ * in from the side over a dimmed page; tapping outside, Escape or choosing a link closes it. Tablets get a
  * collapsible icon rail; desktops the full sidebar, fixed while the page scrolls.
  */
 export function BackofficeFrame({
@@ -35,7 +37,8 @@ export function BackofficeFrame({
   routeKey,
   menuLabel = 'Menu',
   expandLabel = 'Expand menu',
-  collapseLabel = 'Collapse menu'
+  collapseLabel = 'Collapse menu',
+  closeLabel = 'Close menu'
 }: BackofficeFrameProps) {
   const navId = useId();
   // Open for one route: navigating closes the phone menu and folds an expanded rail back to icons.
@@ -79,6 +82,7 @@ export function BackofficeFrame({
           <div className={styles.full}>{nav}</div>
           <div className={styles.rail}>{rail}</div>
         </aside>
+        {open ? <button type="button" className={styles.backdrop} aria-label={closeLabel} tabIndex={-1} onClick={() => setOpen(false)} /> : null}
         {children}
       </div>
     </>
