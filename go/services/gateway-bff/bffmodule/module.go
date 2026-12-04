@@ -302,7 +302,10 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 		retail := httpapi.Services{Sessions: services.Sessions, Maintenance: services.Maintenance,
 			SellerShell: app.NewSellerShellService(retailDeps), SellerCatalog: app.NewSellerCatalogService(retailDeps),
 			SellerListing: app.NewSellerListingService(retailDeps), SellerSizeCharts: app.NewSellerSizeChartService(retailDeps),
-			SellerProductTax: app.NewSellerProductTaxService(retailDeps), SellerScope: app.NewSellerScopeService(retailDeps)}
+			SellerProductTax: app.NewSellerProductTaxService(retailDeps), SellerScope: app.NewSellerScopeService(retailDeps),
+			// Bulk upload, image checks, selling status and ship-from addresses (read) are builder routes too.
+			SellerImports: app.NewSellerImportService(retailDeps, exportDeps.BasePath), SellerMatch: app.NewSellerMatchService(retailDeps),
+			SellerSelling: app.NewSellerSellingService(retailDeps), SellerRunPickups: app.NewSellerRunPickupsService(retailDeps)}
 		services.RetailBuilder = &retail
 	}
 	httpapi.New(services, store, httpapi.SecurityOptions{

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -91,9 +92,30 @@ func (h *handlersImpl) registerRetailBuilder(route func(pattern string, fn http.
 		return
 	}
 	rh := &handlersImpl{s: *h.s.RetailBuilder, o: h.o, log: h.log, rl: h.rl}
+	mounted := map[string]bool{}
 	rh.registerSeller(func(pattern string, fn http.HandlerFunc) {
 		if staff, ok := retailBuilderRoute(pattern); ok {
+			mounted[pattern] = true
 			route(staff, fn)
 		}
 	})
+	// A builder route whose service is missing from the RetailBuilder set is not mounted: the staff console then
+	// reaches the generic /v1/staff/own/ handler and gets a 404. Say so at start-up.
+	if missing := MissingRetailBuilderRoutes(mounted); len(missing) > 0 && h.log != nil {
+		h.log.Warn("staff product builder routes not mounted (service missing from RetailBuilder)", "routes", missing)
+	}
+}
+
+// MissingRetailBuilderRoutes lists the allowlisted builder routes ("METHOD rest") absent from mounted, keyed by the
+// Seller Center pattern ("GET /v1/seller/imports").
+func MissingRetailBuilderRoutes(mounted map[string]bool) []string {
+	var out []string
+	for r := range retailBuilderRoutes {
+		method, rest, _ := strings.Cut(r, " ")
+		if !mounted[method+" "+sellerPrefix+rest] {
+			out = append(out, r)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
