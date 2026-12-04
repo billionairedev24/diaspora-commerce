@@ -110,7 +110,7 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 	}
 	unsub := app.NewUnsubscriber(cfg.PublicBaseURL, cfg.Email.UnsubscribeMailto, []byte(signingKey))
 	// ---- email brand (site config) and advertorials (S279) ----
-	links := app.Links{Storefront: cfg.Links.Storefront, SellerCenter: cfg.Links.SellerCenter, ProviderHub: cfg.Links.ProviderHub}
+	links := app.Links{Storefront: cfg.Links.Storefront, SellerCenter: cfg.Links.SellerCenter, ProviderHub: cfg.Links.ProviderHub, StaffConsole: cfg.Links.StaffConsole}
 	brand := sitecontent.New(cfg.Brand.SiteConfigURL, cfg.EmailBrand(), &http.Client{Timeout: 5 * time.Second}, log)
 	renderer := app.NewRenderer(app.WithBrand(brand))
 	promoClient := &http.Client{Timeout: 2 * time.Second}

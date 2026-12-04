@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"net/url"
 	"slices"
 	"sort"
 	"strconv"
@@ -103,6 +104,9 @@ const (
 	// RecipientCustomers resolves the distinct customerId of every object in the list IDField names (a window's
 	// orders[]).
 	RecipientCustomers RecipientSource = "customers"
+	// RecipientUsers resolves every identity user id in the string list IDField names (staff notifications: the seller
+	// service lists who to tell, e.g. an application's new assignee or the people an escalation goes to).
+	RecipientUsers RecipientSource = "users"
 )
 
 // EventRule maps one event type to one template. An event type may have several rules (e.g. one per shipment
@@ -279,6 +283,12 @@ var DefaultEventRules = map[string][]EventRule{
 		Channels: chEmailSMSPush, Recipient: RecipientUser, IDField: "applicantUserId", Enrich: enrichApplication}},
 	"seller.application.rejected": {{Topic: TopicSellerApplications, Template: "seller.application.rejected",
 		Channels: chEmail, Recipient: RecipientUser, IDField: "applicantUserId", Enrich: enrichApplication}},
+
+	// Internal staff emails (never the applicant): an application was assigned to someone, or escalated.
+	"seller.application.assigned": {{Topic: TopicSellerApplications, Template: "staff.application.assigned",
+		Channels: chEmail, Recipient: RecipientUsers, IDField: "recipientUserIds", Enrich: enrichStaffApplication}},
+	"seller.application.escalated": {{Topic: TopicSellerApplications, Template: "staff.application.escalated",
+		Channels: chEmail, Recipient: RecipientUsers, IDField: "recipientUserIds", Enrich: enrichStaffApplication}},
 
 	// ---- seller compliance (at.seller-compliance.events), sent to every org owner ----
 	"seller.compliance.reminder": {{Topic: TopicSellerCompliance, Template: "seller.compliance.reminder",
@@ -583,6 +593,23 @@ func enrichApplication(d map[string]any, l Links) {
 		d["requestedItemsText"] = "a few more details"
 	}
 	d["note"] = str(d, "note")
+}
+
+// enrichStaffApplication words the internal assignment and escalation emails and links to the application in the
+// staff console.
+func enrichStaffApplication(d map[string]any, l Links) {
+	setDefault(d, "displayName", "an applicant")
+	setDefault(d, "reference", str(d, "applicationId"))
+	d["note"] = str(d, "note")
+	d["headline"] = map[string]string{
+		"ASSIGNED":           "was assigned to you",
+		"AUTO_ASSIGNED":      "was assigned to you",
+		"READY_FOR_APPROVAL": "is ready for final approval",
+		"SENT_BACK":          "was sent back to you",
+		"ESCALATED":          "needs attention",
+	}[str(d, "reason")]
+	setDefault(d, "headline", "needs your review")
+	d["applicationUrl"] = join(l.StaffConsole, "/applications?open="+url.QueryEscape(str(d, "applicationId")))
 }
 
 func deadline(d map[string]any) string {

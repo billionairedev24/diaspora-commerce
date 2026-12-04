@@ -292,6 +292,19 @@ func (h *ingestImpl) targets(ctx context.Context, rule EventRule, data map[strin
 			out = append(out, t)
 		}
 		return out, nil
+	case RecipientUsers:
+		var out []target
+		for _, id := range stringList(data, rule.IDField) {
+			t, err := fill(ctx, h.cfg.Resolver, domain.Recipient{ID: id}, channels)
+			if errors.Is(err, domain.ErrRecipientNotFound) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, t)
+		}
+		return out, nil
 	case RecipientAudience:
 		return h.audience(ctx, rule, str(data, rule.IDField), channels)
 	case RecipientLocation:

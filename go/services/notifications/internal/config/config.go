@@ -75,6 +75,8 @@ type Config struct {
 		Storefront   string `yaml:"storefront" env:"PUBLIC_WEB_URL"`
 		SellerCenter string `yaml:"sellerCenter" env:"SELLER_CENTER_URL"`
 		ProviderHub  string `yaml:"providerHub" env:"PROVIDER_HUB_URL"`
+		// StaffConsole is where internal staff emails (application assignments, escalations) link to.
+		StaffConsole string `yaml:"staffConsole" env:"STAFF_CONSOLE_URL"`
 	} `yaml:"links"`
 	// Attachments are email attachments fetched from signed media links at send time (S243). Only hosts in the
 	// allow-list (the media base URL's host plus allowedHosts, e.g. the object-storage host that signs the links)
