@@ -11,6 +11,7 @@ wait and are listed; run again after the next re-upload and they come in. Nothin
   v1_reviews_to_v2.py map     --v1 ... --catalog ... --sellers sellers.json > product-map.json   # read and correct it
   v1_reviews_to_v2.py report  --v1 ... --catalog ... --orders ... --identity ... --sellers ... [--product-map product-map.json]
   v1_reviews_to_v2.py sql | apply | verify   (same)
+  v1_reviews_to_v2.py undo    (same)          # remove the reviews whose id is a v1 id, rebuild those products' ratings
 
 Reviews land PUBLISHED with their v1 date, rating, title, text and the seller's reply, under the reviewer's first name and
 initial as v2 shows them; each touched product's rating summary is rebuilt from its published reviews exactly as catalog
@@ -260,7 +261,7 @@ def verify(args, reviews: list[Review]) -> int:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["map", "report", "sql", "apply", "verify"])
+    p.add_argument("command", choices=["map", "report", "sql", "apply", "verify", "undo"])
     p.add_argument("--v1", required=True, help="v1 database URL (review, catalog, orders schemas)")
     p.add_argument("--catalog", required=True, help="v2 catalog schema URL")
     p.add_argument("--sellers", required=True, help="the sellers.json the orders import used")
@@ -268,10 +269,27 @@ def main() -> None:
     p.add_argument("--identity", help="v2 identity schema URL")
     p.add_argument("--product-map", help="a product map from `map`, corrected by hand (its productId entries win)")
     args = p.parse_args()
-    if args.command != "map":
+    if args.command not in ("map", "undo"):
         for name in ("orders", "identity"):
             if not getattr(args, name):
                 sys.exit("--%s is required for %s" % (name, args.command))
+    if args.command == "undo":
+        v1_ids = psql_json(args.v1, "select coalesce(json_agg(id::text), '[]'::json) from review.reviews", "v1") or []
+        sql = ("begin; create temp table touched on commit drop as select distinct product_id, atin from product_review where id = any(array[%s]::uuid[]); "
+               "delete from product_review where id = any(array[%s]::uuid[]); "
+               "delete from product_rating r using touched t where r.product_id = t.product_id and not exists "
+               "(select 1 from product_review x where x.product_id = t.product_id and x.status = 'PUBLISHED'); "
+               "update product_rating r set average = s.average, review_count = s.n, star1 = s.s1, star2 = s.s2, star3 = s.s3, star4 = s.s4, "
+               "star5 = s.s5, updated_at = now() from (select product_id, round(sum(rating)::numeric / count(*), 2) as average, count(*) as n, "
+               "count(*) filter (where rating = 1) s1, count(*) filter (where rating = 2) s2, count(*) filter (where rating = 3) s3, "
+               "count(*) filter (where rating = 4) s4, count(*) filter (where rating = 5) s5 from product_review where status = 'PUBLISHED' "
+               "and product_id in (select product_id from touched) group by product_id) s where r.product_id = s.product_id; commit;"
+               % (ids(v1_ids), ids(v1_ids)))
+        proc = subprocess.run(["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", args.catalog], input=sql, capture_output=True, text=True)
+        if proc.returncode != 0:
+            sys.exit("psql (catalog) failed, nothing was removed: " + proc.stderr.strip())
+        print("removed from v2 every review whose id is a v1 id (%d v1 reviews); their products' ratings rebuilt" % len(v1_ids))
+        return
     rows, pmap, reviews, waiting = load(args)
     if args.command == "map":
         print(json.dumps(pmap, indent=2, ensure_ascii=False))

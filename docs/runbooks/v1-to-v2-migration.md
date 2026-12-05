@@ -790,6 +790,13 @@ python3 tools/migrate/keycloak_to_identity.py apply  --keycloak "$KC" --identity
 `report` prints how many users have a portable password. **That number should equal your user count** — if it is
 lower, read the skip reasons before going further.
 
+**v2's bootstrap admin must not use a v1 user's address.** identity creates the first super admin from
+`BOOTSTRAP_ADMIN_EMAIL` (`afrotransact-core-secrets` in UAT and production; locally `local.admin@afrotransact.com`). A v1
+user with that email is skipped by the import, with their orders. v1's own admin is `admin@afrotransact.com`: do not reuse it.
+
+`make migrate-clean` removes the rehearsal's test data from local v1 and v2; `make migrate-undo` also removes everything the
+imports wrote into local v2 (by v1 ids), to start a run again.
+
 **Only the `afrotransact` realm is imported.** Keycloak's own `master` realm administrator is excluded by design, so
 a master-realm login does not become a v2 account. On the local database that correctly left one account behind.
 
@@ -825,7 +832,7 @@ Each run writes `.local/migrate/report.txt`, `import.sql` (read it), `verify.txt
 | report | every v1 user listed; the two planted addresses skipped with their reason; `seller` and `inventory:*` unmapped. On a test environment, a v1 email that already has a v2 account (a test sign-up) is skipped and listed, the v2 account left as it is; production v2 has none |
 | second apply | succeeds and changes nothing |
 | verify | `problems: 0`; formats `argon2` and `kc-pbkdf2-sha256`; one account without a password (Google); verified addresses land verified (the loosely typed `1500 marilla street` as `1500 Marilla St`), `99999 Nowhere Blvd` unverified |
-| orders | the seeded delivered order (partial refund), the house-store pickup and every paid v1 order of an imported customer land; the seeded abandoned checkout does not; verify `problems: 0`, v1 and v2 totals equal |
+| orders | the seeded delivered order (partial refund), the seeded pickup and every paid v1 order of an imported customer land (a pickup only when its store has a `pickupLocationId`); the seeded abandoned checkout does not; verify `problems: 0`, v1 and v2 totals equal |
 | reviews | the seeded review on a product the seller already has in v2 lands with its seller reply and a rebuilt rating; the one on a product v2 does not have waits |
 | sign-in | every test user accepted except `disabled` and `unverified` (refused: an unverified email cannot sign in to v2 until **Forgot password** confirms it) |
 
@@ -911,7 +918,12 @@ This is the specification for the one-off SQL script.
 - Shipment status by an explicit table; an unknown v1 status (or `partially_refunded` with no delivery date) skips the
   order with its reason. The order's status is derived from its shipments as v2 does.
 - v1's long `ORD-<timestamp>-<hex>` numbers drop `ORD-` to fit v2's 20 characters; the report lists each.
-- Order tax stays exact on the order; lines carry 0, because v1 never split it per line and a split would be invented.
+- v2 requires an order's tax and discount to be the sum of its lines' (or it cannot load the order); v1 kept them per order,
+  so v1's exact totals are split over the lines by value, the last cents placed so the parts add up exactly. Nothing is
+  recalculated. A v1 per-shipment discount stays on that shipment's lines. `verify` checks v2's order rules too.
+- Pickup orders need the v2 pickup point standing for v1's: `pickupLocationId` per store in `sellers.json` (`stores
+  --carrier` suggests it and flags an address that differs). v1's house-store point (109 West 7th Street, Georgetown) has
+  no v2 point yet: create it in v2 before the run, or its pickup orders are skipped and listed.
 - Store credit: the payment's `amount` is the order total and `credit_minor` the v1 store credit; the card paid the rest.
 - Orders still open in v1 are listed: finish them in v1 inside the freeze, before the final run.
 
