@@ -9,6 +9,7 @@
 #   V1_DB_URL            v1 database           default postgresql://afrotransact:afrotransact_dev@localhost:5433/afrotransact
 #   V2_IDENTITY_DB_URL   v2 identity schema    default postgresql://identity:identity@localhost:5432/core
 #   IDENTITY_URL         v2 sign-in            default http://localhost:8120
+#   GEO_URL              v2 address check      default http://localhost:8200/modules/geo (Google through geo)
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -17,11 +18,12 @@ SEED=1
 V1_DB_URL="${V1_DB_URL:-postgresql://afrotransact:afrotransact_dev@localhost:5433/afrotransact}"
 V2_IDENTITY_DB_URL="${V2_IDENTITY_DB_URL:-postgresql://identity:identity@localhost:5432/core}"
 IDENTITY_URL="${IDENTITY_URL:-http://localhost:8120}"
+GEO_URL="${GEO_URL:-http://localhost:8200/modules/geo}"
 OUT=.local/migrate
 mkdir -p "$OUT"
 chmod 700 "$OUT"
 
-for url in "$V1_DB_URL" "$V2_IDENTITY_DB_URL" "$IDENTITY_URL"; do
+for url in "$V1_DB_URL" "$V2_IDENTITY_DB_URL" "$IDENTITY_URL" "$GEO_URL"; do
   case "$url" in
     *@localhost:*|*@127.0.0.1:*|http://localhost:*|http://127.0.0.1:*) ;;
     *) echo "rehearse: $url is not local; this rehearsal only runs against local copies" >&2; exit 1 ;;
@@ -30,7 +32,7 @@ done
 with_path() { [[ "$1" == *\?* ]] && echo "$1&options=-csearch_path%3D$2" || echo "$1?options=-csearch_path%3D$2"; }
 KC="$(with_path "$V1_DB_URL" keycloak)"
 ID="$(with_path "$V2_IDENTITY_DB_URL" identity)"
-IMPORT=(python3 tools/migrate/keycloak_to_identity.py --keycloak "$KC" --identity "$ID" --role-map tools/migrate/roles.v1.json)
+IMPORT=(python3 tools/migrate/keycloak_to_identity.py --keycloak "$KC" --identity "$ID" --role-map tools/migrate/roles.v1.json --verify-addresses "$GEO_URL")
 
 psql -X -q -c 'select 1' "$KC" >/dev/null 2>&1 || { echo "rehearse: v1 database not reachable: tools/migrate/v1-local.sh up" >&2; exit 1; }
 psql -X -q -c 'select 1 from user_account limit 1' "$ID" >/dev/null 2>&1 \
@@ -40,7 +42,8 @@ curl -fsS -o /dev/null "$IDENTITY_URL/login" || { echo "rehearse: v2 sign-in pag
 if [[ $SEED == 1 ]]; then
   echo "==> 1. seed v1 test users"
   python3 tools/migrate/v1_seed_users.py --v1-db "$V1_DB_URL"
-  # A re-seed gives the test users new Keycloak ids; drop the previous run's copies from v2 so their emails are free.
+  # A re-seed gives the test users new Keycloak ids (and new address ids); drop the previous run's copies from v2 so their
+  # emails are free.
   psql -X -q -v ON_ERROR_STOP=1 "$ID" -c "delete from user_account where email like 'migrate-test+%@example.com';"
 fi
 
