@@ -822,7 +822,7 @@ Each run writes `.local/migrate/report.txt`, `import.sql` (read it), `verify.txt
 |---|---|
 | report | every v1 user listed; the two planted addresses skipped with their reason; `seller` and `inventory:*` unmapped. On a test environment, a v1 email that already has a v2 account (a test sign-up) is skipped and listed, the v2 account left as it is; production v2 has none |
 | second apply | succeeds and changes nothing |
-| verify | `problems: 0`; formats `argon2` and `kc-pbkdf2-sha256`; one account without a password (Google) |
+| verify | `problems: 0`; formats `argon2` and `kc-pbkdf2-sha256`; one account without a password (Google); verified addresses land verified (the loosely typed `1500 marilla street` as `1500 Marilla St`), `99999 Nowhere Blvd` unverified |
 | sign-in | every test user accepted except `disabled` and `unverified` (refused: an unverified email cannot sign in to v2 until **Forgot password** confirms it) |
 
 **Against UAT data.** Restore the UAT dump as in [2.3](#23-restore-into-a-rehearsal-database) into the local v1 database
@@ -831,7 +831,12 @@ on the real users; sign in by hand as two or three known UAT users. The rehearsa
 
 **Addresses** move with the users (§4.2): the account's name fills `full_name`, US phones become E.164 (else the account's
 phone), state names become codes, and an address v2 cannot hold (no postal code, a field longer than v2 keeps) is skipped
-and listed, never cut. One default per user. **Roles** come from `tools/migrate/roles.v1.json` (`admin` →
+and listed, never cut. One default per user. **Every US address is checked with Google** through v2's geo service
+(`--verify-addresses`, `GEO_URL`; the storefront's own check): one Google confirms is stored in Google's standard form with
+its coordinates and marked verified; one Google cannot find, or that could not be checked (geo answering without
+coordinates means Google was not asked), moves exactly as v1 had it, unverified, and the report lists it. A re-run upgrades
+an unverified copy to the verified form only while nobody has edited it in v2. For UAT and production, `GEO_URL` must be a
+geo with a Google key, or nothing is verified. **Roles** come from `tools/migrate/roles.v1.json` (`admin` →
 `platform.super_admin`); `seller` is deliberately unmapped because the seller organisation is set up by hand (next section).
 
 ### The seller, by hand
