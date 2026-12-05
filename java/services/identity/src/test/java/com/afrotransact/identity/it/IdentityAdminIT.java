@@ -54,7 +54,7 @@ class IdentityAdminIT {
     private static final String STOREFRONT_REDIRECT = "http://localhost:8081/auth/callback";
     private static final String STAFF_CONSOLE = "driver-app";
     private static final String STAFF_REDIRECT = "http://localhost:8082/auth/callback";
-    private static final String ADMIN_EMAIL = "admin@afrotransact.com";
+    private static final String ADMIN_EMAIL = "local.admin@afrotransact.com";
     private static final String ADMIN_PASSWORD = "LocalAdmin2026!";
     private static final String ADMIN_PHONE = "+17132490142";
     private static final String PASSWORD = "Plantain-Jollof-2026";

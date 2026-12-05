@@ -134,7 +134,7 @@ class HostedPagesIT {
     void formsRequireTheCsrfToken() {
         BrowserSession s = new BrowserSession(base());
         s.get(base() + "/login");
-        HttpResponse<String> forged = s.form("/login", Map.of("username", "admin@afrotransact.com",
+        HttpResponse<String> forged = s.form("/login", Map.of("username", "local.admin@afrotransact.com",
                 "password", "LocalAdmin2026!"));
         assertThat(forged.statusCode()).isEqualTo(403);
         HttpResponse<String> forgedSignUp = s.form("/signup", Map.of("email", "x@example.com"));

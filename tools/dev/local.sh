@@ -723,7 +723,7 @@ staff.developer@afrotransact.test|Developer|$st
 staff.auditor@afrotransact.test|Auditor (read-only)|$st
 staff.tax@afrotransact.test|Tax Reviewer|$st
 driver@afrotransact.test|Driver|driver app (mobile/apps/driver)
-admin@afrotransact.com|Bootstrap admin: LocalAdmin2026!|$st
+local.admin@afrotransact.com|Bootstrap admin: LocalAdmin2026!|$st
 EOF
 }
 
