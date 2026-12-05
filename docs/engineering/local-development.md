@@ -235,7 +235,7 @@ never a real mailbox) and one password, **`Test1234!Local`**. Restarting identit
 The staff console shows each role what identity's module matrix gives it (every staff persona also has Dashboard and
 Exports; checked by signing each one in). There is no staff search page: use Meilisearch's own dashboard
 (`http://localhost:7700`) to look at the index. The bootstrap Super Admin
-(`admin@afrotransact.com` / `LocalAdmin2026!`) is still there. `tools/dev/local.sh links` (and the end of `make up`)
+(`local.admin@afrotransact.com` / `LocalAdmin2026!`) is still there. `tools/dev/local.sh links` (and the end of `make up`)
 prints the same list with each app's local address.
 
 **Where they come from.** Identity owns accounts, passwords, roles, organisation memberships and the address book, and
