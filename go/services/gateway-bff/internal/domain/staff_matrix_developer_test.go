@@ -22,4 +22,8 @@ func TestDeveloperDefaultMatrixOpensEveryStaffModule(t *testing.T) {
 	if lv := access.Level("marketing"); lv != LevelEdit {
 		t.Fatalf("developer marketing level: want EDIT for coupon fixes, got %q", lv)
 	}
+	// People > Remove role (and Add roles) for a developer: identity V56 sets the same level.
+	if !access.Allows("rbac", LevelEdit) {
+		t.Fatalf("developer Users & roles level: want EDIT to remove roles, got %q", access.Level("rbac"))
+	}
 }
