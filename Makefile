@@ -275,6 +275,18 @@ seed-check: ## Offline, read-only: every demo product against the catalog's reco
 	python3 tools/seed/gen_testdata.py --check
 	python3 tools/seed/seed_check.py $(ARGS)
 
+migrate-v1-up: ## Old AfroTransact (v1, V1_DIR=~/workspace/afrot/refined) beside v2 for the users migration: PostgreSQL :5433 and Keycloak :8180. FULL=1 starts the whole v1 backend (then its web app on :3001)
+	tools/migrate/v1-local.sh $(if $(FULL),full,up)
+
+migrate-v1-down: ## Stop the local v1 stack (keeps its data)
+	tools/migrate/v1-local.sh down
+
+migrate-rehearse: ## Users migration v1 -> v2 on this machine: seed v1 test users, import, re-import, verify, sign in to v2 as each (ARGS=--no-seed for a restored UAT copy). Needs make migrate-v1-up and make up
+	tools/migrate/rehearse.sh $(ARGS)
+
+migrate-test: ## Unit tests of the Keycloak -> identity importer (no stack needed)
+	cd tools/migrate && python3 -m unittest -q test_keycloak_to_identity
+
 smoke: ## Proof the running stack works: one PASS/FAIL line per check (health, catalogue, photos, search, cart, tax, checkout, apps, orders, metrics). STACK=services too; SMOKE_CHECKOUT=0 skips the checkout
 	tools/smoke/release1.sh
 

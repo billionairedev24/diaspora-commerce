@@ -795,6 +795,45 @@ Roles are listed as unmapped unless you pass `--role-map`. The local run reporte
 inventory:approve, seller` — decide which of those matter in v2 and map them; every imported user gets
 `account.customer` regardless.
 
+### Local rehearsal (both apps on one machine)
+
+Run this before UAT, and again with a restored UAT copy before production. It proves the import on real Keycloak hashes and
+signs in to v2 with each user's v1 password through identity's real sign-in page.
+
+```bash
+make migrate-v1-up       # v1 PostgreSQL :5433 + Keycloak :8180 beside v2 (V1_DIR, default ~/workspace/afrot/refined)
+make up                  # v2
+make migrate-rehearse    # seed v1 test users, report, SQL, apply, apply again, verify, sign in as each
+```
+
+`make migrate-v1-up FULL=1` starts the whole v1 backend too, to look at the old screens (`npm run dev` in
+`afrotransact-v2-ui`, :3001). v1 keeps its own ports except Redis, Elasticsearch and review, which v2 uses
+(`tools/migrate/v1-compose.side-by-side.yml`). Another local project holding Kafka (9092) or Mailpit (1025) stops v2 from starting.
+
+`tools/migrate/v1_seed_users.py` makes one v1 user per case, through v1's own Keycloak admin API so the hashes are the ones
+Keycloak writes: argon2, a non-ASCII password, PBKDF2-SHA256 (the realm's hash policy is switched for that one user and put
+back), unverified email, a valid and an unusable phone, disabled, seller with addresses (a state written out, a line too long
+for v2), admin, a shopper with a missing ZIP, and a Google-only account. Emails are `migrate-test+<case>@example.com`;
+passwords go to `.local/migrate/v1-test-users.json` (0600) and are never printed. A re-run replaces them in v1 and v2.
+
+Each run writes `.local/migrate/report.txt`, `import.sql` (read it), `verify.txt` and `signin.txt`. Expected result:
+
+| Check | Expected |
+|---|---|
+| report | every v1 user listed; the two planted addresses skipped with their reason; `seller` and `inventory:*` unmapped. On a test environment, a v1 email that already has a v2 account (a test sign-up) is skipped and listed, the v2 account left as it is; production v2 has none |
+| second apply | succeeds and changes nothing |
+| verify | `problems: 0`; formats `argon2` and `kc-pbkdf2-sha256`; one account without a password (Google) |
+| sign-in | every test user accepted except `disabled` and `unverified` (refused: an unverified email cannot sign in to v2 until **Forgot password** confirms it) |
+
+**Against UAT data.** Restore the UAT dump as in [2.3](#23-restore-into-a-rehearsal-database) into the local v1 database
+(or point `V1_DB_URL` at the restored copy), then `make migrate-rehearse ARGS=--no-seed`: report, apply twice and verify run
+on the real users; sign in by hand as two or three known UAT users. The rehearsal refuses any database URL that is not local.
+
+**Addresses** move with the users (§4.2): the account's name fills `full_name`, US phones become E.164 (else the account's
+phone), state names become codes, and an address v2 cannot hold (no postal code, a field longer than v2 keeps) is skipped
+and listed, never cut. One default per user. **Roles** come from `tools/migrate/roles.v1.json` (`admin` →
+`platform.super_admin`); `seller` is deliberately unmapped because the seller organisation is set up by hand (next section).
+
 ### The seller, by hand
 
 Create the organisation in the v2 back office, then note the generated `org_id` — the order script needs it for every
@@ -816,7 +855,7 @@ This is the specification for the one-off SQL script.
 | `.email`, `.email_verified` | `email`, `email_verified` | Users with no email are skipped and reported. Duplicate email → second skipped; at 30 users, merge by hand. |
 | `.first_name`, `.last_name`, `.enabled` | same | Direct. |
 | `user_attribute` (`phoneNumber`/`phone`/`mobile`) | `phone_e164` | Valid E.164 only. |
-| `credential` where `type='password'` | `password_hash` | `{kc-pbkdf2-*}iter$salt$key`, or `{kc-argon2}…`. |
+| `credential` where `type='password'` | `password_hash` | `{kc-pbkdf2-*}iter$salt$key`, or `{argon2}$argon2id$…`. |
 | `federated_identity` | `federated_identity` | Same provider subject, so "Continue with Google" finds the same account. |
 | `user_role_mapping` + `keycloak_role` | `user_role` | Via `--role-map roles.json`. Group-inherited roles are not read — map them explicitly. |
 | — | `user_role` = `account.customer` | Granted to everyone, as a fresh sign-up would be. |

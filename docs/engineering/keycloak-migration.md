@@ -50,6 +50,8 @@ Keycloak's hash is not weakened by the import (it is PBKDF2 with its own iterati
 - **A user cannot sign in with the right password.** Check their `password_hash` starts with `{kc-pbkdf2-`; if it is null, the
   credential was not portable (report lists the count) and they use Forgot password.
 - **Email collision.** Two Keycloak users shared an email under different usernames: the second is skipped; merge by hand.
-- **Unverified emails.** They stay unverified and get the normal verification step at their next sign-in.
+- **Unverified emails.** They stay unverified, and identity refuses a password sign-in until the email is confirmed (the
+  page shows the generic error). **Forgot password** confirms it: the reset code goes to that inbox, and a completed reset
+  marks the email verified. The report counts these users; tell them before cut-over.
 - **Rollback.** Until step 4c nothing changes for users. After it, point the hostname back to Keycloak; anyone who changed
   their password in identity in between has to use Keycloak's old one or reset it there.
