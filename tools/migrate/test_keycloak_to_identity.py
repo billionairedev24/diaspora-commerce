@@ -133,7 +133,8 @@ class AddressTest(unittest.TestCase):
         self.assertEqual((d.full_name, d.state, d.country, d.phone, d.latitude), ("Ada Obi", "TX", "US", "+12145550123", 32.7767))
         sql = "\n".join(m.statements([self.ada], [d]))
         self.assertIn("insert into customer_address", sql)
-        self.assertIn("on conflict (id) do nothing", sql)
+        conflict = sql.split("insert into customer_address", 1)[1].split("on conflict (id)", 1)[1]
+        self.assertIn("where excluded.verified and not customer_address.verified and customer_address.updated_at = excluded.updated_at", conflict)
 
     def test_falls_back_to_the_account_phone_and_drops_one_that_is_not_a_number(self):
         [d], _ = m.convert_addresses([address(phone="call me")], [self.ada])
@@ -152,6 +153,28 @@ class AddressTest(unittest.TestCase):
     def test_keeps_one_default_per_user(self):
         out, _ = m.convert_addresses([address(), address(id="ad000000-0000-4000-8000-000000000002")], [self.ada])
         self.assertEqual([d.is_default for d in out], [True, False])
+
+
+    def test_a_google_confirmed_address_is_stored_standardized_and_verified(self):
+        [d], _ = m.convert_addresses([address(line1="12 main street", city="dallas")], [self.ada])
+        m.verify_address(d, lambda a: {"status": "VALID", "standardized": {"line1": "12 Main St", "city": "Dallas", "state": "TX",
+                                                                          "postalCode": "75201-1234", "lat": 32.78, "lon": -96.8}})
+        self.assertEqual((d.line1, d.city, d.postal_code, d.verified, d.latitude), ("12 Main St", "Dallas", "75201-1234", True, 32.78))
+        self.assertIn(", true, true and not exists", "\n".join(m.statements([self.ada], [d])))
+
+    def test_not_found_or_unchecked_moves_as_v1_had_it_unverified(self):
+        [d], _ = m.convert_addresses([address()], [self.ada])
+        m.verify_address(d, lambda a: {"status": "NOT_FOUND", "messages": ["We couldn't find this address."]})
+        self.assertEqual((d.line1, d.verified, d.check), ("12 Main St", False, "not found"))
+        # geo answers VALID without coordinates when Google could not be asked: never verified
+        m.verify_address(d, lambda a: {"status": "VALID", "standardized": {"line1": "12 Main St", "postalCode": "75201"}})
+        self.assertFalse(d.verified)
+        self.assertTrue(d.check.startswith("not checked"))
+
+        def down(a):
+            raise m.urllib.error.URLError("connection refused")
+        m.verify_address(d, down)
+        self.assertEqual((d.verified, d.check), (False, "not checked (geo: connection refused)"))
 
 
 if __name__ == "__main__":
