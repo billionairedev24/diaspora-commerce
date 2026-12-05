@@ -32,6 +32,8 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+from pgurl import psql_target, resolve
+
 REALM = "afrotransact"
 PREFIX = "migrate-test+"
 DOMAIN = "@example.com"
@@ -123,7 +125,8 @@ def admin_login() -> tuple[str, str]:
 
 
 def psql(url: str, sql: str) -> str:
-    proc = subprocess.run(["psql", "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", url], input=sql, capture_output=True, text=True)
+    _u, _env = psql_target(url)
+    proc = subprocess.run(["psql", "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", _u], env=_env, input=sql, capture_output=True, text=True)
     if proc.returncode != 0:
         sys.exit("psql (v1) failed: " + proc.stderr.strip())
     return proc.stdout
