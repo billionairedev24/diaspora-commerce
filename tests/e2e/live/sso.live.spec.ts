@@ -16,7 +16,7 @@ const IDENTITY = process.env.LIVE_IDENTITY_URL ?? 'http://localhost:8100';
 const MAILPIT = process.env.LIVE_MAILPIT_URL ?? 'http://localhost:8025';
 const IDENTITY_LOG = process.env.LIVE_IDENTITY_LOG ?? path.resolve(import.meta.dirname, '../../../.local/logs/identity.log');
 const SHOTS = process.env.LIVE_SCREENSHOTS;
-const ADMIN = { email: 'admin@afrotransact.com', password: 'LocalAdmin2026!' };
+const ADMIN = { email: 'local.admin@afrotransact.com', password: 'LocalAdmin2026!' };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
