@@ -34,15 +34,11 @@ echo "==> test data in v1"
 python3 tools/migrate/v1_seed_users.py --v1-db "$V1_DB_URL" --clean-only
 
 if [[ $IMPORTED == 1 ]]; then
-  echo "==> everything the imports wrote into v2 (by v1 ids)"
-  SELLERS="${SELLERS:-.local/migrate/sellers.json}"
-  [[ -f "$SELLERS" ]] || echo '{}' > "$SELLERS"
-  python3 tools/migrate/v1_reviews_to_v2.py undo --v1 "$V1_DB_URL" --catalog "$CATALOG" --sellers "$SELLERS"
-  python3 tools/migrate/v1_orders_to_v2.py undo --v1 "$V1_DB_URL" --orders "$ORDERS" --payments "$PAYMENTS" --identity "$ID" --sellers "$SELLERS"
-  # Accounts the users import created: a v1 Keycloak id holding the role it granted. A v2 account with the same email
-  # (a test sign-up) has its own id and stays.
-  V1_IDS="$(psql -X -At "$V1_DB_URL" -c "select string_agg(quote_literal(id), ',') from keycloak.user_entity")"
-  run "$ID" "delete from user_account where id::text in (${V1_IDS:-null}) and exists (select 1 from user_role r where r.user_id = user_account.id and r.granted_by = 'keycloak-import');"
-  echo "removed the imported accounts (and, by cascade, their addresses, roles and social links)"
+  echo "==> everything the migration wrote into v2 (by v1 ids), with the migrate program"
+  export MIGRATE_V1_KEYCLOAK="$V1_DB_URL?options=-csearch_path%3Dkeycloak" MIGRATE_V1_APP="$V1_DB_URL"
+  export MIGRATE_V2="${V2_DB_URL:-postgresql://postgres:postgres@localhost:5432/core}"
+  mkdir -p .local/bin
+  (cd tools/migrate && go build -o ../../.local/bin/migrate ./cmd/migrate)
+  for step in reviews orders users; do .local/bin/migrate "$step" undo; done
 fi
 echo "Clean."

@@ -27,12 +27,8 @@ Keycloak's hash is not weakened by the import (it is PBKDF2 with its own iterati
 1. **Code and config.** Deploy identity (it already knows the Keycloak hash formats). Keep the issuer URL
    (`https://auth.afrotransact.com`) so tokens, JWKS discovery and the apps' settings do not change.
 2. **Rehearse on a copy** (with `--role-map` and, for sellers, `--memberships`). Restore a Keycloak backup and an empty identity database locally, then:
-   ```bash
-   python3 tools/migrate/keycloak_to_identity.py report --keycloak "$KC_DB_URL"
-   python3 tools/migrate/keycloak_to_identity.py sql    --keycloak "$KC_DB_URL" > import.sql   # read it
-   python3 tools/migrate/keycloak_to_identity.py apply  --keycloak "$KC_DB_URL" --identity "$ID_DB_URL"
-   ```
-   The report lists how many users have a portable password, a social link, an unverified email, and every skipped user
+   `make migrate-console`, then the Connect and Users steps (docs/runbooks/v1-to-v2-migration.md, "Running the
+   migration: the console"); `make migrate-rehearse` does the same locally with test users. The Users preview lists how many users have a portable password, a social link, an unverified email, and every skipped user
    with the reason. Sign in as two or three real test users (one with a non-ASCII password) before going on.
 3. **Dry run in production, days before.** Run `apply` against the production identity database while Keycloak is still the
    live provider. It is safe to repeat: a user is inserted once, a still-Keycloak hash is refreshed (so a password changed in

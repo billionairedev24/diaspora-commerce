@@ -2,7 +2,7 @@
 
 One runbook in two parts (merged from the former `v1-to-v2-cutover.md` and `afrotransact-v1-to-v2-migration.md`). **Part A** is the
 order of events: Stripe, webhooks, DNS, comms, rollback and go/no-go. **Part B** is the data movement: Keycloak users and passwords
-(`tools/migrate/keycloak_to_identity.py`, `docs/engineering/keycloak-migration.md`), the seller, orders and payments. Backlog story S372.
+(the migration console, `make migrate-console`, Go program in `tools/migrate`; `docs/engineering/keycloak-migration.md`), the seller, orders and payments. Backlog story S372.
 
 # Part A: production cutover (same Stripe account)
 
@@ -388,7 +388,7 @@ Follow the data runbook Parts 3 to 5 against production v2, with these Stripe sp
 
 | Thing | v1 source | v2 target | How |
 |---|---|---|---|
-| Users, passwords | Keycloak `user_entity`, `credential` | identity `user_account` | `tools/migrate/keycloak_to_identity.py report`, then `sql` (read it), then `apply`. The Keycloak user id carries over and becomes the token `sub`, which is the `customer_id` everywhere. |
+| Users, passwords | Keycloak `user_entity`, `credential` | identity `user_account` | the console's Users step: Preview (read it), then Migrate. The Keycloak user id carries over and becomes the token `sub`, which is the `customer_id` everywhere. |
 | The seller organisation | `seller.sellers`, `stores` | seller `organisation`, `org_member`, business page, ship-from | By hand in the back office. |
 | Connected account (seller side), **only after the keep or re-onboard decision** | `seller.sellers.stripe_account_id` | `seller.connect_account.account_id` linked to the org | Copy the `acct_` id exactly from the inventory, never retype. Then fetch current status from Stripe (the first `account.updated` or the compliance sync refreshes it) and confirm `charges_enabled`/`payouts_enabled` match the Stripe dashboard. |
 | Connected account (payments side) | same | `payments.connected_account(org_id, stripe_account_id)` | Run the payments sync (`POST /v1/compliance/payments-sync`) or `PUT /v1/connected-accounts/{orgId}`. Check by `GET /v1/connected-accounts/{orgId}`. Without this a payout transfer has nowhere to go. |
@@ -625,7 +625,7 @@ already how this repo handles PBKDF2 (`KeycloakPbkdf2PasswordEncoder`); argon2 i
 passwords are argon2. Today's importer understands PBKDF2 only:
 
 ```python
-# tools/migrate/keycloak_to_identity.py:33
+# the former Python importer; now tools/migrate/internal/users
 ALGORITHMS = {"pbkdf2": "sha1", "pbkdf2-sha256": "sha256", "pbkdf2-sha512": "sha512"}
 ```
 
@@ -657,7 +657,7 @@ So the job is reassembling those fields into the standard string. No cryptograph
    Bouncy Castle, which identity did not depend on.
 2. `IdentityConfiguration.passwordEncoder` registers the stock encoder under id `argon2`, beside `bcrypt` and
    `kc-pbkdf2-*`.
-3. `keycloak_to_identity.py` emits `{argon2}$argon2id$v=19$m=…,t=…,p=…$<salt>$<hash>` for argon2 credentials.
+3. The importer (`tools/migrate/internal/users`) emits `{argon2}$argon2id$v=19$m=…,t=…,p=…$<salt>$<hash>` for argon2 credentials.
 
 > **The gotcha, confirmed:** Keycloak base64-encodes salt and value **with** padding; the PHC form expects it
 > **without**, and writes the version in dotted hex (`1.3`) where PHC wants decimal (`v=19`). Both are handled.
@@ -762,32 +762,50 @@ Bring up an empty v2 stack (`make up` runs every service's Flyway migrations) an
 
 | Piece | Method | Why |
 |---|---|---|
-| Users, passwords, social links, roles | `tools/migrate/keycloak_to_identity.py` | Password hashes cannot be moved by hand. Already built. |
+| Users, passwords, social links, roles | the console's Users step (`tools/migrate`) | Password hashes cannot be moved by hand. Already built. |
 | Addresses | Same run, each checked with Google (`--verify-addresses`) | §4.2. |
 | The seller | **By hand in the v2 back office** | One organisation. A human who can see the result beats SQL across four tables. |
-| Orders, shipments, lines | `tools/migrate/v1_orders_to_v2.py` (SQL read in full before apply) | ~40 orders; §4.3. |
+| Orders, shipments, lines | the console's Orders step (SQL shown and saved before apply) | ~40 orders; §4.3. |
 | Payments, refunds | Same script | Follows orders; §4.4. Transfers and saved cards are not copied. |
-| Product reviews | `tools/migrate/v1_reviews_to_v2.py`, after the seller re-uploads | §4.8. |
+| Product reviews | the console's Reviews step, after the seller re-uploads | §4.8. |
 | Store credit, coupons, referrals | Same script, *if rows exist* | Check first — there may be none. |
 | Accounting ledger | Not migrated | Archive v1. |
 
 ### Running the user import
 
-**The connection URL must carry the schema.** v1 keeps Keycloak in a `keycloak` *schema* of the shared
-`afrotransact` database (`KC_DB_SCHEMA: keycloak`), not in a database of its own, and the importer queries
-unqualified table names. Without `options=-csearch_path%3Dkeycloak` it stops immediately with
-`relation "user_entity" does not exist`:
+### Running the migration: the console (local, UAT, production)
 
 ```bash
-KC='postgresql://USER:PASS@HOST:5432/afrotransact?options=-csearch_path%3Dkeycloak'
-ID='postgresql://USER:PASS@HOST:5432/identity'
-
-python3 tools/migrate/keycloak_to_identity.py report --keycloak "$KC"              # counts, skips, unmapped roles
-python3 tools/migrate/keycloak_to_identity.py sql    --keycloak "$KC" > import.sql # read it before running it
-python3 tools/migrate/keycloak_to_identity.py apply  --keycloak "$KC" --identity "$ID"
+make migrate-console      # opens http://127.0.0.1:8765/?t=<one-time token> in your browser; Ctrl+C stops it
 ```
 
-`report` prints how many users have a portable password. **That number should equal your user count** — if it is
+The console is a Go program (`tools/migrate`) that runs **on your computer**; nothing is deployed in v2 and no environment
+property is added. It moves the data straight from the v1 databases into v2's database:
+
+1. **Environment** (top right): Local, UAT or Production. Production is shown in red; every change asks for its name typed.
+2. **Connect**, one card per database, each tested on its own and saying what it found:
+   - *v1 Keycloak*: host, port, database, **schema** (`keycloak` when Keycloak shares v1's database, as it does locally;
+     `public` when it has a database of its own), realm, user, password, SSL.
+   - *v1 application database*: v1's `profile`, `orders`, `payment`, `review`, `catalog` and `seller` schemas. For UAT and
+     production, the restored copy of the final dump (§2.3), never the live database.
+   - *v2 database*: the `core` database and one login that can write identity, orders, payments and catalog (each module's
+     schema is listed under the card, release-1 defaults filled in).
+   - *v2 address check and pickup points* (optional): geo and carrier-gateway, through `kubectl port-forward` in UAT and
+     production; without geo, addresses move unverified.
+   Connection details are kept in the console's memory only: never written to a file, never shown again, gone when it stops.
+3. **Users** → Preview (counts and a table of every account and address: moves, skipped and why) → *Migrate N users* (type
+   the environment) → verified, read back from v2.
+4. **Sellers**: each v1 store with a dropdown of v2 sellers and pickup points, suggested by name and address. Save.
+5. **Orders** and 6. **Reviews** (match each reviewed product to its re-uploaded v2 product first): the same Preview →
+   Migrate → verified. Every step can be verified again or undone (type `undo <environment>`).
+
+What ran is kept in `.local/migrate/<environment>/` (previews, the exact SQL applied, verify results, sellers.json,
+product-map.json; no passwords). Your computer must be allowed to reach the v2 database (Layerbase) for UAT and production.
+
+The rehearsal (`make migrate-rehearse`) runs the same program from the command line (`migrate users|orders|reviews
+preview|apply|verify|undo`), which applies only to databases on this computer.
+
+The Users preview shows how many users have a portable password. **That number should equal your user count** — if it is
 lower, read the skip reasons before going further.
 
 **v2's bootstrap admin must not use a v1 user's address.** identity creates the first super admin from
@@ -850,24 +868,11 @@ an unverified copy to the verified form only while nobody has edited it in v2. F
 geo with a Google key, or nothing is verified. **Roles** come from `tools/migrate/roles.v1.json` (`admin` →
 `platform.super_admin`); `seller` is deliberately unmapped because the seller organisation is set up by hand (next section).
 
-### Running the orders and reviews imports
+### Orders and reviews
 
-After the user import and after the seller is set up in v2:
-
-```bash
-O=(--v1 "$V1" --orders "$ORDERS" --payments "$PAYMENTS" --identity "$ID" --sellers sellers.json)
-python3 tools/migrate/v1_orders_to_v2.py stores --v1 "$V1" --seller "$SELLER" > sellers.json   # check every orgId
-python3 tools/migrate/v1_orders_to_v2.py report "${O[@]}"            # what moves, what is skipped, what to read
-python3 tools/migrate/v1_orders_to_v2.py sql    "${O[@]}" > orders.sql   # read it
-python3 tools/migrate/v1_orders_to_v2.py apply  "${O[@]}"
-python3 tools/migrate/v1_orders_to_v2.py verify "${O[@]}"            # every order, payment and refund, money to the cent
-
-R=(--v1 "$V1" --catalog "$CATALOG" --orders "$ORDERS" --identity "$ID" --sellers sellers.json)
-python3 tools/migrate/v1_reviews_to_v2.py map "${R[@]}" > product-map.json   # read; set productId by hand where needed
-python3 tools/migrate/v1_reviews_to_v2.py report|apply|verify "${R[@]}" --product-map product-map.json
-```
-
-Both are safe to run again: every v1 id is kept and nothing is inserted twice. Run the reviews import again after each
+After the users and after the seller is set up in v2 (with its pickup point), in the console: **Sellers** (check every
+store's v2 seller and pickup point), **Orders**, then **Reviews** (match each reviewed product, choose "not re-uploaded
+yet" where it is not). Both are safe to run again: every v1 id is kept and nothing is inserted twice. Run the reviews import again after each
 round of re-uploads; waiting reviews come in as their products appear.
 
 ### The seller, by hand
@@ -909,7 +914,7 @@ This is the specification for the one-off SQL script.
 
 ### 4.3 order → orders
 
-**As built** (`v1_orders_to_v2.py`; where it differs from the table below, this wins):
+**As built** (`tools/migrate/internal/orders`; where it differs from the table below, this wins):
 - Only **paid** orders move (a succeeded or authorised v1 payment), of customers the user import brought across, of stores
   mapped in `sellers.json`. Abandoned checkouts and failed payment attempts are counted, not copied. Guest orders are skipped
   and listed (v2 orders need an account).
@@ -1022,7 +1027,7 @@ select count(*) from product p where p.status = 'LIVE' and exists (
     and (v.tax_status <> 'READY' or jsonb_typeof(v.tax_decision) is distinct from 'object'));   -- expect 0, always
 ```
 
-### 4.8 reviews → catalog *(tool: `v1_reviews_to_v2.py`)*
+### 4.8 reviews → catalog *(console: Reviews step, `tools/migrate/internal/reviews`)*
 
 | v1 | v2 | Transform |
 |---|---|---|

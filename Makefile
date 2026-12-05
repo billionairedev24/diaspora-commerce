@@ -343,14 +343,17 @@ migrate-v1-down: ## Stop the local v1 stack (keeps its data)
 migrate-rehearse: ## v1 -> v2 migration on this machine: seed v1 test users and order history; import users (addresses verified with Google), orders with payments and refunds, reviews; each twice, verified; sign in to v2 as each (ARGS=--no-seed for a restored UAT copy). Needs make migrate-v1-up and make up
 	tools/migrate/rehearse.sh $(ARGS)
 
+migrate-console: ## The v1 -> v2 migration in your browser (127.0.0.1 only, Go: tools/migrate): connect each database on its own (details in memory only, never stored), then Users, Sellers, Orders, Reviews with preview, typed confirmation, verify, undo. For local, UAT and prod
+	cd tools/migrate && go run ./cmd/migrate
+
 migrate-clean: ## Remove the rehearsal's test users and MIGT- orders (with payments, refunds, reviews) from local v1 and v2, so a run moves only real v1 data
 	tools/migrate/clean.sh
 
 migrate-undo: ## Also remove from local v2 everything the v1 imports wrote (accounts, addresses, orders, payments, reviews); v1 untouched
 	tools/migrate/clean.sh --imported
 
-migrate-test: ## Unit tests of the v1 -> v2 importers: users, orders, reviews (no stack needed)
-	cd tools/migrate && python3 -m unittest -q test_keycloak_to_identity test_v1_orders_to_v2 test_v1_reviews_to_v2
+migrate-test: ## Unit tests of the v1 -> v2 migration program (tools/migrate, Go; no stack needed)
+	cd tools/migrate && go test ./...
 
 smoke: ## Proof the running stack works: one PASS/FAIL line per check (health, catalogue, photos, search, cart, tax, checkout, apps, orders, metrics). STACK=services too; SMOKE_CHECKOUT=0 skips the checkout
 	tools/smoke/release1.sh
