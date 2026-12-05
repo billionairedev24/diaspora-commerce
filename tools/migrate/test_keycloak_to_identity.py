@@ -96,5 +96,63 @@ class ConvertTest(unittest.TestCase):
         self.assertIn("exists (select 1 from organization where id = '0a0a0a0a-0000-4000-8000-000000000009'::uuid)", sql)
 
 
+    def test_a_rerun_refreshes_argon2_and_pbkdf2_hashes_but_never_one_identity_wrote(self):
+        sql = "\n".join(m.statements([m.convert(row())]))
+        self.assertIn("like '{argon2}%'", sql)
+        self.assertIn("like '{kc-pbkdf2-%'", sql)
+        self.assertNotIn("%%", sql)
+        values, conflict = sql.split("on conflict (id)", 1)
+        self.assertNotIn("user_account.password_hash", values.split("values", 1)[1])
+        self.assertIn("password_hash = case when (user_account.password_hash is null", conflict)
+
+
+    def test_an_email_v2_already_has_under_another_id_is_skipped_not_fatal(self):
+        a, b = m.convert(row()), m.convert(row(id="6f1d3c1e-0000-4000-8000-000000000002", email="b@example.com"))
+        skipped = []
+        kept = m.drop_taken([a, b], skipped, {"ada@example.com": "99999999-0000-4000-8000-000000000000"})
+        self.assertEqual([k.id for k in kept], [b.id])
+        self.assertIn("already belongs to v2 account 99999999-0000-4000-8000-000000000000, left as it is", skipped[0].reason)
+
+
+def address(**kw):
+    base = {"id": "ad000000-0000-4000-8000-000000000001", "user_id": row()["id"], "label": "home", "line1": "12 Main St",
+            "line2": None, "city": "Dallas", "state": "Texas", "postal_code": "75201", "country_code": "us",
+            "phone": "(214) 555-0123", "lat": "32.776700", "lng": "-96.797000", "is_default": True,
+            "created_at": "2026-01-02T03:04:05+00:00", "updated_at": "2026-01-02T03:04:05+00:00"}
+    base.update(kw)
+    return base
+
+
+class AddressTest(unittest.TestCase):
+    def setUp(self):
+        self.ada = m.convert(row())
+
+    def test_converts_to_v2_shape_with_the_account_name(self):
+        [d], skipped = m.convert_addresses([address()], [self.ada])
+        self.assertEqual(skipped, [])
+        self.assertEqual((d.full_name, d.state, d.country, d.phone, d.latitude), ("Ada Obi", "TX", "US", "+12145550123", 32.7767))
+        sql = "\n".join(m.statements([self.ada], [d]))
+        self.assertIn("insert into customer_address", sql)
+        self.assertIn("on conflict (id) do nothing", sql)
+
+    def test_falls_back_to_the_account_phone_and_drops_one_that_is_not_a_number(self):
+        [d], _ = m.convert_addresses([address(phone="call me")], [self.ada])
+        self.assertEqual(d.phone, "+18065550100")
+
+    def test_never_shortens_a_field_v2_cannot_hold(self):
+        out, [s] = m.convert_addresses([address(line2="x" * 61)], [self.ada])
+        self.assertEqual(out, [])
+        self.assertIn("line2 is 61 characters, v2 keeps 60", s.reason)
+
+    def test_skips_an_address_without_a_postal_code_or_an_imported_owner(self):
+        _, skipped = m.convert_addresses([address(postal_code=None), address(id="ad2", user_id="nobody")], [self.ada])
+        self.assertEqual([s.reason for s in skipped], ["no postal code (v2 requires it)",
+                                                       "its owner is not imported (no Keycloak user, or the user was skipped)"])
+
+    def test_keeps_one_default_per_user(self):
+        out, _ = m.convert_addresses([address(), address(id="ad000000-0000-4000-8000-000000000002")], [self.ada])
+        self.assertEqual([d.is_default for d in out], [True, False])
+
+
 if __name__ == "__main__":
     unittest.main()
