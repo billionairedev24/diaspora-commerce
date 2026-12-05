@@ -12,7 +12,7 @@ The Keycloak admin login is read from the running v1 container's environment. Lo
 With --order-store and --order-title it also gives the test users v1 order history for the orders and reviews imports
 (numbers MIGT-..., replaced on every run): a delivered, paid order with a partial refund whose first product has the title of
 a product the seller already has in v2 (its review, with a seller reply, must land) and a second product v2 does not have
-(its review must wait); a pickup order from v1's house store; and an abandoned checkout that must not move.
+(its review must wait); a collected pickup order from that store; and an abandoned checkout that must not move.
 
   v1_seed_users.py [--keycloak-url http://localhost:8180] [--v1-db postgresql://...@localhost:5433/afrotransact]
                    [--order-store <v1 store id> --order-title "<title of a v2 product of that store's organisation>"]
@@ -181,14 +181,14 @@ def seed_orders(v1_db: str, users: dict[str, str], store: str, title: str) -> in
         "%s, 'Thank you, Kemi!', now() - interval '32 days'), (%s, %s, %s, 3, 'Fine', 'Good, but no longer sold.', true, "
         "now() - interval '33 days', %s, null, null);" % (
             q(str(uuid.uuid4())), q(p_match), q(shopper), q(store), q(str(uuid.uuid4())), q(p_gone), q(shopper), q(store)),
-        # o2: the seller test user bought a house-store item and collected it
+        # o2: the seller test user collected a pickup order from the same store (its v2 pickup point is in sellers.json)
         "insert into orders.orders (id, buyer_id, order_number, status, subtotal_cents, tax_cents, shipping_cost_cents, total_cents, currency, "
         "discount_cents, shipping_discount_cents, store_credit_applied_cents, placed_at, created_at, updated_at) values "
         "(%s, %s, %s, 'completed', 1500, 124, 0, 1624, 'usd', 0, 0, 0, now() - interval '20 days', now() - interval '20 days', "
         "now() - interval '19 days');" % (q(o2), q(seller), q("MIGT-%s-2" % tag)),
         "insert into orders.sub_orders (id, order_id, store_id, subtotal_cents, shipping_cost_cents, fulfillment_status, delivery_method, "
         "delivered_at, created_at) values (%s, %s, %s, 1500, 0, 'picked_up', 'pickup', now() - interval '19 days', now() - interval '20 days');"
-        % (q(s2), q(o2), q(HOUSE_STORE)),
+        % (q(s2), q(o2), q(store)),
         "insert into orders.order_items (id, sub_order_id, variant_id, product_id, product_title, variant_name, quantity, unit_price_cents) "
         "values (%s, %s, %s, %s, 'Plantain Chips (migrate test)', 'Default', 3, 500);" % (q(str(uuid.uuid4())), q(s2), q(str(uuid.uuid4())), q(str(uuid.uuid4()))),
         "insert into payment.payments (id, order_id, provider, provider_payment_id, status, amount_cents, currency, created_at, completed_at) "
@@ -225,6 +225,7 @@ def main() -> None:
     p.add_argument("--v1-db", default=os.environ.get("V1_DB_URL", "postgresql://afrotransact:afrotransact_dev@localhost:5433/afrotransact"))
     p.add_argument("--order-store", help="v1 store id for the test order history (a store mapped in sellers.json)")
     p.add_argument("--order-title", help="title of a product that store's v2 organisation already has (its review must land)")
+    p.add_argument("--clean-only", action="store_true", help="remove the test users and MIGT- orders from v1 and stop")
     args = p.parse_args()
     local_only(args.keycloak_url, "--keycloak-url")
     local_only(args.v1_db, "--v1-db")
@@ -240,6 +241,10 @@ def main() -> None:
         if (u.get("email") or "").startswith(PREFIX):
             kc.call("DELETE", "/users/" + u["id"])
     psql(args.v1_db, "delete from profile.user_profiles where email like %s;" % q(PREFIX + "%"))
+    if args.clean_only:
+        OUT.unlink(missing_ok=True)
+        print("removed the test users (%s...%s) and MIGT- orders from v1" % (PREFIX, DOMAIN))
+        return
 
     seeded = []
     sql = ["begin;"]
