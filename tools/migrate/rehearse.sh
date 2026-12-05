@@ -13,7 +13,8 @@
 #   IDENTITY_URL         v2 sign-in            default http://localhost:8120
 #   GEO_URL              v2 address check      default http://localhost:8200/modules/geo (Google through geo)
 #   V2_ORDERS_DB_URL, V2_PAYMENTS_DB_URL, V2_CATALOG_DB_URL, V2_SELLER_DB_URL   default <schema>:<schema>@localhost:5432/core
-#   SELLERS              v1 store -> v2 organisation   default .local/migrate/sellers.json (made from `stores` when missing)
+#   SELLERS              v1 store -> v2 organisation and pickup point   default .local/migrate/sellers.json (made from
+#                        `stores` when missing; CARRIER_URL, default http://localhost:8200/modules/carrier-gateway, for pickup points)
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -28,6 +29,7 @@ PAYMENTS="${V2_PAYMENTS_DB_URL:-postgresql://payments:payments@localhost:5432/co
 CATALOG="${V2_CATALOG_DB_URL:-postgresql://catalog:catalog@localhost:5432/core}"
 SELLER="${V2_SELLER_DB_URL:-postgresql://seller:seller@localhost:5432/core}"
 SELLERS="${SELLERS:-.local/migrate/sellers.json}"
+CARRIER_URL="${CARRIER_URL:-http://localhost:8200/modules/carrier-gateway}"
 OUT=.local/migrate
 mkdir -p "$OUT"
 chmod 700 "$OUT"
@@ -52,7 +54,7 @@ ORDERS_IMPORT=(python3 tools/migrate/v1_orders_to_v2.py --v1 "$V1_DB_URL" --orde
 REVIEWS_IMPORT=(python3 tools/migrate/v1_reviews_to_v2.py --v1 "$V1_DB_URL" --catalog "$CATALOG" --orders "$ORDERS" --identity "$ID" --sellers "$SELLERS")
 if [[ ! -f "$SELLERS" ]]; then
   echo "==> 0. $SELLERS: v1 stores matched to v2 organisations by name (check it; the house store is AfroTransact Retail)"
-  python3 tools/migrate/v1_orders_to_v2.py stores --v1 "$V1_DB_URL" --seller "$SELLER" > "$SELLERS"
+  python3 tools/migrate/v1_orders_to_v2.py stores --v1 "$V1_DB_URL" --seller "$SELLER" --carrier "$CARRIER_URL" > "$SELLERS"
   cat "$SELLERS"
 fi
 

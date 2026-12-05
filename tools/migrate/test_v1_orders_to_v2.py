@@ -3,7 +3,7 @@ import unittest
 import v1_orders_to_v2 as m
 
 STORE, HOUSE = "cf16a2cb-0000-4000-8000-000000000001", "00000000-0000-0000-0000-00000000a710"
-SELLERS = {STORE: {"orgId": "org_manupa", "name": "Manupa Stores"},
+SELLERS = {STORE: {"orgId": "org_manupa", "name": "Manupa Stores", "pickupLocationId": "pp-manupa"},
            HOUSE: {"orgId": "org_afrotransact_retail", "name": "AfroTransact", "fulfilment": "RETAIL_1P"}}
 BUYER = "6a9d85b6-0000-4000-8000-000000000001"
 
@@ -48,11 +48,27 @@ class ConvertTest(unittest.TestCase):
         p = o.payment
         self.assertEqual((p.id[-1], p.intent, p.status, p.captured_minor, p.refunded_minor), ("2", "pi_123", "CAPTURED", 2564, 500))
 
-    def test_the_sql_never_puts_tax_on_lines_and_keeps_it_on_the_order(self):
-        sql = "\n".join(m.order_statements([convert(order())]))
-        self.assertIn(", 165, 200, 2564,", sql)
-        self.assertIn("null, 'Jollof Seasoning, Large', 'https://img/x.jpg', 2, 1000, 0, 0,", sql)
-        self.assertEqual(sql.count("on conflict (id) do nothing"), 3)
+    def test_order_tax_and_discount_are_split_over_the_lines_and_add_up_exactly(self):
+        row = order(subtotal_cents=3000, tax_cents=248, discount_cents=101, total_cents=3746)
+        row["payments"][1]["amount_cents"] = 3746
+        row["shipments"][0]["items"].append({"id": "1e000000-0000-4000-8000-000000000002", "variant_id": None, "product_title": "Shea",
+                                             "quantity": 1, "unit_price_cents": 1000})
+        o = convert(row)
+        self.assertEqual([ln.tax_minor for ln in o.lines], [165, 83])  # 248 by value 2000:1000, the odd cent to the larger fraction
+        self.assertEqual(sum(ln.discount_minor for ln in o.lines), 101)
+        self.assertEqual((sum(ln.tax_minor for ln in o.lines), o.tax_minor), (248, 248))
+        sql = "\n".join(m.order_statements([o]))
+        self.assertIn(", 248, 101, 3746,", sql)
+        self.assertIn("null, 'Jollof Seasoning, Large', 'https://img/x.jpg', 2, 1000, 165, 67,", sql)
+
+    def test_a_shipment_discount_stays_on_its_own_lines(self):
+        row = order(discount_cents=200)
+        row["shipments"][0]["discount_cents"] = 200
+        self.assertEqual([ln.discount_minor for ln in convert(row).lines], [200])
+
+    def test_split_always_sums_to_the_total(self):
+        for total, weights in ((100, [1, 1, 1]), (7, [5, 0, 5]), (0, [3, 4]), (1, [0, 0])):
+            self.assertEqual(sum(m.split(total, weights)), total)
 
     def test_store_credit_stays_on_the_payment(self):
         row = order(store_credit_applied_cents=1000)
@@ -71,7 +87,8 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(convert(pend).status, "PLACED")
         pickup = order()
         pickup["shipments"][0].update(fulfillment_status="picked_up", delivery_method="pickup")
-        self.assertEqual((convert(pickup).shipments[0].status, convert(pickup).shipments[0].delivery_method), ("DELIVERED", "PICKUP"))
+        s = convert(pickup).shipments[0]
+        self.assertEqual((s.status, s.delivery_method, s.pickup_location_id), ("DELIVERED", "PICKUP", "pp-manupa"))
         house = order()
         house["shipments"][0].update(store_id=HOUSE, fulfillment_status="out_for_delivery")
         s = convert(house).shipments[0]
@@ -86,6 +103,8 @@ class ConvertTest(unittest.TestCase):
             "has no v2 organisation": order(shipments=[dict(order()["shipments"][0], store_id="unknown")]),
             "has no v2 equivalent": order(shipments=[dict(order()["shipments"][0], fulfillment_status="teleported")]),
             "totals do not add up": order(total_cents=9999),
+            "set pickupLocationId": order(shipments=[dict(order()["shipments"][0], store_id=HOUSE, delivery_method="pickup",
+                                                          pickup_location={"name": "AfroTransact Pickup", "line1": "109 West 7th Street"})]),
         }
         for want, row in cases.items():
             r = convert(row)

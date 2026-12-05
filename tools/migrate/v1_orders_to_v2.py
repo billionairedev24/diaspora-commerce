@@ -10,18 +10,24 @@ owner with no translation. Uses the `psql` CLI, no Python DB driver (docs/runboo
   v1_orders_to_v2.py sql     (same) > orders.sql                              # read it
   v1_orders_to_v2.py apply   (same)
   v1_orders_to_v2.py verify  (same)                                          # read back, money to the cent
+  v1_orders_to_v2.py undo    (same)                                          # remove what this import wrote (by v1 ids)
 
   sellers.json   {"<v1 store id>": {"orgId": "org_...", "name": "Manupa Stores", "fulfilment": "SELLER_FULFILLED"}}
                  fulfilment SELLER_FULFILLED (default) or RETAIL_1P (v1's house store: AfroTransact's own stock);
                  optional "ship": the v2 delivery method of v1 "ship" orders (SELLER_SHIPS for a seller, AFROTRANSACT_DELIVERY
-                 for retail by default). Pickup orders are PICKUP. The organisation must exist in v2 (set up by hand).
+                 for retail by default). Pickup orders are PICKUP at "pickupLocationId", the v2 pickup point standing for
+                 v1's (carrier-gateway /v1/pickup-locations; create it in v2 by hand when it is missing). The organisation
+                 must exist in v2 (set up by hand).
 
 What moves: orders that were paid (a succeeded or authorised v1 payment) by a customer the users import brought across, of a
 mapped store. Each order keeps its frozen delivery address, totals and v1 number (v1's long ORD-<timestamp>-<hex> numbers
 lose the ORD- prefix to fit v2's 20 characters). Lines keep v1's snapshot (title, image, price), which is what renders a
-past order with no live product behind it; the variant becomes LEGACY-<v1 variant id>. Order tax stays exact on the order;
-v1 never split it per line and this script does not invent a split (lines carry 0). The order's status is derived from its
-shipments as v2 does. Payments come across captured (or authorised, listed as open) with their refunds; failed attempts
+past order with no live product behind it; the variant becomes LEGACY-<v1 variant id>. v2 requires an order's tax and
+discount to be the sum of its lines' (Order: "order totals must equal the sum of its shipments"), and v1 kept them per
+order, so v1's exact totals are split over the lines in proportion to their value, the last cents placed so the parts add
+up exactly: nothing is recalculated, the order still shows what v1 charged. A v1 per-shipment discount stays on that
+shipment's lines. Pickup orders need the v2 pickup point (pickupLocationId in sellers.json). The order's status is derived
+from its shipments as v2 does. Payments come across captured (or authorised, listed as open) with their refunds; failed attempts
 and abandoned checkouts are counted, not copied. Anything that cannot move is skipped with its reason, never guessed.
 """
 from __future__ import annotations
@@ -59,7 +65,8 @@ select coalesce(json_agg(row_to_json(t) order by t.created_at), '[]'::json) from
          o.recipient_name, o.ship_line1, o.ship_line2, o.ship_city, o.ship_state_region, o.ship_postal_code,
          o.ship_country_code, o.ship_phone, o.placed_at, o.created_at, o.updated_at,
          (select coalesce(json_agg(row_to_json(s) order by s.created_at, s.id), '[]'::json) from (
-            select so.id, so.store_id, so.subtotal_cents, so.shipping_cost_cents, so.fulfillment_status,
+            select so.id, so.store_id, so.subtotal_cents, so.shipping_cost_cents, so.discount_cents, so.fulfillment_status,
+                   case when so.pickup_location_json ~ '^\\s*\\{' then so.pickup_location_json::json end as pickup_location,
                    so.fulfillment_status_before_hold, so.delivery_method, so.tracking_number, so.tracking_updated_at,
                    so.delivered_at, so.created_at,
                    (select coalesce(json_agg(row_to_json(i) order by i.id), '[]'::json) from (
@@ -91,6 +98,8 @@ class Line:
     unit_price_minor: int
     seller_org_id: str
     seller_name: str
+    tax_minor: int = 0
+    discount_minor: int = 0
 
 
 @dataclass
@@ -107,6 +116,7 @@ class Shipment:
     delivered_at: str | None
     status_changed_at: str
     created_at: str
+    pickup_location_id: str | None = None
 
 
 @dataclass
@@ -162,6 +172,20 @@ class Skipped:
     id: str
     number: str
     reason: str
+
+
+def split(total: int, weights: list[int]) -> list[int]:
+    """total over weights in proportion, each part whole cents, the remainder to the largest fractions: sums to total."""
+    if not weights:
+        return []
+    base = sum(weights)
+    if base <= 0:
+        return [total] + [0] * (len(weights) - 1)
+    exact = [total * w / base for w in weights]
+    parts = [int(e) for e in exact]
+    for i in sorted(range(len(weights)), key=lambda i: exact[i] - parts[i], reverse=True)[:total - sum(parts)]:
+        parts[i] += 1
+    return parts
 
 
 def v2_number(v1: str) -> str | None:
@@ -242,7 +266,14 @@ def convert(row: dict, sellers: dict, customers: set[str], taken_numbers: set[st
         if fulfilment not in FULFILMENT or method not in DELIVERY:
             return skip("sellers.json for store %s: fulfilment %r / ship %r is not a v2 value" % (s.get("store_id"), fulfilment, method))
         name = seller.get("name") or seller["orgId"]
-        shipments.append(Shipment(
+        pickup_point = None
+        if pickup:
+            pickup_point = seller.get("pickupLocationId")
+            if not pickup_point:
+                where = s.get("pickup_location") or {}
+                return skip("pickup order: set pickupLocationId for store %s in sellers.json (the v2 pickup point for v1's %s)"
+                            % (s.get("store_id"), ", ".join(x for x in (where.get("name"), where.get("line1"), where.get("city")) if x) or "pickup point"))
+        shipments.append(Shipment(pickup_location_id=pickup_point,
             id=s["id"], seq=seq, seller_org_id=seller["orgId"], seller_name=name[:200], fulfilment_type=fulfilment,
             delivery_method=method, status=status, shipping_minor=max(0, int(s.get("shipping_cost_cents") or 0)),
             tracking_number=(s.get("tracking_number") or None) and s["tracking_number"][:80], delivered_at=s.get("delivered_at"),
@@ -262,6 +293,24 @@ def convert(row: dict, sellers: dict, customers: set[str], taken_numbers: set[st
                               unit_price_minor=price, seller_org_id=seller["orgId"], seller_name=name[:200]))
     if not shipments or not lines:
         return skip("no shipment or line in v1")
+    if sum(s.shipping_minor for s in shipments) != shipping:
+        return skip("shipping %d is not the sum of its shipments' %d: read it by hand" % (shipping, sum(s.shipping_minor for s in shipments)))
+    # v2 keeps tax and discount on the lines (the order is their sum); v1 kept them per order and per shipment.
+    values = [ln.quantity * ln.unit_price_minor for ln in lines]
+    for ln, t in zip(lines, split(tax, values)):
+        ln.tax_minor = t
+    order_discount = int(row.get("discount_cents") or 0)
+    per_shipment = {s["id"]: int(s.get("discount_cents") or 0) for s in row.get("shipments") or []}
+    if order_discount and sum(per_shipment.values()) == order_discount:
+        for sid, d in per_shipment.items():
+            idx = [i for i, ln in enumerate(lines) if ln.shipment_id == sid]
+            for i, part in zip(idx, split(d, [values[i] for i in idx])):
+                lines[i].discount_minor += part
+    else:
+        for ln, part in zip(lines, split(order_discount, values)):
+            ln.discount_minor += part
+    for ln, part in zip(lines, split(int(row.get("shipping_discount_cents") or 0), values)):
+        ln.discount_minor += part
     card = int(paid.get("amount_cents") or 0)
     credit = int(row.get("store_credit_applied_cents") or 0)
     # v2 keeps the whole order on the payment (amount) and the part paid with credit beside it; the card paid the rest.
@@ -341,19 +390,20 @@ def order_statements(orders: list[Order]) -> list[str]:
         for s in o.shipments:
             out.append(
                 "insert into shipment (id, order_id, seq, seller_org_id, seller_name, fulfilment_type, delivery_method, "
-                "preferences, status, shipping_minor, tracking_number, delivered_at, status_changed_at, created_at, updated_at, "
-                "version) values (%s::uuid, %s::uuid, %s, %s, %s, %s, %s, '{}'::jsonb, %s, %s, %s, %s::timestamptz, "
-                "%s::timestamptz, %s::timestamptz, %s::timestamptz, 0) on conflict (id) do nothing;" % (
+                "pickup_location_id, preferences, status, shipping_minor, tracking_number, delivered_at, status_changed_at, "
+                "created_at, updated_at, version) values (%s::uuid, %s::uuid, %s, %s, %s, %s, %s, %s, '{}'::jsonb, %s, %s, %s, "
+                "%s::timestamptz, %s::timestamptz, %s::timestamptz, %s::timestamptz, 0) on conflict (id) do nothing;" % (
                     q(s.id), q(o.id), s.seq, q(s.seller_org_id), q(s.seller_name), q(s.fulfilment_type), q(s.delivery_method),
+                    q(s.pickup_location_id),
                     q(s.status), s.shipping_minor, q(s.tracking_number), q(s.delivered_at), q(s.status_changed_at),
                     q(s.created_at), q(o.updated_at)))
         for ln in o.lines:
             out.append(
                 "insert into order_line (id, shipment_id, order_id, line_no, variant_atin, product_atin, title, image_url, "
                 "quantity, unit_price_minor, tax_minor, discount_minor, seller_org_id, seller_name) values (%s::uuid, %s::uuid, "
-                "%s::uuid, %s, %s, null, %s, %s, %s, %s, 0, 0, %s, %s) on conflict (id) do nothing;" % (
+                "%s::uuid, %s, %s, null, %s, %s, %s, %s, %s, %s, %s, %s) on conflict (id) do nothing;" % (
                     q(ln.id), q(ln.shipment_id), q(o.id), ln.line_no, q(ln.variant_atin), q(ln.title), q(ln.image_url),
-                    ln.quantity, ln.unit_price_minor, q(ln.seller_org_id), q(ln.seller_name)))
+                    ln.quantity, ln.unit_price_minor, ln.tax_minor, ln.discount_minor, q(ln.seller_org_id), q(ln.seller_name)))
     out.append("commit;")
     return out
 
@@ -455,7 +505,12 @@ VERIFY_ORDERS_SQL = """
 select coalesce(json_object_agg(o.id::text, json_build_object('total', o.total_minor, 'status', o.status, 'customer', o.customer_id,
   'shipments', (select count(*) from shipment s where s.order_id = o.id),
   'lines', (select count(*) from order_line l where l.order_id = o.id),
-  'items', (select coalesce(sum(l.quantity * l.unit_price_minor), 0) from order_line l where l.order_id = o.id))), '{}'::json)
+  'items', (select coalesce(sum(l.quantity * l.unit_price_minor), 0) from order_line l where l.order_id = o.id),
+  'tax', o.tax_minor, 'line_tax', (select coalesce(sum(l.tax_minor), 0) from order_line l where l.order_id = o.id),
+  'discount', o.discount_minor, 'line_discount', (select coalesce(sum(l.discount_minor), 0) from order_line l where l.order_id = o.id),
+  'shipping', o.shipping_minor, 'shipment_shipping', (select coalesce(sum(s.shipping_minor), 0) from shipment s where s.order_id = o.id),
+  'pickup_without_point', (select count(*) from shipment s where s.order_id = o.id and s.delivery_method = 'PICKUP'
+                           and coalesce(s.pickup_location_id, '') = ''))), '{}'::json)
 from customer_order o where o.id = any(array[%s]::uuid[])
 """
 VERIFY_PAYMENTS_SQL = """
@@ -479,6 +534,12 @@ def verify(args, orders: list[Order]) -> int:
         for k, v in want.items():
             if g[k] != v:
                 problems.append("%s: %s is %s in v2, %s in v1" % (o.number, k, g[k], v))
+        # v2's own Order invariants: totals are the sum of the shipments and lines; a pickup names its pickup point
+        for whole, parts in (("tax", "line_tax"), ("discount", "line_discount"), ("shipping", "shipment_shipping")):
+            if g[whole] != g[parts]:
+                problems.append("%s: order %s %s is not the sum of its lines/shipments %s (v2 cannot load it)" % (o.number, whole, g[whole], g[parts]))
+        if g["pickup_without_point"]:
+            problems.append("%s: a pickup shipment has no pickup point (v2 cannot load it)" % o.number)
         p = o.payment and pays.get(o.payment.id)
         if o.payment and p is None:
             problems.append("%s: payment %s not in v2 payments" % (o.number, o.payment.id))
@@ -498,6 +559,24 @@ def verify(args, orders: list[Order]) -> int:
     return 1 if problems or v1_total != v2_total else 0
 
 
+def undo(args, orders: list[Order], skipped: list[Skipped]) -> None:
+    """Removes every order, shipment, line, payment and refund whose id is a v1 id: what this import wrote, nothing else."""
+    rows = psql_json(args.v1, "select coalesce(json_agg(json_build_object('o', o.id::text, 'p', (select coalesce(json_agg(p.id::text), '[]'::json) "
+                              "from payment.payments p where p.order_id = o.id))), '[]'::json) from orders.orders o", "v1") or []
+    oids = [r["o"] for r in rows]
+    pids = [p for r in rows for p in r["p"]]
+    psql_run(args.payments, "begin; delete from payment_refund where payment_id = any(array[%s]::uuid[]); "
+                            "delete from payment where id = any(array[%s]::uuid[]); commit;" % (ids(pids), ids(pids)), "payments")
+    psql_run(args.orders, "begin; delete from order_line where order_id = any(array[%s]::uuid[]); "
+                          "delete from shipment where order_id = any(array[%s]::uuid[]); "
+                          "delete from customer_order where id = any(array[%s]::uuid[]); commit;" % (ids(oids), ids(oids), ids(oids)), "orders")
+    print("removed from v2 every order and payment whose id is a v1 id (%d v1 orders, %d v1 payments)" % (len(oids), len(pids)))
+
+
+def norm_line(s: str | None) -> str:
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", (s or "").lower()).split())
+
+
 def stores(args) -> None:
     rows = psql_json(args.v1, "select coalesce(json_agg(row_to_json(t)), '[]'::json) from (select so.store_id::text as id, "
                               "max(st.name) as name, count(*) as shipments from orders.sub_orders so left join seller.stores st "
@@ -507,26 +586,48 @@ def stores(args) -> None:
         orgs = psql_json(args.seller,
                          "select coalesce(json_agg(json_build_object('id', id, 'name', display_name)), '[]'::json) from organisation "
                          "where kind = 'SELLER'", "v2 organisations") or []
+    points = []
+    if args.carrier:
+        import urllib.request
+        with urllib.request.urlopen(args.carrier.rstrip("/") + "/v1/pickup-locations", timeout=20) as res:
+            body = json.loads(res.read())
+        points = [pt for pt in (body.get("items", body) if isinstance(body, dict) else body) if pt.get("active", True)]
+    v1_points = psql_json(args.v1, "select coalesce(json_object_agg(store_id, loc), '{}'::json) from (select distinct on (store_id) "
+                                   "store_id::text, pickup_location_json::json as loc from orders.sub_orders where delivery_method = 'pickup' "
+                                   "and pickup_location_json ~ '^\\s*\\{' order by store_id, created_at desc) t", "v1") or {}
     template = {}
     for r in rows:
         guess = next((o for o in orgs if r.get("name") and r["name"].lower() in o["name"].lower()), None)
         house = r["id"] == "00000000-0000-0000-0000-00000000a710"  # v1 at.inventory.house-store-id: AfroTransact's own stock
-        template[r["id"]] = {"orgId": "org_afrotransact_retail" if house else (guess or {}).get("id", ""),
+        org = "org_afrotransact_retail" if house else (guess or {}).get("id", "")
+        v1p = v1_points.get(r["id"]) or {}
+        same_place = [pt for pt in points if v1p and norm_line(pt.get("address", {}).get("line1")) == norm_line(v1p.get("line1"))
+                      and (pt.get("address", {}).get("postalCode") or "")[:5] == (v1p.get("postal_code") or "")[:5]]
+        own = [pt for pt in points if pt.get("ownerOrg") == org]
+        pick = same_place[0] if len(same_place) == 1 else (own[0] if len(own) == 1 and not house else None)
+        template[r["id"]] = {"orgId": org,
                              "name": "AfroTransact" if house else (guess or {}).get("name", r.get("name") or ""),
                              "fulfilment": "RETAIL_1P" if house else "SELLER_FULFILLED",
+                             "pickupLocationId": (pick or {}).get("id", ""),
                              "_v1": "%s, %d shipments" % ("house store" if house else (r.get("name") or "unnamed store"), r["shipments"])}
+        if v1p:
+            template[r["id"]]["_v1Pickup"] = ", ".join(x for x in (v1p.get("name"), v1p.get("line1"), v1p.get("city"), v1p.get("postal_code")) if x) + \
+                ("" if pick in same_place else "  <- v2's only pickup point for this seller is elsewhere (%s): check it is the same place"
+                 % ", ".join(x for x in (pick.get("name"), pick.get("address", {}).get("line1"), pick.get("address", {}).get("city")) if x)
+                 if pick else "  <- no v2 pickup point at this address: create it in v2, then set pickupLocationId")
     print(json.dumps(template, indent=2, ensure_ascii=False))
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["stores", "report", "sql", "apply", "verify"])
+    p.add_argument("command", choices=["stores", "report", "sql", "apply", "verify", "undo"])
     p.add_argument("--v1", required=True, help="v1 database URL (orders, payment, seller schemas)")
     p.add_argument("--orders", help="v2 orders schema URL")
     p.add_argument("--payments", help="v2 payments schema URL")
     p.add_argument("--identity", help="v2 identity schema URL (customers must already be imported)")
     p.add_argument("--sellers", help="JSON: v1 store id -> {orgId, name, fulfilment[, ship]}")
     p.add_argument("--seller", help="v2 seller schema URL (stores: suggests the organisation by name)")
+    p.add_argument("--carrier", help="v2 carrier-gateway URL (stores: suggests the pickup point), e.g. http://localhost:8200/modules/carrier-gateway")
     p.add_argument("--fee-schedule", help="v2 fee schedule id for imported payments (default: the one in effect now)")
     args = p.parse_args()
     if args.command == "stores":
@@ -541,6 +642,9 @@ def main() -> None:
         return
     if args.command == "verify":
         sys.exit(verify(args, orders))
+    if args.command == "undo":
+        undo(args, orders, skipped)
+        return
     fee = args.fee_schedule or psql_json(args.payments, "select to_json(id::text) from fee_schedule where effective_from <= now() "
                                                         "order by effective_from desc limit 1", "payments")
     if not fee:
