@@ -11,10 +11,16 @@ KeycloakPbkdf2PasswordEncoder), and social links (Google, Apple, Facebook). Uses
   keycloak_to_identity.py sql     --keycloak "$KC_DB_URL" > import.sql          # review the SQL, run it yourself
   keycloak_to_identity.py apply   --keycloak "$KC_DB_URL" --identity "$ID_DB_URL" \
         [--role-map roles.json] [--memberships memberships.json]
+  keycloak_to_identity.py verify  --keycloak "$KC_DB_URL" --identity "$ID_DB_URL"   # what landed, user by user
 
   roles.json         {"kc-realm-role": "identity.role_key", ...}       e.g. {"seller-admin": "seller.admin"}
   memberships.json   {"<user id>": [{"orgId": "<uuid>", "role": "seller.owner"}]}   organisations must already exist
                      in identity (they arrive from seller-service approval events); rows for missing ones are skipped
+
+Addresses come along from v1's user-profile schema in the same database (`profile.addresses`, joined to the Keycloak user
+through `profile.user_profiles.keycloak_id`; --no-addresses leaves them out). v2 needs a full name, a postal code and an
+E.164 phone on every address and keeps states as codes: the name is the account's, US phones and state names are
+converted, and an address that cannot be (no postal code, a field longer than v2 keeps) is skipped and reported, never cut.
 
 Safe to run again (delta before cutover): a user is inserted once; a still-Keycloak password hash is refreshed so a
 password changed in Keycloak meanwhile carries over; a password already changed in identity is never overwritten.
@@ -34,6 +40,9 @@ ALGORITHMS = {"pbkdf2": "sha1", "pbkdf2-sha256": "sha256", "pbkdf2-sha512": "sha
 PROVIDERS = {"google": "google", "apple": "apple", "facebook": "facebook"}
 E164 = re.compile(r"^\+[1-9]\d{6,14}$")
 CUSTOMER_ROLE = "account.customer"
+# Hashes still in a Keycloak format: a re-run refreshes them (the user changed their password in Keycloak since), never a
+# hash identity wrote itself ({bcrypt}: the user changed it in v2).
+KEYCLOAK_HASH_SQL = "(user_account.password_hash is null or user_account.password_hash like '{kc-pbkdf2-%' or user_account.password_hash like '{argon2}%')"
 PHONE_ATTRS = ("phoneNumber", "phone_number", "phone", "mobile")
 
 EXPORT_SQL = """
@@ -54,6 +63,48 @@ select coalesce(json_agg(row_to_json(t)), '[]'::json) from (
   where u.service_account_client_link is null and u.realm_id = (select id from realm where name = '%s')
 ) t
 """
+
+ADDRESS_SQL = """
+select coalesce(json_agg(row_to_json(t)), '[]'::json) from (
+  select a.id, p.keycloak_id as user_id, a.label, a.line1, a.line2, a.city, a.state, a.postal_code, a.country_code,
+         a.phone, a.lat, a.lng, coalesce(a.is_default, false) as is_default, a.created_at, a.updated_at
+  from %(schema)s.addresses a join %(schema)s.user_profiles p on p.id = a.user_id
+  order by p.keycloak_id, a.is_default desc nulls last, a.updated_at desc nulls last, a.id
+) t
+"""
+
+US_STATES = {
+    "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR", "california": "CA", "colorado": "CO",
+    "connecticut": "CT", "delaware": "DE", "district of columbia": "DC", "florida": "FL", "georgia": "GA", "hawaii": "HI",
+    "idaho": "ID", "illinois": "IL", "indiana": "IN", "iowa": "IA", "kansas": "KS", "kentucky": "KY", "louisiana": "LA",
+    "maine": "ME", "maryland": "MD", "massachusetts": "MA", "michigan": "MI", "minnesota": "MN", "mississippi": "MS",
+    "missouri": "MO", "montana": "MT", "nebraska": "NE", "nevada": "NV", "new hampshire": "NH", "new jersey": "NJ",
+    "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", "ohio": "OH", "oklahoma": "OK",
+    "oregon": "OR", "pennsylvania": "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD",
+    "tennessee": "TN", "texas": "TX", "utah": "UT", "vermont": "VT", "virginia": "VA", "washington": "WA",
+    "west virginia": "WV", "wisconsin": "WI", "wyoming": "WY", "puerto rico": "PR"}
+# customer_address column sizes (identity V3__address_book.sql)
+ADDRESS_LIMITS = {"label": 30, "line1": 120, "line2": 60, "city": 60, "state": 10, "postal_code": 12}
+
+
+@dataclass
+class Address:
+    id: str
+    user_id: str
+    label: str | None
+    full_name: str
+    phone: str | None
+    line1: str
+    line2: str | None
+    city: str
+    state: str | None
+    postal_code: str
+    country: str
+    latitude: float | None
+    longitude: float | None
+    is_default: bool
+    created_at: str
+    updated_at: str
 
 
 @dataclass
@@ -162,6 +213,81 @@ def convert(row: dict, role_map: dict[str, str] | None = None, memberships: dict
         enabled=bool(row.get("enabled", True)), created_at=created.isoformat(), links=links)
 
 
+def address_phone(raw: str | None, country: str) -> str | None:
+    """E.164 as v2 stores it: a +number as is, a 10-digit (or 1 + 10-digit) number in the US as +1; otherwise None."""
+    if not raw or not raw.strip():
+        return None
+    digits = re.sub(r"\D", "", raw)
+    if raw.strip().startswith("+"):
+        e164 = "+" + digits
+    elif country == "US" and len(digits) == 10:
+        e164 = "+1" + digits
+    elif country == "US" and len(digits) == 11 and digits.startswith("1"):
+        e164 = "+" + digits
+    else:
+        return None
+    return e164 if E164.match(e164) else None
+
+
+def address_state(raw: str | None, country: str) -> str | None:
+    if not raw or not raw.strip():
+        return None
+    v = raw.strip()
+    if country == "US":
+        return US_STATES.get(v.lower(), v.upper())
+    return v.upper()
+
+
+def convert_address(row: dict, accounts: dict[str, Account]) -> Address | Skipped:
+    """One v1 address as a v2 customer_address, or why it cannot move. Nothing is shortened: v2's limits are smaller than
+    v1's, and a cut street or postal code would send a parcel to the wrong door."""
+    owner = accounts.get(str(row.get("user_id") or ""))
+    label = "address %s" % row["id"]
+    if owner is None:
+        return Skipped(label, "its owner is not imported (no Keycloak user, or the user was skipped)")
+    country = (row.get("country_code") or "").strip().upper()
+    if len(country) != 2:
+        return Skipped(label, "country %r is not a 2-letter code" % row.get("country_code"))
+    fields = {"label": (row.get("label") or "").strip() or None, "line1": (row.get("line1") or "").strip(),
+              "line2": (row.get("line2") or "").strip() or None, "city": (row.get("city") or "").strip(),
+              "state": address_state(row.get("state"), country), "postal_code": (row.get("postal_code") or "").strip()}
+    for name in ("line1", "city", "postal_code"):
+        if not fields[name]:
+            return Skipped(label, "no %s (v2 requires it)" % name.replace("_", " "))
+    for name, limit in ADDRESS_LIMITS.items():
+        if fields[name] and len(fields[name]) > limit:
+            return Skipped(label, "%s is %d characters, v2 keeps %d: shorten it by hand" % (name.replace("_", " "), len(fields[name]), limit))
+    phone = address_phone(row.get("phone"), country) or owner.phone
+    full_name = ("%s %s" % (owner.first_name, owner.last_name)).strip()[:100] or owner.email.split("@", 1)[0]
+    now = datetime.now(timezone.utc).isoformat()
+    lat, lng = row.get("lat"), row.get("lng")
+    return Address(id=row["id"], user_id=owner.id, label=fields["label"], full_name=full_name, phone=phone,
+                   line1=fields["line1"], line2=fields["line2"], city=fields["city"], state=fields["state"],
+                   postal_code=fields["postal_code"], country=country,
+                   latitude=float(lat) if lat is not None else None, longitude=float(lng) if lng is not None else None,
+                   is_default=bool(row.get("is_default")), created_at=row.get("created_at") or now,
+                   updated_at=row.get("updated_at") or row.get("created_at") or now)
+
+
+def convert_addresses(rows: list[dict], accounts: list[Account]) -> tuple[list[Address], list[Skipped]]:
+    """v2 allows one default address per user: the first default per user wins (rows come default first, newest first)."""
+    by_id = {a.id: a for a in accounts}
+    out: list[Address] = []
+    skipped: list[Skipped] = []
+    has_default: set[str] = set()
+    for r in rows:
+        a = convert_address(r, by_id)
+        if isinstance(a, Skipped):
+            skipped.append(a)
+            continue
+        if a.is_default:
+            if a.user_id in has_default:
+                a.is_default = False
+            has_default.add(a.user_id)
+        out.append(a)
+    return out, skipped
+
+
 def q(v: str | None) -> str:
     return "null" if v is None else "'" + v.replace("'", "''") + "'"
 
@@ -170,19 +296,21 @@ def b(v: bool) -> str:
     return "true" if v else "false"
 
 
-def statements(accounts: list[Account]) -> list[str]:
+def n(v: float | None) -> str:
+    return "null" if v is None else repr(float(v))
+
+
+def statements(accounts: list[Account], addresses: list[Address] | None = None) -> list[str]:
     out = ["begin;"]
     for a in accounts:
         out.append(
             "insert into user_account (id, first_name, last_name, email, email_verified, phone_e164, password_hash, enabled, "
             "created_at, updated_at, version) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, now(), 0) "
             "on conflict (id) do update set email_verified = user_account.email_verified or excluded.email_verified, "
-            "password_hash = case when user_account.password_hash is null or user_account.password_hash like '{kc-pbkdf2-%%' "
-            "then excluded.password_hash else user_account.password_hash end, updated_at = now() "
-            "where user_account.password_hash is null or user_account.password_hash like '{kc-pbkdf2-%%' "
-            "or not user_account.email_verified;"
+            "password_hash = case when %s then excluded.password_hash else user_account.password_hash end, updated_at = now() "
+            "where %s or not user_account.email_verified;"
             % (q(a.id) + "::uuid", q(a.first_name), q(a.last_name), q(a.email), b(a.email_verified), q(a.phone),
-               q(a.password_hash), b(a.enabled), q(a.created_at) + "::timestamptz"))
+               q(a.password_hash), b(a.enabled), q(a.created_at) + "::timestamptz", KEYCLOAK_HASH_SQL, KEYCLOAK_HASH_SQL))
         for role in a.roles:
             out.append("insert into user_role (user_id, role_key, granted_by) select %s::uuid, %s, 'keycloak-import' "
                        "where exists (select 1 from role where key = %s) on conflict do nothing;" % (q(a.id), q(role), q(role)))
@@ -193,6 +321,17 @@ def statements(accounts: list[Account]) -> list[str]:
         for provider, subject, mail in a.links:
             out.append("insert into federated_identity (provider, subject, user_id, email, linked_at) values (%s, %s, %s::uuid, %s, now()) "
                        "on conflict do nothing;" % (q(provider), q(subject), q(a.id), q(mail)))
+    for d in addresses or []:
+        # Inserted once; an address the customer has since edited or removed in v2 is left alone. The default is set only
+        # while the customer has none in v2, so a re-run never moves it.
+        out.append(
+            "insert into customer_address (id, user_id, label, full_name, phone, line1, line2, city, state, postal_code, country, "
+            "latitude, longitude, verified, is_default, created_at, updated_at) select %s::uuid, %s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+            "%s, %s, false, %s and not exists (select 1 from customer_address x where x.user_id = %s::uuid and x.is_default), "
+            "%s::timestamptz, %s::timestamptz on conflict (id) do nothing;"
+            % (q(d.id), q(d.user_id), q(d.label), q(d.full_name), q(d.phone), q(d.line1), q(d.line2), q(d.city), q(d.state),
+               q(d.postal_code), q(d.country), n(d.latitude), n(d.longitude), b(d.is_default), q(d.user_id),
+               q(str(d.created_at)), q(str(d.updated_at))))
     out.append("commit;")
     return out
 
@@ -201,16 +340,53 @@ def read_json(path: str | None) -> dict:
     return json.load(open(path)) if path else {}
 
 
+def query_json(url: str, sql: str, what: str):
+    proc = subprocess.run(["psql", "-X", "-A", "-t", url, "-c", sql], capture_output=True, text=True)
+    if proc.returncode != 0:
+        sys.exit("psql (%s) failed: %s" % (what, proc.stderr.strip()))
+    return json.loads(proc.stdout)
+
+
+def taken_in_identity(url: str, accounts: list[Account]) -> dict[str, str]:
+    """lower(email) -> id of v2 accounts that already hold one of these emails under ANOTHER id (a test sign-up on a
+    test environment; production v2 has no accounts before the import). identity keeps one account per email, so the v1
+    user is skipped and listed, and the v2 account is left as it is."""
+    if not accounts:
+        return {}
+    emails = ",".join(q(a.email.lower()) for a in accounts)
+    rows = query_json(url, "select coalesce(json_object_agg(lower(email), id::text), '{}'::json) from user_account "
+                           "where lower(email) = any(array[%s])" % emails, "identity")
+    by_id = {a.id for a in accounts}
+    return {e: i for e, i in rows.items() if i not in by_id}
+
+
+def drop_taken(accounts: list[Account], skipped: list[Skipped], taken: dict[str, str]) -> list[Account]:
+    kept = []
+    for a in accounts:
+        other = taken.get(a.email.lower())
+        if other:
+            skipped.append(Skipped(a.id, "email already belongs to v2 account %s, left as it is (a test sign-up; not expected in production)" % other))
+        else:
+            kept.append(a)
+    return kept
+
+
+def load_addresses(args, accounts: list[Account]) -> tuple[list[Address], list[Skipped]]:
+    if args.no_addresses:
+        return [], []
+    schema = args.profile_schema
+    if not re.fullmatch(r"[a-z_][a-z0-9_]*", schema):
+        sys.exit("--profile-schema must be a plain schema name")
+    return convert_addresses(query_json(args.keycloak, ADDRESS_SQL % {"schema": schema}, "v1 addresses"), accounts)
+
+
 def load(args) -> tuple[list[Account], list[Skipped]]:
     role_map, memberships = read_json(args.role_map), read_json(args.memberships)
-    proc = subprocess.run(["psql", "-X", "-A", "-t", args.keycloak, "-c", EXPORT_SQL % args.realm.replace("'", "''")],
-                          capture_output=True, text=True)
-    if proc.returncode != 0:
-        sys.exit("psql (keycloak) failed: " + proc.stderr.strip())
+    rows = query_json(args.keycloak, EXPORT_SQL % args.realm.replace("'", "''"), "keycloak")
     accounts: list[Account] = []
     skipped: list[Skipped] = []
     seen: dict[str, str] = {}
-    for row in json.loads(proc.stdout):
+    for row in rows:
         r = convert(row, role_map, memberships)
         if isinstance(r, Skipped):
             skipped.append(r)
@@ -224,7 +400,8 @@ def load(args) -> tuple[list[Account], list[Skipped]]:
     return accounts, skipped
 
 
-def report(accounts: list[Account], skipped: list[Skipped]) -> str:
+def report(accounts: list[Account], skipped: list[Skipped], addresses: list[Address] | None = None,
+           skipped_addresses: list[Skipped] | None = None) -> str:
     no_pw = [a for a in accounts if not a.password_hash]
     lines = [
         "users to import:            %d" % len(accounts),
@@ -237,26 +414,94 @@ def report(accounts: list[Account], skipped: list[Skipped]) -> str:
         "  disabled:                 %d" % sum(1 for a in accounts if not a.enabled),
         "skipped:                    %d" % len(skipped)]
     lines += ["  %s: %s" % (s.id, s.reason) for s in skipped]
+    if addresses is not None:
+        lines.append("addresses to import:        %d" % len(addresses))
+        lines.append("  without a phone:          %d (v2 asks for one at the next checkout)" % sum(1 for d in addresses if not d.phone))
+        lines.append("addresses skipped:          %d" % len(skipped_addresses or []))
+        lines += ["  %s: %s" % (s.id, s.reason) for s in skipped_addresses or []]
     unmapped = sorted({r for a in accounts for r in a.unmapped_roles})
     if unmapped:
         lines.append("Keycloak roles with no mapping (add them to --role-map or ignore): " + ", ".join(unmapped))
     return "\n".join(lines)
 
 
+VERIFY_SQL = """
+select coalesce(json_agg(row_to_json(t)), '[]'::json) from (
+  select u.id::text, u.email, u.email_verified, u.enabled, u.password_hash is not null as has_password,
+         split_part(substr(u.password_hash, 2), '}', 1) as hash_format,
+         (select coalesce(json_agg(r.role_key order by r.role_key), '[]'::json) from user_role r where r.user_id = u.id) as roles,
+         (select count(*) from federated_identity f where f.user_id = u.id) as links,
+         (select count(*) from customer_address c where c.user_id = u.id) as addresses
+  from user_account u where u.id = any(array[%s]::uuid[])
+) t
+"""
+
+
+def verify(args, accounts: list[Account], addresses: list[Address]) -> int:
+    """Reads back every account and address the import should have written and lists each difference. 0 = all landed."""
+    if not accounts:
+        print("nothing to verify: no account to import")
+        return 0
+    ids = ",".join(q(a.id) for a in accounts)
+    landed = {r["id"]: r for r in query_json(args.identity, VERIFY_SQL % ids, "identity")}
+    want_addresses: dict[str, int] = {}
+    for d in addresses:
+        want_addresses[d.user_id] = want_addresses.get(d.user_id, 0) + 1
+    problems: list[str] = []
+    for a in accounts:
+        r = landed.get(a.id)
+        if r is None:
+            problems.append("%s %s: not in identity" % (a.id, a.email))
+            continue
+        if r["email"].lower() != a.email.lower():
+            problems.append("%s: email %s, expected %s" % (a.id, r["email"], a.email))
+        if bool(a.password_hash) != r["has_password"]:
+            problems.append("%s %s: password %s in identity, %s in Keycloak" % (
+                a.id, a.email, "present" if r["has_password"] else "missing", "present" if a.password_hash else "none"))
+        missing = [k for k in a.roles if k not in r["roles"]]
+        if missing:
+            problems.append("%s %s: roles missing %s (is the role key defined in identity?)" % (a.id, a.email, ", ".join(missing)))
+        if r["links"] < len(a.links):
+            problems.append("%s %s: %d social links, expected %d" % (a.id, a.email, r["links"], len(a.links)))
+        if r["addresses"] < want_addresses.get(a.id, 0):
+            problems.append("%s %s: %d addresses, expected %d" % (a.id, a.email, r["addresses"], want_addresses.get(a.id, 0)))
+    formats: dict[str, int] = {}
+    for r in landed.values():
+        key = r["hash_format"] or "(no password)"
+        formats[key] = formats.get(key, 0) + 1
+    print("accounts in identity:       %d of %d" % (len(landed), len(accounts)))
+    print("password formats:           " + ", ".join("%s %d" % kv for kv in sorted(formats.items())))
+    print("addresses in identity:      %d of %d" % (sum(min(r["addresses"], want_addresses.get(i, 0)) for i, r in landed.items()), len(addresses)))
+    print("problems:                   %d" % len(problems))
+    for p in problems:
+        print("  " + p)
+    return 1 if problems else 0
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["report", "sql", "apply"])
+    p.add_argument("command", choices=["report", "sql", "apply", "verify"])
     p.add_argument("--keycloak", required=True, help="Keycloak database URL (read only user is enough)")
-    p.add_argument("--identity", help="identity database URL (apply)")
+    p.add_argument("--identity", help="identity database URL (apply, verify; with report, also lists emails v2 already has)")
     p.add_argument("--realm", default="afrotransact")
     p.add_argument("--role-map", help="JSON: Keycloak realm role name -> identity role key")
     p.add_argument("--memberships", help="JSON: user id -> [{orgId, role}] (organisations must exist in identity)")
+    p.add_argument("--profile-schema", default="profile", help="v1 user-profile schema holding user_profiles and addresses")
+    p.add_argument("--no-addresses", action="store_true", help="import accounts only")
     args = p.parse_args()
     accounts, skipped = load(args)
+    if args.identity:  # report with --identity previews these too
+        accounts = drop_taken(accounts, skipped, taken_in_identity(args.identity, accounts))
+    addresses, skipped_addresses = load_addresses(args, accounts)
+    shown_addresses = None if args.no_addresses else addresses
     if args.command == "report":
-        print(report(accounts, skipped))
+        print(report(accounts, skipped, shown_addresses, skipped_addresses))
         return
-    sql = "\n".join(statements(accounts))
+    if args.command == "verify":
+        if not args.identity:
+            sys.exit("--identity is required for verify")
+        sys.exit(verify(args, accounts, addresses))
+    sql = "\n".join(statements(accounts, addresses))
     if args.command == "sql":
         print(sql)
         return
@@ -265,7 +510,7 @@ def main() -> None:
     proc = subprocess.run(["psql", "-X", "-v", "ON_ERROR_STOP=1", args.identity], input=sql, capture_output=True, text=True)
     if proc.returncode != 0:
         sys.exit("psql (identity) failed, nothing was imported: " + proc.stderr.strip())
-    print(report(accounts, skipped))
+    print(report(accounts, skipped, shown_addresses, skipped_addresses))
 
 
 if __name__ == "__main__":
