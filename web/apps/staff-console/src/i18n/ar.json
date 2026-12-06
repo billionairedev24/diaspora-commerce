@@ -3556,5 +3556,7 @@
   "st.pr.history.change": "من {from} إلى {to}",
   "st.pr.history.fromDefault": "الملف الابتدائي للبيئة",
   "st.pr.history.overrides": "القواعد المعدّلة: {names}",
-  "st.pr.docs": "كيف تعمل الملفات وكيف يمكن للمنتج توحيدها لاحقًا: docs/engineering/picture-rules.md."
+  "st.pr.docs": "كيف تعمل الملفات وكيف يمكن للمنتج توحيدها لاحقًا: docs/engineering/picture-rules.md.",
+  "st.sx.search": "Search settings",
+  "st.sx.searchNone": "No setting matches your search."
 }

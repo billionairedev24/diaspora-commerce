@@ -2325,5 +2325,11 @@
   "sc.selfShip.badCharge": "Ingrese un monto entre $0.00 y $100.00",
   "sc.selfShip.shipDetails": "¿Cómo lo envió? (número de seguimiento o detalles)",
   "sc.pf.images.activeRule": "La regla en vigor: {summary}.",
-  "sc.pf.err.imagesFew": "Añada al menos {min} imágenes."
+  "sc.pf.err.imagesFew": "Añada al menos {min} imágenes.",
+  "sc.settings.search": "Search settings",
+  "sc.settings.searchNone": "No setting matches your search.",
+  "sc.settings.group.store": "Your store",
+  "sc.settings.group.delivery": "Selling and delivery",
+  "sc.settings.group.money": "Money",
+  "sc.settings.group.account": "Account"
 }

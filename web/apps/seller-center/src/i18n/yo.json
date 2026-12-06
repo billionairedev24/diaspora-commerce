@@ -2325,5 +2325,11 @@
   "sc.selfShip.badCharge": "Tẹ iye láàrin $0.00 àti $100.00",
   "sc.selfShip.shipDetails": "Báwo ni o ṣe fi ránṣẹ́? (nọ́ńbà ìtọpinpin tàbí àlàyé)",
   "sc.pf.images.activeRule": "Òfin tó wà ní lílò: {summary}.",
-  "sc.pf.err.imagesFew": "Fi ó kéré jù fọ́tò {min} kún un."
+  "sc.pf.err.imagesFew": "Fi ó kéré jù fọ́tò {min} kún un.",
+  "sc.settings.search": "Search settings",
+  "sc.settings.searchNone": "No setting matches your search.",
+  "sc.settings.group.store": "Your store",
+  "sc.settings.group.delivery": "Selling and delivery",
+  "sc.settings.group.money": "Money",
+  "sc.settings.group.account": "Account"
 }

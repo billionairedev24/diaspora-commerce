@@ -24,12 +24,14 @@ describe('Settings landing', () => {
     asRole(null);
   });
 
-  it('is a flat list of sections, each with a line about it and its status, and no cards', async () => {
+  it('is a grid of sections grouped by what they change, each with an icon, a line and its status', async () => {
     await renderScreen(<SettingsLanding />);
     const list = await screen.findByTestId('settings-list');
     const rows = within(list).getAllByRole('listitem');
-    expect(rows).toHaveLength(SETTINGS_SECTIONS.length);
-    expect(rows.map((r) => within(r).getByRole('link').getAttribute('href'))).toEqual(SETTINGS_SECTIONS.map((s) => s.href));
+    // Language is not listed while other languages are off.
+    const listed = SETTINGS_SECTIONS.filter((s) => s.key !== 'language');
+    expect(rows).toHaveLength(listed.length);
+    expect(rows.map((r) => within(r).getByRole('link').getAttribute('href')).sort()).toEqual(listed.map((s) => s.href).sort());
     expect(within(rows[0] as HTMLElement).getByText('Business profile')).toBeInTheDocument();
     // Statuses come from saved state: the seeded seller has two locations and pickup on at one of them.
     expect(await screen.findByTestId('settings-status-locations')).toHaveTextContent('2 locations');
@@ -52,7 +54,7 @@ describe('Settings landing', () => {
     const list = await screen.findByTestId('settings-list');
     const hrefs = within(list).getAllByRole('link').map((l) => l.getAttribute('href'));
     expect(hrefs).toContain('/settings/pickup');
-    expect(hrefs).toContain('/settings/language');
+    expect(hrefs).not.toContain('/settings/language');
     expect(hrefs).not.toContain('/settings/payouts');
     expect(hrefs).not.toContain('/settings/team');
   });

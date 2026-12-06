@@ -348,7 +348,7 @@ func applicationsResource() *staffResource {
 	stepOneDone := past("AWAITING_FINAL_APPROVAL", "FLAGGED", "INFO_REQUESTED", "APPROVED", "REJECTED")
 	decided := past("APPROVED", "REJECTED")
 	return &staffResource{
-		key: "applications", module: "apps", title: "Applications", statusKey: "status", exportable: true, onlyAvailable: true,
+		key: "applications", module: "apps", title: "Applications", statusKey: "status", exportable: true, onlyAvailable: true, noRowMenu: true,
 		columns: []domain.Column{col("reference", "Reference", "mono", 11), col("displayName", "Business", "strong", 16), col("kind", "Kind", "text", 7),
 			col("with", "With", "text", 12), col("waiting", "Waiting", "duration", 8), col("sla", "SLA", "text", 8), col("escalation", "Escalation", "text", 9),
 			col("planCode", "Plan", "text", 7), col("submittedAt", "Submitted", "date", 10), col("status", "Status", "status", 12)},

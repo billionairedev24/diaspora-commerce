@@ -23,6 +23,13 @@ const brandNamed = async (name: string) => {
 };
 const sheet = () => screen.findByTestId('brand-sheet');
 
+/** The tree starts collapsed; these tests need its branches. */
+async function openTree() {
+  const tree = await screen.findByRole('tree');
+  await userEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+  return tree;
+}
+
 describe('brand model', () => {
   it('offers only the decisions the status allows', () => {
     expect(brandActions('PENDING')).toEqual(['approve', 'reject', 'merge', 'edit']);
@@ -216,7 +223,7 @@ describe('the BRAND attribute in the seller form preview', () => {
     asRoles(null);
     nav.set('/moderation?tab=categories');
     await renderScreen(<CategoriesView />);
-    await screen.findByRole('tree');
+    await openTree();
     const books = screen.getAllByRole('button', { name: /^Open Books to see and change it/ });
     await user.click(books[books.length - 1]!);
     await user.click(within(await screen.findByTestId('node-sheet')).getByRole('button', { name: 'Edit its details' }));

@@ -280,6 +280,15 @@ export function RecordSheet({
   useEffect(() => {
     if (!autoAction || !record || started.current === `${record.id}:${autoAction}`) return;
     started.current = `${record.id}:${autoAction}`;
+    if (autoAction === 'edit' && record.editForm) {
+      // the row menu's Edit: the same form the sheet's Edit button opens
+      setServerErrors({});
+      setFormError(null);
+      setInfo(null);
+      setPending({ kind: 'edit', form: record.editForm });
+      onAutoActionDone?.();
+      return;
+    }
     const a = record.actions.find((x) => x.key === autoAction);
     if (a?.allowed) {
       setServerErrors({});

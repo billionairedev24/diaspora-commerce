@@ -99,6 +99,9 @@ type staffResource struct {
 	actions []staffAction
 	// rowActions names the actions (keys of actions) that also appear in each table row's "⋯" menu.
 	rowActions []string
+	// noRowMenu keeps the table's rows free of a "⋯" menu: its decisions are made step by step in the record's sheet
+	// (applications and selling approvals: two people, in order).
+	noRowMenu bool
 	// actionsFor adds actions that depend on the record (one tap per shipment's next step); looked up like actions.
 	actionsFor func(o jobj) []staffAction
 	// shipments lays out an order's packages with the statuses the staff member may set on each.

@@ -1,5 +1,6 @@
 import { resetStaffDb } from '@afrotransact/api-client/mocks/staff';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -31,7 +32,7 @@ describe('Settings home', () => {
     nav.set('/settings');
   });
 
-  it('is one flat list of sections, each with a name and one line, and no second sidebar or cards', async () => {
+  it('is a grid of sections grouped by what they change: an icon, a name and one line, and no second sidebar', async () => {
     home();
     const list = await screen.findByTestId('settings-list');
     const row = within(list).getByTestId('settings-row-access');
@@ -39,21 +40,35 @@ describe('Settings home', () => {
     expect(within(row).getByText('Roles and permissions')).toBeInTheDocument();
     expect(within(row).getByText(/What each role can do, who has it/)).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Settings sections' })).not.toBeInTheDocument();
-    // flat rows (list items separated by a rule), not bordered cards
-    expect(list.querySelectorAll('li.border-b').length).toBe(rowKeys().length);
-    expect(list.querySelector('.rounded-md.border')).toBeNull();
+    // one grid cell per section, each with its icon tile
+    expect(list.querySelectorAll('ul > li').length).toBe(rowKeys().length);
+    expect(row.querySelector('svg')).not.toBeNull();
   });
 
   it('lists the sections the owner asked for, and keeps every existing settings screen', async () => {
     home();
     await screen.findByTestId('settings-list');
     const keys = rowKeys();
-    for (const k of ['staff', 'access', 'security', 'ai', 'audit', 'markets', 'notifications', 'tax-review', 'payments', 'fees', 'delivery-fees', 'run-economics', 'exchange-rates', 'application-review', 'published-pages', 'general', 'sign-in', 'language']) {
+    for (const k of ['staff', 'access', 'security', 'ai', 'audit', 'markets', 'notifications', 'tax-review', 'payments', 'fees', 'delivery-fees', 'run-economics', 'exchange-rates', 'application-review', 'published-pages', 'general', 'sign-in']) {
       expect(keys).toContain(k);
     }
     // sales tax review settings are linked, not duplicated: the row opens the existing tab
     expect(screen.getByTestId('settings-row-tax-review')).toHaveAttribute('href', '/tax?tab=tax-review-settings');
     expect(screen.getByTestId('settings-row-audit')).toHaveAttribute('href', '/audit');
+  });
+
+  it('searches the sections by name and description', async () => {
+    home();
+    await screen.findByTestId('settings-list');
+    await userEvent.setup().type(screen.getByRole('searchbox', { name: 'Search settings' }), 'commission');
+    expect(screen.getByTestId('settings-row-fees')).toBeInTheDocument();
+    expect(screen.queryByTestId('settings-row-staff')).not.toBeInTheDocument();
+  });
+
+  it('does not list Language while other languages are off', async () => {
+    home();
+    await screen.findByTestId('settings-list');
+    expect(rowKeys()).not.toContain('language');
   });
 
   it('shows a live status from saved state, and says what it cannot know', async () => {
@@ -62,7 +77,6 @@ describe('Settings home', () => {
     expect(await screen.findByTestId('settings-status-ai')).toHaveTextContent('USD 2.00 a day');
     expect(await screen.findByTestId('settings-status-tax-review')).toBeInTheDocument();
     expect(await screen.findByTestId('settings-status-markets')).toBeInTheDocument();
-    expect(screen.getByTestId('settings-status-language')).toBeInTheDocument();
   });
 
   it('is axe-clean', async () => {

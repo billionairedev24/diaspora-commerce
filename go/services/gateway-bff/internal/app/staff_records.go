@@ -260,9 +260,20 @@ func (s *staffRecordsImpl) detail(ctx context.Context, r *staffResource, sc staf
 
 // rowMenu is the entries of the row's "⋯" menu: the listed actions this staff member may run on this record now.
 func (r *staffResource) rowMenu(sc staffCtx, o jobj) []domain.RowAction {
+	if r.noRowMenu {
+		return nil
+	}
 	var out []domain.RowAction
+	// Every table gets the same menu: Edit when the record has an edit form the staff member may use, then the record's
+	// actions that are allowed now. A resource that names rowActions keeps exactly those.
+	if r.rowActions == nil && r.edit != nil && sc.access.Can(r.edit.permission) && sc.access.Allows(r.module, domain.LevelEdit) {
+		out = append(out, domain.RowAction{Key: "edit", Label: "Edit", Tone: "neutral"})
+	}
 	for _, a := range r.actionList(o) {
-		if !slices.Contains(r.rowActions, a.key) {
+		if r.rowActions != nil && !slices.Contains(r.rowActions, a.key) {
+			continue
+		}
+		if r.rowActions == nil && a.more {
 			continue
 		}
 		if reason, _ := actionReason(r, sc, a, o); reason == "" {

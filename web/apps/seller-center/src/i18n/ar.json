@@ -2325,5 +2325,11 @@
   "sc.selfShip.badCharge": "أدخل مبلغاً بين 0.00 و100.00 دولار",
   "sc.selfShip.shipDetails": "كيف أرسلته؟ (رقم التتبع أو التفاصيل)",
   "sc.pf.images.activeRule": "القاعدة السارية: {summary}.",
-  "sc.pf.err.imagesFew": "أضف {min} صور على الأقل."
+  "sc.pf.err.imagesFew": "أضف {min} صور على الأقل.",
+  "sc.settings.search": "Search settings",
+  "sc.settings.searchNone": "No setting matches your search.",
+  "sc.settings.group.store": "Your store",
+  "sc.settings.group.delivery": "Selling and delivery",
+  "sc.settings.group.money": "Money",
+  "sc.settings.group.account": "Account"
 }

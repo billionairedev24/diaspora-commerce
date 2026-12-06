@@ -3549,5 +3549,7 @@
   "st.pr.history.change": "{from} to {to}",
   "st.pr.history.fromDefault": "the environment’s starting profile",
   "st.pr.history.overrides": "Changed rules: {names}",
-  "st.pr.docs": "How the profiles work and how product can standardise them later: docs/engineering/picture-rules.md."
+  "st.pr.docs": "How the profiles work and how product can standardise them later: docs/engineering/picture-rules.md.",
+  "st.sx.search": "Search settings",
+  "st.sx.searchNone": "No setting matches your search."
 }

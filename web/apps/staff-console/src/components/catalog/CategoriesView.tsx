@@ -68,7 +68,8 @@ export function CategoriesView() {
 
   const nodes = useMemo(() => tree.data?.nodes ?? [], [tree.data]);
   const roots = useMemo(() => buildTaxonomyTree(nodes, showRetired), [nodes, showRetired]);
-  const open = expanded ?? new Set(nodes.filter((n) => n.level !== 'PRODUCT_TYPE').map((n) => n.id));
+  // Collapsed until someone opens a branch (Expand all is one click away).
+  const open = expanded ?? new Set<string>();
   const q = search.trim().toLowerCase();
   const canEdit = tree.data?.canEdit ?? false;
   const retiredCount = nodes.filter((n) => !n.active).length;

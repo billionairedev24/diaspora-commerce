@@ -3556,5 +3556,7 @@
   "st.pr.history.change": "{from} sí {to}",
   "st.pr.history.fromDefault": "àkọsílẹ̀ ìbẹ̀rẹ̀ àyíká",
   "st.pr.history.overrides": "Àwọn òfin tí a yí: {names}",
-  "st.pr.docs": "Bí àwọn àkọsílẹ̀ ṣe ń ṣiṣẹ́ àti bí ẹgbẹ́ ọjà ṣe lè mú wọn dọ́gba lẹ́yìn náà: docs/engineering/picture-rules.md."
+  "st.pr.docs": "Bí àwọn àkọsílẹ̀ ṣe ń ṣiṣẹ́ àti bí ẹgbẹ́ ọjà ṣe lè mú wọn dọ́gba lẹ́yìn náà: docs/engineering/picture-rules.md.",
+  "st.sx.search": "Search settings",
+  "st.sx.searchNone": "No setting matches your search."
 }

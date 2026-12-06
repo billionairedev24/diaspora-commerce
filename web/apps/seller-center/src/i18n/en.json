@@ -2318,5 +2318,11 @@
   "sc.selfShip.badCharge": "Enter a charge between $0.00 and $100.00",
   "sc.selfShip.shipDetails": "How did you send it? (tracking number or details)",
   "sc.pf.images.activeRule": "The rule in force: {summary}.",
-  "sc.pf.err.imagesFew": "Add at least {min} images."
+  "sc.pf.err.imagesFew": "Add at least {min} images.",
+  "sc.settings.search": "Search settings",
+  "sc.settings.searchNone": "No setting matches your search.",
+  "sc.settings.group.store": "Your store",
+  "sc.settings.group.delivery": "Selling and delivery",
+  "sc.settings.group.money": "Money",
+  "sc.settings.group.account": "Account"
 }
