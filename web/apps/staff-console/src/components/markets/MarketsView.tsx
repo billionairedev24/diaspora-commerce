@@ -22,6 +22,7 @@ import { Toggle } from '@/components/preorders/primitives';
 import { ResourceTable } from '@/components/resources/ResourceTable';
 import { ErrorState, problemMessage } from '@/components/ui/States';
 import { staffApi } from '@/lib/api';
+import { useFeatures } from '@/lib/runtime-config';
 
 /* Settings → Markets & locations as the shared location tree. A country's status in content (LIVE, COMING_SOON, PAUSED,
    PLANNED) maps to the tree's Live / Planned (coming soon) / Off; edits go to the draft and Publish makes them live. */
@@ -216,13 +217,14 @@ function ServiceAreaSettings() {
 
 /** Settings → Markets & locations. */
 export function MarketsView() {
+  const launched = useFeatures();
   return (
     <ModulePage module="markets">
       <p className="m-0 max-w-[80ch] text-sm text-muted">
         Only what is live or planned shows: countries, their states and their cities. Change a status, add states and cities, or remove one right in the tree; every change is a draft until you publish it.
       </p>
       <MarketsTree api={staffApi().markets} />
-      <ServiceAreaSettings />
+      {launched.services ? <ServiceAreaSettings /> : null}
     </ModulePage>
   );
 }

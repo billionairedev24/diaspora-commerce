@@ -63,7 +63,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   S('access', 'people', 'rbac', { permission: 'access:read' }),
   S('security', 'people', 'identity'),
   S('sign-in', 'people', 'dev'),
-  S('audit', 'people', 'audit', { href: '/audit', own: false }),
   // Selling: who may sell, where, on which plan and at what commission.
   S('application-review', 'selling', 'apps'),
   S('markets', 'selling', 'markets'),
@@ -77,7 +76,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   // Money and tax: payouts, currencies and tax review.
   S('payments', 'money', 'payouts'),
   S('exchange-rates', 'money', 'inventory'),
-  S('tax-review', 'money', 'tax', { href: '/tax?tab=tax-review-settings', own: false }),
   // Customers: what keeps shoppers coming back and the messages they receive.
   S('membership', 'customers', 'payouts'),
   S('credit', 'customers', 'payouts'),
@@ -86,7 +84,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   // Website and system: the public site, the console's language and the AI budget.
   S('general', 'site', 'siteCfg'),
   S('published-pages', 'site', 'siteCfg'),
-  S('language', 'site', null, { href: '/account/preferences', own: false }),
   S('ai', 'site', null, { permission: 'ai:manage' })
 ];
 

@@ -31,6 +31,8 @@ import {
 
 import { type MessageKey } from '@/i18n/t';
 
+import { type Features } from './features';
+
 /** Sidebar icon of each module (the Backoffice prototype's Phosphor icons). */
 export const MODULE_ICONS: Record<StaffModuleKey, Icon> = {
   dash: SquaresFour, exports: DownloadSimple, orders: Receipt, catalog: ShieldCheck, inventory: Stack, retail: Package, dispatch: Path, delivery: Truck,
@@ -74,7 +76,7 @@ export function moduleOf(pathname: string): StaffModuleKey | null {
 }
 
 /** The server-driven tables each module shows (one tab per table). */
-export const MODULE_TABLES: Partial<Record<StaffModuleKey, { resource: ResourceKey; label: string; labelKey?: MessageKey; statusFilter?: boolean; defaultStatus?: string; fixedStatus?: string }[]>> = {
+export const MODULE_TABLES: Partial<Record<StaffModuleKey, { resource: ResourceKey; label: string; labelKey?: MessageKey; statusFilter?: boolean; defaultStatus?: string; fixedStatus?: string; feature?: keyof Features }[]>> = {
   orders: [{ resource: 'orders', label: 'Orders' }],
   customers: [{ resource: 'customers', label: 'Customers' }],
   catalog: [
@@ -112,9 +114,9 @@ export const MODULE_TABLES: Partial<Record<StaffModuleKey, { resource: ResourceK
     { resource: 'reconciliation', label: 'Differences' },
     { resource: 'ledger-adjustments', label: 'Ledger adjustments' },
     { resource: 'recoveries', label: 'Refund recoveries', labelKey: 'st.moduleView.tab.recoveries' },
-    { resource: 'credit-adjustments', label: 'Credit adjustments' },
-    { resource: 'gift-cards', label: 'Gift cards' },
-    { resource: 'credit-liabilities', label: 'Credit & gift card liability' },
+    { resource: 'credit-adjustments', label: 'Credit adjustments', feature: 'credit' },
+    { resource: 'gift-cards', label: 'Gift cards', feature: 'credit' },
+    { resource: 'credit-liabilities', label: 'Credit & gift card liability', feature: 'credit' },
     { resource: 'memberships', label: 'Members' },
     { resource: 'membership-report', label: 'Membership report' },
     { resource: 'referrals', label: 'Referrals', statusFilter: true },

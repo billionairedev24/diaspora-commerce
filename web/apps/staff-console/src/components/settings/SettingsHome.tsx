@@ -1,7 +1,7 @@
 'use client';
 
 import { staffAccessQueries, staffAiSpendQueries, staffMarketQueries, staffTaxQueries, usdTextFromMicros } from '@afrotransact/api-client';
-import { I18N_ENABLED, localeInfo } from '@afrotransact/i18n';
+import { localeInfo } from '@afrotransact/i18n';
 import { useI18n } from '@afrotransact/i18n/react';
 import { cx } from '@afrotransact/ui';
 import { type Icon } from '@phosphor-icons/react';
@@ -38,6 +38,7 @@ import { useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { type MessageKey, useT } from '@/i18n/t';
 import { staffApi } from '@/lib/api';
+import { useFeatures } from '@/lib/runtime-config';
 import { useStaff } from '@/lib/session';
 import { canEditSection, levelOn, SETTINGS_GROUPS, type SettingsKey, type SettingsSection, type SettingsStatus, visibleSections } from '@/lib/settings-sections';
 
@@ -82,7 +83,9 @@ function useStatuses(sections: SettingsSection[]): Partial<Record<SettingsKey, S
 export function SettingsHome() {
   const t = useT();
   const { session } = useStaff();
-  const sections = visibleSections(session).filter((x) => I18N_ENABLED || x.key !== 'language');
+  const launched = useFeatures();
+  // Credit and exchange rates are not launched, so their settings are not listed either.
+  const sections = visibleSections(session).filter((x) => (x.key !== 'credit' || launched.credit) && (x.key !== 'exchange-rates' || launched.exchangeRates));
   const statuses = useStatuses(sections);
   const [q, setQ] = useState('');
   const needle = q.trim().toLowerCase();

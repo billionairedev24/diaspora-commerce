@@ -8,6 +8,8 @@ import { SettingsHome } from '@/components/settings/SettingsHome';
 import { SettingsSectionScreen } from '@/components/settings/SettingsSectionScreen';
 import { SettingsShell } from '@/components/settings/SettingsShell';
 import { ConsoleShell } from '@/components/shell/ConsoleShell';
+import { ALL_FEATURES } from '@/lib/features';
+import { RuntimeConfigProvider } from '@/lib/runtime-config';
 import { LEGACY, SETTINGS_SECTIONS, settingsHref, settingsSectionOf, visibleSections } from '@/lib/settings-sections';
 
 import { asRoles, mockApi } from './mock-api';
@@ -49,12 +51,29 @@ describe('Settings home', () => {
     home();
     await screen.findByTestId('settings-list');
     const keys = rowKeys();
-    for (const k of ['staff', 'access', 'security', 'ai', 'audit', 'markets', 'notifications', 'tax-review', 'payments', 'fees', 'delivery-fees', 'run-economics', 'exchange-rates', 'application-review', 'published-pages', 'general', 'sign-in']) {
+    for (const k of ['staff', 'access', 'security', 'ai', 'markets', 'notifications', 'payments', 'fees', 'delivery-fees', 'run-economics', 'exchange-rates', 'application-review', 'published-pages', 'general', 'sign-in']) {
       expect(keys).toContain(k);
     }
-    // sales tax review settings are linked, not duplicated: the row opens the existing tab
-    expect(screen.getByTestId('settings-row-tax-review')).toHaveAttribute('href', '/tax?tab=tax-review-settings');
-    expect(screen.getByTestId('settings-row-audit')).toHaveAttribute('href', '/audit');
+    // Settings lists only settings: no row that merely opens a page of the sidebar (the audit log, sales tax review).
+    expect(keys).not.toContain('audit');
+    expect(keys).not.toContain('tax-review');
+    screen.getAllByTestId(/^settings-row-/).forEach((a) => expect(a.getAttribute('href')).toMatch(/^\/settings\//));
+  });
+
+  it('hides credit and exchange rates while those features are not launched', async () => {
+    renderWithProviders(
+      <RuntimeConfigProvider value={{ storefrontUrl: 'http://shop.test', features: { ...ALL_FEATURES, credit: false, exchangeRates: false } }}>
+        <ConsoleShell>
+          <SettingsShell>
+            <SettingsHome />
+          </SettingsShell>
+        </ConsoleShell>
+      </RuntimeConfigProvider>
+    );
+    await screen.findByTestId('settings-list');
+    expect(rowKeys()).not.toContain('credit');
+    expect(rowKeys()).not.toContain('exchange-rates');
+    expect(rowKeys()).toContain('membership');
   });
 
   it('searches the sections by name and description', async () => {
@@ -75,7 +94,6 @@ describe('Settings home', () => {
     home();
     expect(await screen.findByTestId('settings-status-access')).toHaveTextContent('15 platform roles');
     expect(await screen.findByTestId('settings-status-ai')).toHaveTextContent('USD 2.00 a day');
-    expect(await screen.findByTestId('settings-status-tax-review')).toBeInTheDocument();
     expect(await screen.findByTestId('settings-status-markets')).toBeInTheDocument();
   });
 
@@ -112,9 +130,7 @@ describe('who sees what', () => {
     expect(await keysFor('platform.finance')).not.toContain('ai');
   });
 
-  it('the audit log row follows the Audit log module, security follows Identity & access', async () => {
-    expect(await keysFor('platform.auditor')).toContain('audit');
-    expect(await keysFor('platform.marketing')).not.toContain('audit');
+  it('security follows Identity & access', async () => {
     expect(await keysFor('platform.developer')).not.toContain('security');
     expect(await keysFor('platform.super_admin')).toContain('security');
   });

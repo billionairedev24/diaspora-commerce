@@ -92,6 +92,11 @@ func referralsResource() *staffResource {
 		facets: domain.StaffFacets("IN_REVIEW", "PENDING", "WAITING", "PARTIALLY_REWARDED", "REWARDED", "REJECTED", "EXPIRED"),
 		list:   list,
 		get: func(ctx context.Context, sc staffCtx, id string) (jobj, error) {
+			// A referral id is a UUID. The Referral program page shows this table next to the program's settings, which
+			// share one open-record address: another table's id (such as "referral") is not found here, not an upstream error.
+			if !uuidRe.MatchString(id) {
+				return nil, domain.NewProblem(http.StatusNotFound, domain.CodeNotFound, "Not found", "We couldn't find that referral.")
+			}
 			var o jobj
 			if err := sc.get(ctx, sc.up.Payments, "/v1/referrals/"+url.PathEscape(id), nil, &o); err != nil {
 				return nil, err

@@ -202,7 +202,8 @@ export function RecordSheet({
   const q = useQuery({ ...staffQueries.record(api, resource, id ?? ''), enabled: id !== null });
   const record = q.data;
   // Tables sharing a tab share ?open=: the one that does not hold the record stays closed instead of showing an error.
-  const notHere = sharedOpen && q.isError && isApiError(q.error) && q.error.status === 404;
+  // On a page with several tables the open record belongs to one of them: the others say "not here" (not found, or an id that is not theirs).
+  const notHere = sharedOpen && q.isError && isApiError(q.error) && (q.error.status === 404 || q.error.status === 400);
 
   /** The record, its table pages and the console's queue counts (nav badges) after a change. */
   const refresh = () => {

@@ -5,6 +5,7 @@ import { DataTable, rowActionsColumn, useTableState } from '@afrotransact/data-t
 import { Button, Dialog, Field, fieldStyles, useToast } from '@afrotransact/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ColumnDef } from '@tanstack/react-table';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { type FormEvent, useMemo, useState } from 'react';
 
@@ -107,7 +108,8 @@ function CurrentSchedule({ s }: { s: FeeScheduleView }) {
       <p className="m-0 text-sm" data-testid="current-delivery-pricing">
         {dp?.enabled
           ? t('st.delivery.current', { customer: tariffSummary(dp.customerCharge), seller: tariffSummary(dp.sellerFee), miles: dp.maxRadiusMiles })
-          : t('st.delivery.currentOff')}
+          : t('st.delivery.currentOff')}{' '}
+        <Link href="/settings/shipping">{t('st.delivery.shippingLink')}</Link>
       </p>
     </Card>
   );

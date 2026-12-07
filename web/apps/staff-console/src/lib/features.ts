@@ -1,5 +1,5 @@
 /* Launch flags (the same rules as apps/storefront/src/lib/features/flags.ts) for features that exist in the code but are
-   not offered yet (owner decision, release 1): Services (bookings, Provider Hub, "Offer your services"), Pre-orders, AfroTransact Retail, Delivery dispatch and Delivery quotes.
+   not offered yet (owner decision, release 1): Services (bookings, Provider Hub, "Offer your services"), Pre-orders, AfroTransact Retail, Delivery dispatch, Delivery quotes, Credit and gift cards and Exchange rates.
    A deployment setting, not a staff setting, so nobody can switch them on from a console: FEATURE_SERVICES /
    FEATURE_PREORDERS = 1|0 in the app's wrangler vars. Unset, they are OFF in uat and prod and ON elsewhere (local, dev),
    so a missing variable never launches a feature. Read per request on the server and handed to the client by the
@@ -14,9 +14,13 @@ export interface Features {
   dispatch: boolean;
   /** Delivery quotes (customer care prices a delivery outside the zones). */
   deliveryQuotes: boolean;
+  /** Store credit and gift cards (credit adjustments, gift cards, the liability report and their settings). */
+  credit: boolean;
+  /** Exchange rates (paying in other currencies). */
+  exchangeRates: boolean;
 }
 
-export const ALL_FEATURES: Features = { services: true, preorders: true, retail: true, dispatch: true, deliveryQuotes: true };
+export const ALL_FEATURES: Features = { services: true, preorders: true, retail: true, dispatch: true, deliveryQuotes: true, credit: true, exchangeRates: true };
 
 const LAUNCH_ENVS = ['uat', 'prod', 'production'];
 
@@ -33,7 +37,9 @@ export function featuresFrom(env: Record<string, string | undefined>): Features 
     preorders: flag(env, 'FEATURE_PREORDERS'),
     retail: flag(env, 'FEATURE_RETAIL'),
     dispatch: flag(env, 'FEATURE_DISPATCH'),
-    deliveryQuotes: flag(env, 'FEATURE_DELIVERY_QUOTES')
+    deliveryQuotes: flag(env, 'FEATURE_DELIVERY_QUOTES'),
+    credit: flag(env, 'FEATURE_CREDIT'),
+    exchangeRates: flag(env, 'FEATURE_EXCHANGE_RATES')
   };
 }
 
@@ -45,7 +51,9 @@ export function features(): Features {
     FEATURE_PREORDERS: process.env['FEATURE_PREORDERS'],
     FEATURE_RETAIL: process.env['FEATURE_RETAIL'],
     FEATURE_DISPATCH: process.env['FEATURE_DISPATCH'],
-    FEATURE_DELIVERY_QUOTES: process.env['FEATURE_DELIVERY_QUOTES']
+    FEATURE_DELIVERY_QUOTES: process.env['FEATURE_DELIVERY_QUOTES'],
+    FEATURE_CREDIT: process.env['FEATURE_CREDIT'],
+    FEATURE_EXCHANGE_RATES: process.env['FEATURE_EXCHANGE_RATES']
   });
 }
 

@@ -83,7 +83,7 @@ describe('fee editor: AfroTransact Delivery pricing section', () => {
     const radius = screen.getByLabelText('Maximum radius (miles)');
     await user.clear(radius);
     await user.type(radius, '30');
-    const perMile = within(screen.getByRole('group', { name: 'Customer delivery charge' })).getByLabelText('Per-mile rate ($)');
+    const perMile = within(screen.getByRole('group', { name: 'Distance charge (not applied at checkout)' })).getByLabelText('Per-mile rate ($)');
     await user.clear(perMile);
     await user.type(perMile, '0.95');
     await waitFor(() => expect(within(screen.getByTestId('delivery-quote-preview')).getByText('$12.02')).toBeInTheDocument());
@@ -92,7 +92,7 @@ describe('fee editor: AfroTransact Delivery pricing section', () => {
 
     const changes = await screen.findByRole('table', { name: 'Changes' });
     expect(within(changes).getByRole('row', { name: /AfroTransact Delivery radius 25 mi 30 mi/ })).toBeInTheDocument();
-    expect(within(changes).getByRole('row', { name: /Customer delivery charge .*\$0\.85\/mi.*\$0\.95\/mi/ })).toBeInTheDocument();
+    expect(within(changes).getByRole('row', { name: /Distance charge \(not applied at checkout\) .*\$0\.85\/mi.*\$0\.95\/mi/ })).toBeInTheDocument();
     const examples = screen.getByRole('table', { name: 'AfroTransact Delivery examples' });
     expect(within(examples).getByRole('row', { name: /10 mi \$13\.49 \$14\.49 \$2\.00 \$2\.00/ })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Publish version' }));
