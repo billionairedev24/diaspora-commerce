@@ -869,8 +869,6 @@
   "lola.mic.error": "La saisie vocale s’est arrêtée. Réessayez ou écrivez votre message.",
   "lola.mic.noSpeech": "Je n’ai rien entendu. Touchez le micro pour réessayer.",
   "lola.mic.offline": "La saisie vocale nécessite une connexion Internet dans ce navigateur.",
-  "lola.mic.notice": "Votre navigateur ou appareil convertit la voix en texte ; avec certains navigateurs, l’audio est envoyé au service vocal de l’éditeur du navigateur. AfroTransact ne conserve aucun audio.",
-  "lola.mic.noticeOk": "Compris",
   "lola.confirm.ADD_TO_CART": "Ajouter au panier",
   "lola.confirm.CHECKOUT": "Passer au paiement",
   "lola.confirm.BOOK_SERVICE": "Choisir un horaire",

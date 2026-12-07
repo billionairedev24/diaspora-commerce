@@ -3559,5 +3559,13 @@
   "st.pr.docs": "Bí àwọn àkọsílẹ̀ ṣe ń ṣiṣẹ́ àti bí ẹgbẹ́ ọjà ṣe lè mú wọn dọ́gba lẹ́yìn náà: docs/engineering/picture-rules.md.",
   "st.sx.search": "Search settings",
   "st.sx.searchNone": "No setting matches your search.",
-  "st.delivery.shippingLink": "Change what shoppers pay in Settings › Shipping"
+  "st.delivery.shippingLink": "Change what shoppers pay in Settings › Shipping",
+  "st.lola.mic.start": "Dictate a message",
+  "st.lola.mic.stop": "Stop dictation",
+  "st.lola.mic.listening": "Listening…",
+  "st.lola.mic.unsupported": "Voice input isn’t available in this browser. You can still type.",
+  "st.lola.mic.denied": "Microphone access is blocked. Allow it in your browser settings to dictate.",
+  "st.lola.mic.error": "Voice input stopped. Try again, or type your message.",
+  "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
+  "st.lola.mic.offline": "Voice input needs an internet connection in this browser."
 }

@@ -16,11 +16,12 @@ export function StaffLolaLauncher() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-pill border-0 bg-primary px-4 py-3 text-sm font-bold text-on-primary shadow-lg hover:bg-primary-hover"
+        className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-pill border-0 bg-primary px-4 py-3 text-sm font-bold text-on-primary shadow-lg hover:bg-primary-hover max-[479px]:size-12 max-[479px]:justify-center max-[479px]:p-0"
+        aria-label={t('st.lola.launch')}
         aria-haspopup="dialog"
         data-tour="lola-launcher"
       >
-        <Sparkle size={18} weight="fill" aria-hidden /> {t('st.lola.launch')}
+        <Sparkle size={18} weight="fill" aria-hidden /> <span className="max-[479px]:hidden">{t('st.lola.launch')}</span>
       </button>
       <StaffLolaSheet open={open} onOpenChange={setOpen} />
     </>

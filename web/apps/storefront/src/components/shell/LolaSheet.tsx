@@ -21,15 +21,6 @@ interface ProposalLine {
   quantity?: number;
 }
 
-const MIC_NOTICE_KEY = 'at_lola_mic_notice';
-const micNoticeSeen = (): boolean => {
-  try {
-    return localStorage.getItem(MIC_NOTICE_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** Carries out a confirmed proposal through the normal BFF routes (Lola never acts on her own). */
@@ -177,7 +168,6 @@ export function LolaSheet({ open, onOpenChange, prompt, onPromptSent }: { open: 
   const { messages, suggestions, busy, needsSignIn, send, settle } = useLola();
   const locale = useLocale();
   const [input, setInput] = useState('');
-  const [micNotice, setMicNotice] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const dictationBase = useRef('');
   const dictation = useDictation({
@@ -209,19 +199,8 @@ export function LolaSheet({ open, onOpenChange, prompt, onPromptSent }: { open: 
   }, [open, stopDictation]);
 
   const toggleMic = () => {
-    if (!dictation.listening) {
-      dictationBase.current = input.trim();
-      if (!micNoticeSeen()) setMicNotice(true);
-    }
+    if (!dictation.listening) dictationBase.current = input.trim();
     dictation.toggle();
-  };
-  const dismissMicNotice = () => {
-    setMicNotice(false);
-    try {
-      localStorage.setItem(MIC_NOTICE_KEY, '1');
-    } catch {
-      /* the notice shows again next time */
-    }
   };
   const micReason = dictation.reason ? t(`lola.mic.${dictation.reason}` as MessageKey) : '';
   const micMessage = dictation.listening ? t('lola.mic.listening') : micReason;
@@ -287,14 +266,6 @@ export function LolaSheet({ open, onOpenChange, prompt, onPromptSent }: { open: 
               </button>
             ))}
           </div>
-        )}
-        {micNotice && (
-          <p className={styles.micNotice} data-testid="mic-notice">
-            <span>{t('lola.mic.notice')}</span>
-            <button type="button" className={styles.micNoticeOk} onClick={dismissMicNotice}>
-              {t('lola.mic.noticeOk')}
-            </button>
-          </p>
         )}
         <p className={styles.micStatus} role="status" aria-live="polite" data-testid="mic-status">
           {micMessage}

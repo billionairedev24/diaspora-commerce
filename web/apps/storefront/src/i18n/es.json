@@ -869,8 +869,6 @@
   "lola.mic.error": "La entrada de voz se detuvo. Inténtalo de nuevo o escribe tu mensaje.",
   "lola.mic.noSpeech": "No he oído nada. Toca el micrófono para intentarlo de nuevo.",
   "lola.mic.offline": "La entrada de voz necesita conexión a internet en este navegador.",
-  "lola.mic.notice": "Tu navegador o dispositivo convierte la voz en texto; con algunos navegadores el audio se envía al servicio de voz del fabricante del navegador. AfroTransact no guarda audio.",
-  "lola.mic.noticeOk": "Entendido",
   "lola.confirm.ADD_TO_CART": "Agregar al carrito",
   "lola.confirm.CHECKOUT": "Ir al pago",
   "lola.confirm.BOOK_SERVICE": "Elegir un horario",

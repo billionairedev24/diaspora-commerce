@@ -169,7 +169,7 @@ export function ResourceTable({
         toolbar={
           <>
             {statusFilter && data && data.facets.length > 0 ? (
-              <div role="group" aria-label={t('st.resourceTable.status')} className="flex flex-wrap gap-1">
+              <div role="group" aria-label={t('st.resourceTable.status')} className="flex max-w-full gap-1 overflow-x-auto max-[479px]:flex-nowrap max-[479px]:pb-1 min-[480px]:flex-wrap [&>button]:shrink-0">
                 {(data.facets.some((f) => f.value === 'ALL') ? data.facets : [{ value: '', label: t('st.resourceTable.allStatuses') }, ...data.facets]).map((f) => (
                   <Button key={f.value} size="sm" variant={status === f.value ? 'secondary' : 'neutral'} aria-pressed={status === f.value} onClick={() => setStatus(f.value)}>
                     {f.label}

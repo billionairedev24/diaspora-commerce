@@ -1,7 +1,7 @@
 'use client';
 
 import { type AssistantProposal, type AssistantReply, type AssistantStatus, isApiError, sellerKeys } from '@afrotransact/api-client';
-import { Button, CheckCircle, cx, PaperPlaneRight, Sheet, Sparkle, Spinner, useToast } from '@afrotransact/ui';
+import { Button, CheckCircle, cx, dictationLang, MicButton, PaperPlaneRight, Sheet, Sparkle, Spinner, useDictation, useToast } from '@afrotransact/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
@@ -81,6 +81,22 @@ export function LolaSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const next = useRef(1);
+  // Dictation: the transcript fills the box for you to read and edit; it is never sent on its own.
+  const dictationBase = useRef('');
+  const dictation = useDictation({
+    lang: dictationLang('en'),
+    onTranscript: (transcript) => setDraft([dictationBase.current, transcript].filter(Boolean).join(' '))
+  });
+  const stopDictation = dictation.stop;
+  useEffect(() => {
+    if (!open) stopDictation();
+  }, [open, stopDictation]);
+  const toggleMic = () => {
+    if (!dictation.listening) dictationBase.current = draft.trim();
+    dictation.toggle();
+  };
+  const micReason = dictation.reason ? t(`sc.lola.mic.${dictation.reason}` as never) : '';
+  const micMessage = dictation.listening ? t('sc.lola.mic.listening' as never) : micReason;
   const end = useRef<HTMLDivElement>(null);
   const ask = useMutation({
     mutationFn: (text: string) =>
@@ -104,6 +120,7 @@ export function LolaSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
   const send = (text: string) => {
     const v = text.trim();
     if (!v || ask.isPending) return;
+    stopDictation();
     setMessages((m) => [...m, { id: next.current++, role: 'user', text: v }]);
     setDraft('');
     ask.mutate(v);
@@ -178,10 +195,21 @@ export function LolaSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
               }
             }}
           />
+          <MicButton
+            listening={dictation.listening}
+            unavailable={dictation.unavailable}
+            onToggle={toggleMic}
+            startLabel={t('sc.lola.mic.start' as never)}
+            stopLabel={t('sc.lola.mic.stop' as never)}
+            reason={micReason}
+          />
           <Button type="submit" size="sm" disabled={!draft.trim() || ask.isPending || spent} aria-label={t('sc.lola.send')}>
             <PaperPlaneRight size={16} aria-hidden />
           </Button>
         </form>
+        <p className="m-0 min-h-4 text-xs text-muted" role="status" data-testid="lola-mic-status">
+          {micMessage}
+        </p>
       </div>
     </Sheet>
   );

@@ -875,8 +875,6 @@
   "lola.mic.error": "Voice input stopped. Try again, or type your message.",
   "lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
   "lola.mic.offline": "Voice input needs an internet connection in this browser.",
-  "lola.mic.notice": "Your browser or device converts speech to text; with some browsers audio is sent to the browser vendor’s speech service. AfroTransact keeps no audio.",
-  "lola.mic.noticeOk": "Got it",
   "lola.confirm.ADD_TO_CART": "Add to cart",
   "lola.confirm.CHECKOUT": "Go to checkout",
   "lola.confirm.BOOK_SERVICE": "Choose a time",

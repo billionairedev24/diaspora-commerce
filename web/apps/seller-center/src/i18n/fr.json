@@ -2331,5 +2331,13 @@
   "sc.settings.group.store": "Your store",
   "sc.settings.group.delivery": "Selling and delivery",
   "sc.settings.group.money": "Money",
-  "sc.settings.group.account": "Account"
+  "sc.settings.group.account": "Account",
+  "sc.lola.mic.start": "Dictate a message",
+  "sc.lola.mic.stop": "Stop dictation",
+  "sc.lola.mic.listening": "Listening…",
+  "sc.lola.mic.unsupported": "Voice input isn’t available in this browser. You can still type.",
+  "sc.lola.mic.denied": "Microphone access is blocked. Allow it in your browser settings to dictate.",
+  "sc.lola.mic.error": "Voice input stopped. Try again, or type your message.",
+  "sc.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
+  "sc.lola.mic.offline": "Voice input needs an internet connection in this browser."
 }
