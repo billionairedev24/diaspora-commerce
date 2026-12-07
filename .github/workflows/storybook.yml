@@ -128,7 +128,7 @@ jobs:
     # PR previews also when tests fail (reviewers look at the change); production only when everything passed.
     # Fork PRs get no secrets, so they skip.
     if: >-
-      !cancelled() && needs.build.result == 'success' && vars.STORYBOOK_HOST != 'vercel'   # owner decision: Storybook is hosted on Vercel (set the repository variable STORYBOOK_HOST=vercel; docs/runbooks/release-1-go-live.md)
+      !cancelled() && needs.build.result == 'success' && vars.STORYBOOK_HOST != 'vercel'
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
       && (github.event_name == 'pull_request' || needs.test.result == 'success')
     runs-on: ubuntu-latest
@@ -185,6 +185,41 @@ jobs:
           URL: ${{ steps.pages.outputs.pages-deployment-alias-url || steps.pages.outputs.deployment-url }}
         run: |
           echo "Storybook: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+  # Owner decision: Storybook is hosted on Vercel (repository variable STORYBOOK_HOST=vercel stops the Pages deploy above).
+  # Deploys the static build from the build job (prebuilt output), so Vercel does not need to build the monorepo.
+  # Needs the secrets VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_STORYBOOK_PROJECT_ID; without them it is skipped with a notice.
+  vercel:
+    name: Vercel
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && vars.STORYBOOK_HOST == 'vercel' && github.event_name == 'workflow_dispatch' && !inputs.update_baselines }}
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_STORYBOOK_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Vercel not configured
+        if: env.VERCEL_TOKEN == '' || env.VERCEL_ORG_ID == '' || env.VERCEL_PROJECT_ID == ''
+        run: |
+          echo "::error::Set the secrets VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_STORYBOOK_PROJECT_ID (Vercel > project > Settings)."
+          exit 1
+      - uses: actions/download-artifact@v8
+        with:
+          name: storybook-static
+          path: storybook-static
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Deploy (prebuilt static output)
+        run: |
+          out=.vercel/output
+          mkdir -p "$out"
+          cp -r storybook-static "$out/static"
+          jq -n '{version: 3, routes: [{src: "/(.*)", headers: {"X-Robots-Tag": "noindex, nofollow", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}, continue: true}]}' > "$out/config.json"
+          prod=(); [[ "$GITHUB_REF_NAME" == "release-1" || "$GITHUB_REF_NAME" == "main" ]] && prod=(--prod)
+          npx --yes vercel@latest deploy --prebuilt "${prod[@]}" --token="$VERCEL_TOKEN" | tee -a "$GITHUB_STEP_SUMMARY"
 
   update-baselines:
     name: regenerate visual baselines

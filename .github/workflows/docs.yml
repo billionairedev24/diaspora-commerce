@@ -58,3 +58,38 @@ jobs:
           URL: ${{ steps.pages.outputs.deployment-url }}
         run: |
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "Docs preview: ${URL}" --edit-last --create-if-none
+
+  # Owner decision: the portal is hosted on Vercel. Deploys the static build (prebuilt output). Needs the secrets VERCEL_TOKEN,
+  # VERCEL_ORG_ID and VERCEL_DOCS_PROJECT_ID; the Cloudflare Pages step above stays inert until its secrets exist.
+  vercel:
+    needs: portal
+    if: ${{ vars.DOCS_HOST == 'vercel' }}
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_DOCS_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Vercel not configured
+        if: env.VERCEL_TOKEN == '' || env.VERCEL_ORG_ID == '' || env.VERCEL_PROJECT_ID == ''
+        run: |
+          echo "::error::Set the secrets VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_DOCS_PROJECT_ID (Vercel > project > Settings)."
+          exit 1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: pnpm
+      - name: Build
+        env:
+          SITE_URL: ${{ vars.DOCS_SITE_URL }}
+        run: pnpm install --frozen-lockfile && pnpm --filter @afrotransact/docs-portal build
+      - name: Deploy (prebuilt static output)
+        run: |
+          out=.vercel/output
+          mkdir -p "$out"
+          cp -r "$PORTAL/build" "$out/static"
+          echo '{"version":3}' > "$out/config.json"
+          prod=(); [[ "$GITHUB_REF_NAME" == "release-1" || "$GITHUB_REF_NAME" == "main" ]] && prod=(--prod)
+          npx --yes vercel@latest deploy --prebuilt "${prod[@]}" --token="$VERCEL_TOKEN" | tee -a "$GITHUB_STEP_SUMMARY"
