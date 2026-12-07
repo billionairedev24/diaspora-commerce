@@ -422,7 +422,7 @@ func sellerApprovalsResource() *staffResource {
 					if b, _ := o["paused"].(bool); b {
 						return ""
 					}
-					return "The listings were not paused by staff."
+					return "The listings were not paused by an admin."
 				}, form: reasonedForm("Restore the listings", "Restore", "The seller's paused listings in this scope go live again.", false), run: act("restore")},
 			{key: "revoke", label: "Withdraw (cannot apply)", tone: "danger", permission: "applications:approve", level: domain.LevelApprove,
 				form: reasonedForm("Withdraw the approval", "Withdraw", "The seller loses this approval, their listings in the scope are paused, and they cannot apply again before the date you set. This cannot be appealed.", true), run: act("revoke")},

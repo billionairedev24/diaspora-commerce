@@ -26,7 +26,7 @@ const PrincipalStaff = "STAFF"
 
 // NotStaff is the 403 for signed-in customers and seller members.
 func NotStaff() *Problem {
-	return NewProblem(http.StatusForbidden, CodeNotStaff, "Staff only", "The staff console is for AfroTransact staff accounts.")
+	return NewProblem(http.StatusForbidden, CodeNotStaff, "Admins only", "The admin console is for AfroTransact admin accounts.")
 }
 
 // CustomersModule is the staff console module key of Customers (shoppers' accounts, apart from staff accounts).
@@ -277,7 +277,7 @@ func StaffNavigation(a StaffAccess, badges map[string]int) []StaffNavGroup {
 // dormantWithoutDrivers are the modules that belong to drivers and runs: with no driver app (DRIVER_APP_ENABLED off) staff
 // deliver from the Delivery module, so these stay reachable (pickup points, quotes already asked for) but are labelled.
 var dormantWithoutDrivers = map[string]string{
-	"dispatch":           "Driver routes are not used for now: AfroTransact staff deliver from Delivery. Pickup points are still managed here.",
+	"dispatch":           "Driver routes are not used for now: AfroTransact admins deliver from Delivery. Pickup points are still managed here.",
 	DeliveryQuotesModule: "Not used for now. Quotes already asked for can still be answered here.",
 }
 

@@ -45,7 +45,7 @@ describe('Developer tools › Identity & access (S291)', () => {
     expect(within(table).getByText('media-service')).toBeInTheDocument();
     await user.click(within(table).getByText('gateway-bff'));
     expect(await screen.findByRole('button', { name: /Disable client/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Disable client/ })).toHaveAttribute('title', expect.stringMatching(/lock every staff member out/));
+    expect(screen.getByRole('button', { name: /Disable client/ })).toHaveAttribute('title', expect.stringMatching(/lock every admin out/));
   });
 
   it('registers a client, shows its secret once, and the sheet never shows it again', async () => {
@@ -81,13 +81,13 @@ describe('Developer tools › Identity & access (S291)', () => {
     await renderScreen(<IdentityAdminView />);
     expect(await screen.findByRole('tab', { name: 'Sign-out' })).toBeInTheDocument();
     const table = await screen.findByRole('table', { name: 'Sign-out' });
-    for (const who of ['Customers on the web', 'Customer mobile app', 'Seller Center (sellers and providers)', 'Staff console', 'Driver app']) {
+    for (const who of ['Customers on the web', 'Customer mobile app', 'Seller Center (sellers and providers)', 'Admin console', 'Driver app']) {
       expect(within(table).getByText(who)).toBeInTheDocument();
     }
     expect(within(table).queryByText('staff')).not.toBeInTheDocument();
-    await user.click(within(table).getByText('Staff console'));
+    await user.click(within(table).getByText('Admin console'));
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change when Staff console are signed out' });
+    const dialog = await screen.findByRole('dialog', { name: 'Change when Admin console are signed out' });
     const save = within(dialog).getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
     const idle = within(dialog).getByLabelText(/without activity/);
@@ -100,7 +100,7 @@ describe('Developer tools › Identity & access (S291)', () => {
     await user.clear(idle);
     await user.type(idle, '10');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Change when Staff console are signed out' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Change when Admin console are signed out' })).not.toBeInTheDocument());
   });
 
   it('rotates a secret after a reason and shows the new one once', async () => {

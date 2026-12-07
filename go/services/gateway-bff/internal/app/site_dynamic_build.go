@@ -192,7 +192,7 @@ func (c *composer) plan(decisions []domain.ModuleDecision, pinned []domain.HomeB
 		if name, ok := covered[d.Module]; ok {
 			if d.Shown {
 				d.Shown, d.Reason = false, domain.ReasonNothing
-				d.Detail = fmt.Sprintf("A staff placement (%s) already holds this slot, so the automatic module stays out of its way.", firstNonEmpty(name, "untitled"))
+				d.Detail = fmt.Sprintf("An admin placement (%s) already holds this slot, so the automatic module stays out of its way.", firstNonEmpty(name, "untitled"))
 			}
 			d.Pinned = true
 			continue
@@ -249,7 +249,7 @@ func (c *composer) assemble(ctx context.Context, ordered []domain.OrderedModule,
 			continue
 		}
 		if len(slots) >= c.st.Caps.MaxModules {
-			d.Shown, d.Reason, d.Detail = false, domain.ReasonPageFull, fmt.Sprintf("The page already has the most modules staff allow (%d).", c.st.Caps.MaxModules)
+			d.Shown, d.Reason, d.Detail = false, domain.ReasonPageFull, fmt.Sprintf("The page already has the most modules admins allow (%d).", c.st.Caps.MaxModules)
 			continue
 		}
 		blocks, pool, picked, why := c.build(ctx, modKey, arg)
@@ -296,8 +296,8 @@ func (c *composer) assemble(ctx context.Context, ordered []domain.OrderedModule,
 		if b.Module != "" { // the personal rails are registry modules and already have a decision
 			continue
 		}
-		decisions = append(decisions, domain.ModuleDecision{Module: "placement:" + b.ID, Label: "Staff placement: " + firstNonEmpty(b.Title, b.Type), Shown: true,
-			Reason: domain.ReasonShown, Detail: "Placed by staff; it keeps its priority and wins ties over automatic modules.", Pinned: true})
+		decisions = append(decisions, domain.ModuleDecision{Module: "placement:" + b.ID, Label: "Admin placement: " + firstNonEmpty(b.Title, b.Type), Shown: true,
+			Reason: domain.ReasonShown, Detail: "Placed by an admin; it keeps its priority and wins ties over automatic modules.", Pinned: true})
 	}
 	pos := 0
 	for _, b := range out {

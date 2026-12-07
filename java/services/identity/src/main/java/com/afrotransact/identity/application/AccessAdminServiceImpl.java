@@ -173,7 +173,7 @@ class AccessAdminServiceImpl implements AccessAdminService {
     public UserAccessView createStaffUser(CreateStaffUserCommand c) {
         Actor actor = permissions.require(IdentityPermissions.ACCESS_ADMIN);
         if (!invitationSettings.tempPasswordEnabled()) {
-            throw new ConflictException("identity.temp-password-disabled", "Staff accounts are created by invitation "
+            throw new ConflictException("identity.temp-password-disabled", "Admin accounts are created by invitation "
                     + "(POST /v1/admin/staff-invitations): the person sets their own password. "
                     + "at.identity.staff-invitations.temp-password-enabled turns this old path back on");
         }

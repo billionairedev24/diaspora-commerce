@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: t('st.meta.title'), template: `%s · AfroTransact ${t('st.meta.title')}` },
     description: t('st.meta.description'),
-    applicationName: 'AfroTransact Staff console',
+    applicationName: 'AfroTransact Admin console',
     icons: { icon: '/logo-mark.svg' },
     robots: { index: false, follow: false }
   };

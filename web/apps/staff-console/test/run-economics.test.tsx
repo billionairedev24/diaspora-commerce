@@ -320,7 +320,7 @@ describe('Advertorials (S263)', () => {
     await user.click(within(screen.getByTestId('adv-A')).getByRole('button', { name: 'End' }));
     await waitFor(() => expect(screen.getByTestId('adv-status-A')).toHaveTextContent('Ended'));
     expect(within(screen.getByTestId('adv-A')).queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
-    expect(within(screen.getByTestId('adv-A')).getByText(/Ended by staff/)).toBeInTheDocument();
+    expect(within(screen.getByTestId('adv-A')).getByText(/Ended by an admin/)).toBeInTheDocument();
   });
 
   it('writes a new variant with the checks the BFF makes', async () => {

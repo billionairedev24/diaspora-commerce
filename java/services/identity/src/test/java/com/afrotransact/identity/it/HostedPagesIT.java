@@ -79,7 +79,7 @@ class HostedPagesIT {
 
         BrowserSession staff = new BrowserSession(base());
         String staffPage = staff.get(login(staff, authorize(STAFF_CALLBACK, "", "v2"))).body();
-        assertThat(staffPage).contains("Sign in to the staff console", "Staff console")
+        assertThat(staffPage).contains("Sign in to the admin console", "Admin console")
                 .doesNotContain("Create an account");
 
         BrowserSession seller = new BrowserSession(base());
@@ -112,22 +112,22 @@ class HostedPagesIT {
         for (String path : List.of("/login", "/login?logout", "/login/forgot", "/signup")) {
             String page = new BrowserSession(base()).get(base() + path).body();
             assertThat(page).as(path).contains("data-app=\"neutral\"", "One account for all of AfroTransact.")
-                    .doesNotContain("Staff console", "@afrotransact.com account", "Seller Center");
+                    .doesNotContain("Admin console", "@afrotransact.com account", "Seller Center");
         }
         // Each app's pages, all the way to "forgot password", keep that app's branding.
         BrowserSession seller = new BrowserSession(base());
         seller.get(login(seller, authorize(SELLER_CALLBACK, "", "f1")));
         assertThat(seller.get(base() + "/login/forgot").body()).contains("data-app=\"seller\"", "Seller Center")
-                .doesNotContain("Staff console");
+                .doesNotContain("Admin console");
         BrowserSession staff = new BrowserSession(base());
         staff.get(login(staff, authorize(STAFF_CALLBACK, "", "f2")));
-        assertThat(staff.get(base() + "/login/forgot").body()).contains("data-app=\"staff\"", "Staff console",
+        assertThat(staff.get(base() + "/login/forgot").body()).contains("data-app=\"staff\"", "Admin console",
                 "Two-step verification is still required", "ask an access administrator");
         assertThat(staff.get(base() + "/signup").body()).contains("data-app=\"staff\"")
                 .doesNotContain("Create account");
         // The error page carries no app branding at all.
         assertThat(new BrowserSession(base()).get(base() + "/oauth2/authorize?response_type=code&client_id=nope")
-                .body()).contains("Something went wrong").doesNotContain("Staff console", "data-app");
+                .body()).contains("Something went wrong").doesNotContain("Admin console", "data-app");
     }
 
     @Test
@@ -302,10 +302,10 @@ class HostedPagesIT {
         BrowserSession seller = new BrowserSession(base());
         String page = seller.get(login(seller, authorize(SELLER_CALLBACK, "&prompt=login&notice=signed_out", "so")))
                 .body();
-        assertThat(page).contains("Sign in to Seller Center", "You’ve been signed out.").doesNotContain("Staff console");
+        assertThat(page).contains("Sign in to Seller Center", "You’ve been signed out.").doesNotContain("Admin console");
         BrowserSession staff = new BrowserSession(base());
         assertThat(staff.get(login(staff, authorize(STAFF_CALLBACK, "&prompt=login&notice=signed_out", "st"))).body())
-                .contains("Sign in to the staff console", "You’ve been signed out.");
+                .contains("Sign in to the admin console", "You’ve been signed out.");
 
         // A post-logout URI that is not registered for the client (the old home pages) is never followed: the
         // browser is signed out and lands on identity's neutral signed-out page.
@@ -315,7 +315,7 @@ class HostedPagesIT {
                 + "&client_id=" + BFF + "&post_logout_redirect_uri=" + enc("http://localhost:3010/"));
         assertThat(BrowserSession.location(foreign)).endsWith("/login?logout");
         assertThat(other.get(base() + "/login?logout").body()).contains("You’ve been signed out.",
-                "data-app=\"neutral\"").doesNotContain("Staff console");
+                "data-app=\"neutral\"").doesNotContain("Admin console");
     }
 
     private Tokens signInTo(BrowserSession s, String email, String callback) {

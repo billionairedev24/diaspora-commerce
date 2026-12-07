@@ -323,7 +323,7 @@ describe('Plans & billing (S292–S297)', { timeout: 30_000 }, () => {
     await user.click(within(dialog).getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByTestId('panel-plan-fees')).toHaveTextContent('Card only'));
-    expect(screen.getByTestId('panel-plan-fees')).toHaveTextContent('Set by staff');
+    expect(screen.getByTestId('panel-plan-fees')).toHaveTextContent('Set by an admin');
     expect(within(screen.getByRole('list', { name: 'Changes' })).getByText(/Books plan fees as a card expense/)).toBeInTheDocument();
     expect(getStaffDb().plans.orgs[0]).toMatchObject({ planFeeCollection: 'CARD', planFeeSource: 'STAFF' });
   });

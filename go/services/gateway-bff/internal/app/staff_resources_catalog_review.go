@@ -516,7 +516,7 @@ func gtinExemptionsResource() *staffResource {
 	return &staffResource{
 		key: "gtin-exemptions", module: "catalog", title: "No-barcode items", statusKey: "status", exportable: true,
 		columns: []domain.Column{col("title", "Product", "strong", 24), col("brand", "Brand", "text", 14), col("mpn", "Part number", "mono", 12),
-			col("requestedByOrgName", "Seller", "text", 14), col("because", "Why staff decide", "text", 20), col("waiting", "Waiting", "text", 12), col("status", "Status", "status", 10)},
+			col("requestedByOrgName", "Seller", "text", 14), col("because", "Why admins decide", "text", 20), col("waiting", "Waiting", "text", 12), col("status", "Status", "status", 10)},
 		facets: domain.StaffFacets("PENDING", "APPROVED", "REJECTED"),
 		names:  []nameRef{sellerRef("requestedByOrg"), personRef("decidedBy", "Decided by")},
 		list:   listPaged("/v1/gtin-exemptions", upCatalog, nil),
@@ -549,7 +549,7 @@ func gtinExemptionsResource() *staffResource {
 			secs := []domain.DetailSection{{Title: "Request", Fields: []domain.DetailField{
 				fieldOf("Product", titleOrAtin(o, "title", "productAtin"), "text"), fieldOf("ATIN", jstr(o, "productAtin"), "mono"),
 				fieldOf("Seller", jstr(o, "requestedByOrgName"), "text"), fieldOf("Brand", jstr(o, "brand"), "text"), fieldOf("Part number", jstr(o, "mpn"), "text"),
-				fieldOf("Why staff decide", exemptionReasonLabels[jstr(o, "requiredBecause")], "text"), fieldOf("Seller's reason", jstr(o, "sellerReason"), "text"),
+				fieldOf("Why admins decide", exemptionReasonLabels[jstr(o, "requiredBecause")], "text"), fieldOf("Seller's reason", jstr(o, "sellerReason"), "text"),
 				fieldOf("What the seller reads", jstr(o, "sellerMessage"), "text"), fieldOf("Filed", jstr(o, "createdAt"), "datetime"),
 				fieldOf("Answer due", jstr(o, "slaDueAt"), "datetime"),
 			}}}
@@ -642,7 +642,7 @@ func heldImagesResource() *staffResource {
 		},
 		subtitleOf: func(o jobj) string { return jstr(o, "ownerOrgName") + " · " + heldSlot(o) },
 		banner: func(o jobj) *domain.RecordBanner {
-			return &domain.RecordBanner{Tone: "info", Title: "Private photo", Text: "The picture is private to staff. The link to it works for 5 minutes; close and open the sheet again if it stops loading."}
+			return &domain.RecordBanner{Tone: "info", Title: "Private photo", Text: "The picture is private to admins. The link to it works for 5 minutes; close and open the sheet again if it stops loading."}
 		},
 		sections: func(o jobj) []domain.DetailSection {
 			secs := []domain.DetailSection{}

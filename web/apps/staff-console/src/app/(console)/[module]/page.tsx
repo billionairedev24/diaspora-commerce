@@ -15,7 +15,7 @@ const TITLES: Record<string, string> = {
 
 export async function generateMetadata({ params }: { params: Promise<{ module: string }> }): Promise<Metadata> {
   const { module } = await params;
-  return { title: TITLES[module] ?? 'Staff console' };
+  return { title: TITLES[module] ?? 'Admin console' };
 }
 
 export default async function ModuleRoute({ params }: { params: Promise<{ module: string }> }) {

@@ -893,7 +893,7 @@ func TestStaffTaxReviewNamesTheItemByVariantATIN(t *testing.T) {
 	}
 }
 
-// TestStaffTaxReviewNamesWhoDecided: the person who decided is named, "Former staff member" when identity no longer knows
+// TestStaffTaxReviewNamesWhoDecided: the person who decided is named, "Former admin" when identity no longer knows
 // them, and the signed-in reviewer is never unknown to themselves even without the right to read other users.
 func TestStaffTaxReviewNamesWhoDecided(t *testing.T) {
 	f, do, _ := taxBFF(t)
@@ -912,7 +912,7 @@ func TestStaffTaxReviewNamesWhoDecided(t *testing.T) {
 		}
 		return "<missing>"
 	}
-	if got := decidedBy("admin", "AT-GONE"); got != "Former staff member" {
+	if got := decidedBy("admin", "AT-GONE"); got != "Former admin" {
 		t.Errorf("a person identity cannot name = %q", got)
 	}
 	if got := decidedBy("catalog", "AT-MINE"); got != "Test catalog" {
@@ -922,10 +922,10 @@ func TestStaffTaxReviewNamesWhoDecided(t *testing.T) {
 		t.Errorf("a staff member identity names = %q", got)
 	}
 	sheet := do("admin", "GET", "/v1/staff/tax/reviews/AT-GONE", nil, 200)
-	if got := sheet["decision"].(map[string]any)["reviewedByName"]; got != "Former staff member" {
+	if got := sheet["decision"].(map[string]any)["reviewedByName"]; got != "Former admin" {
 		t.Errorf("sheet decision = %v", got)
 	}
-	if got := sheet["audit"].([]any)[0].(map[string]any)["actorName"]; got != "Former staff member" {
+	if got := sheet["audit"].([]any)[0].(map[string]any)["actorName"]; got != "Former admin" {
 		t.Errorf("history actor = %v", got)
 	}
 }

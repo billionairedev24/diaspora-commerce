@@ -39,7 +39,7 @@ describe('Staff accounts: invitations', () => {
     const user = userEvent.setup();
     await renderScreen(<StaffAccountsView />);
     await user.click(await screen.findByTestId('invite-open'));
-    const dialog = await screen.findByRole('dialog', { name: 'Invite a person to be staff' });
+    const dialog = await screen.findByRole('dialog', { name: 'Invite a person to be an admin' });
     const send = within(dialog).getByRole('button', { name: 'Send invitation' });
     expect(send).toBeDisabled();
     await user.type(within(dialog).getByLabelText(/^First name/), 'Ada');

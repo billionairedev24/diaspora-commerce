@@ -134,7 +134,7 @@ func (s *staffInvitationsImpl) Invite(ctx context.Context, c *domain.Caller, in 
 		errs["email"] = "Enter a valid work email address"
 	}
 	if !accessRoleRE.MatchString(in.RoleKey) || !strings.HasPrefix(in.RoleKey, "platform.") {
-		errs["roleKey"] = "Choose a staff role"
+		errs["roleKey"] = "Choose an admin role"
 	}
 	extra := []string{}
 	for _, k := range in.RoleKeys {
@@ -143,7 +143,7 @@ func (s *staffInvitationsImpl) Invite(ctx context.Context, c *domain.Caller, in 
 			continue
 		}
 		if !accessRoleRE.MatchString(k) || !strings.HasPrefix(k, "platform.") {
-			errs["roleKeys"] = "Choose staff roles only"
+			errs["roleKeys"] = "Choose admin roles only"
 		}
 		extra = append(extra, k)
 	}

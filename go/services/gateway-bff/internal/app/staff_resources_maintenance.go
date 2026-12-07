@@ -91,7 +91,7 @@ func maintenanceResource() *staffResource {
 				fieldOf("Expected back", jstr(o, "expectedBackAt"), "datetime"),
 				fieldOf("Turned on by", jstr(o, "updatedByName"), "text"),
 				fieldOf("Turned on", jstr(o, "updatedAt"), "datetime"),
-				fieldOf("Staff", "Not affected: staff can sign in and use the console.", "text"),
+				fieldOf("Staff", "Not affected: admins can sign in and use the console.", "text"),
 			}}}
 		},
 		tables: func(o jobj) []domain.DetailTable {
