@@ -47,7 +47,7 @@ export const PictureRulesSchema = z.object({
   profile: z.enum(PICTURE_PROFILES),
   knobs: PictureKnobsSchema,
   overridden: z.array(z.string()),
-  formats: z.array(z.string()),
+  formats: z.array(z.string()).default([...PICTURE_FORMATS]),
   version: z.number().int(),
   summary: z.string().optional(),
   relaxed: z.boolean().optional()
