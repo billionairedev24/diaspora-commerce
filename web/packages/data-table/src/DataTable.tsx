@@ -668,7 +668,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
               </tr>
             ))}
           </thead>
-          <tbody className={cx(fetching && !loading && 'opacity-60', '@max-xl/dt:flex @max-xl/dt:flex-col @max-xl/dt:gap-2')}>
+          <tbody className={cx(fetching && !loading && 'opacity-60', '@max-xl/dt:flex @max-xl/dt:flex-col @max-xl/dt:gap-0 @max-xl/dt:border-t @max-xl/dt:border-border')}>
             {error ? (
               <tr className="@max-xl/dt:block">
                 <td colSpan={visibleCount} className="p-4 @max-xl/dt:block">
@@ -715,9 +715,9 @@ export function DataTable<T>(props: DataTableProps<T>) {
                         : undefined
                     }
                     className={cx(
-                      'group/row border-t border-border',
+                      'group/row border-t border-border @max-xl/dt:border-t-0',
                       // Narrow: a card — title and checkbox on top, label / value pairs below.
-                      '@max-xl/dt:grid @max-xl/dt:grid-cols-4 @max-xl/dt:gap-x-3 @max-xl/dt:gap-y-2.5 @max-xl/dt:rounded-lg @max-xl/dt:border @max-xl/dt:p-3',
+                      '@max-xl/dt:grid @max-xl/dt:grid-cols-4 @max-xl/dt:gap-x-3 @max-xl/dt:gap-y-1.5 @max-xl/dt:border-b @max-xl/dt:border-border @max-xl/dt:px-1 @max-xl/dt:py-3.5',
                       onRowClick && 'cursor-pointer',
                       active ? 'bg-gold-50' : row.getIsSelected() ? 'bg-green-50' : 'hover:bg-surface-hover'
                     )}
