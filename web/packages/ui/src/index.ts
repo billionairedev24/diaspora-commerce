@@ -86,6 +86,7 @@ export { PageStack, type PageStackProps } from './layout/PageStack';
 export { SheetTableScroll, type SheetTableScrollProps } from './layout/SheetTableScroll';
 export { type StatItem, StatStrip, type StatStripProps, type StatTone } from './layout/StatStrip';
 export { controlRowClassName, Toolbar, type ToolbarProps } from './layout/Toolbar';
+export { ChatComposer, type ChatComposerProps } from './voice/ChatComposer';
 export { MicButton, type MicButtonProps } from './voice/MicButton';
 export { type Dictation, type DictationReason, type DictationStatus, useDictation, type UseDictationOptions } from './voice/useDictation';
 export { DICTATION_FALLBACK_LANG, dictationLang, speechRecognitionCtor } from './voice/speech';

@@ -1,10 +1,10 @@
 'use client';
 
 import { isApiError, type StaffAssistantReply } from '@afrotransact/api-client';
-import { Button, cx, dictationLang, MicButton, PaperPlaneRight, Sheet, Sparkle, Spinner, useDictation } from '@afrotransact/ui';
+import { Button, ChatComposer, cx, dictationLang, MicButton, Sheet, Sparkle, Spinner, useDictation } from '@afrotransact/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { problemMessage } from '@/components/ui/States';
 import { useT } from '@/i18n/t';
@@ -75,10 +75,6 @@ export function StaffLolaSheet({ open, onOpenChange }: { open: boolean; onOpenCh
     setDraft('');
     ask.mutate(v);
   };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    send(draft);
-  };
   const s = status.data;
   const spent = s ? s.remaining <= 0 : false;
   return (
@@ -136,35 +132,27 @@ export function StaffLolaSheet({ open, onOpenChange }: { open: boolean; onOpenCh
           ) : null}
           <div ref={end} />
         </div>
-        <form onSubmit={submit} className="flex items-end gap-2" noValidate>
-          <textarea
-            className="min-h-10 flex-1 resize-none rounded-md border border-border bg-surface px-3 py-2 text-sm"
-            rows={2}
-            maxLength={1500}
-            value={draft}
-            placeholder={spent ? t('st.lola.spent') : t('st.lola.placeholder')}
-            aria-label={t('st.lola.placeholder')}
-            disabled={spent}
-            onChange={(e) => setDraft(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                send(draft);
-              }
-            }}
-          />
-          <MicButton
-            listening={dictation.listening}
-            unavailable={dictation.unavailable}
-            onToggle={toggleMic}
-            startLabel={t('st.lola.mic.start' as never)}
-            stopLabel={t('st.lola.mic.stop' as never)}
-            reason={micReason}
-          />
-          <Button type="submit" size="sm" disabled={!draft.trim() || ask.isPending || spent} aria-label={t('st.lola.send')}>
-            <PaperPlaneRight size={16} aria-hidden />
-          </Button>
-        </form>
+        <ChatComposer
+          value={draft}
+          onChange={setDraft}
+          onSubmit={() => send(draft)}
+          placeholder={spent ? t('st.lola.spent') : t('st.lola.placeholder')}
+          ariaLabel={t('st.lola.placeholder')}
+          sendLabel={t('st.lola.send')}
+          disabled={spent}
+          busy={ask.isPending}
+          mic={
+            <MicButton
+              bare
+              listening={dictation.listening}
+              unavailable={dictation.unavailable}
+              onToggle={toggleMic}
+              startLabel={t('st.lola.mic.start')}
+              stopLabel={t('st.lola.mic.stop')}
+              reason={micReason}
+            />
+          }
+        />
         <p className="m-0 min-h-4 text-xs text-muted" role="status" data-testid="lola-mic-status">
           {micMessage}
         </p>

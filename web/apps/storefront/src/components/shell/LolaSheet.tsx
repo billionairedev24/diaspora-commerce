@@ -2,11 +2,11 @@
 
 import { cartKeys, isApiError, type LolaProductCard, type LolaProposal } from '@afrotransact/api-client';
 import { useFormatters, useLocale } from '@afrotransact/i18n/react';
-import { Button, buttonClassName, ChatPanel, CheckCircle, CircleNotch, dictationLang, Headset, MicButton, PaperPlaneRight, Sparkle, useDictation, useToast } from '@afrotransact/ui';
+import { Button, buttonClassName, ChatComposer, ChatPanel, CheckCircle, CircleNotch, dictationLang, Headset, MicButton, Sparkle, useDictation, useToast } from '@afrotransact/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { type MessageKey, useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
@@ -168,7 +168,7 @@ export function LolaSheet({ open, onOpenChange, prompt, onPromptSent }: { open: 
   const { messages, suggestions, busy, needsSignIn, send, settle } = useLola();
   const locale = useLocale();
   const [input, setInput] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const dictationBase = useRef('');
   const dictation = useDictation({
     lang: dictationLang(locale),
@@ -205,8 +205,7 @@ export function LolaSheet({ open, onOpenChange, prompt, onPromptSent }: { open: 
   const micReason = dictation.reason ? t(`lola.mic.${dictation.reason}` as MessageKey) : '';
   const micMessage = dictation.listening ? t('lola.mic.listening') : micReason;
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = () => {
     dictation.stop();
     const text = input;
     setInput('');
@@ -270,32 +269,32 @@ export function LolaSheet({ open, onOpenChange, prompt, onPromptSent }: { open: 
         <p className={styles.micStatus} role="status" aria-live="polite" data-testid="mic-status">
           {micMessage}
         </p>
-        <form className={styles.compose} onSubmit={submit}>
-          <input
-            ref={inputRef}
-            className={styles.input}
-            dir="auto"
-            value={input}
-            onChange={(e) => {
-              if (dictation.listening) dictation.stop();
-              setInput(e.target.value);
-            }}
-            placeholder={t('lola.placeholder')}
-            aria-label={t('lola.inputAria')}
-            maxLength={4000}
-          />
-          <MicButton
-            listening={dictation.listening}
-            unavailable={dictation.unavailable}
-            onToggle={toggleMic}
-            startLabel={t('lola.mic.start')}
-            stopLabel={t('lola.mic.stop')}
-            reason={dictation.unavailable ? micReason : null}
-          />
-          <button type="submit" className={styles.send} disabled={busy || !input.trim()} aria-label={t('lola.send')}>
-            <PaperPlaneRight weight="fill" aria-hidden />
-          </button>
-        </form>
+        <ChatComposer
+          inputRef={inputRef}
+          dir="auto"
+          value={input}
+          onChange={(v) => {
+            if (dictation.listening) dictation.stop();
+            setInput(v);
+          }}
+          onSubmit={() => submit()}
+          placeholder={t('lola.placeholder')}
+          ariaLabel={t('lola.inputAria')}
+          sendLabel={t('lola.send')}
+          busy={busy}
+          maxLength={4000}
+          mic={
+            <MicButton
+              bare
+              listening={dictation.listening}
+              unavailable={dictation.unavailable}
+              onToggle={toggleMic}
+              startLabel={t('lola.mic.start')}
+              stopLabel={t('lola.mic.stop')}
+              reason={dictation.unavailable ? micReason : null}
+            />
+          }
+        />
       </div>
     </ChatPanel>
   );
