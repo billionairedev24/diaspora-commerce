@@ -69,7 +69,7 @@ export function SectionBody({ section }: { section: SettingsKey }): ReactNode {
       return (
         <div className="flex flex-col gap-4">
           <p className="m-0 max-w-[80ch] text-sm text-muted">
-            {t('st.settings.membership.intro')} <Link href="/payouts?tab=memberships">{t('st.settings.membership.reportLink')}</Link>
+            {t('st.settings.membership.intro')} <Link href="/customers?tab=memberships">{t('st.settings.membership.reportLink')}</Link>
           </p>
           <h2 className="m-0 text-md font-bold">{t('st.settings.membership.tiers')}</h2>
           <ResourceTable resource="membership-tiers" urlPrefix="membership-tiers" />

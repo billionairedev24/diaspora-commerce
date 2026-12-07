@@ -83,7 +83,7 @@ func referralsResource() *staffResource {
 	}
 	list := listAll(load)
 	return &staffResource{
-		key: "referrals", module: "payouts", title: "Referrals", statusKey: "status", exportable: true,
+		key: "referrals", module: "customers", title: "Referrals", statusKey: "status", exportable: true,
 		names: []nameRef{newRef(nameUser, "referrerId", "Referrer", "Unknown customer"), newRef(nameUser, "referredId", "Friend", "Unknown customer"),
 			personRef("decidedBy", "Decided by")},
 		columns: []domain.Column{col("referrerName", "Referrer", "strong", 17), col("referredName", "Friend", "text", 17), col("status", "Status", "status", 12),

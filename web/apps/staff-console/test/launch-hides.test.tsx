@@ -26,7 +26,7 @@ describe('features that are not launched leave no tab behind', () => {
     await screen.findByRole('tab', { name: 'Payout requests' });
     expect(screen.queryByRole('tab', { name: 'Gift cards' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Credit adjustments' })).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Referrals' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Referrals' })).not.toBeInTheDocument();
   });
 
   it('keeps them while credit is on', async () => {

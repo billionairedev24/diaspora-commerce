@@ -78,7 +78,12 @@ export function moduleOf(pathname: string): StaffModuleKey | null {
 /** The server-driven tables each module shows (one tab per table). */
 export const MODULE_TABLES: Partial<Record<StaffModuleKey, { resource: ResourceKey; label: string; labelKey?: MessageKey; statusFilter?: boolean; defaultStatus?: string; fixedStatus?: string; feature?: keyof Features }[]>> = {
   orders: [{ resource: 'orders', label: 'Orders' }],
-  customers: [{ resource: 'customers', label: 'Customers' }],
+  customers: [
+    { resource: 'customers', label: 'Customers' },
+    { resource: 'memberships', label: 'Members' },
+    { resource: 'membership-report', label: 'Membership report' },
+    { resource: 'referrals', label: 'Referrals', statusFilter: true }
+  ],
   catalog: [
     { resource: 'moderation', label: 'Moderation queue' },
     { resource: 'change-requests', label: 'Change requests', labelKey: 'st.moduleView.tab.changeRequests', statusFilter: true, defaultStatus: 'PENDING' },
@@ -86,7 +91,6 @@ export const MODULE_TABLES: Partial<Record<StaffModuleKey, { resource: ResourceK
     { resource: 'duplicate-pages', label: 'Duplicate pages', labelKey: 'st.moduleView.tab.duplicatePages', statusFilter: true, defaultStatus: 'PENDING' },
     { resource: 'gtin-exemptions', label: 'No-barcode items', labelKey: 'st.moduleView.tab.gtinExemptions', statusFilter: true, defaultStatus: 'PENDING' },
     { resource: 'held-images', label: 'Held images', labelKey: 'st.moduleView.tab.heldImages' },
-    { resource: 'product-reviews', label: 'Product reviews' },
     { resource: 'products', label: 'Products' },
     { resource: 'category-requests', label: 'Category requests', statusFilter: true },
     { resource: 'selling-rules', label: 'Selling rules', statusFilter: true }
@@ -117,9 +121,6 @@ export const MODULE_TABLES: Partial<Record<StaffModuleKey, { resource: ResourceK
     { resource: 'credit-adjustments', label: 'Credit adjustments', feature: 'credit' },
     { resource: 'gift-cards', label: 'Gift cards', feature: 'credit' },
     { resource: 'credit-liabilities', label: 'Credit & gift card liability', feature: 'credit' },
-    { resource: 'memberships', label: 'Members' },
-    { resource: 'membership-report', label: 'Membership report' },
-    { resource: 'referrals', label: 'Referrals', statusFilter: true },
     { resource: 'reconciliation-runs', label: 'Daily runs' },
     { resource: 'stripe-lookup', label: 'Stripe lookup' }
   ],
@@ -137,7 +138,8 @@ export const MODULE_TABLES: Partial<Record<StaffModuleKey, { resource: ResourceK
   ],
   disputes: [
     { resource: 'claims', label: 'A-to-z claims' },
-    { resource: 'returns', label: 'Returns' }
+    { resource: 'returns', label: 'Returns' },
+    { resource: 'product-reviews', label: 'Product reviews' }
   ],
   audit: [{ resource: 'audit', label: 'Audit log' }],
   markets: [{ resource: 'markets', label: 'Countries' }],
