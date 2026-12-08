@@ -739,7 +739,7 @@ export function qualityItems(s: FormState, type: ProductTypeSchema | undefined, 
       req(fieldId.theme, 'variants', 'sc.pf.field.theme', !bad);
     } else {
       req(fieldId.sku, 'offer', 'sc.pf.field.sku');
-      if (!s.noGtin && !isHidden(rules, 'product_id')) req(fieldId.gtin, 'offer', type.identifierRule === 'isbn' ? 'sc.pf.field.isbn' : 'sc.pf.field.gtin');
+      if (!s.noGtin && !isHidden(rules, 'product_id') && statusOf(rules, 'product_id') !== 'optional') req(fieldId.gtin, 'offer', type.identifierRule === 'isbn' ? 'sc.pf.field.isbn' : 'sc.pf.field.gtin');
       req(fieldId.price, 'offer', 'sc.pf.field.price');
       if (!isHidden(rules, 'quantity')) req(fieldId.qty, 'offer', 'sc.pf.field.qty');
     }
@@ -838,7 +838,7 @@ export function toProductDraft(s: FormState, type: ProductTypeSchema | undefined
     const compare = r.compareAt.trim() ? priceMinor(r.compareAt) : null;
     const pkg = physical || packageFilled(r.pkg) ? packageOf(packageFilled(r.pkg) ? r.pkg : first, s.pkgUnits) : null;
     // A hidden product id sends no barcode; a required one has no exemption.
-    const barcode = idStatus === 'hidden' ? { gtinExempt: true } : s.noGtin && idStatus !== 'required' ? { gtinExempt: true } : { gtin: r.gtin.trim(), gtinExempt: false };
+    const barcode = idStatus === 'hidden' || (s.noGtin && idStatus !== 'required') || (idStatus === 'optional' && !r.gtin.trim()) ? { gtinExempt: true } : { gtin: r.gtin.trim(), gtinExempt: false };
     return {
       options,
       ...(r.sku.trim() ? { sellerSku: r.sku.trim().toUpperCase() } : {}),
