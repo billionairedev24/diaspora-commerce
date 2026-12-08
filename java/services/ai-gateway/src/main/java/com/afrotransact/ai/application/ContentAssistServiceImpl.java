@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.afrotransact.ai.domain.AiFeature;
 import com.afrotransact.ai.domain.AiRuleViolation;
@@ -66,7 +67,7 @@ class ContentAssistServiceImpl implements ContentAssistService {
                                 + (blank(request.tone()) ? "." : " with a " + sanitize(request.tone(), 40) + " tone.")),
                         ChatMessage.user(injection.quote("seller-listing", r.text()))),
                 List.of(), false, 900, 0.4));
-        java.util.Optional<JsonNode> parsed = JsonReplies.parse(json, reply.text(), '{', '}');
+        Optional<JsonNode> parsed = JsonReplies.parse(json, reply.text(), '{', '}');
         JsonNode node = parsed.orElse(json.createObjectNode());
         String title = truncate(JsonReplies.text(node, "title"), 200);
         String description = JsonReplies.text(node, "description");
