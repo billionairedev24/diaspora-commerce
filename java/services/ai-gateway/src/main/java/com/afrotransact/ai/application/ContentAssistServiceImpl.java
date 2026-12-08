@@ -66,10 +66,16 @@ class ContentAssistServiceImpl implements ContentAssistService {
                                 + (blank(request.tone()) ? "." : " with a " + sanitize(request.tone(), 40) + " tone.")),
                         ChatMessage.user(injection.quote("seller-listing", r.text()))),
                 List.of(), false, 900, 0.4));
-        JsonNode node = JsonReplies.parse(json, reply.text(), '{', '}').orElse(json.createObjectNode());
+        java.util.Optional<JsonNode> parsed = JsonReplies.parse(json, reply.text(), '{', '}');
+        JsonNode node = parsed.orElse(json.createObjectNode());
         String title = truncate(JsonReplies.text(node, "title"), 200);
         String description = JsonReplies.text(node, "description");
         if (title.isEmpty() && description.isEmpty()) {
+            if (parsed.isPresent() || reply.text() == null || reply.text().isBlank()) {
+                // The model answered with an empty draft (or nothing): say so instead of putting its JSON in the description.
+                throw new AiRuleViolation("ai.empty-draft",
+                        "The writer could not draft a description from what it was given. Add a title and a few details (brand, size, what it is), then try again.");
+            }
             description = reply.text().trim();
         }
         List<String> bullets = new ArrayList<>();
