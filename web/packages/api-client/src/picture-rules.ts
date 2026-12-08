@@ -92,9 +92,23 @@ export interface PictureRulesInput {
 export const PICTURE_REASON_MIN = 3;
 export const PICTURE_REASON_MAX = 300;
 
+/** The answer did not have the shape the page expects: says which fields (names only, never values). */
+export class PictureRulesShapeError extends Error {
+  constructor(public readonly fields: string) {
+    super(`Unexpected answer from the server: ${fields}`);
+  }
+}
+
 export function createStaffPictureRulesApi(request: Requester) {
   return {
-    get: (signal?: AbortSignal): Promise<PictureRulesView> => request('/v1/staff/picture-rules', PictureRulesViewSchema, { signal }),
+    get: async (signal?: AbortSignal): Promise<PictureRulesView> => {
+      const raw = await request('/v1/staff/picture-rules', z.unknown(), { signal });
+      const parsed = PictureRulesViewSchema.safeParse(raw);
+      if (parsed.success) return parsed.data;
+      const fields = parsed.error.issues.slice(0, 6).map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
+      console.error('Picture rules: unexpected answer', fields);
+      throw new PictureRulesShapeError(fields);
+    },
     /** Saves against the version the person loaded (If-Match); the answer is the new state. */
     set: (input: PictureRulesInput, version: number): Promise<PictureRulesView> =>
       request('/v1/staff/picture-rules', PictureRulesViewSchema, { method: 'PUT', body: input, headers: { 'If-Match': `"${version}"` } })
