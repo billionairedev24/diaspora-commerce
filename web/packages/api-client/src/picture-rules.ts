@@ -40,7 +40,11 @@ export const PICTURE_INT_BOUNDS: Record<(typeof PICTURE_INT_KNOBS)[number], { mi
   maxMegabytes: { min: 1, max: 20 }
 };
 
-export const PictureOverridesSchema = PictureKnobsSchema.partial();
+/** Catalog sends every override it does not hold as null: those are "not overridden", the same as absent. */
+export const PictureOverridesSchema = z.preprocess(
+  (o) => (o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null)) : {}),
+  PictureKnobsSchema.partial()
+);
 export type PictureOverrides = z.infer<typeof PictureOverridesSchema>;
 
 export const PictureRulesSchema = z.object({
