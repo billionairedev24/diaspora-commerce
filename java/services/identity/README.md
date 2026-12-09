@@ -656,7 +656,7 @@ cd java && ./mvnw -B -f services/identity/pom.xml spring-boot:run       # profil
 ```
 
 The `local` profile generates a signing key, writes one-time codes to the log
-(`[local] EMAIL_VERIFICATION code … : 123456`), and creates `admin@afrotransact.com` / `LocalAdmin2026!`
+(`[local] EMAIL_VERIFICATION code … : 123456`), and creates `local.admin@afrotransact.com` / `LocalAdmin2026!`
 (super admin; its SMS sign-in code is logged too). Try it: open
 `http://localhost:8100/oauth2/authorize?response_type=code&client_id=customer-app&redirect_uri=http://localhost:8081/auth/callback&scope=openid&code_challenge=…&code_challenge_method=S256`.
 

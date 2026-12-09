@@ -4,7 +4,7 @@
   OVHcloud + Layerbase. This revision replaces the cloud choice and keeps the lean shape.
 - **Date:** 2026-10-18 (revised 2026-11-12)
 - **Deciders:** platform owner
-- **Related:** `docs/engineering/cloud-cost.md`, `docs/runbooks/ovh-production.md`, `docs/runbooks/restore-drill.md`,
+- **Related:** `docs/engineering/cloud-cost.md`, `docs/runbooks/release-1-go-live.md`, `docs/runbooks/restore-drill.md`,
   `docs/engineering/keycloak-migration.md`, `infra/tofu/envs/prod/sizing.tf`, `infra/argocd/launch-set/`
 
 ## Context
@@ -15,7 +15,7 @@ Temporal Cloud) at a USD 6,500 budget. The target is now a **launch** for a smal
 is still operable by one person, on **OVHcloud (US entity)** for compute and **Layerbase** for PostgreSQL.
 
 Nothing in this ADR has been applied to a live account. Every vendor fact is tagged UNVERIFIED in `cloud-cost.md` and
-`ovh-production.md` until someone has confirmed it with the vendor or on the first apply.
+`release-1-go-live.md` until someone has confirmed it with the vendor or on the first apply.
 
 ## Decision
 
@@ -65,7 +65,7 @@ Nothing in this ADR has been applied to a live account. Every vendor fact is tag
   upgrades and the control plane. Kept as the **test** path only; it deploys the dev profile and is not production.
 - **A second node** or a managed OVH PostgreSQL: both add cost without a measured need; revisit with data from the trial.
 
-## Addendum 2026-11-15: Release 1 runs the services as two deployables (ADR 0011)
+## Addendum 2026-11-15: Release 1 runs the services as two deployables ([ADR 0015](0015-modular-monolith-release-1.md), formerly numbered 0011)
 
 Applies to the `release-1` branch; `main` and `develop` keep what is written above. Nothing in the decision changes (one `b3-16` node, one
 replica, Layerbase, GHCR, Argo CD with manual sync in prod); the **shape of what runs on that node** does:

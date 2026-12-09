@@ -39,24 +39,25 @@ describe('Staff accounts: invitations', () => {
     const user = userEvent.setup();
     await renderScreen(<StaffAccountsView />);
     await user.click(await screen.findByTestId('invite-open'));
-    const dialog = await screen.findByRole('dialog', { name: 'Invite a person to be staff' });
+    const dialog = await screen.findByRole('dialog', { name: 'Invite a person to be an admin' });
     const send = within(dialog).getByRole('button', { name: 'Send invitation' });
     expect(send).toBeDisabled();
     await user.type(within(dialog).getByLabelText(/^First name/), 'Ada');
     await user.type(within(dialog).getByLabelText(/^Last name/), 'Obi');
+    // Any email address while the company-domain rule is off.
     await user.type(within(dialog).getByLabelText(/^Work email/), 'ada.obi@gmail.com');
-    await user.selectOptions(within(dialog).getByLabelText(/^Role/), 'platform.customer_support');
+    // Several roles at once: the first is the main role.
+    await user.click(within(dialog).getByRole('combobox', { name: /^Roles/ }));
+    await user.click(await screen.findByRole('option', { name: /Customer Support/i }));
+    await user.click(within(dialog).getByRole('combobox', { name: /^Roles/ }));
+    await user.click(await screen.findByRole('option', { name: /Finance/i }));
     await user.type(within(dialog).getByLabelText(/^Why/), reason);
     await user.click(send);
-    // identity limits staff to the work domain: the answer lands on the field
-    expect(await within(dialog).findByText(/company email address/)).toBeInTheDocument();
-    await user.clear(within(dialog).getByLabelText(/^Work email/));
-    await user.type(within(dialog).getByLabelText(/^Work email/), 'ada.obi@afrotransact.com');
-    await user.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const table = await screen.findByRole('table', { name: 'Invitations waiting' });
     const row = (await within(table).findByText('Ada Obi')).closest('tr') as HTMLElement;
-    expect(within(row).getByText('ada.obi@afrotransact.com')).toBeInTheDocument();
+    expect(within(row).getByText('ada.obi@gmail.com')).toBeInTheDocument();
+    expect(within(row).getByText(/Customer Support, Finance/i)).toBeInTheDocument();
     expect(within(row).getByText('Ifeoma Okafor')).toBeInTheDocument();
   });
 

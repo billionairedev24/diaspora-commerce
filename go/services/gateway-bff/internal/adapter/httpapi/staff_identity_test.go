@@ -419,7 +419,7 @@ func TestStaffIdentityAdminConformance(t *testing.T) {
 	for _, a := range sheet["actions"].([]any) {
 		actions[a.(map[string]any)["key"].(string)] = a.(map[string]any)
 	}
-	if actions["disable"]["allowed"] != false || !strings.Contains(actions["disable"]["reason"].(string), "lock every staff member out") || actions["enable"]["allowed"] != false {
+	if actions["disable"]["allowed"] != false || !strings.Contains(actions["disable"]["reason"].(string), "lock every admin out") || actions["enable"]["allowed"] != false {
 		t.Fatalf("the platform's own client cannot be disabled: %v", actions["disable"])
 	}
 	do("admin", "POST", res("oauth-clients")+"/gateway-bff/actions/disable", map[string]any{"values": map[string]any{"reason": why}}, 409)

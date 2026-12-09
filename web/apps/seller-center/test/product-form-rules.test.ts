@@ -63,7 +63,7 @@ function complete(rules: ListingRules): FormState {
       if (f.units.length) units[f.attributeKey] = f.units[0] ?? '';
     }
   });
-  if (statusOf(rules, 'brand') === 'required') attrs.brand = 'Mama Kano';
+  if (statusOf(rules, 'brand') === 'required' || statusOf(rules, 'brand') === 'required_or_exemption') attrs.brand = 'Mama Kano';
   const code = rules.kind === 'BOK' ? '9780306406157' : '4006381333931';
   s = { ...s, attrs, units, description: 'Shopper description' };
   const idStatus = statusOf(rules, 'product_id');
@@ -80,20 +80,20 @@ const PKG = fieldId.rowPkg('');
 
 /** kind, a category of that kind, the field ids an otherwise valid but empty listing is refused for. */
 const KINDS: [string, string, string[]][] = [
-  ['PKG', 'beans-pantry-sauces', [fieldId.description, fieldId.brand, attr('net_weight'), attr('servings'), attr('shelf'), GTIN, PKG]],
-  ['PER', 'dairy-eggs', [fieldId.description, fieldId.brand, attr('net_weight'), attr('shelf'), attr('storage'), PKG]],
+  ['PKG', 'beans-pantry-sauces', [fieldId.description, attr('net_weight'), attr('servings'), attr('shelf'), PKG]],
+  ['PER', 'dairy-eggs', [fieldId.description, attr('net_weight'), attr('shelf'), attr('storage'), PKG]],
   ['SFD', 'prepared-meals', [fieldId.description, attr('net_weight'), attr('servings'), attr('shelf'), attr('storage'), attr('ingredients'), attr('allergens'), PKG]],
-  ['BBY', 'baby-bottles', [fieldId.description, fieldId.labelPhoto, fieldId.brand, attr('net_weight'), attr('servings'), attr('shelf'), attr('age'.concat('_grade')), GTIN, PKG]],
-  ['BEA', 'skincare-cosmetics', [fieldId.description, fieldId.labelPhoto, fieldId.dangerous, fieldId.brand, attr('net_weight'), attr('ingredients'), attr('shelf'), GTIN, PKG]],
-  ['HLT', 'dietary-supplements', [fieldId.description, fieldId.labelPhoto, fieldId.dangerous, fieldId.brand, attr('net_weight'), attr('servings'), attr('shelf'), GTIN, PKG]],
-  ['FSH', 'adult-clothing-footwear', [fieldId.description, fieldId.brand, attr('material'), attr('age_grade'), GTIN, PKG]],
-  ['JWL', 'jewelry-accessories', [fieldId.description, fieldId.brand, attr('material'), GTIN, PKG]],
-  ['ELC', 'phones', [fieldId.description, fieldId.dangerous, fieldId.brand, attr('model'), GTIN, PKG]],
-  ['HOM', 'bedding-linens', [fieldId.description, fieldId.dangerous, fieldId.brand, attr('material'), attr('model'), GTIN, PKG]],
-  ['KID', 'toys-games', [fieldId.description, fieldId.dangerous, fieldId.brand, attr('age_grade'), GTIN, PKG]],
-  ['PET', 'pet-food', [fieldId.description, fieldId.labelPhoto, fieldId.brand, attr('net_weight'), attr('shelf'), GTIN, PKG]],
-  ['BOK', 'printed-books', [fieldId.description, GTIN, PKG]],
-  ['DIG', 'downloadable-ebooks', [fieldId.description, fieldId.brand]],
+  ['BBY', 'baby-bottles', [fieldId.description, fieldId.labelPhoto, fieldId.brand, attr('net_weight'), attr('servings'), attr('shelf'), attr('age'.concat('_grade')), PKG]],
+  ['BEA', 'skincare-cosmetics', [fieldId.description, fieldId.labelPhoto, fieldId.dangerous, fieldId.brand, attr('net_weight'), attr('ingredients'), attr('shelf'), PKG]],
+  ['HLT', 'dietary-supplements', [fieldId.description, fieldId.labelPhoto, fieldId.dangerous, fieldId.brand, attr('net_weight'), attr('servings'), attr('shelf'), PKG]],
+  ['FSH', 'childrens-clothing', [fieldId.description, fieldId.brand, attr('material'), attr('age_grade'), PKG]],
+  ['JWL', 'jewelry-accessories', [fieldId.description, fieldId.brand, attr('material'), PKG]],
+  ['ELC', 'phones', [fieldId.description, fieldId.dangerous, fieldId.brand, attr('model'), PKG]],
+  ['HOM', 'furniture-small-appliances', [fieldId.description, fieldId.dangerous, fieldId.brand, attr('material'), attr('model'), PKG]],
+  ['KID', 'toys-games', [fieldId.description, fieldId.dangerous, fieldId.brand, attr('age_grade'), PKG]],
+  ['PET', 'pet-food', [fieldId.description, fieldId.labelPhoto, attr('net_weight'), attr('shelf'), PKG]],
+  ['BOK', 'printed-books', [fieldId.description, PKG]],
+  ['DIG', 'downloadable-ebooks', [fieldId.description]],
   ['GFT', 'gift-cards', [fieldId.description, fieldId.brand]],
   ['SRV', 'repairs', [fieldId.description]]
 ];
@@ -146,28 +146,24 @@ describe('product form follows the listing rules: specific rules', () => {
     expect(toProductDraft(phone, typeOf(), null, rulesOf('phones')).listing?.condition).toBe('RENEWED');
   });
 
-  it('a required barcode has no exemption, a required-or-exemption one does, an optional one may be empty, a hidden one is not sent', () => {
-    const electronics = rulesOf('phones');
-    const exempt = { ...complete(electronics), noGtin: true, single: { ...complete(electronics).single, gtin: '' } };
-    expect(validateForm(exempt, typeOf(), { rules: electronics })[GTIN]?.key).toBe('sc.pf.err.gtinMissing');
-    expect(toProductDraft(exempt, typeOf(), null, electronics).variants[0]).toMatchObject({ gtin: '', gtinExempt: false });
-
-    const general = rulesOf('bedding-linens');
-    const g = { ...complete(general), noGtin: true, single: { ...complete(general).single, gtin: '' } };
-    expect(validateForm(g, typeOf(), { rules: general })[GTIN]).toBeUndefined();
-    expect(toProductDraft(g, typeOf(), null, general).variants[0]?.gtinExempt).toBe(true);
-
-    const fresh = rulesOf('fresh-produce');
-    const f = { ...complete(fresh), single: { ...complete(fresh).single, gtin: '' } };
-    expect(validateForm(f, typeOf(), { rules: fresh })[GTIN]).toBeUndefined();
-    expect(validateForm({ ...f, single: { ...f.single, gtin: '4006381333932' } }, typeOf(), { rules: fresh })[GTIN]?.key).toBe('sc.pf.err.gtin');
-
+  it('the barcode is never required: it may stay empty, but must be right when given, and a hidden one is not sent', () => {
+    ['phones', 'furniture-small-appliances', 'beans-pantry-sauces', 'fresh-produce'].forEach((category) => {
+      const rules = rulesOf(category);
+      expect(statusOf(rules, 'product_id'), category).not.toMatch(/required/);
+      const s = complete(rules);
+      expect(validateForm({ ...s, single: { ...s.single, gtin: '' } }, typeOf(), { rules })[GTIN], category).toBeUndefined();
+      expect(validateForm({ ...s, single: { ...s.single, gtin: '4006381333932' } }, typeOf(), { rules })[GTIN]?.key, category).toBe(statusOf(rules, 'product_id') === 'hidden' ? undefined : 'sc.pf.err.gtin');
+      expect(toProductDraft({ ...s, single: { ...s.single, gtin: '' } }, typeOf(), null, rules).variants[0]).toMatchObject({ gtinExempt: true });
+    });
+    const phones = rulesOf('phones');
+    const given = { ...complete(phones), single: { ...complete(phones).single, gtin: '4006381333931' } };
+    expect(toProductDraft(given, typeOf(), null, phones).variants[0]).toMatchObject({ gtin: '4006381333931', gtinExempt: false });
     const service = rulesOf('repairs');
     expect(toProductDraft(complete(service), typeOf(), null, service).variants[0]).toMatchObject({ gtinExempt: true });
   });
 
   it('a "required or exemption" field is answered or excused with a reason, and the reason is sent', () => {
-    const rules = rulesOf('bedding-linens');
+    const rules = rulesOf('furniture-small-appliances');
     const s = complete(rules);
     const noMaterial = { ...s, attrs: { ...s.attrs, material: '' } };
     expect(validateForm(noMaterial, typeOf(), { rules })[attr('material')]?.key).toBe('sc.pf.err.requiredOrReason');
@@ -218,14 +214,14 @@ describe('product form follows the listing rules: specific rules', () => {
     expect(toProductDraft({ ...complete(snacks), dangerousGoods: 'yes' }, typeOf(), null, snacks).listing?.dangerousGoods).toBeUndefined();
   });
 
-  it('sections follow the kind: details only where facts are asked, documents under compliance, no size guide without sizes', () => {
+  it('sections follow the kind: details only where facts are asked, no documents anywhere, no size guide without sizes', () => {
     const digital = sectionsFor(typeOf(), rulesOf('downloadable-ebooks'));
     expect(digital).toEqual(['basics', 'images', 'offer', 'fulfilment']);
-    expect(sectionsFor(typeOf(), rulesOf('prepared-meals'))).toEqual(['basics', 'images', 'offer', 'details', 'fulfilment', 'compliance']);
+    expect(sectionsFor(typeOf(), rulesOf('prepared-meals'))).toEqual(['basics', 'images', 'offer', 'details', 'fulfilment']);
     expect(sectionsFor(sized(), rulesOf('adult-clothing-footwear'))).not.toContain('sizeGuide');
     const dress = PRODUCT_TYPES.dress as ProductTypeSchema;
     expect(sectionsFor(dress, rulesOf('adult-clothing-footwear'))).toContain('sizeGuide');
-    expect(sectionsFor(dress, rulesOf('bedding-linens'))).not.toContain('sizeGuide');
+    expect(sectionsFor(dress, rulesOf('furniture-small-appliances'))).not.toContain('sizeGuide');
   });
 
   it('the rules own the questions product types used to ask on their own: those are not asked twice', () => {
@@ -233,9 +229,9 @@ describe('product form follows the listing rules: specific rules', () => {
     const rules = rulesOf('beans-pantry-sauces');
     expect(attributesIn(grocery, 'FOOD', rules)).toEqual([]);
     expect(attributesIn(grocery, 'FOOD').length).toBeGreaterThan(0);
-    // The brand field follows the rules, not the product type: digital goods have a brand, books do not.
+    // The brand field follows the rules, not the product type: digital goods may have one, books do not.
     expect(brandOf(PRODUCT_TYPES.book as ProductTypeSchema, rulesOf('printed-books'))).toBeUndefined();
-    expect(brandOf(typeOf(), rulesOf('downloadable-ebooks'))).toMatchObject({ required: true, options: ['UNBRANDED', 'HANDMADE'] });
+    expect(brandOf(typeOf(), rulesOf('downloadable-ebooks'))).toMatchObject({ required: false, options: ['UNBRANDED', 'HANDMADE'] });
   });
 
   it('the required summary lists exactly the required items of the category with their state', () => {
@@ -244,7 +240,7 @@ describe('product form follows the listing rules: specific rules', () => {
     const problems = validateForm(s, typeOf(), { rules });
     const required = qualityItems(s, typeOf(), problems, rules).filter((i) => i.required);
     const open = required.filter((i) => !i.done).map((i) => i.id);
-    expect(open).toEqual(expect.arrayContaining([fieldId.labelPhoto, fieldId.dangerous, fieldId.brand, attr('net_weight'), GTIN, PKG]));
+    expect(open).toEqual(expect.arrayContaining([fieldId.labelPhoto, fieldId.dangerous, fieldId.brand, attr('net_weight'), PKG]));
     expect(required.find((i) => i.id === fieldId.title)?.done).toBe(true);
   });
 });
@@ -330,5 +326,57 @@ describe('product form: server errors land on the field they name', () => {
     expect(serverFieldId('dangerousGoods')).toBe(fieldId.dangerous);
     expect(serverFieldId('attributes.material')).toBe(attr('material'));
     expect(serverFieldId('description')).toBe(fieldId.description);
+  });
+});
+
+describe('product form: the brand rule is decided per category (docs/engineering/listing-rules.md, D23)', () => {
+  const approved = () => LISTING_RULE_CATEGORIES.filter((c) => !rulesOf(c).provisional);
+  const modeOf = (code: string) => {
+    const def = brandOf(typeOf(), rulesOf(code));
+    return !def ? 'hidden' : !def.required ? 'optional' : def.options.length ? 'brand-or-reason' : 'required';
+  };
+
+  it('groceries, drinks and pet food never ask for a brand; "No brand" is a choice, not a duty', () => {
+    ['rice-grains', 'fresh-produce', 'spices-seasonings', 'plain-water', 'dairy-eggs', 'pet-food', 'candy-gum'].forEach((c) => {
+      expect(modeOf(c), c).toBe('optional');
+      expect(brandOf(typeOf(), rulesOf(c))?.options).toEqual(['UNBRANDED', 'HANDMADE']);
+    });
+  });
+
+  it('electronics, regulated health and baby goods, car seats and fragrance must name the brand and have no way out', () => {
+    ['phones', 'computers-laptops', 'baby-food-formula', 'dietary-supplements', 'otc-medicines', 'car-seats', 'perfumes-fragrances'].forEach((c) => {
+      expect(modeOf(c), c).toBe('required');
+    });
+  });
+
+  it('fashion, toys, jewelry, skin and hair care and household goods take a brand or No brand / Handmade', () => {
+    ['adult-clothing-footwear', 'bags-purses', 'toys-games', 'jewelry-accessories', 'skincare-cosmetics', 'haircare', 'furniture-small-appliances', 'kitchenware-cookware'].forEach((c) => {
+      expect(modeOf(c), c).toBe('brand-or-reason');
+    });
+  });
+
+  it('books, food service and services have no brand question; handmade and mostly unbranded goods are optional', () => {
+    ['printed-books', 'magazines', 'prepared-meals', 'bakery-products', 'repairs', 'event-tickets'].forEach((c) => expect(modeOf(c), c).toBe('hidden'));
+    ['handmade-products', 'hair-accessories', 'wigs-extensions', 'bedding-linens', 'sports-goods', 'school-office-supplies'].forEach((c) => expect(modeOf(c), c).toBe('optional'));
+  });
+
+  it('splits the 73 categories into the four modes and a listing is refused for a missing brand only where it is required', () => {
+    const counts: Record<string, number> = {};
+    approved().forEach((c) => {
+      const mode = modeOf(c);
+      counts[mode] = (counts[mode] ?? 0) + 1;
+      const rules = rulesOf(c);
+      const refused = validateForm({ ...complete(rules), attrs: { ...complete(rules).attrs, brand: '', brand_reason: '' } }, typeOf(), { rules })[fieldId.brand];
+      expect(Boolean(refused), `${c} (${mode})`).toBe(mode === 'required' || mode === 'brand-or-reason');
+    });
+    expect(approved()).toHaveLength(73);
+    expect(counts).toEqual({ optional: 34, required: 14, 'brand-or-reason': 13, hidden: 12 });
+  });
+
+  it('a no-brand reason satisfies a brand-or-reason category, and never a required one', () => {
+    const exempt = rulesOf('adult-clothing-footwear');
+    const withReason = { ...complete(exempt), attrs: { ...complete(exempt).attrs, brand: '', brand_reason: 'HANDMADE' } };
+    expect(validateForm(withReason, typeOf(), { rules: exempt })[fieldId.brand]).toBeUndefined();
+    expect(brandOf(typeOf(), rulesOf('phones'))?.options).toEqual([]);
   });
 });

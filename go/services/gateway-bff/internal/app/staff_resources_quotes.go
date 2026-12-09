@@ -376,7 +376,7 @@ func quoteSettingsForm(o jobj) domain.Form {
 		num("level2AfterHours", "Level 2 this many hours after the service level ends", "", 1, 720),
 		withValue(withOptions(ff("autoAssign", "Auto-assignment", "select", true), []domain.FieldOption{{Value: "NONE", Label: "Off: cases wait in the pool"}, {Value: "ROUND_ROBIN", Label: "Round robin"}, {Value: "LEAST_LOADED", Label: "Least loaded"}}), at(o, "autoAssign")),
 		role(1), person(1), role(2), person(2),
-		dollars("minAmount", "Smallest amount staff may agree (US dollars)"), dollars("maxAmount", "Largest amount staff may agree (US dollars)"),
+		dollars("minAmount", "Smallest amount an admin may agree (US dollars)"), dollars("maxAmount", "Largest amount an admin may agree (US dollars)"),
 		num("validityHours", "A quote can be used for, hours", "The shopper's pay link stops working after this.", 1, 720),
 		num("requestsPerHour", "Requests per shopper per hour", "Stops one person flooding the queue.", 1, 100),
 		num("duplicateWindowMinutes", "A repeat of the same cart and address returns the same request for, minutes", "", 1, 1440),

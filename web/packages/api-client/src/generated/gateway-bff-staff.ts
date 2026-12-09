@@ -909,6 +909,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/staff/billing/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plan-fee disputes (chargebacks, ACH unauthorised returns), newest first
+         * @description Needs VIEW on Plans & billing. outcome OPEN (the work queue), WON or LOST; empty for all. A LOST dispute reopened the
+         *     invoice and restarted dunning; a WON one changed nothing.
+         */
+        get: operations["listStaffPlanFeeDisputes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/staff/billing/reason-codes": {
         parameters: {
             query?: never;
@@ -1103,6 +1124,48 @@ export interface paths {
          * @description Needs EDIT on Plans & billing and `billing:adjust`. The seller service validates and authorises again.
          */
         post: operations["waiveStaffBillingInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/billing/orgs/{orgId}/invoices/{invoiceId}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refund a plan fee, full or partial, with a reason (billing:adjust)
+         * @description Needs EDIT on Plans & billing and `billing:adjust`. seller `POST /v1/orgs/{orgId}/billing/invoices/{invoiceId}/refunds`
+         *     refunds through Stripe (the Idempotency-Key makes a retry return the first refund), records a credit on the invoice
+         *     and audits the staff member, reason code and note. 422 when the amount is more than what is left of the payment.
+         */
+        post: operations["refundStaffPlanFee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/billing/orgs/{orgId}/invoices/{invoiceId}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Refunds (credits) and disputes of one plan invoice
+         * @description Needs VIEW on Plans & billing. The seller service validates and authorises again.
+         */
+        get: operations["getStaffInvoiceAdjustments"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2264,6 +2327,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/staff/picture-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The picture rules in force, who changed them last, the profiles to compare and the audit trail
+         * @description catalog `GET /v1/catalog/picture-rules`. Needs catalog:moderate or catalog:picture-rules.manage. People are named, never shown as ids. The ETag is the version to send as If-Match when changing. Not cached.
+         */
+        get: operations["getPictureRules"];
+        /**
+         * Change the picture rules profile and knobs
+         * @description catalog `PUT /v1/catalog/picture-rules`. Needs the catalog:picture-rules.manage permission (403 otherwise). `profile` is strict (the documented standard), startup (relaxed launch) or testing (pictures optional); `overrides` change single knobs on top of it (an empty object returns every knob to the profile). `reason` is 3 to 300 characters and is logged with who and when. `If-Match` is the version loaded (428 `VERSION_REQUIRED` without it, 409 when someone else saved first). Reaches media, search, the storefront and Seller Center within 30 seconds. The answer is the new state, like the GET.
+         */
+        put: operations["setPictureRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/staff/access/log": {
         parameters: {
             query?: never;
@@ -2544,7 +2631,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/staff/preorders/address-verify": {
+    "/v1/staff/preorders/address-check": {
         parameters: {
             query?: never;
             header?: never;
@@ -2554,11 +2641,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Verify a new late-add address (geo, Google Places with Nominatim fallback)
-         * @description geo `POST /v1/addresses/validate`. `verified` for VALID or CORRECTED; `placeId` is geo's place id, else a stable
-         *     reference of the standardised address (delivery-runs re-verifies it). Needs the late-add ability.
+         * Check that Google Maps finds a new late-add address (geo)
+         * @description geo `POST /v1/addresses/validate`. `found` when Google Maps validates the address; `placeId` is geo's place id,
+         *     else a stable reference of the standardised address (delivery-runs checks it again). Needs the late-add ability.
          */
-        post: operations["verifyStaffPreorderAddress"];
+        post: operations["checkStaffPreorderAddress"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4439,6 +4526,230 @@ export interface paths {
         get: operations["getStaffOverview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/own/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * catalog `GET /v1/products`
+         * @description Catalog product search, to pick a product AfroTransact sells (module `inventory` at VIEW or above).
+         */
+        get: operations["getStaffOwnProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/own/products/atin/{atin}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * catalog `GET /v1/products/atin/{atin}`
+         * @description One catalog product by its ATIN, with its variants (module `inventory` at VIEW or above).
+         */
+        get: operations["getStaffOwnProductByAtin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/own/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * catalog `GET /v1/products/{id}`
+         * @description One catalog product with its variants (module `inventory` at VIEW or above).
+         */
+        get: operations["getStaffOwnProduct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/own/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * offers `GET /v1/offers` of AfroTransact Retail
+         * @description AfroTransact Retail's offers only (sellerOrgId is forced) (module `inventory` at VIEW or above).
+         */
+        get: operations["getStaffOwnOffers"];
+        put?: never;
+        /**
+         * A new AfroTransact Retail offer
+         * @description Sells a catalog variant as AfroTransact Retail (module `inventory` at EDIT or above). Only atin, priceMinor, listPriceMinor and currency are taken; the seller (AfroTransact Retail, no commission), Fulfilled by AfroTransact, condition NEW, inventory SKU = ATIN and zero declared quantity are forced: stock comes from receipts.
+         */
+        post: operations["postStaffOwnOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/own/offers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Reprice an AfroTransact Retail offer
+         * @description Changes the price of one of AfroTransact Retail's offers (module `inventory` at EDIT or above). The BFF reads the offer first: another seller's offer is a 404. Only priceMinor, listPriceMinor and version are relayed.
+         */
+        patch: operations["patchStaffOwnOffer"];
+        trace?: never;
+    };
+    "/v1/staff/own/offers/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause an AfroTransact Retail offer
+         * @description Pauses one of AfroTransact Retail's offers (module `inventory` at EDIT or above); another seller's offer is a 404.
+         */
+        post: operations["postStaffOwnOfferPause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/own/offers/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume an AfroTransact Retail offer
+         * @description Resumes one of AfroTransact Retail's offers (module `inventory` at EDIT or above); another seller's offer is a 404.
+         */
+        post: operations["postStaffOwnOfferResume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/own/offers/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw an AfroTransact Retail offer
+         * @description Withdraws one of AfroTransact Retail's offers (module `inventory` at EDIT or above); another seller's offer is a 404.
+         */
+        post: operations["postStaffOwnOfferWithdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/own/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * inventory `GET /v1/nodes`
+         * @description The fulfilment centres stock can be received at (module `inventory` at VIEW or above).
+         */
+        get: operations["getStaffOwnNodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/own/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * inventory `GET /v1/positions` of AfroTransact Retail
+         * @description Stock positions of AfroTransact-owned stock only (ownerOrg is forced) (module `inventory` at VIEW or above).
+         */
+        get: operations["getStaffOwnStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/own/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive AfroTransact stock (inventory `POST /v1/receipts`)
+         * @description A goods receipt of AfroTransact-owned stock straight onto the shelf, without a purchase order (module `inventory` at EDIT or above). Idempotency-Key is required (a retry never receives twice); ownerOrg and inboundRef are dropped. Lines: sku (the variant ATIN), lotNo, qtyGood, qtyDamaged, mfgDate / expDate / shelfLifeDays where the product needs them, unitLandedCostMinor and currency.
+         */
+        post: operations["postStaffOwnReceipt"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6899,6 +7210,8 @@ export interface components {
              */
             sellers: number;
             scope: components["schemas"]["StaffBrandScope"][];
+            /** @description For a pending brand a seller typed in: close names it may duplicate (possible duplicate of ...); empty otherwise */
+            similarNames?: string[];
         };
         StaffBrandList: {
             brands: components["schemas"]["StaffBrand"][];
@@ -7449,6 +7762,101 @@ export interface components {
             resetsAt: string;
             byFeature: components["schemas"]["AiSpendFeature"][];
         };
+        PictureKnobs: {
+            /** @description Pictures a listing needs before it can be published (0: none needed) */
+            minImages: number;
+            /** @description The longest side of the main picture, in pixels (the zoom rule) */
+            minLongSidePx: number;
+            /** @description The shortest side of every picture, in pixels */
+            minShortSidePx: number;
+            /** @description One file's size cap (the platform ceiling of 20 MB always applies) */
+            maxMegabytes: number;
+            /** @description Ask for a plain white background and a product that fills the frame (main picture) */
+            checkBackground: boolean;
+            /** @description Warn about very wide or very tall pictures */
+            checkAspect: boolean;
+            /** @description Hold pictures that carry text, logos or watermarks for review */
+            checkTextOverlay: boolean;
+            /** @description Home, rails and search show only products with a real photo */
+            requireRealPhotoForStorefront: boolean;
+            /** @description A page without a real photo is not offered as a match to sellers */
+            requirePhotoForMatching: boolean;
+            /** @description A stand-in image counts as a real photo */
+            allowPlaceholders: boolean;
+        };
+        /** @description Knobs changed on top of the profile; an absent key keeps the profile's value */
+        PictureOverrides: {
+            minImages?: number;
+            minLongSidePx?: number;
+            minShortSidePx?: number;
+            maxMegabytes?: number;
+            checkBackground?: boolean;
+            checkAspect?: boolean;
+            checkTextOverlay?: boolean;
+            requireRealPhotoForStorefront?: boolean;
+            requirePhotoForMatching?: boolean;
+            allowPlaceholders?: boolean;
+        };
+        PictureRules: {
+            /** @enum {string} */
+            profile: "strict" | "startup" | "testing";
+            knobs: components["schemas"]["PictureKnobs"];
+            /** @description Names of the knobs staff changed on top of the profile */
+            overridden: string[];
+            /** @description Accepted image types under every profile; SVG, HTML and executables are never accepted */
+            formats: ("image/jpeg" | "image/png" | "image/webp" | "image/avif")[];
+            /**
+             * Format: int64
+             * @description The stored version; 0 while the environment default is in force
+             */
+            version: number;
+            /** @description The rule in plain words, for messages ("at least 1 photo, at least 500 px on the longest side, ...") */
+            summary?: string;
+            /** @description Any rule is looser than the strict standard */
+            relaxed?: boolean;
+        };
+        PictureRulesChange: {
+            /** Format: int64 */
+            version: number;
+            /** @enum {string|null} */
+            previousProfile?: "strict" | "startup" | "testing" | null;
+            /** @enum {string} */
+            profile: "strict" | "startup" | "testing";
+            overridden: string[];
+            /** @description Who saved it, by name */
+            changedBy: string;
+            /** Format: date-time */
+            changedAt: string;
+            reason: string;
+        };
+        PictureRulesView: {
+            rules: components["schemas"]["PictureRules"];
+            overrides: components["schemas"]["PictureOverrides"];
+            /** @description Who saved the rules in force, by name; absent while the environment default is in force */
+            updatedBy?: string | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
+            /** @description The caller holds catalog:picture-rules.manage */
+            canChange: boolean;
+            /**
+             * @description The profile this environment starts on (local and dev testing, uat and prod startup)
+             * @enum {string}
+             */
+            environmentDefault: "strict" | "startup" | "testing";
+            /** @description Any rule is looser than the strict standard: the console shows a warning */
+            relaxed: boolean;
+            /** @description The default knobs of every profile, for the comparison table */
+            profiles: components["schemas"]["PictureRules"][];
+            /** @description Newest first */
+            history: components["schemas"]["PictureRulesChange"][];
+        };
+        PictureRulesUpdate: {
+            /** @enum {string} */
+            profile: "strict" | "startup" | "testing";
+            overrides?: components["schemas"]["PictureOverrides"];
+            /** @description Why: logged with the person's name */
+            reason: string;
+        };
         AiSpendCap: {
             /**
              * Format: int64
@@ -7614,8 +8022,10 @@ export interface components {
              * @description Work email; identity may limit it to the staff domains
              */
             email: string;
-            /** @description A platform (staff) role */
+            /** @description The main platform (staff) role */
             roleKey: string;
+            /** @description More platform roles granted with roleKey when the invitation is accepted */
+            roleKeys?: string[];
             /** @description Kept in the access change log */
             reason: string;
         };
@@ -8368,6 +8778,62 @@ export interface components {
             reasonCode: string;
             note?: string | null;
         };
+        StaffPlanFeeRefundRequest: {
+            /**
+             * Format: int64
+             * @description 1 to what is left of the payment
+             */
+            amountCents: number;
+            reasonCode: string;
+            /** @description Required with reasonCode OTHER */
+            note?: string | null;
+        };
+        StaffPlanFeeRefund: {
+            /** Format: uuid */
+            id: string;
+            invoiceId: string;
+            orgId?: string;
+            /** Format: int64 */
+            amountCents: number;
+            /** @enum {string} */
+            status: "PENDING" | "SUCCEEDED" | "FAILED";
+            /**
+             * @description DASHBOARD = refunded in the Stripe dashboard (reconciled)
+             * @enum {string}
+             */
+            origin: "STAFF" | "DASHBOARD";
+            reasonCode?: string | null;
+            note?: string | null;
+            requestedBy?: string | null;
+            stripeRefundId?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StaffPlanFeeDispute: {
+            /** Format: uuid */
+            id: string;
+            stripeDisputeId: string;
+            invoiceId: string;
+            orgId: string;
+            /** Format: int64 */
+            amountCents: number;
+            reason?: string | null;
+            stripeStatus?: string;
+            /** @enum {string} */
+            outcome: "OPEN" | "WON" | "LOST";
+            fundsWithdrawn?: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            closedAt?: string | null;
+        };
+        StaffInvoiceAdjustments: {
+            invoiceId: string;
+            /** Format: int64 */
+            refundedCents: number;
+            refunds: components["schemas"]["StaffPlanFeeRefund"][];
+            disputes: components["schemas"]["StaffPlanFeeDispute"][];
+        };
         StaffWaiveRequest: {
             reasonCode: string;
             note?: string | null;
@@ -8616,10 +9082,10 @@ export interface components {
         /** @enum {string} */
         AccessLevel: "VIEW" | "EDIT" | "APPROVE" | "FULL";
         /**
-         * @description Sidebar modules; keys follow identity's platform module matrix (support, exports, notifications, search, deptRequests, deliveryQuotes, tax and identity are derived; deptRequests follows applications:review / applications:approve; deliveryQuotes follows orders' delivery-quotes:view / delivery-quotes:agree / delivery-quotes:assign; identity needs the identity:admin permission; tax is the Sales tax module, derived from tax-returns' tax:read (view) and tax:classify-admin (edit); preorders follows the Pre-orders matrix column; delivery follows the Delivery matrix column and delivery:read / delivery:manage).
+         * @description Sidebar modules; keys follow identity's platform module matrix (customers, support, exports, notifications, search, deptRequests, deliveryQuotes, tax and identity are derived; deptRequests follows applications:review / applications:approve; deliveryQuotes follows orders' delivery-quotes:view / delivery-quotes:agree / delivery-quotes:assign; identity needs the identity:admin permission; tax is the Sales tax module, derived from tax-returns' tax:read (view) and tax:classify-admin (edit); preorders follows the Pre-orders matrix column; delivery follows the Delivery matrix column and delivery:read / delivery:manage).
          * @enum {string}
          */
-        StaffModuleKey: "dash" | "exports" | "orders" | "catalog" | "search" | "inventory" | "retail" | "dispatch" | "orgs" | "apps" | "deptRequests" | "deliveryQuotes" | "support" | "rbac" | "payouts" | "fees" | "tax" | "marketing" | "disputes" | "audit" | "markets" | "siteCfg" | "dev" | "identity" | "notifications" | "preorders" | "plans" | "delivery";
+        StaffModuleKey: "dash" | "exports" | "orders" | "catalog" | "search" | "inventory" | "retail" | "dispatch" | "orgs" | "apps" | "deptRequests" | "deliveryQuotes" | "customers" | "support" | "rbac" | "payouts" | "fees" | "tax" | "marketing" | "disputes" | "audit" | "markets" | "siteCfg" | "dev" | "identity" | "notifications" | "preorders" | "plans" | "delivery";
         StaffUser: {
             id: string;
             firstName: string;
@@ -8786,7 +9252,7 @@ export interface components {
             empty?: components["schemas"]["ModuleEmpty"] | null;
         };
         /** @enum {string} */
-        ResourceKey: "users" | "roles" | "applications" | "organisations" | "connect-accounts" | "orders" | "products" | "category-requests" | "moderation" | "product-reviews" | "claims" | "returns" | "payouts" | "inventory" | "purchase-orders" | "routes" | "support-cases" | "audit" | "markets" | "service-area-rules" | "service-zones" | "site-settings" | "legal-documents" | "help-articles" | "careers-jobs" | "cookie-definitions" | "privacy-requests" | "announcements" | "placements" | "home-layout" | "identity-providers" | "fee-schedules" | "tax-rates" | "dispatch-shipments" | "sos-alerts" | "vehicle-defects" | "driver-events" | "pickup-locations" | "coupons" | "reconciliation" | "reconciliation-runs" | "ledger-adjustments" | "recoveries" | "credit-adjustments" | "gift-cards" | "credit-liabilities" | "money-settings" | "membership-tiers" | "memberships" | "membership-settings" | "membership-report" | "referrals" | "referral-settings" | "stripe-lookup" | "payment-settings" | "maintenance" | "tax-filings" | "tax-nexus" | "oauth-clients" | "identity-sessions" | "signing-keys" | "auth-settings" | "session-policy" | "exchange-rates" | "application-review-settings" | "delivery-quotes" | "delivery-quote-settings" | "shipping-settings" | "selling-approvals" | "seller-approvals" | "selling-rules" | "change-requests" | "wrong-matches" | "duplicate-pages" | "gtin-exemptions" | "held-images";
+        ResourceKey: "users" | "customers" | "roles" | "applications" | "organisations" | "connect-accounts" | "orders" | "products" | "category-requests" | "moderation" | "product-reviews" | "claims" | "returns" | "payouts" | "inventory" | "purchase-orders" | "routes" | "support-cases" | "audit" | "markets" | "service-area-rules" | "service-zones" | "site-settings" | "legal-documents" | "help-articles" | "careers-jobs" | "cookie-definitions" | "privacy-requests" | "announcements" | "placements" | "home-layout" | "identity-providers" | "fee-schedules" | "tax-rates" | "dispatch-shipments" | "sos-alerts" | "vehicle-defects" | "driver-events" | "pickup-locations" | "coupons" | "reconciliation" | "reconciliation-runs" | "ledger-adjustments" | "recoveries" | "credit-adjustments" | "gift-cards" | "credit-liabilities" | "money-settings" | "membership-tiers" | "memberships" | "membership-settings" | "membership-report" | "referrals" | "referral-settings" | "stripe-lookup" | "payment-settings" | "maintenance" | "tax-filings" | "tax-nexus" | "oauth-clients" | "identity-sessions" | "signing-keys" | "auth-settings" | "session-policy" | "exchange-rates" | "application-review-settings" | "delivery-quotes" | "delivery-quote-settings" | "shipping-settings" | "selling-approvals" | "seller-approvals" | "selling-rules" | "change-requests" | "wrong-matches" | "duplicate-pages" | "gtin-exemptions" | "held-images";
         /** @enum {string} */
         Tone: "good" | "warn" | "bad" | "info" | "brand";
         CellValue: string | number | null;
@@ -8945,6 +9411,8 @@ export interface components {
             /** @description Confirmation question for actions without a form */
             confirm: string | null;
             form: components["schemas"]["Form"] | null;
+            /** @description Listed under the sheet's More menu (housekeeping such as claim or reassign) instead of as a button */
+            more?: boolean;
         };
         RecordLink: {
             label: string;
@@ -8994,12 +9462,12 @@ export interface components {
             /**
              * @description Who moves it. `afrotransact_delivery` and `fulfilled_by_afrotransact` are "Fulfilled by AfroTransact": staff holding
              *     delivery:manage take the delivery steps (the steps whose `via` is `delivery`, through /v1/staff/deliveries). `pickup`: the customer
-             *     collects (ready, collected, not collected). `legacy_seller_shipped`: history from before self-shipping was retired, only the
-             *     override moves it. Staff holding orders:override-shipment can override Fulfilled by AfroTransact (forward only) and
+             *     collects (ready, collected, not collected). `seller_ships`: the seller ships it themselves (only while the staff switch is on, off by default), only the seller or the override moves it. `legacy_seller_shipped`: history from before self-shipping was retired, only the
+             *     override moves it. Staff holding orders:override-shipment can override Fulfilled by AfroTransact (forward only), the seller's own shipments and
              *     legacy shipments, always with a reason.
              * @enum {string}
              */
-            mode: "legacy_seller_shipped" | "afrotransact_delivery" | "fulfilled_by_afrotransact" | "pickup" | "preorder_run";
+            mode: "seller_ships" | "legacy_seller_shipped" | "afrotransact_delivery" | "fulfilled_by_afrotransact" | "pickup" | "preorder_run";
             /** @description Units in the shipment */
             itemCount: number;
             /** @description The first item names (at most three) */
@@ -13631,6 +14099,33 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    listStaffPlanFeeDisputes: {
+        parameters: {
+            query?: {
+                outcome?: "OPEN" | "WON" | "LOST";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPlanFeeDispute"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     listStaffBillingReasonCodes: {
         parameters: {
             query?: never;
@@ -13951,6 +14446,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffBillingGrant"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    refundStaffPlanFee: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes retries safe (same key = same result). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                orgId: components["parameters"]["BillingOrgId"];
+                invoiceId: components["parameters"]["BillingInvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffPlanFeeRefundRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPlanFeeRefund"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getStaffInvoiceAdjustments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["BillingOrgId"];
+                invoiceId: components["parameters"]["BillingInvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffInvoiceAdjustments"];
                 };
             };
             401: components["responses"]["Problem"];
@@ -15739,6 +16301,67 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    getPictureRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules */
+            200: {
+                headers: {
+                    /** @description The rules' version ("<version>") */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureRulesView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    setPictureRules: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PictureRulesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    /** @description The new version ("<version>") */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureRulesView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            428: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     listAccessLog: {
         parameters: {
             query?: {
@@ -16315,7 +16938,7 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
-    verifyStaffPreorderAddress: {
+    checkStaffPreorderAddress: {
         parameters: {
             query?: never;
             header?: never;
@@ -16334,14 +16957,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Verification */
+            /** @description Result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        verified: boolean;
+                        found: boolean;
                         placeId: string | null;
                         formatted: string | null;
                     };
@@ -19311,6 +19934,359 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getStaffOwnProducts: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                orgId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getStaffOwnProductByAtin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                atin: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredObject"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getStaffOwnProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredObject"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getStaffOwnOffers: {
+        parameters: {
+            query?: {
+                atin?: string;
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    postStaffOwnOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MirroredBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredObject"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    patchStaffOwnOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MirroredBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredObject"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    postStaffOwnOfferPause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredObject"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    postStaffOwnOfferResume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredObject"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    postStaffOwnOfferWithdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredObject"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getStaffOwnNodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getStaffOwnStock: {
+        parameters: {
+            query?: {
+                sku?: string;
+                nodeId?: string;
+                lowStock?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    postStaffOwnReceipt: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes retries safe (same key = same result). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MirroredBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirroredObject"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

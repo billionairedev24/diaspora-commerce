@@ -117,6 +117,24 @@ class StaffInvitationServiceImplTest {
     }
 
     @Test
+    void anInvitationCanCarrySeveralStaffRolesButNeverASellerRoleOrSuperAdminFromANonSuperAdmin() {
+        Role finance = new Role("platform.finance", Portal.PLATFORM, "Finance", "", Set.of());
+        when(roles.role("platform.finance")).thenReturn(Optional.of(finance));
+        service.invite(new InviteStaffCommand("Ada", "Obi", "ada.obi@afrotransact.com", "platform.customer_support", REASON,
+                List.of("platform.finance", "platform.customer_support")));
+        ArgumentCaptor<StaffInvitation> saved = ArgumentCaptor.forClass(StaffInvitation.class);
+        verify(invitations).insert(saved.capture());
+        verify(invitations).saveExtraRoles(saved.getValue().id(), List.of("platform.finance"));
+
+        assertThatThrownBy(() -> service.invite(new InviteStaffCommand("Ada", "Obi", "ada2@afrotransact.com",
+                "platform.customer_support", REASON, List.of("seller.owner"))))
+                .isInstanceOf(IdentityRuleViolation.class);
+        assertThatThrownBy(() -> service.invite(new InviteStaffCommand("Ada", "Obi", "ada3@afrotransact.com",
+                "platform.customer_support", REASON, List.of("platform.super_admin"))))
+                .isInstanceOf(ForbiddenActionException.class);
+    }
+
+    @Test
     void inviteStoresOnlyAHashOfTheTokenExpiresInSeventyTwoHoursAndIsAudited() {
         String token = inviteAndReadToken();
 

@@ -64,6 +64,7 @@ attachments:
 links:
   storefront: https://afrotransact.com
   sellerCenter: https://seller.afrotransact.com
+  staffConsole: https://admin.afrotransact.com
 auth:
   enabled: true
   issuer: https://auth.afrotransact.com

@@ -220,7 +220,7 @@ const clientActions: MockAction[] = [
     tone: 'danger',
     permission: IDENTITY_ADMIN,
     form: reasonOnly('Disable the client', 'Disable', 'The token endpoint refuses the client at once and its refresh tokens stop working. You can enable it again.', true),
-    when: (r) => (r.fields.enabled !== true ? 'Already disabled.' : r.fields.platformClient === true ? 'The platform signs in with this client; disabling it would lock every staff member out.' : null),
+    when: (r) => (r.fields.enabled !== true ? 'Already disabled.' : r.fields.platformClient === true ? 'The platform signs in with this client; disabling it would lock every admin out.' : null),
     apply: (r, _v, ctx) => {
       r.fields.enabled = false;
       r.fields.status = 'DISABLED';
@@ -475,7 +475,7 @@ const SESSION_AUDIENCES = [
   { key: 'customer-web', label: 'Customers on the web', idle: 30 * SESSION_DAY, absolute: 90 * SESSION_DAY, warn: 0 },
   { key: 'customer-app', label: 'Customer mobile app', idle: 30 * SESSION_DAY, absolute: 90 * SESSION_DAY, warn: 0 },
   { key: 'seller', label: 'Seller Center (sellers and providers)', idle: 30, absolute: 12 * 60, warn: 60 },
-  { key: 'staff', label: 'Staff console', idle: 15, absolute: 8 * 60, warn: 60 },
+  { key: 'staff', label: 'Admin console', idle: 15, absolute: 8 * 60, warn: 60 },
   { key: 'driver', label: 'Driver app', idle: 14 * 60, absolute: 14 * 60, warn: 0 }
 ] as const;
 

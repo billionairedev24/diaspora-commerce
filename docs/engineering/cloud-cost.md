@@ -2,7 +2,7 @@
 
 This page is the sizing and cost design for the **production launch**: OVH Managed Kubernetes (one node) + Layerbase PostgreSQL +
 Cloudflare. Decision and reasons: [ADR 0004](../adr/0004-lean-single-node-production.md). Step by step from zero:
-[ovh-production.md](../runbooks/ovh-production.md).
+[release-1-go-live.md](../runbooks/release-1-go-live.md).
 
 **Reading the numbers.** Nothing here has been applied or priced on a live account. A figure tagged **UNVERIFIED** is a vendor fact
 (OVH, Layerbase, Cloudflare, GitHub, Grafana) not confirmed against a primary source: confirm it before relying on it. Memory and
@@ -26,7 +26,7 @@ The profile is `infra/tofu/envs/prod/sizing.tf` (`node_size = "lean"`, `zone_cou
 | Web apps | Cloudflare Workers (unchanged) |
 | Images and private files | **Cloudflare R2 only**: public bucket `afrotransact-prod-media` (product images) and private bucket `afrotransact-prod-kyc-evidence` (quarantine, KYC, proof photos, exports), one token each (`docs/runbooks/r2-buckets.md`; the media service refuses to start in prod otherwise). OVH Object Storage is the Terraform state and the backup copy |
 | Registry | GHCR with a read-only pull secret (no OVH Harbor) |
-| Telemetry | Grafana Cloud free tier (one stack, `env` = trial or prod): traces through one OTLP collector, **metrics and logs through Grafana Alloy** (+ kube-state-metrics, kafka-exporter); no public Grafana. [observability-grafana-cloud.md](../runbooks/observability-grafana-cloud.md) |
+| Telemetry | Grafana Cloud free tier (one stack, `env` = uat or prod): traces through one OTLP collector, **metrics and logs through Grafana Alloy** (+ kube-state-metrics, kafka-exporter); no public Grafana. [observability-grafana-cloud.md](../runbooks/observability-grafana-cloud.md) |
 | Secrets | SOPS + age files (`infra/ops/secrets`); OKMS + External Secrets optional and unverified |
 | Deploy | Argo CD (trimmed), manual sync in prod |
 | Backups | nightly age-encrypted `pg_dump` of the 19 databases to a **Backblaze B2** bucket (S3 API, rclone; not Cloudflare R2, so backups do not depend on the Cloudflare account), one bucket and key per environment (`infra/k8s/platform/lean/backup`, `docs/runbooks/backups-backblaze.md`) |
@@ -46,7 +46,7 @@ Layerbase's site by an earlier version of this page). The platform lives in **Vi
 `layerbase_region = "virginia"` maps to OVH `US-EAST-VA-1` (it used to map to Quebec `BHS5`, which made the database tens of
 milliseconds away). With external data `tofu plan` fails if `region` is not the mapped one, and fails if a `US-*` region is used
 without `ovh_endpoint = "ovh-us"` (the OVH US entity is a separate account with separate credentials). Which cloud and data
-centre host the Layerbase server is unknown (**ask**, see the Layerbase questions in ovh-production.md); latency between the two
+centre host the Layerbase server is unknown (**ask**, see the Layerbase questions in release-1-go-live.md section 16); latency between the two
 sites is expected to be a few ms in the same metro (**UNVERIFIED**: measure it before the first deploy).
 
 ## Monthly cost: what is known and what is not
@@ -87,7 +87,7 @@ All plan facts here are **UNVERIFIED** (copied from Layerbase's site and an owne
 
 Confirmed verbally by the owner, still to get in writing: PostGIS is available; no egress charges. Still unknown: which cloud hosts the
 server, `max_connections` per plan, whether mTLS is optional, backup/PITR terms, behaviour at the storage limit (full list in
-ovh-production.md).
+release-1-go-live.md section 16).
 
 ## Will it fit on one node? Memory table
 
@@ -117,11 +117,11 @@ Requests are what the scheduler counts; limits are what the kernel enforces. Com
 | Allocatable on a 16 GB node (the repo's figure, **UNVERIFIED** on `b3-16`) | | ~13 GiB | |
 | **Spare requests** | | **~3.0 GiB** | |
 
-- Alloy, kube-state-metrics and kafka-exporter add **152 Mi of requests** (the only memory cost of the Grafana Cloud monitoring); both figures are guesses until `kubectl top pods -n observability` runs in the trial.
+- Alloy, kube-state-metrics and kafka-exporter add **152 Mi of requests** (the only memory cost of the Grafana Cloud monitoring); both figures are guesses until `kubectl top pods -n observability` runs in UAT.
 - The **backup CronJob** (128 Mi, limit 512 Mi) runs for minutes at night and is not counted above; a deploy surge adds one JVM
   (384 Mi) at a time (`maxSurge 25 %`, `maxUnavailable 0`).
 - Limits sum to more than the node. That is normal for a single node, but it means that if every JVM grows to its limit at once the
-  kernel OOM-kills something. Real RSS is **unmeasured**: measure it in the trial (`kubectl top`, `ovh-production.md` section 12)
+  kernel OOM-kills something. Real RSS is **unmeasured**: measure it in UAT (`kubectl top`, `release-1-go-live.md` section 8.5)
   before deciding the node is big enough. An 8 GB node does not hold this.
 - CPU requests: services 1,575 m + platform 525 m = ~2.1 cores of ~3.9 allocatable, plus Argo and system. Concurrent JVM
   starts spike CPU: sync a few services at a time.
@@ -166,7 +166,7 @@ extrapolated to 0.9-1.2 GB, **an extrapolation from two modules**). Re-measure a
 | Core memory request schedule (values-prod.yaml `resources.requests.memory`) | | batch 1: 768 Mi, batch 2: 1,024 Mi, batch 3: 1,280 Mi, from batch 4 (or when RSS passes 700 MB): 1,536 Mi | 2 x request + the old pods still up stays under ~11 GiB with the 2.2 GiB of system and Argo; the limit stays 2,048 Mi throughout |
 
 CPU requests: core 500 m + Go 100 m instead of about 1,575 m of services (**UNMEASURED**; concurrent JVM starts were the CPU spike on the per-service build, one JVM starts once).
-The node stays `b3-16`: the gain is headroom (a second replica of core, ClamAV, a rolling update that does not squeeze the node), **not a smaller bill** until someone decides to resize after a trial
+The node stays `b3-16`: the gain is headroom (a second replica of core, ClamAV, a rolling update that does not squeeze the node), **not a smaller bill** until someone decides to resize after UAT
 measurement; an 8 GB node is still not supported by these numbers.
 
 **Postgres connections.** Pool maximums per pod, with a rolling-update surge of two pods (`values.yaml` `dbBudget`, enforced at `helm template` and by a `CONNECTION LIMIT` of 2 x pool + 2 on every role):
@@ -196,6 +196,42 @@ and fewer pushes). Backups: 4 dumps a night instead of 19 (the bucket size is th
 - **Connection counts** are capped (above). **Kafka** keeps 72 hours, dead letters 14 days, on a 10 GiB disk.
 - **Backups** keep `RETENTION_DAYS` (default 14, the owner may set 7) at Backblaze B2; alerts at 600 MB per night and 8 GB in the bucket (`infra/observability/rules/backup.yaml`).
 
+## AI model costs (`AI_MODELS_<TASK>`)
+
+(Moved from the former `docs/runbooks/cost.md`.) Every ai-gateway text task (`INTENT`, `PLANNING`, `CHAT`, `LISTING_WRITER`, `TRANSLATION`,
+`TRIAGE`, `IMAGE_MODERATION`) defaults to the cheapest capable models: `google/gemini-2.5-flash-lite` (USD 0.10 in / 0.40 out per million
+tokens), then `openai/gpt-5-nano` (USD 0.05 / 0.40); embeddings use `openai/text-embedding-3-small`
+(`java/services/ai-gateway/src/main/resources/application.yml`, `at.ai.routes`). A task is raised with one variable, comma-separated in
+fallback order, for example `AI_MODELS_CHAT=anthropic/claude-sonnet-4.5,openai/gpt-5-mini`. A model missing from the price table is costed at
+the conservative `default-price` (USD 15 / 75 per million), so it reaches the daily ceiling quickly: add its price before raising a task.
+The ceiling itself (USD 2.00 per UTC day, USD 0.50 per caller) and the OpenRouter key limit are in "Cost guards that are real" above and
+`docs/runbooks/ai-spend-and-mcp-access.md`. Review OpenRouter spend per task monthly (below).
+
+## Budget alerts: what to do when one fires, and the monthly review
+
+(Budget-alert actions moved from the former `docs/runbooks/cost.md`, rewritten for the OVH launch profile.) The OVH budget module
+(`infra/tofu/modules/ovh/budget`) creates Public Cloud consumption alerts at 50, 80 and 100 % of `monthly_budget` in
+`infra/tofu/envs/<env>/sizing.tf` (a placeholder until the OVH quote; UAT on the USD 200 credit: `docs/runbooks/release-1-go-live.md`
+section 10). Layerbase, Cloudflare, Grafana Cloud, Backblaze B2, Resend and OpenRouter are budgeted in their own consoles: set a monthly
+spend alert in each when the account is created.
+
+When an alert fires:
+
+1. **Which environment and which line?** OVH console > Public Cloud > the project > Billing / consumption: node, block storage, traffic.
+2. **Forecast or 50 %:** usually a new steady cost (a resized node pool, a bigger volume). Confirm it was intended (recent PRs to
+   `sizing.tf`, `values-<env>.yaml`); if so, adjust `monthly_budget`. Never raise a budget to silence an alert without the review below.
+3. **80 % before the 20th, or 100 % at any time:** look for a second node or a node flavour change (`kubectl get nodes -o wide`), a
+   `LoadBalancer` Service that created a paid load balancer (`kubectl get svc -A | grep LoadBalancer`: there must be none), growing PVCs
+   (`kubectl get pvc -A`), unexpected egress; outside OVH, OpenRouter spend per task and Grafana Cloud series/log volume.
+4. **Mitigate** with the least risky lever: pause UAT (scale to zero, go-live section 10), lower log levels or drop a noisy log line
+   (`observability-grafana-cloud.md`), fix a runaway job. Never scale prod below what serves traffic during an incident.
+5. Record the cause and the fix in the monthly review notes.
+
+**Monthly review (first Monday of the month):** actual against `monthly_budget` per environment and per vendor; requests against p95 usage
+(`kubectl top pods -A`, Grafana) and lower requests in `values-<env>.yaml` where usage stays under half of the request; OpenRouter spend per
+task (ai-gateway usage rows) and whether any `AI_MODELS_<TASK>` override is still wanted; Grafana Cloud usage against the free limits;
+backup bucket size. Update `monthly_budget` if the baseline changed for a known reason.
+
 ## Accepted trade-offs
 
 One node and one replica of everything: a node restart, a node upgrade or a bad deploy is **a few minutes of downtime**, with no canary.
@@ -219,8 +255,8 @@ What differs on OVH, all documented in the module headers:
 
 ## Test first, decide later
 
-[trial-environment.md](../runbooks/trial-environment.md) runs the whole workflow on a disposable project (hourly billing, separate
-project, `disposable = true`) with a short Layerbase probe, and produces the measurements this page marks as missing.
+UAT ([release-1-go-live.md](../runbooks/release-1-go-live.md)) runs the whole workflow on a disposable project (hourly billing, separate
+project, `disposable = true`) with its own Layerbase server, and produces the measurements this page marks as missing (go-live section 8).
 Nothing there needs a commitment.
 
 ## Growing out of it

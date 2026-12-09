@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/httpapi"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/app"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/testkit"
 )
@@ -111,16 +112,16 @@ func registeredRoutes(t *testing.T) []string {
 		return "", false
 	}
 	// The registration loops, by file: what they range over.
-	dynamic := map[string][]string{"handlers_billing.go": nil, "handlers_seller.go": nil, "handlers_staff_inventory.go": nil}
+	dynamic := map[string][]string{"handlers_billing.go": nil, "handlers_staff_inventory.go": nil, "handlers_retail_builder.go": nil}
 	for _, op := range app.StaffPlanOps {
 		dynamic["handlers_billing.go"] = append(dynamic["handlers_billing.go"], op.Route)
 	}
 	for _, m := range []string{"GET", "POST", "PUT"} {
-		dynamic["handlers_seller.go"] = append(dynamic["handlers_seller.go"], m+" /v1/seller/fba/{rest...}")
 		for _, a := range []string{"inventory", "retail"} {
 			dynamic["handlers_staff_inventory.go"] = append(dynamic["handlers_staff_inventory.go"], m+" /v1/staff/"+a+"/{rest...}")
 		}
 	}
+	dynamic["handlers_retail_builder.go"] = httpapi.RetailBuilderPatterns()
 	seen := map[string]bool{}
 	usedDynamic := map[string]bool{}
 	for _, pkg := range pkgs {
@@ -466,16 +467,7 @@ func TestSellerSpoofsAreOverwrittenWhereTheBFFRelays(t *testing.T) {
 		call testkit.Call
 		want func(r testkit.Request) bool
 	}{
-		{"fba inbound list", testkit.Call{Method: "GET", Path: "/v1/seller/fba/inbound", Query: url.Values{"ownerOrg": {b}}},
-			func(r testkit.Request) bool {
-				return r.Path == "/v1/inbound/shipments" && strings.Contains(r.Query, "ownerOrg="+testkit.TenantSellerOrgA)
-			}},
-		{"fba lots list", testkit.Call{Method: "GET", Path: "/v1/seller/fba/lots", Query: url.Values{"ownerOrg": {b}}},
-			func(r testkit.Request) bool {
-				return r.Path == "/v1/lots" && strings.Contains(r.Query, "ownerOrg="+testkit.TenantSellerOrgA)
-			}},
-		{"fba create", testkit.Call{Method: "POST", Path: "/v1/seller/fba/inbound", Body: map[string]any{"ownerOrg": b, "OwnerOrg": b, "OWNERORG": b, "nodeId": "n1"}},
-			func(r testkit.Request) bool { return r.Path == "/v1/inbound/shipments" && r.Method == "POST" }},
+		// There is no seller FBA relay any more (S632): AfroTransact keeps no seller stock, nothing reaches inventory for a seller.
 		{"run pickups", testkit.Call{Method: "GET", Path: "/v1/seller/run-pickups", Query: url.Values{"orgId": {b}}},
 			func(r testkit.Request) bool {
 				return r.Path == "/v1/seller/run-pickups" && strings.Contains(r.Query, "orgId="+testkit.TenantSellerOrgA)

@@ -33,6 +33,7 @@ import com.afrotransact.inventory.port.InboundShipmentRepository;
 import com.afrotransact.inventory.port.LotRepository;
 import com.afrotransact.inventory.port.NodeRepository;
 import com.afrotransact.inventory.port.PositionRepository;
+import com.afrotransact.inventory.port.ReceiptSourceRepository;
 import com.afrotransact.platform.events.DomainEventPublisher;
 import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.web.error.ConflictException;
@@ -56,13 +57,15 @@ class ReceivingServiceImpl implements ReceivingService {
     private final InventorySettings settings;
     private final InboundShipmentRepository inbounds;
     private final LotCostValuer valuer;
+    private final ReceiptSourceRepository sources;
     private final DomainEventPublisher events;
     private final Clock clock;
 
     ReceivingServiceImpl(NodeRepository nodes, PositionRepository positions, LotRepository lots,
                          ShelfLifePolicy shelfLife, StockWriter writer, IdempotencyStore idempotency,
                          InventoryAccess access, InventorySettings settings, InboundShipmentRepository inbounds,
-                         LotCostValuer valuer, DomainEventPublisher events, Clock clock) {
+                         LotCostValuer valuer, ReceiptSourceRepository sources, DomainEventPublisher events,
+                         Clock clock) {
         this.nodes = nodes;
         this.positions = positions;
         this.lots = lots;
@@ -73,6 +76,7 @@ class ReceivingServiceImpl implements ReceivingService {
         this.settings = settings;
         this.inbounds = inbounds;
         this.valuer = valuer;
+        this.sources = sources;
         this.events = events;
         this.clock = clock;
     }
@@ -152,6 +156,9 @@ class ReceivingServiceImpl implements ReceivingService {
         quarantined.forEach(l -> writer.publishLot(InventoryEvents.LOT_QUARANTINED, changes.lot(l.id()),
                 l.qtyOnHand()));
         inbound.ifPresent(s -> recordInboundReceipt(s, cmd, changes.now()));
+        if (cmd.source() != null) {
+            sources.save(cmd.receiptRef(), cmd.ownerOrg(), cmd.source(), actor.subject(), changes.now());
+        }
         ReceiptResult result = new ReceiptResult(cmd.receiptRef(), node.id(), cmd.ownerOrg(), finalLots, false);
         idempotency.complete(SCOPE, idempotencyKey, result);
         return result;
@@ -322,12 +329,39 @@ class ReceivingServiceImpl implements ReceivingService {
                     : l.holdReason().trim(), l.fxRateToUsd(), l.fxRateDate(), l.unitCostUsdMinor(),
                     l.costComponents()));
         }
+        ReceiveCommand.Source source = normaliseSource(cmd.source(), errors);
         if (!errors.isEmpty()) {
             throw new InventoryRuleViolation("inventory.invalid-request", "Invalid receipt", errors);
         }
         return new ReceiveCommand(cmd.receiptRef().trim(), cmd.nodeId().trim().toUpperCase(Locale.ROOT),
                 owner(cmd.ownerOrg()), cmd.inboundRef() == null || cmd.inboundRef().isBlank() ? null
-                : cmd.inboundRef().trim(), lines);
+                : cmd.inboundRef().trim(), lines, source);
+    }
+
+    private static final Pattern COUNTRY = Pattern.compile("[A-Z]{2}");
+
+    /** The receipt's source with blanks dropped; null when nothing was given. */
+    static ReceiveCommand.Source normaliseSource(ReceiveCommand.Source s, Map<String, String> errors) {
+        if (s == null) {
+            return null;
+        }
+        String supplier = s.supplierName() == null || s.supplierName().isBlank() ? null
+                : s.supplierName().trim().replaceAll("\\s+", " ");
+        String country = s.originCountry() == null || s.originCountry().isBlank() ? null
+                : s.originCountry().trim().toUpperCase(Locale.ROOT);
+        if (s.kind() == null) {
+            errors.put("source.kind", "Say where the stock came from");
+        }
+        if (supplier != null && supplier.length() > 120) {
+            errors.put("source.supplierName", "At most 120 characters");
+        }
+        if (country != null && !COUNTRY.matcher(country).matches()) {
+            errors.put("source.originCountry", "Two-letter country code");
+        }
+        if (s.kind() == ReceiveCommand.SourceKind.IMPORT && country == null) {
+            errors.put("source.originCountry", "Say which country the shipment came from");
+        }
+        return new ReceiveCommand.Source(s.kind(), supplier, country);
     }
 
     private String owner(String requested) {

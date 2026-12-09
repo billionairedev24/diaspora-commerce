@@ -62,7 +62,7 @@ argocd:
   env: uat
   destinationServer: https://kubernetes.default.svc
   targetRevision: release-1             # release-1 branch (ADR 0011); a release tag for prod once a release is cut
-  autoSync: false                  # MANUAL sync for the first soak (go-live night): flip to true (and prune/selfHeal) once stable. No Rollouts on the lean footprint
+  autoSync: true                   # UAT syncs by itself when the image pin commit lands (prune and selfHeal stay off: a sync never deletes or reverts by hand-made changes). PROD stays manual.
   prune: false
   selfHeal: false
 

@@ -13,6 +13,8 @@ import { PREORDER_PATH, PreorderBanners } from '@/components/preorder/PreorderBa
 import { useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
 import { accountQueries, cartQueries, membershipQueries, searchHref, siteQueries } from '@/lib/api/queries';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
+import { launchedNavigation } from '@/lib/features/flags';
 import { departmentLabel } from '@/lib/nav/labels';
 import { setAttribution } from '@/lib/preorder/attribution';
 import { useOpenPreorders, usePreorderResolution } from '@/lib/preorder/usePreorder';
@@ -94,7 +96,6 @@ export function Header() {
   const { data: location } = useQuery(siteQueries.deliveryLocation(api));
   // What exists right now: the department bar, the All menu and the Services, Deals and Brand entries all follow the gateway's live counts.
   const { data: navData } = useQuery(siteQueries.navigation(api));
-  const nav = navData ?? EMPTY_NAVIGATION;
   const { data: cart } = useQuery(cartQueries.current(api));
   const { data: me } = useQuery(accountQueries.me(api));
   // The member badge (S323): the tier's name, only for a signed-in shopper who has the benefits now.
@@ -108,7 +109,10 @@ export function Header() {
   const activeDept = pathname === '/s' ? params.get('dept') : null;
   const { data: preorder } = usePreorderResolution();
   const { data: openPreorders } = useOpenPreorders();
-  const showPreorderNav = !!preorder?.on || (openPreorders?.windows.length ?? 0) > 0;
+  const feat = useFeatures();
+  // Services not launched: its department is not in the bar or the All menu either.
+  const nav = launchedNavigation(navData ?? EMPTY_NAVIGATION, feat);
+  const showPreorderNav = feat.preorders && (!!preorder?.on || (openPreorders?.windows.length ?? 0) > 0);
 
   return (
     <>
@@ -188,7 +192,7 @@ export function Header() {
                 </Link>
               </li>
             ))}
-            {nav.services.available && (
+            {feat.services && nav.services.available && (
               <li>
                 <Link href={nav.services.href} className={styles.navItem}>
                   <CalendarCheck aria-hidden />
@@ -202,17 +206,19 @@ export function Header() {
                 {t('nav.sell')}
               </a>
             </li>
-            <li>
-              <a href="/provide" className={styles.navItem}>
-                <CalendarCheck aria-hidden />
-                {t('nav.provide')}
-              </a>
-            </li>
+            {feat.services && (
+              <li>
+                <a href="/provide" className={styles.navItem}>
+                  <CalendarCheck aria-hidden />
+                  {t('nav.provide')}
+                </a>
+              </li>
+            )}
           </ul>
         </nav>
       </header>
       <AnnouncementBar />
-      <PreorderBanners />
+      {feat.preorders && <PreorderBanners />}
       <AttributionCapture />
       <LocationPicker open={locOpen} onOpenChange={setLocOpen} anchorRef={locRef} />
     </>

@@ -22,6 +22,7 @@ export const MODULE_COPY: Record<StaffModuleKey, { label: string; description: s
   },
   deliveryQuotes: { label: 'Delivery quotes', description: 'Shoppers outside the delivery zones ask for a delivery price. Customer care agrees an amount, with a reason, and the shopper pays it at checkout.' },
   deptRequests: { label: 'Department requests', description: 'Sellers ask to sell in another catalog department. Approve or reject each request, with the reason the seller reads.' },
+  customers: { label: 'Customers', description: "Shoppers' accounts: find a customer, see their orders and activity, disable or re-enable an account." },
   support: { label: 'Customer support', description: 'Lola hand-offs, customer lookup, refunds within your limit, notifications and shipments.' },
   rbac: { label: 'Users & roles', description: 'Who can do what in every back office. Role changes are audited.' },
   payouts: { label: 'Payouts & ledger', description: 'Weekly Stripe Connect payouts. Holding or releasing money needs Approve.' },
@@ -58,7 +59,7 @@ export const MODULE_COPY: Record<StaffModuleKey, { label: string; description: s
 export const NAV: { key: StaffNavGroupKey; label: string; modules: StaffModuleKey[] }[] = [
   { key: 'overview', label: 'Overview', modules: ['dash', 'exports'] },
   { key: 'commerce', label: 'Commerce', modules: ['orders', 'catalog', 'inventory', 'retail', 'dispatch', 'delivery', 'deliveryQuotes', 'preorders'] },
-  { key: 'partners', label: 'Partners', modules: ['orgs', 'apps', 'deptRequests', 'support', 'rbac'] },
+  { key: 'partners', label: 'Partners', modules: ['orgs', 'apps', 'deptRequests', 'customers', 'support', 'rbac'] },
   { key: 'finance', label: 'Finance', modules: ['payouts', 'fees', 'tax', 'plans'] },
   { key: 'growth', label: 'Growth', modules: ['marketing'] },
   { key: 'trust', label: 'Trust & compliance', modules: ['disputes', 'audit'] },
@@ -66,7 +67,7 @@ export const NAV: { key: StaffNavGroupKey; label: string; modules: StaffModuleKe
 ];
 
 export const RESOURCE_MODULE: Record<ResourceKey, StaffModuleKey> = {
-  users: 'rbac', roles: 'rbac', applications: 'apps', orders: 'orders', products: 'catalog', 'category-requests': 'catalog', 'change-requests': 'catalog', 'wrong-matches': 'catalog', 'duplicate-pages': 'catalog', 'gtin-exemptions': 'catalog', 'held-images': 'catalog', moderation: 'catalog', 'product-reviews': 'catalog', claims: 'disputes', returns: 'disputes',
+  users: 'rbac', customers: 'customers', roles: 'rbac', applications: 'apps', orders: 'orders', products: 'catalog', 'category-requests': 'catalog', 'change-requests': 'catalog', 'wrong-matches': 'catalog', 'duplicate-pages': 'catalog', 'gtin-exemptions': 'catalog', 'held-images': 'catalog', moderation: 'catalog', 'product-reviews': 'catalog', claims: 'disputes', returns: 'disputes',
   payouts: 'payouts', inventory: 'inventory', 'purchase-orders': 'retail', routes: 'dispatch', 'support-cases': 'support', audit: 'audit', markets: 'markets',
   'site-settings': 'siteCfg', 'legal-documents': 'siteCfg', 'help-articles': 'siteCfg', 'careers-jobs': 'siteCfg', 'cookie-definitions': 'siteCfg', 'privacy-requests': 'siteCfg', announcements: 'marketing', placements: 'marketing', 'home-layout': 'marketing', 'identity-providers': 'dev',
   'fee-schedules': 'fees', 'tax-rates': 'fees', 'dispatch-shipments': 'dispatch', 'sos-alerts': 'dispatch', 'vehicle-defects': 'dispatch', 'driver-events': 'dispatch', 'pickup-locations': 'dispatch',
@@ -186,6 +187,11 @@ export function levelOf(roles: string[], module: StaffModuleKey): AccessLevel | 
     // Derived from tax-returns' permissions, as the BFF does (identity's matrix has no Sales tax column).
     const perms = permissionsOf(roles);
     return perms.includes('tax:read') && perms.includes('tax:classify-admin') ? 'EDIT' : perms.includes('tax:read') ? 'VIEW' : null;
+  }
+  if (module === 'customers') {
+    // Derived, as the BFF does: account admins change customers' accounts; support and people readers look them up.
+    const perms = permissionsOf(roles);
+    return perms.includes('access:admin') ? 'EDIT' : ['support:respond', 'users:read', 'access:read'].some((p) => perms.includes(p)) ? 'VIEW' : null;
   }
   if (module === 'deliveryQuotes') {
     // Derived from orders' delivery-quotes permissions, as the BFF does (identity V41; the matrix has no column for it).

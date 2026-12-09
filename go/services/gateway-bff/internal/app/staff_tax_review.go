@@ -437,7 +437,7 @@ func (s *staffTaxImpl) reviewView(ctx context.Context, sc staffCtx, rec jobj) jo
 	nameSellers(ctx, sc, []jobj{rec})
 	addCatalogDetails(ctx, sc, []jobj{rec})
 	nameAll(ctx, sc, objs(rec, "evidence"), personRef("uploadedBy", "Uploaded by"))
-	// A decision in the history was taken by staff (a person who left reads "Former staff member"); a submission or a change
+	// A decision in the history was taken by staff (a person who left reads "Former admin"); a submission or a change
 	// of facts came from the seller's side.
 	var staffMoves, sellerMoves []jobj
 	for _, a := range objs(rec, "audit") {

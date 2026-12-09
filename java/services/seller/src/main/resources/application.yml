@@ -104,7 +104,6 @@ at:
     stripe:
       secret-key: ${STRIPE_SECRET_KEY:}
       connect-webhook-secret: ${STRIPE_CONNECT_WEBHOOK_SECRET:}
-      billing-webhook-secret: ${STRIPE_BILLING_WEBHOOK_SECRET:}
       session-components: account_onboarding,account_management,notification_banner
       max-network-retries: 2
       # stripe everywhere; only the local profile may use the stand-in (auto / local-test, LocalTestStripePolicy).
@@ -129,7 +128,7 @@ at:
       orders-topic: ${ORDER_EVENTS_TOPIC:at.order.events}
       bookings-topic: ${BOOKINGS_EVENTS_TOPIC:at.bookings.events}
       offers-topic: ${OFFERS_EVENTS_TOPIC:at.offers.events}
-    # S292–S297: plans, trials, credits and rewards are ours; Stripe Billing executes the charges.
+    # S292–S297: plans, trials, credits, invoices and dunning are ours (no Stripe Billing); plan fees are PaymentIntents.
     billing:
       # Reconcile the plan catalogue with Stripe at startup (adopt make stripe-setup prices, create missing ones).
       sync-on-startup: ${PLAN_SYNC_ON_STARTUP:true}

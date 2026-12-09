@@ -20,12 +20,12 @@ var privatePurposes = []string{"kyc-document", "proof-photo", "return-photo", "p
 // Validate refuses configurations that must not run in the given environment. In prod the public purposes must use
 // a Cloudflare R2 store (https, real account endpoint, credentials present, an https public CDN URL) and every
 // private purpose a different private R2 store (no public URL, its own bucket and credentials); UploadThing, MinIO,
-// path-style and plain-http stores are refused. Other environments are not restricted.
+// path-style and plain-http stores are refused. UAT rehearses prod and is held to the same rules. Other environments are not restricted.
 func (c Config) Validate(env string, getenv func(string) string) error {
 	if p := c.Images.Problem(); p != "" {
 		return fmt.Errorf("images: %s", p)
 	}
-	if env != pkgconfig.EnvProd {
+	if env != pkgconfig.EnvProd && env != pkgconfig.EnvUAT {
 		return nil
 	}
 	var errs []error
