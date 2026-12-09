@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { otherUnit, showNumber } from '@afrotransact/product-builder/components/listings/form-model';
+import { describe, expect, it } from 'vitest';
 
 describe('unit display', () => {
   it('shows at most one decimal', () => {
