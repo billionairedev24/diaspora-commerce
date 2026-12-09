@@ -21,6 +21,7 @@ export type SettingsKey =
   | 'published-pages'
   | 'general'
   | 'ai'
+  | 'picture-rules'
   | 'application-review'
   | 'payments'
   | 'credit'
@@ -34,7 +35,7 @@ export type SettingsKey =
   | 'plans'
   | 'tax-review';
 
-export type SettingsGroup = 'people' | 'platform' | 'money';
+export type SettingsGroup = 'people' | 'selling' | 'delivery' | 'money' | 'customers' | 'site';
 
 export interface SettingsSection {
   key: SettingsKey;
@@ -57,35 +58,42 @@ const S = (key: SettingsKey, group: SettingsGroup, module: StaffModuleKey | null
 
 /** In the order the list shows them. */
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
+  // Team and access: who works here, what they may do, how they sign in, and the record of it.
   S('staff', 'people', 'rbac', { permission: 'access:read' }),
   S('access', 'people', 'rbac', { permission: 'access:read' }),
   S('security', 'people', 'identity'),
   S('sign-in', 'people', 'dev'),
-  S('audit', 'people', 'audit', { href: '/audit', own: false }),
-  S('markets', 'platform', 'markets'),
-  S('language', 'platform', null, { href: '/account/preferences', own: false }),
-  S('notifications', 'platform', 'notifications'),
-  S('ai', 'platform', null, { permission: 'ai:manage' }),
-  S('published-pages', 'platform', 'siteCfg'),
-  S('general', 'platform', 'siteCfg'),
-  S('application-review', 'platform', 'apps'),
+  // Selling: who may sell, where, on which plan and at what commission.
+  S('application-review', 'selling', 'apps'),
+  S('markets', 'selling', 'markets'),
+  S('plans', 'selling', 'plans'),
+  S('fees', 'selling', 'fees'),
+  S('picture-rules', 'selling', null, { permission: 'catalog:moderate' }),
+  // Delivery: what shoppers pay to get their order.
+  S('shipping', 'delivery', 'fees'),
+  S('delivery-fees', 'delivery', 'preorders'),
+  S('run-economics', 'delivery', 'preorders'),
+  // Money and tax: payouts, currencies and tax review.
   S('payments', 'money', 'payouts'),
-  S('credit', 'money', 'payouts'),
-  S('membership', 'money', 'payouts'),
-  S('referrals', 'money', 'payouts'),
-  S('fees', 'money', 'fees'),
-  S('shipping', 'money', 'fees'),
-  S('delivery-fees', 'money', 'preorders'),
-  S('run-economics', 'money', 'preorders'),
   S('exchange-rates', 'money', 'inventory'),
-  S('plans', 'money', 'plans'),
-  S('tax-review', 'money', 'tax', { href: '/tax?tab=tax-review-settings', own: false })
+  // Customers: what keeps shoppers coming back and the messages they receive.
+  S('membership', 'customers', 'payouts'),
+  S('credit', 'customers', 'payouts'),
+  S('referrals', 'customers', 'payouts'),
+  S('notifications', 'customers', 'notifications'),
+  // Website and system: the public site, the console's language and the AI budget.
+  S('general', 'site', 'siteCfg'),
+  S('published-pages', 'site', 'siteCfg'),
+  S('ai', 'site', null, { permission: 'ai:manage' })
 ];
 
 export const SETTINGS_GROUPS: readonly { key: SettingsGroup; labelKey: MessageKey }[] = [
   { key: 'people', labelKey: 'st.sx.group.people' },
-  { key: 'platform', labelKey: 'st.sx.group.platform' },
-  { key: 'money', labelKey: 'st.sx.group.money' }
+  { key: 'selling', labelKey: 'st.sx.group.selling' },
+  { key: 'delivery', labelKey: 'st.sx.group.delivery' },
+  { key: 'money', labelKey: 'st.sx.group.money' },
+  { key: 'customers', labelKey: 'st.sx.group.customers' },
+  { key: 'site', labelKey: 'st.sx.group.site' }
 ];
 
 /** Modules whose own sidebar entry moved into Settings (their old addresses redirect to the section). */

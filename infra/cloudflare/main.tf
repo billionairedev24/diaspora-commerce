@@ -25,7 +25,7 @@ locals {
   # tools/ci/env_hosts.py and tools/ci/check_env_urls.py. Cloudflare's FREE Universal certificate covers the zone apex and ONE label
   # below it, so every host is flat:
   #   prod:  afrotransact.com (storefront)         <role>.afrotransact.com
-  #   other: <suffix>.afrotransact.com (storefront) <role>-<suffix>.afrotransact.com      (suffix: dev | uat | test for the trial)
+  #   other: <suffix>.afrotransact.com (storefront) <role>-<suffix>.afrotransact.com      (suffix: dev | uat)
   hostmap   = jsondecode(file("${path.module}/hosts.json"))
   env_cfg   = local.hostmap.envs[var.environment]
   suffix    = local.env_cfg.suffix
@@ -45,6 +45,7 @@ locals {
     auth          = local.role_hosts["auth"]       # identity (Spring Authorization Server)
     media         = local.role_hosts["media"]      # R2 public media
     developers    = local.role_hosts["developers"] # docs portal (Cloudflare Pages, pages.tf)
+    argocd        = local.role_hosts["argocd"]     # Argo CD UI/API (argocd.tf), only when argocd_enabled
   }
   web_apps    = ["storefront", "seller-center", "staff-console"]
   origin_apps = ["api", "auth"]
@@ -66,7 +67,8 @@ locals {
   # Web origins that may call the private bucket from a browser (presigned PUT into quarantine/): the three web apps.
   web_origins = [for k in ["storefront", "seller-center", "staff-console"] : "https://${local.hosts[k]}"]
 
-  tags = ["env:${var.environment}", "managed-by:opentofu"]
+  # DNS record tags are a paid-plan feature (the Free plan quota is 0 and the API refuses the record): off unless dns_record_tags.
+  tags = var.dns_record_tags ? ["env:${var.environment}", "managed-by:opentofu"] : null
 }
 
 data "cloudflare_zone" "this" {

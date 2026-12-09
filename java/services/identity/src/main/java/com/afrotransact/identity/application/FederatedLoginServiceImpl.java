@@ -88,7 +88,7 @@ class FederatedLoginServiceImpl implements FederatedLoginService {
         }
         if (landing.isStaffEmail(email)) {
             throw new ForbiddenActionException("identity.staff-email",
-                    "Staff accounts are created by an access administrator");
+                    "Admin accounts are created by an access administrator");
         }
         UserAccount created = users.insert(new UserAccount(UUID.randomUUID(), name(p.givenName(), email),
                 name(p.familyName(), ""), email, true, null, null, true, false, null, null, now, now, 0));

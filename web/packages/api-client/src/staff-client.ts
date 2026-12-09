@@ -3,6 +3,8 @@ import { ApiError, problemFrom } from './errors';
 import { createStaffFeeRatesApi } from './fee-rates';
 import { absolute, type ApiClientOptions, createRequester, type FetchLike } from './http';
 import { createInventoryHubApi } from './inventory-hub';
+import { createOwnProductsApi } from './own-products';
+import { createStaffPictureRulesApi } from './picture-rules';
 import { type ExportJob, type ExportJobList, ExportJobListSchema, ExportJobSchema } from './schemas/exports';
 import { type AddressSuggestions, AddressSuggestionsSchema, type PostalAddress, PostalAddressSchema } from './schemas/location';
 import { type LookupKind, type LookupResult, LookupResultSchema } from './schemas/staff';
@@ -281,6 +283,7 @@ export function createStaffApiClient(options: ApiClientOptions) {
     markets: createStaffMarketsApi(request),
     access: createStaffAccessApi(request),
     aiSpend: createStaffAiSpendApi(request),
+    pictureRules: createStaffPictureRulesApi(request),
     /* Fees & commissions → Sales tax: /v1/staff/tax/** (category profiles, review queue, provider code maps, method, shadow report) */
     tax: createStaffTaxApi(request),
     /* Settings → Published pages: /v1/staff/content/** (index, legal and help editors, drafts, publication, rollback) */
@@ -305,7 +308,9 @@ export function createStaffApiClient(options: ApiClientOptions) {
     runs: createStaffRunsApi(request, options),
 
     /* Inventory hub and AfroTransact Retail (1P) (S281): /v1/staff/inventory/** and /v1/staff/retail/** */
-    inventory: createInventoryHubApi(request, options)
+    inventory: createInventoryHubApi(request, options),
+    /* AfroTransact products: /v1/staff/own/** (catalog reads, AfroTransact Retail offers, stock receipts) */
+    own: createOwnProductsApi(request)
   };
 }
 

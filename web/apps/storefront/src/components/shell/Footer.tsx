@@ -11,6 +11,8 @@ import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { type MessageKey, type Translator, useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
 import { searchHref, siteQueries } from '@/lib/api/queries';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
+import { launchedNavigation } from '@/lib/features/flags';
 import { useMediaQuery } from '@/lib/ui/useMediaQuery';
 
 import styles from './Footer.module.css';
@@ -21,7 +23,7 @@ type FooterLink = { label: MessageKey | string; href: string; external?: boolean
 
 /** The footer's link columns. "Shop by community" is generated from the communities that exist (above the staff thresholds):
     with none, the column is absent. The Brand link shows only when AfroTransact Retail has something to sell. */
-export function footerColumns(nav: SiteNavigation, locale: string): Array<{ title: MessageKey; links: FooterLink[] }> {
+export function footerColumns(nav: SiteNavigation, locale: string, services = true, dispatch = true): Array<{ title: MessageKey; links: FooterLink[] }> {
   const columns: Array<{ title: MessageKey; links: FooterLink[] }> = [
     {
       title: 'footer.getToKnow',
@@ -36,10 +38,10 @@ export function footerColumns(nav: SiteNavigation, locale: string): Array<{ titl
       title: 'footer.makeMoney',
       links: [
         { label: 'footer.sell', href: '/sell', external: true },
-        { label: 'footer.provide', href: '/provide', external: true },
+        ...(services ? [{ label: 'footer.provide', href: '/provide', external: true }] : []),
         { label: 'footer.fba', href: '/help/fulfilled-by-afrotransact' },
         { label: 'footer.advertise', href: '/help/advertise' },
-        { label: 'footer.drive', href: '/careers?team=Delivery' }
+        ...(dispatch ? [{ label: 'footer.drive', href: '/careers?team=Delivery' }] : [])
       ]
     },
     {
@@ -170,6 +172,7 @@ export interface FooterViewProps {
 export function FooterView({ config, navigation = EMPTY_NAVIGATION, locale, year = new Date().getFullYear() }: FooterViewProps) {
   const active = useLocale();
   const t = useT();
+  const { services, dispatch } = useFeatures();
   const changeLocale = useChangeLocale();
   const phone = config?.contacts.phone ?? '';
   // Phones: the link columns fold into accordions (one heading button each) so the footer stays short.
@@ -216,7 +219,7 @@ export function FooterView({ config, navigation = EMPTY_NAVIGATION, locale, year
             </ul>
           )}
         </div>
-        {footerColumns(navigation, locale ?? active).map((col) => (
+        {footerColumns(launchedNavigation(navigation, { services }), locale ?? active, services, dispatch).map((col) => (
           <FooterColumn key={col.title} title={t(col.title)} collapsible={narrow}>
             {col.links.map((l) => (
               <li key={l.href + l.label}>

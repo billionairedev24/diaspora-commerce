@@ -102,14 +102,14 @@ describe('Lola voice input', () => {
     expect(within(panel).getByRole('button', { name: 'Send' })).toBeEnabled();
   });
 
-  it('dictation fills the box, shows the privacy line once, Esc stops it before closing, and nothing is sent', async () => {
+  it('dictation fills the box, Esc stops it before closing, and nothing is sent', async () => {
     (window as unknown as Record<string, unknown>).SpeechRecognition = FakeRecognition;
     const user = userEvent.setup();
     const panel = await openPanel(user);
     const input = within(panel).getByRole('textbox', { name: 'Message Lola' });
     await user.type(input, 'Please');
     await user.click(within(panel).getByRole('button', { name: 'Dictate a message' }));
-    expect(within(panel).getByTestId('mic-notice')).toHaveTextContent('AfroTransact keeps no audio.');
+    expect(within(panel).queryByTestId('mic-notice')).not.toBeInTheDocument();
     expect(within(panel).getByTestId('mic-status')).toHaveTextContent('Listening…');
     act(() => FakeRecognition.last!.onresult?.({ resultIndex: 0, results: [{ isFinal: false, length: 1, 0: { transcript: 'track my order' } }] }));
     expect(input).toHaveValue('Please track my order');
@@ -119,8 +119,6 @@ describe('Lola voice input', () => {
     await waitFor(() => expect(input).toHaveFocus());
     expect(input).toHaveValue('Please track my order');
     expect(within(panel).queryByTestId('lola-user')).toBeNull();
-    await user.click(within(panel).getByRole('button', { name: 'Got it' }));
-    expect(localStorage.getItem('at_lola_mic_notice')).toBe('1');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });

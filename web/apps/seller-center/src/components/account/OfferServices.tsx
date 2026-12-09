@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 
 import { type MessageKey, useT } from '@/i18n/t';
 import { entryDecision } from '@/lib/onboarding-entry';
+import { useFeatures } from '@/lib/runtime-config';
 import { useSeller } from '@/lib/session';
 
 /**
@@ -17,7 +18,9 @@ export function OfferServices() {
   const t = useT();
   const router = useRouter();
   const { session, isProvider } = useSeller();
-  if (isProvider || !session.activeOrg || session.activeOrg.kind !== 'SELLER') return null;
+  const { services } = useFeatures();
+  // Services are not launched (FEATURE_SERVICES off): no way into Provider Hub from here.
+  if (!services || isProvider || !session.activeOrg || session.activeOrg.kind !== 'SELLER') return null;
   const decision = entryDecision(session, 'provider');
   const key = decision.action === 'home' ? 'open' : decision.action === 'resume' ? 'continue' : 'apply';
   return (

@@ -52,7 +52,7 @@ enforced from day one and the page set is small and tested.
 ## Web apps (nonce CSP, Report-Only first)
 
 `CSP_MODE` per app (Worker var in `wrangler.jsonc`, env var elsewhere): `report-only` (default, also for an unknown value),
-`enforce`, `off`. Header names: `Content-Security-Policy-Report-Only` vs `Content-Security-Policy`. `uat`, `trial` and `prod` are `enforce` (security audit F4); dev and preview stay `report-only`, and the report endpoint
+`enforce`, `off`. Header names: `Content-Security-Policy-Report-Only` vs `Content-Security-Policy`. `uat` and `prod` are `enforce` (security audit F4); dev and preview stay `report-only`, and the report endpoint
 (`/api/csp-report`) stays on in every mode, so violations still surface as `csp.violation` log lines. Rollback switch: set
 `CSP_MODE=report-only` for the app and redeploy (below, and `docs/runbooks/csp-violations-spike.md`).
 Policy review done for the switch: fonts are self-hosted (`@fontsource`, `font-src 'self'`), images come from `MEDIA_PUBLIC_URL`
@@ -125,7 +125,7 @@ Ignore noise from browser extensions: `blocked` of `inline`/`eval`/`blob` with a
    dismissed as extension noise. Expected sources of change: media CDN hostname (`MEDIA_PUBLIC_URL` set per Worker), telemetry hosts.
 3. **Seven days with no unexplained reports** (or only dismissed ones) -> set `CSP_MODE=enforce` in uat (`wrangler.jsonc` `env.uat.vars`) and repeat the walk for two days.
 4. **prod** stays `report-only` for the same 7-day review on real customers, then `enforce`. Change the three `wrangler.jsonc`
-   `env.prod.vars` values in one reviewed PR and deploy; record the date in `docs/runbooks/production-readiness.md`.
+   `env.prod.vars` values in one reviewed PR and deploy; record the date in `docs/runbooks/release-1-go-live.md`.
 5. Rollback is a var change: `CSP_MODE=report-only` (or `off`) and redeploy (`wrangler deploy --env prod --var CSP_MODE:report-only`); no code change.
    A spike of reports or breakage after promotion: [CSP violations spike](../runbooks/csp-violations-spike.md).
 

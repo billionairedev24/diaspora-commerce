@@ -10,3 +10,11 @@ tunnel_service = "http://envoy-gateway.ingress.svc.cluster.local:80"
 # origin_target = "k8s-ingress-1234.elb.us-east-1.amazonaws.com" # or the GKE/AKS LB IP
 
 workers_routes_enabled = true
+
+# Argo CD at argocd-uat.afrotransact.com, behind Cloudflare Access. The allowed emails are not in git:
+# export TF_VAR_argocd_access_emails='["owner@example.com"]' before tofu plan/apply.
+argocd_enabled = true
+
+# The docs portal's Pages project (afrotransact-docs) is created by the dev run (pages_projects_owner = true), which has
+# not been applied: until it exists, uat does not attach developers-uat.
+developers_enabled = false

@@ -4,7 +4,7 @@
 roots can also target AWS, Google Cloud or Azure with one variable (`cloud`), but those are alternatives, not the launch path
 ([ADR 0004](../../docs/adr/0004-lean-single-node-production.md), [cost and sizing](../../docs/engineering/cloud-cost.md)).
 Nothing here has been applied to a live account: treat every OVH resource as **unrun** until the first apply in a disposable project
-(step by step: [docs/runbooks/ovh-production.md](../../docs/runbooks/ovh-production.md)).
+(step by step: [docs/runbooks/release-1-go-live.md](../../docs/runbooks/release-1-go-live.md)).
 
 Cloudflare sits in front (`infra/cloudflare`, Tunnel, no load balancer). Search is Meilisearch, events are Kafka and workflows are
 Temporal, all **in the cluster** (`infra/k8s/platform/lean`). Elastic Cloud, Confluent Cloud and Temporal Cloud are not used
@@ -62,7 +62,7 @@ admin_cidrs      = ["203.0.113.7/32"]    # your office/VPN: the Kubernetes API i
 Only that cloud's modules and provider are instantiated (`for_each = local.on.<cloud>`), so `tofu plan` never needs credentials for the
 others. OVH credentials are **API keys** (no OIDC): `OVH_APPLICATION_KEY`, `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY`, created at
 `https://api.us.ovhcloud.com/createToken/` for the US entity with rights on `/cloud/project/<id>/*` and `/me`.
-`disposable = true` (trial) removes deletion protection and shortens KYC retention to one day: **never** for the real project.
+`disposable = true` (uat, a dry run) removes deletion protection and shortens KYC retention to one day: **never** for the real project.
 Switching an existing environment to another cloud is a migration, not a flag flip (back up, destroy, change, apply, restore).
 
 ## 3. Bootstrap remote state (once per project)
@@ -92,9 +92,9 @@ conftest test plan.json --policy ../../../policy/tofu
 tofu apply plan.out
 ```
 
-After the first apply (full runbook in `docs/runbooks/ovh-production.md`):
+After the first apply (full runbook in `docs/runbooks/release-1-go-live.md`):
 
-1. Download the kubeconfig (`tofu output cluster` prints the hint), set the cluster up (Argo CD, secrets).
+1. Download the kubeconfig (`tofu output -json cluster` prints the hint), set the cluster up (Argo CD, secrets).
 2. Create the databases, roles and extensions on Layerbase **before any service starts**:
    `PGHOST=<layerbase host> PGUSER=<admin> PGPASSWORD=... infra/tofu/scripts/postgres-bootstrap.sh`
    (19 databases; `postgis` in `geo` and `fulfilment`, `btree_gist` in `bookings`, created as the admin because the service roles
@@ -135,5 +135,5 @@ OVH has no arm64 and no spot market (the "spot" pool is tainted, hourly and scal
 ## 7. Other clouds (alternatives)
 
 AWS, GCP and Azure keep working with the same interface (`cloud = aws|gcp|azure`, their `bootstrap/` roots, OIDC deploy roles from
-`modules/<cloud>/github-oidc`, ECR/Artifact Registry/ACR mirrors by `.github/workflows/_deploy.yml`). The first apply of each is described
-in `docs/runbooks/first-environment.md`. They are not the launch path and are not rehearsed against the OVH decision.
+`modules/<cloud>/github-oidc`, ECR/Artifact Registry/ACR mirrors by `.github/workflows/_deploy.yml`). Their first-apply runbook was removed with the
+multi-cloud docs (see git history). They are not the launch path and are not rehearsed against the OVH decision.

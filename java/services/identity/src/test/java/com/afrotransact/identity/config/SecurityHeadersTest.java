@@ -60,7 +60,7 @@ class SecurityHeadersTest {
             MockHttpServletResponse response = mvc.perform(MockMvcRequestBuilders.get(page)).andReturn().getResponse();
             assertThat(response.getHeader("Content-Security-Policy")).as(page)
                     .isEqualTo("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-                            + "font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
+                            + "media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
                             + "object-src 'none'; form-action 'self' https://home.example.test");
             assertThat(response.getHeader("Cache-Control")).as(page).contains("no-store");
             assertBaselineHeaders(response, page);

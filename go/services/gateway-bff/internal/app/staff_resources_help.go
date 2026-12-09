@@ -18,7 +18,7 @@ var helpTopicOptions = []domain.FieldOption{
 	{Value: "COMPANY", Label: "About AfroTransact"},
 }
 
-var helpStatusOptions = []domain.FieldOption{{Value: "PUBLISHED", Label: "Published"}, {Value: "DRAFT", Label: "Draft (staff only)"}}
+var helpStatusOptions = []domain.FieldOption{{Value: "PUBLISHED", Label: "Published"}, {Value: "DRAFT", Label: "Draft (admins only)"}}
 
 // helpSectionsMarkdown writes an article's sections as one Markdown text: "## Heading" then the body, per section.
 func helpSectionsMarkdown(o jobj) string {

@@ -29,6 +29,9 @@ class SellingPublishGateImpl implements SellingPublishGate {
     private final CategoryRepository categories;
     private final SellingHoldRepository holds;
     private final boolean enabled;
+    /** False in a deployment (at.catalog.selling-gate.require-approval=false): sellers are never asked for approval to sell. Tests that build the gate directly keep the old behaviour. */
+    @Value("${at.catalog.selling-gate.require-approval:true}")
+    private boolean requireApproval = true;
 
     SellingPublishGateImpl(SellingApprovals approvals, CategoryRepository categories, SellingHoldRepository holds,
                            @Value("${at.catalog.selling-gate.enabled:true}") boolean enabled) {
@@ -45,7 +48,7 @@ class SellingPublishGateImpl implements SellingPublishGate {
 
     @Override
     public Status evaluate(ListingOwner owner, Facts facts) {
-        if (!enabled || owner.kind() == ListingOwnerKind.PLATFORM) {
+        if (!enabled || !requireApproval || owner.kind() == ListingOwnerKind.PLATFORM) {
             return new Status("SELL", null, List.of(), List.of());
         }
         return approvals.statusOf(owner.orgId(), new Query(categoryCodes(facts.categoryId()), brand(facts),

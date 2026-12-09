@@ -119,6 +119,18 @@ class StaffInvitationServiceImpl implements StaffInvitationService {
             throw new ForbiddenActionException("identity.super-admin-invite",
                     "Only a Super Admin can invite another Super Admin");
         }
+        List<Role> extras = new ArrayList<>();
+        for (String key : c.extraRoleKeys()) {
+            Role extra = key == null ? null : roles.role(key.trim()).orElse(null);
+            if (extra == null || extra.portal() != Portal.PLATFORM) {
+                errors.put("roleKeys", "Choose staff roles only");
+            } else if (RoleKeys.SUPER_ADMIN.equals(extra.key()) && !actor.roles().contains(RoleKeys.SUPER_ADMIN)) {
+                throw new ForbiddenActionException("identity.super-admin-invite",
+                        "Only a Super Admin can invite another Super Admin");
+            } else if (role == null || !extra.key().equals(role.key())) {
+                extras.add(extra);
+            }
+        }
         if (!errors.isEmpty()) {
             throw new IdentityRuleViolation("identity.invalid-staff-invitation", "Check the highlighted fields", errors);
         }
@@ -136,9 +148,14 @@ class StaffInvitationServiceImpl implements StaffInvitationService {
                 SecretHashing.sha256Hex(token), InvitationStatus.PENDING, actor.subject(), now,
                 now.plus(settings.ttl()), now, 1, null, null, null, null);
         invitations.insert(inv);
+        List<String> extraKeys = extras.stream().map(Role::key).distinct().toList();
+        if (!extraKeys.isEmpty()) {
+            invitations.saveExtraRoles(inv.id(), extraKeys);
+        }
         changeLog.append(actor.subject(), "staff.invitation.created", null, role.key(), email, reason);
+        extraKeys.forEach(k -> changeLog.append(actor.subject(), "staff.invitation.role-added", null, k, email, reason));
         publish(inv, role, token, false, actor);
-        return view(inv, role.name(), inviterName(inv.invitedBy()), now);
+        return view(inv, roleNames(inv), inviterName(inv.invitedBy()), now);
     }
 
     @Override
@@ -150,7 +167,7 @@ class StaffInvitationServiceImpl implements StaffInvitationService {
         Instant now = Instant.now(clock);
         List<StaffInvitationView> items = new ArrayList<>();
         for (StaffInvitation i : invitations.open(s, p * s)) {
-            items.add(view(i, roleName(i.roleKey()), inviterName(i.invitedBy()), now));
+            items.add(view(i, roleNames(i), inviterName(i.invitedBy()), now));
         }
         return new PageView<>(items, p, s, invitations.countOpen());
     }
@@ -206,7 +223,7 @@ class StaffInvitationServiceImpl implements StaffInvitationService {
     @Transactional(readOnly = true)
     public StaffInvitationPreview preview(String token) {
         StaffInvitation inv = byToken(token);
-        return new StaffInvitationPreview(inv.firstName(), inv.lastName(), inv.email(), roleName(inv.roleKey()),
+        return new StaffInvitationPreview(inv.firstName(), inv.lastName(), inv.email(), roleNames(inv),
                 inv.statusAt(Instant.now(clock)), inv.expiresAt());
     }
 
@@ -258,14 +275,19 @@ class StaffInvitationServiceImpl implements StaffInvitationService {
         String actorId = created.id().toString();
         changeLog.append(actorId, "staff.invitation.accepted", created.id(), inv.roleKey(), inv.email(),
                 "invited by " + inviterName(inv.invitedBy()) + ": " + inv.reason());
-        if (access.grantRole(created.id(), inv.roleKey(), inv.invitedBy())) {
-            changeLog.append(inv.invitedBy(), "role.granted", created.id(), inv.roleKey(), inv.roleKey(), inv.reason());
-            events.publish(IdentityEvents.ROLE_GRANTED, IdentityEvents.AGGREGATE, actorId,
-                    new RoleChanged(actorId, inv.roleKey(), null, inv.invitedBy(), inv.reason(), now));
+        List<String> granted = new ArrayList<>();
+        granted.add(inv.roleKey());
+        granted.addAll(invitations.extraRoles(inv.id()));
+        for (String key : granted) {
+            if (access.grantRole(created.id(), key, inv.invitedBy())) {
+                changeLog.append(inv.invitedBy(), "role.granted", created.id(), key, key, inv.reason());
+                events.publish(IdentityEvents.ROLE_GRANTED, IdentityEvents.AGGREGATE, actorId,
+                        new RoleChanged(actorId, key, null, inv.invitedBy(), inv.reason(), now));
+            }
         }
         events.publish(IdentityEvents.USER_REGISTERED, IdentityEvents.AGGREGATE, actorId,
                 new UserRegistered(actorId, inv.email(), inv.firstName(), inv.lastName(), phoneE164, "STAFF",
-                        List.of(inv.roleKey()), "INVITATION", true, false, now));
+                        List.copyOf(granted), "INVITATION", true, false, now));
         return new AcceptedStaffInvitation(created.id(), inv.email(), inv.roleKey(), role.name());
     }
 
@@ -302,6 +324,14 @@ class StaffInvitationServiceImpl implements StaffInvitationService {
             throw new ForbiddenActionException("auth.missing-permission",
                     "Missing permission " + IdentityPermissions.ACCESS_READ);
         }
+    }
+
+    /** The invitation's roles in words, the main one first ("Catalog manager, Customer support"). */
+    private String roleNames(StaffInvitation inv) {
+        List<String> names = new ArrayList<>();
+        names.add(roleName(inv.roleKey()));
+        invitations.extraRoles(inv.id()).forEach(k -> names.add(roleName(k)));
+        return String.join(", ", names);
     }
 
     private String roleName(String roleKey) {

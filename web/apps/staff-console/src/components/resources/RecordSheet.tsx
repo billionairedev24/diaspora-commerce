@@ -1,8 +1,8 @@
 'use client';
 
 import { definitiveFailure, type FieldValue, isApiError, type OneTimeSecret, type RecordAction, type RecordDetail, type ResourceKey, type StaffForm, staffKeys, staffQueries } from '@afrotransact/api-client';
-import { Button, Dialog, DialogActions, Sheet, SheetTableScroll, useToast } from '@afrotransact/ui';
-import { Check, Copy, LockSimple, PencilSimple } from '@phosphor-icons/react/ssr';
+import { Button, Dialog, DialogActions, Menu, MenuItem, Sheet, SheetTableScroll, useToast } from '@afrotransact/ui';
+import { Check, Copy, DotsThree, LockSimple, PencilSimple } from '@phosphor-icons/react/ssr';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -202,7 +202,8 @@ export function RecordSheet({
   const q = useQuery({ ...staffQueries.record(api, resource, id ?? ''), enabled: id !== null });
   const record = q.data;
   // Tables sharing a tab share ?open=: the one that does not hold the record stays closed instead of showing an error.
-  const notHere = sharedOpen && q.isError && isApiError(q.error) && q.error.status === 404;
+  // On a page with several tables the open record belongs to one of them: the others say "not here" (not found, or an id that is not theirs).
+  const notHere = sharedOpen && q.isError && isApiError(q.error) && (q.error.status === 404 || q.error.status === 400);
 
   /** The record, its table pages and the console's queue counts (nav badges) after a change. */
   const refresh = () => {
@@ -280,6 +281,15 @@ export function RecordSheet({
   useEffect(() => {
     if (!autoAction || !record || started.current === `${record.id}:${autoAction}`) return;
     started.current = `${record.id}:${autoAction}`;
+    if (autoAction === 'edit' && record.editForm) {
+      // the row menu's Edit: the same form the sheet's Edit button opens
+      setServerErrors({});
+      setFormError(null);
+      setInfo(null);
+      setPending({ kind: 'edit', form: record.editForm });
+      onAutoActionDone?.();
+      return;
+    }
     const a = record.actions.find((x) => x.key === autoAction);
     if (a?.allowed) {
       setServerErrors({});
@@ -324,21 +334,43 @@ export function RecordSheet({
                   Edit
                 </Button>
               ) : null}
-              {record.actions.map((a) => (
-                <Button
-                  key={a.key}
-                  size="sm"
-                  variant={a.tone === 'primary' ? 'primary' : 'neutral'}
-                  className={a.tone === 'danger' ? 'text-danger' : undefined}
-                  disabled={!a.allowed || busy}
-                  title={a.reason ?? undefined}
-                  icon={a.allowed ? undefined : <LockSimple size={14} aria-hidden />}
-                  onClick={() => open({ kind: 'action', action: a, key: idempotencyKey() })}
+              {/* The step's decisions are buttons; housekeeping (claim, reassign …) sits under More. */}
+              {record.actions
+                .filter((a) => !a.more)
+                .map((a) => (
+                  <Button
+                    key={a.key}
+                    size="sm"
+                    variant={a.tone === 'primary' ? 'primary' : 'neutral'}
+                    className={a.tone === 'danger' ? 'text-danger' : undefined}
+                    disabled={!a.allowed || busy}
+                    title={a.reason ?? undefined}
+                    icon={a.allowed ? undefined : <LockSimple size={14} aria-hidden />}
+                    onClick={() => open({ kind: 'action', action: a, key: idempotencyKey() })}
+                  >
+                    {a.label}
+                    {a.reason ? <span className="at-visually-hidden"> — {a.reason}</span> : null}
+                  </Button>
+                ))}
+              {record.actions.some((a) => a.more) ? (
+                <Menu
+                  label="More actions"
+                  width={240}
+                  trigger={
+                    <Button size="sm" variant="neutral" disabled={busy} icon={<DotsThree size={14} aria-hidden />}>
+                      More
+                    </Button>
+                  }
                 >
-                  {a.label}
-                  {a.reason ? <span className="at-visually-hidden"> — {a.reason}</span> : null}
-                </Button>
-              ))}
+                  {record.actions
+                    .filter((a) => a.more)
+                    .map((a) => (
+                      <MenuItem key={a.key} danger={a.tone === 'danger'} disabled={a.allowed ? false : (a.reason ?? true)} onSelect={() => open({ kind: 'action', action: a, key: idempotencyKey() })}>
+                        {a.label}
+                      </MenuItem>
+                    ))}
+                </Menu>
+              ) : null}
             </div>
           ) : null}
           {record.actions.some((a) => !a.allowed && a.reason?.startsWith('Needs')) ? (

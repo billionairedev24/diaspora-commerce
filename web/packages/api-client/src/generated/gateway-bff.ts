@@ -23,6 +23,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/picture-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The picture rules in force (for the mobile apps picker and Seller Center)
+         * @description The picture rules in force (profile, knobs, accepted formats and the rule in plain words), read from catalog with a 30 second cache. Seller Center words its photo messages from it, so they state the active rule rather than a fixed one. Public data.
+         */
+        get: operations["getPictureRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/site-config": {
         parameters: {
             query?: never;
@@ -3320,6 +3340,46 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PictureKnobs: {
+            /** @description Pictures a listing needs before it can be published (0: none needed) */
+            minImages: number;
+            /** @description The longest side of the main picture, in pixels (the zoom rule) */
+            minLongSidePx: number;
+            /** @description The shortest side of every picture, in pixels */
+            minShortSidePx: number;
+            /** @description One file's size cap (the platform ceiling of 20 MB always applies) */
+            maxMegabytes: number;
+            /** @description Ask for a plain white background and a product that fills the frame (main picture) */
+            checkBackground: boolean;
+            /** @description Warn about very wide or very tall pictures */
+            checkAspect: boolean;
+            /** @description Hold pictures that carry text, logos or watermarks for review */
+            checkTextOverlay: boolean;
+            /** @description Home, rails and search show only products with a real photo */
+            requireRealPhotoForStorefront: boolean;
+            /** @description A page without a real photo is not offered as a match to sellers */
+            requirePhotoForMatching: boolean;
+            /** @description A stand-in image counts as a real photo */
+            allowPlaceholders: boolean;
+        };
+        PictureRules: {
+            /** @enum {string} */
+            profile: "strict" | "startup" | "testing";
+            knobs: components["schemas"]["PictureKnobs"];
+            /** @description Names of the knobs staff changed on top of the profile */
+            overridden: string[];
+            /** @description Accepted image types under every profile; SVG, HTML and executables are never accepted */
+            formats: ("image/jpeg" | "image/png" | "image/webp" | "image/avif")[];
+            /**
+             * Format: int64
+             * @description The stored version; 0 while the environment default is in force
+             */
+            version: number;
+            /** @description The rule in plain words, for messages ("at least 1 photo, at least 500 px on the longest side, ...") */
+            summary?: string;
+            /** @description Any rule is looser than the strict standard */
+            relaxed?: boolean;
+        };
         /** @enum {string} */
         NativeApp: "customer" | "driver";
         NativePasswordRequest: {
@@ -4205,13 +4265,13 @@ export interface components {
         };
         DeliveryOption: {
             /**
-             * @description Launch shipping (listing rules section 3): `afrotransact_delivery` (plain "Delivery": one flat fee set by staff), `pickup` ($0), `quote_required` (the address
+             * @description Launch shipping (listing rules section 3): `afrotransact_delivery` ("Delivered by AfroTransact": AfroTransact collects from the seller and delivers; one flat fee set by staff, free for a member whose plan waives it), `pickup` ("Pick up", $0), `seller_ships` ("Shipped by the seller": only while the staff switch is on, off by default, and only for a seller that set its own flat per-order charge; the seller keeps it, no plan waives it), `quote_required` (the address
              *     is outside every delivery zone: "Too far for standard delivery. Ask us for a quote"; disabled for payment,
              *     the order cannot be placed with it) and `carrier` (retired with seller self-shipping: never offered, whatever
              *     the old staff switch says). There is no express. No label ever names a carrier.
              * @enum {string}
              */
-            key: "carrier" | "afrotransact_delivery" | "pickup" | "quote_required";
+            key: "carrier" | "afrotransact_delivery" | "pickup" | "seller_ships" | "quote_required";
             label: string;
             /** @description The window label of this option ("Nov 18 – 20"); EMPTY when there is no real basis for a date, never a guess */
             eta: string;
@@ -5037,8 +5097,8 @@ export interface components {
             state: string;
             zip: string;
             isDefault?: boolean;
-            /** @description Keep the address as entered when it can't be USPS-verified */
-            acceptUnverified?: boolean;
+            /** @description The address suggestion the person picked (from autocomplete); Google Maps then treats the address as found without a second lookup */
+            placeId?: string;
         };
         Address: {
             id: string;
@@ -5050,7 +5110,8 @@ export interface components {
             state: string;
             zip: string;
             isDefault: boolean;
-            verified: boolean;
+            /** @description Only on the response to a save, when Google Maps could not find the address (plain words, with how to correct it). The address is saved anyway: a notice never blocks. */
+            notice?: string;
         };
         AddressPage: {
             items: components["schemas"]["Address"][];
@@ -5177,6 +5238,11 @@ export interface components {
                 pickupUnavailableReason?: "NEEDS_ADDRESS" | "SELLER_NOT_ENABLED" | "TOO_FAR" | "OTHER_AREA" | "NO_PLATFORM_POINT" | "LOOKUP_FAILED";
                 /** @description The seller offers neither Seller pickup (for this address) nor Fulfilled by AfroTransact for this package, so it cannot be bought (the summary has canPlaceOrder false). Sellers do not ship themselves. Never true while the pickup facts are unknown (no address yet, lookup failed). */
                 noFulfilment?: boolean;
+                /**
+                 * @description Why the package cannot be delivered; absent when it can. SELLER_PICKUP_ONLY is a seller's own "Pick up" offer (it has no delivery option); ADDRESS means delivery cannot reach the chosen address (outside every delivery zone, beyond the store's range, or the store cannot be served). Machine-readable; clients word it, and pickup is never chosen for the shopper because of it.
+                 * @enum {string}
+                 */
+                deliveryUnavailableReason?: "SELLER_PICKUP_ONLY" | "ADDRESS";
             })[];
             addresses: components["schemas"]["Address"][];
             paymentMethods: components["schemas"]["PaymentMethod"][];
@@ -5503,10 +5569,10 @@ export interface components {
             deliverySelections: {
                 packageId: string;
                 /**
-                 * @description quote_required is refused (422 deliverySelections); carrier only while the staff switch is on
+                 * @description quote_required is refused (422 deliverySelections); carrier is retired; seller_ships only while the staff switch is on (off by default) and the seller set a charge, else 422 SELF_SHIPPING_UNAVAILABLE on deliverySelections
                  * @enum {string}
                  */
-                option: "carrier" | "afrotransact_delivery" | "pickup";
+                option: "carrier" | "afrotransact_delivery" | "pickup" | "seller_ships";
                 pickupPointId?: string;
                 /**
                  * @description An agreed delivery quote (`POST /v1/me/delivery-quotes`) to use as this package's shipping charge. It must be
@@ -6188,12 +6254,12 @@ export interface components {
                  * @description An order the seller shipped themselves before self-shipping was retired is legacy_seller_shipped (history only, never produced for a new order)
                  * @enum {string}
                  */
-                deliveryMethod: "carrier" | "express" | "legacy_seller_shipped" | "afrotransact_delivery" | "pickup";
+                deliveryMethod: "carrier" | "express" | "seller_ships" | "legacy_seller_shipped" | "afrotransact_delivery" | "pickup";
                 /**
                  * @description Who moves it. Two modes exist: Seller pickup and Fulfilled by AfroTransact (afrotransact_delivery from the seller's location, fulfilled_by_afrotransact from AfroTransact stock); legacy_seller_shipped is history. The app says AfroTransact delivers, and shows delivery proof, only for afrotransact_delivery, fulfilled_by_afrotransact and preorder_run
                  * @enum {string}
                  */
-                fulfilmentMode: "legacy_seller_shipped" | "afrotransact_delivery" | "fulfilled_by_afrotransact" | "pickup" | "preorder_run";
+                fulfilmentMode: "seller_ships" | "legacy_seller_shipped" | "afrotransact_delivery" | "fulfilled_by_afrotransact" | "pickup" | "preorder_run";
                 /** @description Cancel is offered: before the parcel is packed and inside the cancellation window */
                 cancellable: boolean;
                 /**
@@ -6251,12 +6317,12 @@ export interface components {
                 status: string;
                 eta: string | null;
                 /** @enum {string} */
-                method: "carrier" | "express" | "legacy_seller_shipped" | "afrotransact_delivery" | "pickup";
+                method: "carrier" | "express" | "seller_ships" | "legacy_seller_shipped" | "afrotransact_delivery" | "pickup";
                 /**
                  * @description Who moves it. Two modes exist: Seller pickup and Fulfilled by AfroTransact (afrotransact_delivery from the seller's location, fulfilled_by_afrotransact from AfroTransact stock); legacy_seller_shipped is history. The app names AfroTransact as the deliverer, and shows proof, only for afrotransact_delivery, fulfilled_by_afrotransact and preorder_run
                  * @enum {string}
                  */
-                fulfilmentMode: "legacy_seller_shipped" | "afrotransact_delivery" | "fulfilled_by_afrotransact" | "pickup" | "preorder_run";
+                fulfilmentMode: "seller_ships" | "legacy_seller_shipped" | "afrotransact_delivery" | "fulfilled_by_afrotransact" | "pickup" | "preorder_run";
                 proof: components["schemas"]["DeliveryProof"];
                 /** @enum {string|null} */
                 handover: "hand" | "door" | "desk" | null;
@@ -6693,7 +6759,12 @@ export interface components {
                 returns: string;
             };
             contact: {
+                /**
+                 * @deprecated
+                 * @description Deprecated and ignored: always false. The login email is never shown; customers write to the seller through AfroTransact messages
+                 */
                 showEmail: boolean;
+                /** @description Stored for the seller only. Never on the public page, in search or in structured data; a customer sees it on their order for Pick up and FBA coordination */
                 phone: string;
                 hours: string;
             };
@@ -6702,7 +6773,10 @@ export interface components {
                 show: boolean;
             };
             social: {
-                /** @enum {string} */
+                /**
+                 * @description website cannot be chosen any more: a stored one may stay or be removed, and is hidden on the public page until the store has earned it
+                 * @enum {string}
+                 */
                 network: "instagram" | "facebook" | "tiktok" | "x" | "youtube" | "whatsapp" | "website";
                 url: string;
             }[];
@@ -6812,7 +6886,10 @@ export interface components {
             verified: boolean;
             /** @description Year the organisation joined AfroTransact */
             sellingSinceYear: number | null;
-            /** @description Only when the seller chose to show it */
+            /**
+             * @deprecated
+             * @description Always null: a login email is never public
+             */
             contactEmail: string | null;
             /** @description Only when the seller shows it AND pickup is on in Settings > Pickup */
             pickup: {
@@ -7046,6 +7123,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MaintenanceStatus"];
+                };
+            };
+        };
+    };
+    getPictureRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureRules"];
                 };
             };
         };

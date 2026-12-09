@@ -17,7 +17,7 @@ describe('Referral program (S322)', () => {
   });
 
   it('lists referrals by name with status, rewards and what AfroTransact paid, never ids', async () => {
-    nav.set('/payouts?tab=referrals');
+    nav.set('/customers?tab=referrals');
     await renderScreen(<ResourceTable resource="referrals" urlPrefix="referrals" statusFilter />);
     const table = await screen.findByRole('table', { name: 'Referrals' });
     expect(within(table).getAllByText('Amara Nwosu').length).toBeGreaterThan(0);
@@ -30,7 +30,7 @@ describe('Referral program (S322)', () => {
 
   it('shows the review queue with one tap on the In review chip', async () => {
     const user = userEvent.setup();
-    nav.set('/payouts?tab=referrals');
+    nav.set('/customers?tab=referrals');
     await renderScreen(<ResourceTable resource="referrals" urlPrefix="referrals" statusFilter />);
     const chips = await screen.findByRole('group', { name: 'Status' });
     expect(within(chips).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
@@ -43,7 +43,7 @@ describe('Referral program (S322)', () => {
 
   it('approves a flagged referral with a reason of at least 15 characters', async () => {
     const user = userEvent.setup();
-    nav.set('/payouts?tab=referrals&open=ref-1');
+    nav.set('/customers?tab=referrals&open=ref-1');
     await renderScreen(<ResourceTable resource="referrals" />);
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
     const form = await screen.findByRole('dialog', { name: 'Why is it fine?' });
@@ -59,7 +59,7 @@ describe('Referral program (S322)', () => {
 
   it('rejects with a reason, and a rejected referral can be neither approved nor rejected again', async () => {
     const user = userEvent.setup();
-    nav.set('/payouts?tab=referrals&open=ref-1');
+    nav.set('/customers?tab=referrals&open=ref-1');
     await renderScreen(<ResourceTable resource="referrals" />);
     await user.click(await screen.findByRole('button', { name: 'Reject' }));
     const form = await screen.findByRole('dialog', { name: 'Why is it rejected?' });
@@ -72,7 +72,7 @@ describe('Referral program (S322)', () => {
 
   it('does not let an auditor decide', async () => {
     asRoles('platform.auditor');
-    nav.set('/payouts?tab=referrals&open=ref-1');
+    nav.set('/customers?tab=referrals&open=ref-1');
     await renderScreen(<ResourceTable resource="referrals" />);
     const approve = await screen.findByRole('button', { name: /^Approve/ });
     expect(approve).toBeDisabled();
@@ -113,6 +113,6 @@ describe('Referral program (S322)', () => {
   it('puts the settings under Money in Settings', async () => {
     const { SETTINGS_SECTIONS } = await import('@/lib/settings-sections');
     const section = SETTINGS_SECTIONS.find((s) => s.key === 'referrals');
-    expect(section).toMatchObject({ group: 'money', module: 'payouts' });
+    expect(section).toMatchObject({ group: 'customers', module: 'payouts' });
   });
 });

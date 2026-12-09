@@ -12,6 +12,7 @@ type Links struct {
 	Storefront   string
 	SellerCenter string
 	ProviderHub  string
+	StaffConsole string
 }
 
 // field helpers over decoded JSON payloads (numbers are json.Number: the ingest decodes with UseNumber).

@@ -11,13 +11,14 @@ import { MarketsView } from '@/components/markets/MarketsView';
 import { ModuleView } from '@/components/module/ModuleView';
 import { NotificationsView } from '@/components/notifications/NotificationsView';
 import { PublishedPagesView } from '@/components/pages/PublishedPagesView';
-import { SettingsPanel as PlanSettingsPanel } from '@/components/plans/SettingsPanel';
+import { PlansTabs } from '@/components/plans/PlansView';
 import { ResourceTable } from '@/components/resources/ResourceTable';
 import { EconomicsSettingsView } from '@/components/runs/EconomicsSettingsView';
 import { useT } from '@/i18n/t';
 import { type SettingsKey } from '@/lib/settings-sections';
 
 import { AiSpendView } from './AiSpendView';
+import { PictureRulesView } from './PictureRulesView';
 import { StaffAccountsView } from './StaffAccountsView';
 
 /** The body of each section page: an existing screen of the console, unchanged, or one of the new Access screens. */
@@ -42,6 +43,8 @@ export function SectionBody({ section }: { section: SettingsKey }): ReactNode {
       return <AccessView />;
     case 'ai':
       return <AiSpendView />;
+    case 'picture-rules':
+      return <PictureRulesView />;
     case 'payments':
       return (
         <div className="flex flex-col gap-3">
@@ -66,7 +69,7 @@ export function SectionBody({ section }: { section: SettingsKey }): ReactNode {
       return (
         <div className="flex flex-col gap-4">
           <p className="m-0 max-w-[80ch] text-sm text-muted">
-            {t('st.settings.membership.intro')} <Link href="/payouts?tab=memberships">{t('st.settings.membership.reportLink')}</Link>
+            {t('st.settings.membership.intro')} <Link href="/customers?tab=memberships">{t('st.settings.membership.reportLink')}</Link>
           </p>
           <h2 className="m-0 text-md font-bold">{t('st.settings.membership.tiers')}</h2>
           <ResourceTable resource="membership-tiers" urlPrefix="membership-tiers" />
@@ -114,14 +117,7 @@ export function SectionBody({ section }: { section: SettingsKey }): ReactNode {
         </div>
       );
     case 'plans':
-      return (
-        <div className="flex flex-col gap-4">
-          <PlanSettingsPanel />
-          <p className="m-0 text-sm text-muted">
-            The plan catalogue, trials, rewards and each seller&rsquo;s billing are in <Link href="/plans">Plans &amp; billing</Link>.
-          </p>
-        </div>
-      );
+      return <PlansTabs />;
     default:
       return null;
   }

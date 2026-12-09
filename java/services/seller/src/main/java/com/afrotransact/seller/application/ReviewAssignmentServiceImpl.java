@@ -389,9 +389,17 @@ class ReviewAssignmentServiceImpl implements ReviewAssignmentService {
         if (!target.userIds().isEmpty()) {
             safe(() -> directory.people(target.userIds())).orElse(List.of()).forEach(p -> out.put(p.id(), p));
         }
+        if (target.roleKey() == null && target.userIds().isEmpty()) {
+            // No one is set up for this level yet: escalations still reach someone (the super admins) instead of
+            // waiting silently until review settings name an escalation chain.
+            safe(() -> directory.withRole(FALLBACK_ESCALATION_ROLE)).orElse(List.of()).forEach(p -> out.put(p.id(), p));
+        }
         out.remove(app.applicantUserId());
         return List.copyOf(out.values());
     }
+
+    /** Who an escalation goes to when review settings name nobody for its level. */
+    static final String FALLBACK_ESCALATION_ROLE = "platform.super_admin";
 
     // ---------------------------------------------------------------- helpers
 

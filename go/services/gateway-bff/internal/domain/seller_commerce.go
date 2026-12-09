@@ -185,7 +185,7 @@ func CanBuyLabel(fulfilment, deliveryMethod, status, tracking string) bool {
 	if fulfilment != ShipsFromSeller || tracking != "" {
 		return false
 	}
-	if dm := strings.ToUpper(deliveryMethod); dm == "PICKUP" || dm == "AFROTRANSACT_DELIVERY" || dm == "SELLER_SHIPS" { // SELLER_SHIPS: retired
+	if dm := strings.ToUpper(deliveryMethod); dm == "PICKUP" || dm == "AFROTRANSACT_DELIVERY" || dm == "SELLER_SHIPS" || dm == "SELLER_SELF_SHIPS" { // SELLER_SHIPS: retired history; SELLER_SELF_SHIPS: no label to buy
 		return false
 	}
 	return slices.Contains(labelStatuses, status)
@@ -258,18 +258,21 @@ type SellerShipment struct {
 	Status      string `json:"status"`
 	StatusLabel string `json:"statusLabel"`
 	Fulfilment  string `json:"fulfilment"`
-	// FulfilmentMode is legacy_seller_shipped (history), afrotransact_delivery (from the seller's location),
-	// fulfilled_by_afrotransact, pickup or preorder_run.
-	FulfilmentMode string               `json:"fulfilmentMode"`
-	Perishable     bool                 `json:"perishable"`
-	Lines          []SellerShipmentLine `json:"lines"`
-	ItemsMinor     int64                `json:"itemsMinor"`
-	ShippingMinor  int64                `json:"shippingMinor"`
-	TotalMinor     int64                `json:"totalMinor"`
-	Carrier        *string              `json:"carrier"`
-	TrackingNumber *string              `json:"trackingNumber"`
-	NextActions    []string             `json:"nextActions"`
-	CanBuyLabel    bool                 `json:"canBuyLabel"`
+	// FulfilmentMode is seller_ships (the seller's own shipping, only behind the staff switch), legacy_seller_shipped (history),
+	// afrotransact_delivery (from the seller's location), fulfilled_by_afrotransact, pickup or preorder_run.
+	FulfilmentMode string `json:"fulfilmentMode"`
+	// NeedsShipDetails: the next step is "Mark shipped" and the seller ships it themselves, so it needs a tracking number or
+	// handover details (there is no label to buy). Only ever true while the seller's own shipping exists (staff switch).
+	NeedsShipDetails bool                 `json:"needsShipDetails"`
+	Perishable       bool                 `json:"perishable"`
+	Lines            []SellerShipmentLine `json:"lines"`
+	ItemsMinor       int64                `json:"itemsMinor"`
+	ShippingMinor    int64                `json:"shippingMinor"`
+	TotalMinor       int64                `json:"totalMinor"`
+	Carrier          *string              `json:"carrier"`
+	TrackingNumber   *string              `json:"trackingNumber"`
+	NextActions      []string             `json:"nextActions"`
+	CanBuyLabel      bool                 `json:"canBuyLabel"`
 	// HasLabel: a label was bought for this shipment and can be downloaded again.
 	HasLabel bool `json:"hasLabel"`
 	// SuggestedParcel is the package size and weight the products were listed with (nil when unknown).
@@ -624,8 +627,11 @@ type ProductDraft struct {
 // category requires (barcode, package, label photo, country of origin ...) comes from catalog's listing rules
 // (GET /v1/listing-rules), which validates every submission and answers field errors the form maps to its fields; the
 // gateway does not keep a second copy of those rules.
-func (d ProductDraft) Validate() map[string]string {
-	errs := d.validateContent()
+func (d ProductDraft) Validate() map[string]string { return d.ValidateMin(1) }
+
+// ValidateMin is Validate with the number of pictures the active picture rules ask for (0: pictures are optional).
+func (d ProductDraft) ValidateMin(minImages int) map[string]string {
+	errs := d.validateContent(minImages)
 	if (d.CategoryID == "") == (d.CategoryRequestID == "") {
 		errs["categoryId"] = "Choose a category, or request a new one."
 	}
@@ -633,21 +639,28 @@ func (d ProductDraft) Validate() map[string]string {
 }
 
 // ValidateEdit applies the form's rules to an edit (the category may be omitted: it is kept).
-func (d ProductDraft) ValidateEdit() map[string]string {
-	errs := d.validateContent()
+func (d ProductDraft) ValidateEdit() map[string]string { return d.ValidateEditMin(1) }
+
+// ValidateEditMin is ValidateEdit with the number of pictures the active picture rules ask for.
+func (d ProductDraft) ValidateEditMin(minImages int) map[string]string {
+	errs := d.validateContent(minImages)
 	if d.CategoryRequestID != "" {
 		errs["categoryRequestId"] = "A product's category request can't change."
 	}
 	return errs
 }
 
-func (d ProductDraft) validateContent() map[string]string {
+func (d ProductDraft) validateContent(minImages int) map[string]string {
 	errs := map[string]string{}
 	if n := len([]rune(strings.TrimSpace(d.Title))); n < 10 || n > 200 {
 		errs["title"] = "At least 10 characters"
 	}
-	if len(d.Images) == 0 {
-		errs["images"] = "Add at least one image."
+	if len(d.Images) < minImages {
+		if minImages == 1 {
+			errs["images"] = "Add at least one image."
+		} else {
+			errs["images"] = fmt.Sprintf("Add at least %d images.", minImages)
+		}
 	} else if len(d.Images) > 10 {
 		errs["images"] = "Up to 10 images."
 	}
@@ -953,6 +966,20 @@ type Invoice struct {
 	WaivedMinor         int64 `json:"waivedMinor"`
 	// CanRetry is true for an invoice that failed every attempt: the seller can fix the payment method and retry.
 	CanRetry bool `json:"canRetry"`
+	// ActionRequired: the seller must confirm a charge their bank asks about (3-D Secure): Confirm payment.
+	ActionRequired bool `json:"actionRequired"`
+	// PaymentInProgress: a bank debit (up to 4 business days) or card charge is in flight; LastError says which.
+	PaymentInProgress bool `json:"paymentInProgress"`
+}
+
+// PlanPaymentConfirmation is what Stripe.js confirmCardPayment needs for a plan charge that needs 3-D Secure. ClientSecret is
+// null when the payment already succeeded.
+type PlanPaymentConfirmation struct {
+	InvoiceID       string  `json:"invoiceId"`
+	ClientSecret    *string `json:"clientSecret"`
+	PaymentMethodID *string `json:"paymentMethodId"`
+	PublishableKey  string  `json:"publishableKey"`
+	Status          string  `json:"status"`
 }
 
 // InvoiceLine is one line of an invoice: the plan, usage, a coupon or what a charge condition waived.
@@ -1154,6 +1181,8 @@ type AddBillingPaymentMethod struct {
 	BankName              string `json:"bankName"`
 	AccountType           string `json:"accountType"`
 	MakeDefault           bool   `json:"makeDefault"`
+	// SetupIntentID is the confirmed SetupIntent: for a US bank account seller reads verification and the ACH mandate.
+	SetupIntentID string `json:"setupIntentId"`
 }
 
 // ChangePlanResult is the plan change outcome.
@@ -1548,4 +1577,28 @@ type SellerTaxStateTotals struct {
 	TaxCollectedMinor int64 `json:"taxCollectedMinor"`
 	TaxRefundedMinor  int64 `json:"taxRefundedMinor"`
 	NetTaxMinor       int64 `json:"netTaxMinor"`
+}
+
+// SellerSelfShipping is a seller's own shipping setting (orders): one flat charge per order package, set once, never per product.
+// Available is the staff switch (off by default): while it is false nothing about self-shipping is shown or accepted anywhere.
+type SellerSelfShipping struct {
+	Available   bool   `json:"available"`
+	Enabled     bool   `json:"enabled"`
+	ChargeMinor int64  `json:"chargeMinor"`
+	Currency    string `json:"currency"`
+	Version     int64  `json:"version"`
+}
+
+// SellerSelfShippingInput is the seller's own change: opt in and the flat charge (minor units, 0 to 10000).
+type SellerSelfShippingInput struct {
+	Enabled     bool  `json:"enabled"`
+	ChargeMinor int64 `json:"chargeMinor"`
+}
+
+// Validate applies orders' ceiling so the form gets a field error before a round trip.
+func (in SellerSelfShippingInput) Validate() error {
+	if in.ChargeMinor < 0 || in.ChargeMinor > 10_000 {
+		return ValidationProblem(map[string]string{"chargeMinor": "Enter a shipping charge between $0.00 and $100.00"})
+	}
+	return nil
 }
