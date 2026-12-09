@@ -241,7 +241,7 @@ func giftCardsResource() *staffResource {
 		sections: func(o jobj) []domain.DetailSection {
 			origin := "Bought by a customer"
 			if jstr(o, "origin") == "STAFF" {
-				origin = "Issued by staff"
+				origin = "Issued by an admin"
 			}
 			return []domain.DetailSection{
 				{Title: "The card", Fields: []domain.DetailField{
@@ -277,7 +277,7 @@ func giftCardsResource() *staffResource {
 		},
 		actions: []staffAction{
 			{key: "void", label: "Void this gift card", tone: "danger", permission: "ledger:adjust", when: inState("ACTIVE", "PENDING_PAYMENT", "PAYMENT_FAILED"),
-				confirm: "Void this gift card? Its code stops working. A card a customer bought is refunded to their card; one staff issued just ends. A redeemed card is credit and cannot be voided.",
+				confirm: "Void this gift card? Its code stops working. A card a customer bought is refunded to their card; one an admin issued just ends. A redeemed card is credit and cannot be voided.",
 				form:    noteFormReason("Why is it voided?", "Void", "The reason is kept on the card and in the audit log."),
 				run: func(ctx context.Context, sc staffCtx, o jobj, v jobj) error {
 					return sc.post(ctx, sc.up.Payments, "/v1/gift-cards/"+url.PathEscape(jstr(o, "id"))+"/void", jobj{"reason": vs(v, "reason")}, nil)
@@ -373,7 +373,7 @@ func liabilityRows(l jobj) []jobj {
 		row("giftcards-outstanding", "Gift cards sold or issued, not yet redeemed", num(l, "giftCardsOutstandingMinor"), int(num(l, "giftCardsOutstandingCount")), "2650",
 			"Owed until the recipient redeems the card into credit."),
 		row("giftcards-redeemed", "Gift cards redeemed (all time)", num(l, "giftCardsRedeemedMinor"), nil, "", "Moved into customers' credit."),
-		row("giftcards-voided", "Gift cards voided (all time)", num(l, "giftCardsVoidedMinor"), nil, "", "Ended by staff; purchased cards were refunded to the buyer's card."),
+		row("giftcards-voided", "Gift cards voided (all time)", num(l, "giftCardsVoidedMinor"), nil, "", "Ended by an admin; purchased cards were refunded to the buyer's card."),
 		row("ledger-2600", "Ledger: customer credit", num(l, "ledgerCreditMinor"), nil, "2600",
 			"Customer balances plus credit spent on orders not shipped yet."),
 		row("ledger-2650", "Ledger: gift card liability", num(l, "ledgerGiftCardsMinor"), nil, "2650", "Should equal the gift cards not yet redeemed."),
@@ -452,7 +452,7 @@ func moneySettingsResource() *staffResource {
 					fieldOf("Largest gift card", jstr(o, "giftCardMaxMinor"), "money"),
 					fieldOf("Amounts offered on the buy page", jstr(o, "presetsText"), "text"),
 				}},
-				{Title: "Credit granted by staff", Fields: []domain.DetailField{
+				{Title: "Credit granted by an admin", Fields: []domain.DetailField{
 					fieldOf("A second approver is needed above", jstr(o, "creditApprovalLimitMinor"), "money"),
 				}},
 				terms,
@@ -476,7 +476,7 @@ func moneySettingsResource() *staffResource {
 					withValue(withRange(ff("giftCardMax", "Largest gift card (dollars)", "number", true), 100_000), num(o, "giftCardMaxMinor")/100),
 					withValue(withPattern(withMax(ff("presets", "Amounts offered on the buy page (dollars, separated by commas; up to 8)", "text", true), 120),
 						`^\s*\d+(\.\d{1,2})?(\s*,\s*\d+(\.\d{1,2})?){0,7}\s*$`, "For example 25, 50, 100, 200"), strings.ReplaceAll(jstr(o, "presetsText"), "$", "")),
-					withValue(withRange(ff("creditApprovalLimit", "A second approver is needed for staff credit above (dollars)", "number", true), 100_000), num(o, "creditApprovalLimitMinor")/100),
+					withValue(withRange(ff("creditApprovalLimit", "A second approver is needed for admin credit above (dollars)", "number", true), 100_000), num(o, "creditApprovalLimitMinor")/100),
 				}
 				changeKeys := []string{"giftCardMin", "giftCardMax", "presets", "creditApprovalLimit"}
 				for _, l := range termsLocales {
@@ -485,7 +485,7 @@ func moneySettingsResource() *staffResource {
 				}
 				fields = append(fields, withValue(withMax(withMin(ff("reason", "Why it changes (at least 15 characters)", "textarea", true), 15), 500), ""))
 				return domain.Form{Title: "Change the credit and gift card limits", SubmitLabel: "Save", ChangeKeys: changeKeys,
-					Intro: "Takes effect at once for new gift cards and staff credit. Every change is kept with who made it and why.", Fields: fields}
+					Intro: "Takes effect at once for new gift cards and admin credit. Every change is kept with who made it and why.", Fields: fields}
 			},
 			save: func(ctx context.Context, sc staffCtx, o jobj, v jobj, _ string) error {
 				presets, err := presetsMinor(vs(v, "presets"))

@@ -123,12 +123,6 @@ tags:
     description: Calendar, booking requests, working hours, services, cancellation policy, public page and earnings
   - name: Exports
     description: Every table exports as CSV, Excel (with a Summary sheet of native charts) or PDF (with a summary page of charts)
-  - name: Inventory & FBA
-    description: |
-      Send to AfroTransact (S281): inbound plans with the packing-list batch (case pack, lot, made and expiry dates),
-      unit and carton labels, tracking, shipping, receiving progress, and the organisation's lots with expiry. Mirrors
-      inventory-service with the member's token for the active organisation only. Inventory module: VIEW to read,
-      EDIT to change plans.
 security:
   - sessionCookie: []
 paths:
@@ -515,6 +509,41 @@ paths:
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/seller/self-shipping:
+    get:
+      tags: [Orders]
+      operationId: getSelfShipping
+      security: [{sessionCookie: []}]
+      summary: Your own shipping charge (only while AfroTransact lets sellers ship themselves)
+      description: |
+        orders `GET /v1/seller/self-shipping` (Orders view). `available` is a staff switch that is off by default; while it is false
+        the app shows nothing about shipping yourself. The charge is one flat amount per order package, not per product.
+      responses:
+        '200': {description: Your setting, content: {application/json: {schema: {$ref: '#/components/schemas/SellerSelfShipping'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [Orders]
+      operationId: setSelfShipping
+      security: [{sessionCookie: []}]
+      summary: Set your own flat shipping charge per order
+      description: |
+        orders `PUT /v1/seller/self-shipping` (Orders edit). 409 `SELF_SHIPPING_DISABLED` while the staff switch is off (the default),
+        so the server refuses it even if a client shows the field. 422 for a charge outside $0.00 to $100.00. You keep the whole
+        charge; you are responsible for it being the right amount.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SellerSelfShippingRequest'}}}
+      responses:
+        '200': {description: Saved, content: {application/json: {schema: {$ref: '#/components/schemas/SellerSelfShipping'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
         '409': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/ValidationProblem'}
         '502': {$ref: '#/components/responses/Problem'}
@@ -985,7 +1014,10 @@ paths:
         `PAGE_CONTENT_LOCKED` ("That detail belongs to the product page. Suggest a change instead.") and `errors` names
         each field. The offer is `ACTIVE`, or `TAX_HELD` ("We are checking the tax details for this item.") until the
         seller's own tax decision is resolved. 409 `OFFER_EXISTS`; 422 `SELLING_APPROVAL_REQUIRED`, `BRAND_UNAVAILABLE`,
-        `LISTING_LIMIT_REACHED`.
+        `LISTING_LIMIT_REACHED`. A refusal about the chosen location is 422 on `shipFromLocationId` (never on the price):
+        `OFFER_LOCATION_UNKNOWN` (not one of the seller's locations), `PICKUP_NOT_ON` and `PICKUP_HOURS_MISSING` (Pick up
+        needs customer pickup switched on with opening hours at that location), `FBA_LOCATION_NOT_ON` (Fulfilled by
+        AfroTransact needs AfroTransact to collect there). A location that has what the mode needs always passes.
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
@@ -1978,6 +2010,14 @@ paths:
         '404': {$ref: '#/components/responses/Problem'}
         '502': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
+  /v1/seller/picture-rules:
+    get:
+      tags: [Listings]
+      operationId: getSellerPictureRules
+      summary: The picture rules in force (how many photos, how large, which checks)
+      description: The picture rules in force (profile, knobs, accepted formats and the rule in plain words), read from catalog with a 30 second cache. Seller Center words its photo messages from it, so they state the active rule rather than a fixed one. Public data.
+      responses:
+        '200': {description: The rules, content: {application/json: {schema: {$ref: '#/components/schemas/PictureRules'}}}}
   /v1/seller/catalog/listing-rules:
     get:
       tags: [Listings]
@@ -2046,7 +2086,7 @@ paths:
         seller types ("basmati rice 5kg"); name, brand and size are read from it and the category is the optional chip
         (`categoryId`). Up to six live pages with a real photo, best first, each with its photo, brand, size and the number of
         sellers (`sellerCount`, null when offers cannot be read). `kind` is `SAME_NAME` or `SIMILAR`; both always need the
-        seller's click. Nothing about any seller is returned. `searchUnavailable` means no suggestions, never a guess.
+        seller's click. Nothing about any seller is returned. `searchUnavailable` means neither the search index nor catalog's database match could answer: no suggestions, never a guess.
         429 `RATE_LIMITED` when the organisation searched too often.
       requestBody:
         required: true
@@ -2068,7 +2108,7 @@ paths:
       description: |
         catalog `POST /v1/catalog/matches/decisions` (Listings: EDIT). `SELL_EXISTING` names a page that was in the list and
         carries the one-tap size answer (`sizeConfirmed`, 422 `SIZE_UNCONFIRMED` when the page states a size and it is not
-        true; 422 `CHOICE_NOT_SHOWN` for a page that was not in the list); the answer says whether the seller may sell it
+        true; the seller whose size is different uses `POST /v1/seller/catalog/candidates/size-requests` instead of being stopped; 422 `CHOICE_NOT_SHOWN` for a page that was not in the list); the answer says whether the seller may sell it
         and the next step is the price, quantity and condition form. `NONE_OF_THESE` is recorded so staff can review likely
         duplicates and never blocks adding the product.
       requestBody:
@@ -2076,6 +2116,34 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/DecisionRequest'}}}
       responses:
         '200': {description: Recorded, content: {application/json: {schema: {$ref: '#/components/schemas/MatchDecision'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+        '429': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/seller/catalog/candidates/size-requests:
+    post:
+      tags: [Matching]
+      operationId: matchSizeRequest
+      security: [{sessionCookie: []}]
+      summary: Sell a different size, weight or pack of a page that exists
+      description: |
+        catalog `POST /v1/catalog/matches/size-requests` (Listings: EDIT). For the seller who says "No, a different size" on
+        a candidate: their size (`size`, nothing but the size, "1 kg", "500 ml", "6 pack") is asked for as one more variant of
+        the page, which catalogue staff check like any new variant; nobody is stopped by a size and nobody creates a duplicate
+        page. Send the same `query` and `categoryId` the list was searched with. `outcome` is `REQUESTED` (filed, answer
+        within `reviewDueAt`), `ALREADY_REQUESTED` (the same size is already waiting) or `ALREADY_ON_PAGE` (the page already
+        has that size: sell `existingAtin`, which is never shown). When staff apply it, the request in
+        `GET /v1/seller/change-requests` carries `resultAtin` and the seller adds price and stock with `POST /v1/seller/offers`.
+        422 `SIZE_INVALID` (not a size with a unit), `SIZE_PAGE_UNKNOWN` (the page states no size), `SIZE_NOT_ADDABLE` (the page
+        varies by something else, add the product as new), `SIZE_REQUEST_BLOCKED` (the seller may not sell on the page yet),
+        `CHOICE_NOT_SHOWN`; 429 `RATE_LIMITED` when too many sizes are waiting.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SizeRequestInput'}}}
+      responses:
+        '200': {description: The answer, content: {application/json: {schema: {$ref: '#/components/schemas/SizeRequestResult'}}}}
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/ValidationProblem'}
@@ -2624,7 +2692,11 @@ paths:
       description: >-
         catalog `POST /v1/brands`. Returns the existing brand with `created` false when the registry already has this
         name in the category (case, accents and punctuation ignored); otherwise creates a PENDING brand scoped to the
-        category's department, visible only to this organisation until staff approve it.
+        category's department, visible only to this organisation until staff approve it. The proposal is audited and appears
+        in the staff review queue (approve, merge into an existing brand, or reject); the seller is never held up by it.
+        422 with `fieldErrors` on `attributes.brand` when the name is not allowed (a web address, an e-mail address,
+        profanity, odd characters, no letters) or a limit is reached (new brands per organisation per day, brands awaiting
+        review). A name that matches an existing brand is never refused by a limit.
       requestBody:
         required: true
         content:
@@ -2639,6 +2711,30 @@ paths:
       responses:
         '200': {description: The brand already existed, content: {application/json: {schema: {$ref: '#/components/schemas/CreatedBrand'}}}}
         '201': {description: A pending brand was created, content: {application/json: {schema: {$ref: '#/components/schemas/CreatedBrand'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/seller/catalog/brands/similar:
+    get:
+      tags: [Listings]
+      operationId: suggestBrands
+      security: [{sessionCookie: []}]
+      summary: 'Did you mean: the brand a typed name is, or close names'
+      description: >-
+        catalog `GET /v1/brands/similar`. For the brand combobox while the seller types a name that is not listed.
+        `exact` is the brand the name already is in this category (case, accents and punctuation ignored), `similar`
+        lists up to three close names (one or two typing mistakes, or the same name with a few letters more). Only
+        approved brands and the organisation's own pending ones are considered, never another seller's. 422 when the name
+        could not be added (a web address, an e-mail address, profanity, odd characters) or when neither `category` nor
+        `productType` is sent.
+      parameters:
+        - {name: name, in: query, required: true, schema: {type: string, minLength: 2, maxLength: 120}}
+        - {name: category, in: query, schema: {type: string, maxLength: 120}, description: 'Category node id or code'}
+        - {name: productType, in: query, schema: {type: string, maxLength: 40}}
+      responses:
+        '200': {description: The exact match and the close names, content: {application/json: {schema: {$ref: '#/components/schemas/BrandSuggestions'}}}}
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/ValidationProblem'}
@@ -2876,6 +2972,27 @@ paths:
         - {name: invoiceId, in: path, required: true, schema: {type: string}}
       responses:
         '200': {description: The invoice, content: {application/json: {schema: {$ref: '#/components/schemas/Invoice'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/seller/billing/invoices/{invoiceId}/confirm-payment:
+    post:
+      tags: [Money]
+      operationId: confirmPlanPayment
+      security: [{sessionCookie: []}]
+      summary: Confirm a plan charge your bank asks you to approve (3-D Secure) — owner and finance only
+      description: |
+        seller `POST /v1/orgs/{orgId}/billing/invoices/{invoiceId}/confirm-payment`. For an invoice with actionRequired:
+        the PaymentIntent's client secret and payment method; Seller Center calls stripe.confirmCardPayment and the bank
+        shows its check. The invoice settles when Stripe's event reaches seller (through the platform webhook). 409 when no
+        payment waits.
+      parameters:
+        - {name: invoiceId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: What Stripe.js needs, content: {application/json: {schema: {$ref: '#/components/schemas/PlanPaymentConfirmation'}}}}
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
@@ -3381,270 +3498,6 @@ paths:
         '502': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
   # ───────────────────────────────────────────────────────────── S281 inventory
-  /v1/seller/fba/nodes:
-    get:
-      tags: [Inventory & FBA]
-      operationId: getSellerFbaNodes
-      security: [{sessionCookie: []}]
-      summary: inventory `GET /v1/nodes`
-      description: 'Mirrors inventory `GET /v1/nodes` with the member''s token for the active organisation (Inventory module VIEW).'
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredList'}}}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
-  /v1/seller/fba/inventory:
-    get:
-      tags: [Inventory & FBA]
-      operationId: getSellerFbaInventory
-      security: [{sessionCookie: []}]
-      summary: inventory `GET /v1/fba/inventory`
-      description: 'Mirrors inventory `GET /v1/fba/inventory` with the member''s token for the active organisation (Inventory module VIEW). Filtered to the active organisation (ownerOrg is set by the BFF).'
-      parameters:
-        - {name: nodeId, in: query, schema: {type: string, maxLength: 120}}
-        - {name: sku, in: query, schema: {type: string, maxLength: 120}}
-        - {name: stranded, in: query, schema: {type: boolean}}
-        - {name: page, in: query, schema: {type: integer, minimum: 0}}
-        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredPage'}}}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
-  /v1/seller/fba/inbound:
-    get:
-      tags: [Inventory & FBA]
-      operationId: getSellerFbaInbound
-      security: [{sessionCookie: []}]
-      summary: inventory `GET /v1/inbound/shipments`
-      description: 'Mirrors inventory `GET /v1/inbound/shipments` with the member''s token for the active organisation (Inventory module VIEW). Filtered to the active organisation (ownerOrg is set by the BFF). The body is inventory''s `InboundShipmentPage` (contracts/openapi/inventory.yaml).'
-      parameters:
-        - {name: nodeId, in: query, schema: {type: string, maxLength: 120}}
-        - {name: status, in: query, schema: {type: string, maxLength: 120}}
-        - {name: sku, in: query, schema: {type: string, maxLength: 120}}
-        - {name: page, in: query, schema: {type: integer, minimum: 0}}
-        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/InboundShipmentPage'}}}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
-    post:
-      tags: [Inventory & FBA]
-      operationId: postSellerFbaInbound
-      security: [{sessionCookie: []}]
-      summary: inventory `POST /v1/inbound/shipments`
-      description: 'Mirrors inventory `POST /v1/inbound/shipments` with the member''s token for the active organisation (Inventory module EDIT). ownerOrg in the body is ignored. The body is inventory''s `InboundShipment` (contracts/openapi/inventory.yaml).'
-      parameters:
-        - {$ref: '#/components/parameters/IfMatch'}
-        - {$ref: '#/components/parameters/IdempotencyKey'}
-      requestBody:
-        required: false
-        description: The inventory request body, relayed as is.
-        content: {application/json: {schema: {$ref: '#/components/schemas/MirroredBody'}}}
-      responses:
-        '201': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/InboundShipment'}}}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '409': {$ref: '#/components/responses/Problem'}
-        '422': {$ref: '#/components/responses/ValidationProblem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
-  /v1/seller/fba/inbound/{id}:
-    get:
-      tags: [Inventory & FBA]
-      operationId: getSellerFbaInboundById
-      security: [{sessionCookie: []}]
-      summary: inventory `GET /v1/inbound/shipments/{id}`
-      description: 'Mirrors inventory `GET /v1/inbound/shipments/{id}` with the member''s token for the active organisation (Inventory module VIEW). The body is inventory''s `InboundShipment` (contracts/openapi/inventory.yaml).'
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._~-]{1,80}$'}}
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/InboundShipment'}}}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
-    put:
-      tags: [Inventory & FBA]
-      operationId: putSellerFbaInboundById
-      security: [{sessionCookie: []}]
-      summary: inventory `PUT /v1/inbound/shipments/{id}`
-      description: 'Mirrors inventory `PUT /v1/inbound/shipments/{id}` with the member''s token for the active organisation (Inventory module EDIT). ownerOrg in the body is ignored. The body is inventory''s `InboundShipment` (contracts/openapi/inventory.yaml).'
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._~-]{1,80}$'}}
-        - {$ref: '#/components/parameters/IfMatch'}
-        - {$ref: '#/components/parameters/IdempotencyKey'}
-      requestBody:
-        required: false
-        description: The inventory request body, relayed as is.
-        content: {application/json: {schema: {$ref: '#/components/schemas/MirroredBody'}}}
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/InboundShipment'}}}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '409': {$ref: '#/components/responses/Problem'}
-        '422': {$ref: '#/components/responses/ValidationProblem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
-  /v1/seller/fba/inbound/{id}/tracking:
-    put:
-      tags: [Inventory & FBA]
-      operationId: putSellerFbaInboundTracking
-      security: [{sessionCookie: []}]
-      summary: inventory `PUT /v1/inbound/shipments/{id}/tracking`
-      description: 'Mirrors inventory `PUT /v1/inbound/shipments/{id}/tracking` with the member''s token for the active organisation (Inventory module EDIT). ownerOrg in the body is ignored. The body is inventory''s `InboundTrackingResult` (contracts/openapi/inventory.yaml).'
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._~-]{1,80}$'}}
-        - {$ref: '#/components/parameters/IfMatch'}
-        - {$ref: '#/components/parameters/IdempotencyKey'}
-      requestBody:
-        required: false
-        description: The inventory request body, relayed as is.
-        content: {application/json: {schema: {$ref: '#/components/schemas/MirroredBody'}}}
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/InboundTrackingResult'}}}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '409': {$ref: '#/components/responses/Problem'}
-        '422': {$ref: '#/components/responses/ValidationProblem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
-  /v1/seller/fba/inbound/{id}/ship:
-    post:
-      tags: [Inventory & FBA]
-      operationId: postSellerFbaInboundShip
-      security: [{sessionCookie: []}]
-      summary: inventory `POST /v1/inbound/shipments/{id}/ship`
-      description: 'Mirrors inventory `POST /v1/inbound/shipments/{id}/ship` with the member''s token for the active organisation (Inventory module EDIT). ownerOrg in the body is ignored. The body is inventory''s `InboundShipment` (contracts/openapi/inventory.yaml).'
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._~-]{1,80}$'}}
-        - {$ref: '#/components/parameters/IfMatch'}
-        - {$ref: '#/components/parameters/IdempotencyKey'}
-      requestBody:
-        required: false
-        description: The inventory request body, relayed as is.
-        content: {application/json: {schema: {$ref: '#/components/schemas/MirroredBody'}}}
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/InboundShipment'}}}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '409': {$ref: '#/components/responses/Problem'}
-        '422': {$ref: '#/components/responses/ValidationProblem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
-  /v1/seller/fba/inbound/{id}/cancel:
-    post:
-      tags: [Inventory & FBA]
-      operationId: postSellerFbaInboundCancel
-      security: [{sessionCookie: []}]
-      summary: inventory `POST /v1/inbound/shipments/{id}/cancel`
-      description: 'Mirrors inventory `POST /v1/inbound/shipments/{id}/cancel` with the member''s token for the active organisation (Inventory module EDIT). ownerOrg in the body is ignored. The body is inventory''s `InboundShipment` (contracts/openapi/inventory.yaml).'
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._~-]{1,80}$'}}
-        - {$ref: '#/components/parameters/IfMatch'}
-        - {$ref: '#/components/parameters/IdempotencyKey'}
-      requestBody:
-        required: false
-        description: The inventory request body, relayed as is.
-        content: {application/json: {schema: {$ref: '#/components/schemas/MirroredBody'}}}
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/InboundShipment'}}}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '409': {$ref: '#/components/responses/Problem'}
-        '422': {$ref: '#/components/responses/ValidationProblem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
-  /v1/seller/fba/inbound/{id}/labels:
-    get:
-      tags: [Inventory & FBA]
-      operationId: getSellerFbaInboundLabels
-      security: [{sessionCookie: []}]
-      summary: inventory `GET /v1/inbound/shipments/{id}/labels`
-      description: 'Mirrors inventory `GET /v1/inbound/shipments/{id}/labels` with the member''s token for the active organisation (Inventory module VIEW).'
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._~-]{1,80}$'}}
-        - {name: kind, in: query, schema: {type: string, maxLength: 120}}
-        - {name: format, in: query, schema: {type: string, maxLength: 120}}
-        - {name: lineNo, in: query, schema: {type: integer}}
-      responses:
-        '200':
-          description: The document (PDF, ZPL as text/plain, or EDI X12)
-          content:
-            application/pdf: {schema: {type: string, format: binary}}
-            text/plain: {schema: {type: string}}
-            application/octet-stream: {schema: {type: string, format: binary}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
-  /v1/seller/fba/lots:
-    get:
-      tags: [Inventory & FBA]
-      operationId: getSellerFbaLots
-      security: [{sessionCookie: []}]
-      summary: inventory `GET /v1/lots`
-      description: 'Mirrors inventory `GET /v1/lots` with the member''s token for the active organisation (Inventory module VIEW). Filtered to the active organisation (ownerOrg is set by the BFF). The body is inventory''s `LotPage` (contracts/openapi/inventory.yaml).'
-      parameters:
-        - {name: sku, in: query, schema: {type: string, maxLength: 120}}
-        - {name: nodeId, in: query, schema: {type: string, maxLength: 120}}
-        - {name: status, in: query, schema: {type: string, maxLength: 120}}
-        - {name: lotNo, in: query, schema: {type: string, maxLength: 120}}
-        - {name: page, in: query, schema: {type: integer, minimum: 0}}
-        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/InventoryLotPage'}}}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
-  /v1/seller/fba/lots/markdown:
-    get:
-      tags: [Inventory & FBA]
-      operationId: getSellerFbaLotsMarkdown
-      security: [{sessionCookie: []}]
-      summary: inventory `GET /v1/lots/markdown`
-      description: 'Mirrors inventory `GET /v1/lots/markdown` with the member''s token for the active organisation (Inventory module VIEW). Filtered to the active organisation (ownerOrg is set by the BFF).'
-      parameters:
-        - {name: within, in: query, schema: {type: string, maxLength: 120}}
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredList'}}}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
-  /v1/seller/fba/lots/{id}:
-    get:
-      tags: [Inventory & FBA]
-      operationId: getSellerFbaLotsById
-      security: [{sessionCookie: []}]
-      summary: inventory `GET /v1/lots/{id}`
-      description: 'Mirrors inventory `GET /v1/lots/{id}` with the member''s token for the active organisation (Inventory module VIEW). The body is inventory''s `Lot` (contracts/openapi/inventory.yaml).'
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._~-]{1,80}$'}}
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/InventoryLot'}}}}
-        '401': {$ref: '#/components/responses/Problem'}
-        '403': {$ref: '#/components/responses/Problem'}
-        '404': {$ref: '#/components/responses/Problem'}
-        '502': {$ref: '#/components/responses/Problem'}
-        '503': {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
     sessionCookie:
@@ -3687,6 +3540,31 @@ components:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
   schemas:
+    PictureKnobs:
+      type: object
+      required: [minImages, minLongSidePx, minShortSidePx, maxMegabytes, checkBackground, checkAspect, checkTextOverlay, requireRealPhotoForStorefront, requirePhotoForMatching, allowPlaceholders]
+      properties:
+        minImages: {type: integer, minimum: 0, maximum: 10, description: 'Pictures a listing needs before it can be published (0: none needed)'}
+        minLongSidePx: {type: integer, minimum: 1, maximum: 10000, description: 'The longest side of the main picture, in pixels (the zoom rule)'}
+        minShortSidePx: {type: integer, minimum: 1, maximum: 10000, description: 'The shortest side of every picture, in pixels'}
+        maxMegabytes: {type: integer, minimum: 1, maximum: 20, description: 'One file''s size cap (the platform ceiling of 20 MB always applies)'}
+        checkBackground: {type: boolean, description: 'Ask for a plain white background and a product that fills the frame (main picture)'}
+        checkAspect: {type: boolean, description: 'Warn about very wide or very tall pictures'}
+        checkTextOverlay: {type: boolean, description: 'Hold pictures that carry text, logos or watermarks for review'}
+        requireRealPhotoForStorefront: {type: boolean, description: 'Home, rails and search show only products with a real photo'}
+        requirePhotoForMatching: {type: boolean, description: 'A page without a real photo is not offered as a match to sellers'}
+        allowPlaceholders: {type: boolean, description: 'A stand-in image counts as a real photo'}
+    PictureRules:
+      type: object
+      required: [profile, knobs, overridden, formats, version]
+      properties:
+        profile: {type: string, enum: [strict, startup, testing]}
+        knobs: {$ref: '#/components/schemas/PictureKnobs'}
+        overridden: {type: array, items: {type: string}, description: 'Names of the knobs staff changed on top of the profile'}
+        formats: {type: array, items: {type: string, enum: [image/jpeg, image/png, image/webp, image/avif]}, description: 'Accepted image types under every profile; SVG, HTML and executables are never accepted'}
+        version: {type: integer, format: int64, description: 'The stored version; 0 while the environment default is in force'}
+        summary: {type: string, description: 'The rule in plain words, for messages ("at least 1 photo, at least 500 px on the longest side, ...")'}
+        relaxed: {type: boolean, description: 'Any rule is looser than the strict standard'}
     SellerRunPickupList:
       type: object
       required: [items]
@@ -4499,8 +4377,8 @@ components:
           type: object
           required: [showEmail, phone, hours]
           properties:
-            showEmail: {type: boolean}
-            phone: {type: string, maxLength: 24}
+            showEmail: {type: boolean, deprecated: true, description: 'Deprecated and ignored: always false. The login email is never shown; customers write to the seller through AfroTransact messages'}
+            phone: {type: string, maxLength: 24, description: 'Stored for the seller only. Never on the public page, in search or in structured data; a customer sees it on their order for Pick up and FBA coordination'}
             hours: {type: string, maxLength: 200}
         pickup:
           type: object
@@ -4514,7 +4392,7 @@ components:
             type: object
             required: [network, url]
             properties:
-              network: {type: string, enum: [instagram, facebook, tiktok, x, youtube, whatsapp, website]}
+              network: {type: string, enum: [instagram, facebook, tiktok, x, youtube, whatsapp, website], description: 'website cannot be chosen any more: a stored one may stay or be removed, and is hidden on the public page until the store has earned it'}
               url: {type: string, maxLength: 2048}
     StorePageSettings:
       type: object
@@ -4671,7 +4549,7 @@ components:
         indexable: {type: boolean, description: 'Approved, published and at least one live product; the storefront adds the environment rules'}
         verified: {type: boolean, description: True only for an approved organisation}
         sellingSinceYear: {type: [integer, 'null'], description: 'Year the organisation joined AfroTransact'}
-        contactEmail: {type: [string, 'null'], description: Only when the seller chose to show it}
+        contactEmail: {type: [string, 'null'], deprecated: true, description: 'Always null: a login email is never public'}
         pickup:
           type: [object, 'null']
           description: Only when the seller shows it AND pickup is on in Settings > Pickup
@@ -5138,7 +5016,8 @@ components:
         status: {$ref: '#/components/schemas/ShipmentStatus'}
         statusLabel: {type: string}
         fulfilment: {$ref: '#/components/schemas/Fulfilment'}
-        fulfilmentMode: {type: string, enum: [legacy_seller_shipped, afrotransact_delivery, fulfilled_by_afrotransact, pickup, preorder_run], description: 'Two modes exist. afrotransact_delivery: Fulfilled by AfroTransact from your location (AfroTransact collects and delivers; the customer pays the delivery fee, you pay nothing for it). fulfilled_by_afrotransact: AfroTransact fulfils and delivers it. pickup: Seller pickup. legacy_seller_shipped: an old order you shipped yourself before self-shipping was retired; history, you have no steps on it.'}
+        needsShipDetails: {type: boolean, description: 'The next step is Mark shipped and you ship it yourself, so say how it left (tracking number or details). Only ever true while sellers may ship themselves (a staff switch, off by default)'}
+        fulfilmentMode: {type: string, enum: [seller_ships, legacy_seller_shipped, afrotransact_delivery, fulfilled_by_afrotransact, pickup, preorder_run], description: 'seller_ships: you ship it yourself at your own shipping charge (only while the staff switch is on, off by default). Two modes exist otherwise. afrotransact_delivery: Fulfilled by AfroTransact from your location (AfroTransact collects and delivers; the customer pays the delivery fee, you pay nothing for it). fulfilled_by_afrotransact: AfroTransact fulfils and delivers it. pickup: Seller pickup. legacy_seller_shipped: an old order you shipped yourself before self-shipping was retired; history, you have no steps on it.'}
         perishable: {type: boolean}
         lines:
           type: array
@@ -5200,6 +5079,24 @@ components:
       properties:
         status: {$ref: '#/components/schemas/SellerStatusAction'}
         handoverCode: {type: string, pattern: '^\d{4}$', description: 'The buyer''s 4-digit code; required when status is DELIVERED (handing a pickup order over), ignored otherwise'}
+        shipNote: {type: string, maxLength: 500, description: 'How you sent it (who took it, when). With PICKED_UP, only for an order you ship yourself (a staff switch, off by default)'}
+        trackingNumber: {type: string, maxLength: 80, description: 'Tracking number, no spaces. With PICKED_UP, only for an order you ship yourself'}
+        trackingCarrier: {type: string, maxLength: 40, description: Optional name of whoever carried it; customers only see the tracking number}
+    SellerSelfShipping:
+      type: object
+      required: [available, enabled, chargeMinor, currency, version]
+      properties:
+        available: {type: boolean, description: 'AfroTransact lets sellers ship themselves (a staff switch, off by default). While false nothing about it is shown and every change is refused with 409 SELF_SHIPPING_DISABLED'}
+        enabled: {type: boolean, description: You ship your own orders and charge the flat shipping below (false while not available)}
+        chargeMinor: {type: integer, minimum: 0, maximum: 10000, description: 'One flat shipping charge for each order package of yours, never per product. It is your charge and your responsibility; you keep all of it and AfroTransact takes no commission on it'}
+        currency: {type: string, examples: [USD]}
+        version: {type: integer}
+    SellerSelfShippingRequest:
+      type: object
+      required: [enabled, chargeMinor]
+      properties:
+        enabled: {type: boolean}
+        chargeMinor: {type: integer, minimum: 0, maximum: 10000}
     Parcel:
       type: object
       required: [weightLb]
@@ -6359,6 +6256,17 @@ components:
       properties:
         brand: {$ref: '#/components/schemas/Brand'}
         created: {type: boolean, description: 'False when the brand already existed and is returned as the match'}
+    BrandSuggestions:
+      type: object
+      required: [exact, similar]
+      properties:
+        exact:
+          oneOf: [{$ref: '#/components/schemas/Brand'}, {type: 'null'}]
+          description: 'The brand the typed name already is in this category, or null'
+        similar:
+          type: array
+          items: {$ref: '#/components/schemas/Brand'}
+          description: 'Close names the seller probably meant, at most three; empty when there is an exact match'
     ProductImportRowPage:
       type: object
       required: [items, total, page, size]
@@ -6495,6 +6403,7 @@ components:
         sellerCount: {type: [integer, 'null'], description: How many sellers list the page (null when not known)}
         canOffer: {type: boolean}
         blockers: {type: array, items: {$ref: '#/components/schemas/Blocker'}}
+        allowedConditions: {type: array, items: {$ref: '#/components/schemas/OfferCondition'}, description: 'What the page category allows (listing rules D9). NEW alone where the condition is not asked (groceries, food, beauty, health, baby, pets, clothing, jewelry, consumables); more only where used or renewed items are real (electronics, books, toys, furniture, kitchenware, sports and office goods). The offer form shows the condition field only when more than NEW is listed.'}
     CandidateList:
       type: object
       required: [candidates, tooShort, searchUnavailable]
@@ -6503,7 +6412,7 @@ components:
         suggestedCategory: {oneOf: [{$ref: '#/components/schemas/MatchCategory'}, {type: 'null'}]}
         category: {oneOf: [{$ref: '#/components/schemas/MatchCategory'}, {type: 'null'}]}
         tooShort: {type: boolean, description: The name is too short to search yet}
-        searchUnavailable: {type: boolean, description: The search did not answer; the seller may still add the product as new}
+        searchUnavailable: {type: boolean, description: Neither the search index nor the catalogue database answered; the seller may still add the product as new}
     DecisionRequest:
       type: object
       required: [choice, query]
@@ -6524,6 +6433,27 @@ components:
         canOffer: {type: boolean}
         blockers: {type: array, items: {$ref: '#/components/schemas/Blocker'}}
         possibleDuplicateQueued: {type: boolean}
+    SizeRequestInput:
+      type: object
+      required: [query, atin, size]
+      additionalProperties: false
+      properties:
+        query: {type: string, minLength: 1, maxLength: 200}
+        categoryId: {type: string, format: uuid}
+        atin: {type: string, pattern: '^AT[0-9A-Z]{8}$', description: 'The page or one of its variants, as shown'}
+        size: {type: string, minLength: 1, maxLength: 40, example: 1 kg, description: 'Nothing but the size: 1 kg, 500 ml, 6 pack'}
+        note: {type: string, maxLength: 500, description: Optional words for the reviewer}
+    SizeRequestResult:
+      type: object
+      required: [outcome, canOffer, blockers]
+      properties:
+        outcome: {type: string, enum: [REQUESTED, ALREADY_REQUESTED, ALREADY_ON_PAGE]}
+        size: {type: [string, 'null'], description: 'The size as catalog spells it, for example 1 kg'}
+        requestId: {type: [string, 'null'], format: uuid}
+        existingAtin: {type: [string, 'null'], description: 'ALREADY_ON_PAGE: the variant that has the size (never shown)'}
+        reviewDueAt: {type: [string, 'null'], format: date-time}
+        canOffer: {type: boolean}
+        blockers: {type: array, items: {$ref: '#/components/schemas/Blocker'}}
     CatalogMatch:
       type: object
       required: [result, canOffer, blockers, canCreate, createBlockers, variants]
@@ -6549,6 +6479,7 @@ components:
         createBlockers: {type: array, items: {$ref: '#/components/schemas/Blocker'}}
         suggestion: {type: [string, 'null'], description: A corrected barcode when only the check digit is wrong}
         message: {type: [string, 'null'], description: Plain words for INVALID and RESTRICTED}
+        allowedConditions: {type: array, items: {$ref: '#/components/schemas/OfferCondition'}, description: 'What the page category allows (listing rules D9). NEW alone where the condition is not asked (groceries, food, beauty, health, baby, pets, clothing, jewelry, consumables); more only where used or renewed items are real (electronics, books, toys, furniture, kitchenware, sports and office goods). The offer form shows the condition field only when more than NEW is listed.'}
     OfferCondition: {type: string, enum: [NEW, RENEWED, USED_LIKE_NEW, USED_VERY_GOOD, USED_GOOD, USED_ACCEPTABLE]}
     OfferOnlyInput:
       type: object
@@ -6557,7 +6488,7 @@ components:
       additionalProperties: false
       properties:
         atin: {type: string, pattern: '^AT[0-9A-Z]{8}$', description: The matched variant}
-        sellerSku: {type: string, maxLength: 40, description: Generated when blank}
+        sellerSku: {type: string, maxLength: 40, description: 'Optional and not sent by Seller Center for a page that exists: the catalogue item (its ATIN) already identifies it. Generated when blank.'}
         condition: {$ref: '#/components/schemas/OfferCondition'}
         conditionNote: {type: string, maxLength: 200, description: Required for any condition other than NEW}
         priceMinor: {type: integer, format: int64, minimum: 1}
@@ -6618,6 +6549,7 @@ components:
         decidedAt: {type: [string, 'null'], format: date-time}
         reason: {type: [string, 'null'], description: 'Staff reason, shown to the seller'}
         resolution: {type: [string, 'null']}
+        resultAtin: {type: [string, 'null'], description: 'NEW_VARIANT that staff applied: the variant that now exists on the page; the seller adds price and stock to it (never shown)'}
     ChangeRequestPage:
       type: object
       required: [items, total, page, size]
@@ -6898,6 +6830,8 @@ components:
         paidByCardMinor: {type: integer, format: int64, description: 'Paid (or, while open, due) by card or bank: the rest'}
         waivedMinor: {type: integer, format: int64, description: Forgiven by staff}
         canRetry: {type: boolean, description: The seller can fix the payment method and retry}
+        actionRequired: {type: boolean, description: 'Your bank asks you to confirm a charge (3-D Secure): show Confirm payment'}
+        paymentInProgress: {type: boolean, description: 'A bank debit (up to 4 business days) or card charge is in progress; lastError says which'}
     PlanFeeCollectionMode:
       type: string
       enum: [EARNINGS_FIRST, CARD]
@@ -7056,6 +6990,16 @@ components:
         bankName: {type: string}
         accountType: {type: string}
         makeDefault: {type: boolean}
+        setupIntentId: {type: string, description: 'The confirmed SetupIntent (seti_…): seller reads whether a US bank account is verified (Financial Connections) or waits for microdeposits, and its ACH mandate'}
+    PlanPaymentConfirmation:
+      type: object
+      required: [invoiceId, clientSecret, paymentMethodId, publishableKey, status]
+      properties:
+        invoiceId: {type: string}
+        clientSecret: {type: [string, 'null'], description: 'For stripe.confirmCardPayment; null when the payment already succeeded'}
+        paymentMethodId: {type: [string, 'null']}
+        publishableKey: {type: string}
+        status: {type: string, enum: [SUCCEEDED, PROCESSING, REQUIRES_ACTION, FAILED]}
     BillingView:
       type: object
       required: [subscription, plans, paymentMethods, invoices, canManage, planFeeCollection]
@@ -7575,103 +7519,3 @@ components:
         connectionFees:
           oneOf: [{$ref: '#/components/schemas/SellerRateCard'}, {type: 'null'}]
           description: Connection fees on service bookings (Provider Hub); null when payments cannot say
-    MirroredList:
-      type: object
-      required: [items]
-      properties:
-        items: {type: array, items: {type: object, additionalProperties: true}}
-      description: An upstream list answer wrapped as {items}.
-    MirroredPage:
-      type: object
-      additionalProperties: true
-      properties:
-        items: {type: array, items: {type: object, additionalProperties: true}}
-        total: {type: integer, format: int64}
-        page: {type: integer}
-        size: {type: integer}
-      description: A page of an upstream list.
-    MirroredBody:
-      type: object
-      additionalProperties: true
-      description: The upstream request body (see the operation's description).
-    InboundShipmentLine:
-      type: object
-      additionalProperties: true
-      properties:
-        lineNo: {type: integer}
-        sku: {type: string}
-        atin: {type: [string, 'null']}
-        unitLabel: {type: [string, 'null'], description: AT-FN unit label code}
-        expectedQty: {type: integer}
-        receivedGood: {type: integer}
-        receivedDamaged: {type: integer}
-        shortQty: {type: integer}
-        overQty: {type: integer}
-        casePack: {type: [integer, 'null'], description: Units per case}
-        cases: {type: integer}
-        lotNo: {type: [string, 'null'], description: Batch on the packing list (GS1 AI 10)}
-        mfgDate: {type: [string, 'null'], format: date}
-        expDate: {type: [string, 'null'], format: date}
-    InboundShipment:
-      type: object
-      additionalProperties: true
-      required: [id, number, status, lines]
-      description: An FBA inbound plan or a retail ASN (inventory `InboundShipment`)
-      properties:
-        id: {type: string, format: uuid}
-        number: {type: string}
-        source: {type: string, enum: [FBA, RETAIL_ASN]}
-        ownerOrg: {type: [string, 'null']}
-        nodeId: {type: string}
-        status: {type: string, enum: [WORKING, SHIPPED, RECEIVING, CLOSED, CANCELLED]}
-        carrier: {type: [string, 'null']}
-        trackingNumber: {type: [string, 'null']}
-        expectedArrival: {type: [string, 'null'], format: date}
-        expectedUnits: {type: integer}
-        receivedUnits: {type: integer}
-        lines: {type: array, items: {$ref: '#/components/schemas/InboundShipmentLine'}}
-        boxes: {type: array, items: {type: object, additionalProperties: true}}
-        version: {type: integer, format: int64}
-    InboundShipmentPage:
-      type: object
-      required: [items, total]
-      properties:
-        items: {type: array, items: {$ref: '#/components/schemas/InboundShipment'}}
-        total: {type: integer, format: int64}
-        page: {type: integer}
-        size: {type: integer}
-    InboundTrackingResult:
-      type: object
-      additionalProperties: true
-      properties:
-        shipment: {$ref: '#/components/schemas/InboundShipment'}
-        trackingRegistered: {type: boolean}
-    InventoryLot:
-      type: object
-      additionalProperties: true
-      required: [id, sku, lotNo, nodeId, status]
-      description: A batch of one SKU at one node (inventory `Lot`)
-      properties:
-        id: {type: string, format: uuid}
-        sku: {type: string}
-        lotNo: {type: string}
-        nodeId: {type: string}
-        ownerOrg: {type: [string, 'null']}
-        bin: {type: [string, 'null']}
-        qtyOnHand: {type: integer}
-        qtyReserved: {type: integer}
-        qtyAvailable: {type: integer}
-        mfgDate: {type: [string, 'null'], format: date}
-        expDate: {type: [string, 'null'], format: date}
-        status: {type: string, enum: [SELLABLE, QUARANTINE, EXPIRED, WRITTEN_OFF, DAMAGED]}
-        markdownFlag: {type: string, enum: [NONE, WITHIN_60, WITHIN_30]}
-        receiptRef: {type: [string, 'null']}
-        version: {type: integer, format: int64}
-    InventoryLotPage:
-      type: object
-      required: [items, total]
-      properties:
-        items: {type: array, items: {$ref: '#/components/schemas/InventoryLot'}}
-        total: {type: integer, format: int64}
-        page: {type: integer}
-        size: {type: integer}

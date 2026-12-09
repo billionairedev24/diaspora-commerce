@@ -245,7 +245,11 @@ func (s *staffRecordsImpl) detail(ctx context.Context, r *staffResource, sc staf
 		d.Shipments = r.shipments(sc, o)
 	}
 	for _, a := range r.actionList(o) {
-		d.Actions = append(d.Actions, actionView(ctx, r, sc, a, o))
+		v := actionView(ctx, r, sc, a, o)
+		if r.onlyAvailable && !v.Allowed {
+			continue // this stage does not offer it, or it is not this person's to take: keep the sheet to what can be done
+		}
+		d.Actions = append(d.Actions, v)
 	}
 	if r.edit != nil && sc.access.Can(r.edit.permission) && sc.access.Allows(r.module, domain.LevelEdit) {
 		f := r.edit.form(o)
@@ -256,9 +260,20 @@ func (s *staffRecordsImpl) detail(ctx context.Context, r *staffResource, sc staf
 
 // rowMenu is the entries of the row's "⋯" menu: the listed actions this staff member may run on this record now.
 func (r *staffResource) rowMenu(sc staffCtx, o jobj) []domain.RowAction {
+	if r.noRowMenu {
+		return nil
+	}
 	var out []domain.RowAction
+	// Every table gets the same menu: Edit when the record has an edit form the staff member may use, then the record's
+	// actions that are allowed now. A resource that names rowActions keeps exactly those.
+	if r.rowActions == nil && r.edit != nil && sc.access.Can(r.edit.permission) && sc.access.Allows(r.module, domain.LevelEdit) {
+		out = append(out, domain.RowAction{Key: "edit", Label: "Edit", Tone: "neutral"})
+	}
 	for _, a := range r.actionList(o) {
-		if !slices.Contains(r.rowActions, a.key) {
+		if r.rowActions != nil && !slices.Contains(r.rowActions, a.key) {
+			continue
+		}
+		if r.rowActions == nil && a.more {
 			continue
 		}
 		if reason, _ := actionReason(r, sc, a, o); reason == "" {
@@ -288,7 +303,7 @@ func actionReason(r *staffResource, sc staffCtx, a staffAction, o jobj) (reason 
 
 func actionView(ctx context.Context, r *staffResource, sc staffCtx, a staffAction, o jobj) domain.RecordAction {
 	reason, _ := actionReason(r, sc, a, o)
-	v := domain.RecordAction{Key: a.key, Label: a.label, Tone: a.tone, Allowed: reason == "", Permission: a.permission}
+	v := domain.RecordAction{Key: a.key, Label: a.label, Tone: a.tone, Allowed: reason == "", Permission: a.permission, More: a.more}
 	if reason != "" {
 		v.Reason = &reason
 	}

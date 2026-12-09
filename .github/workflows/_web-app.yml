@@ -174,23 +174,32 @@ jobs:
           else
             echo "command=deploy --name ${APP}-${TARGET}" >> "$GITHUB_OUTPUT"
           fi
+      - uses: actions/setup-node@v7
+        if: env.HAS_CF == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # Not cloudflare/wrangler-action: this job has the built app but no node_modules, so the action fell back to
+      # `npm i wrangler@4` inside a pnpm workspace package ("Unsupported URL Type workspace:") and failed. Run the
+      # wrangler version pinned in pnpm-lock.yaml directly instead.
       - name: Deploy
         id: deploy
         if: env.HAS_CF == 'true'
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: ${{ env.APP_DIR }}
-          command: ${{ steps.cmd.outputs.command }}
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_VERSION: "4.149.0"
+          COMMAND: ${{ steps.cmd.outputs.command }}
+        run: |
+          set -o pipefail
+          # shellcheck disable=SC2086  # COMMAND is a word list built in the step above
+          npx --yes "wrangler@${WRANGLER_VERSION}" $COMMAND 2>&1 | tee "$RUNNER_TEMP/wrangler.out"
       - name: URL
         id: url
-        env:
-          OUTPUT: ${{ steps.deploy.outputs.command-output }}
-          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
+        if: env.HAS_CF == 'true'
         run: |
-          url="$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' <<<"$OUTPUT" | tail -1 || true)"
-          echo "url=${DEPLOYMENT_URL:-$url}" >> "$GITHUB_OUTPUT"
+          url="$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/wrangler.out" | tail -1 || true)"
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
       - name: Comment preview URL
         if: inputs.target == 'preview' && steps.url.outputs.url != ''
         env:

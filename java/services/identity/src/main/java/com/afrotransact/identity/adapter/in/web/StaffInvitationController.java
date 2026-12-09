@@ -1,6 +1,7 @@
 package com.afrotransact.identity.adapter.in.web;
 
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -35,8 +36,24 @@ class StaffInvitationController {
 
     @Schema(name = "InviteStaffRequest")
     record InviteRequest(@NotBlank @Size(max = 80) String firstName, @NotBlank @Size(max = 80) String lastName,
-                         @NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 80) String roleKey,
+                         @NotBlank @Size(max = 254) String email,
+                         @Schema(description = "The main role; omit when roleKeys is given") @Size(max = 80)
+                         String roleKey,
+                         @Schema(description = "Every role to grant (the first is the main role)") @Size(max = 10)
+                         List<@Size(max = 80) String> roleKeys,
                          @NotBlank @Size(min = 3, max = 300) String reason) {
+
+        /** The roles in order, the main one first, without blanks or repeats. */
+        List<String> roles() {
+            LinkedHashSet<String> out = new LinkedHashSet<>();
+            if (roleKey != null && !roleKey.isBlank()) {
+                out.add(roleKey.trim());
+            }
+            if (roleKeys != null) {
+                roleKeys.stream().filter(k -> k != null && !k.isBlank()).map(String::trim).forEach(out::add);
+            }
+            return List.copyOf(out);
+        }
     }
 
     @Schema(name = "RevokeStaffInvitationRequest")
@@ -68,8 +85,10 @@ class StaffInvitationController {
     @PostMapping("/v1/admin/staff-invitations")
     @ResponseStatus(HttpStatus.CREATED)
     InvitationResponse invite(@Valid @RequestBody InviteRequest body) {
+        List<String> roles = body.roles();
         return InvitationResponse.of(invitations.invite(new InviteStaffCommand(body.firstName(), body.lastName(),
-                body.email(), body.roleKey(), body.reason())));
+                body.email(), roles.isEmpty() ? null : roles.getFirst(), body.reason(),
+                roles.size() > 1 ? roles.subList(1, roles.size()) : List.of())));
     }
 
     @Operation(summary = "Open staff invitations (pending, and expired ones never used), newest first")

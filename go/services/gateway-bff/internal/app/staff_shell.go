@@ -257,7 +257,7 @@ func (s *staffShellImpl) Session(ctx context.Context, c *domain.Caller) (domain.
 	}
 	if len(nav) == 0 {
 		return domain.StaffSession{}, domain.NewProblem(http.StatusForbidden, domain.CodeForbidden, "No access",
-			"Your roles don't open any part of the staff console.")
+			"Your roles don't open any part of the admin console.")
 	}
 	roles := make([]domain.StaffRole, 0, len(sc.access.Roles))
 	labels := make([]string, 0, len(sc.access.Roles))

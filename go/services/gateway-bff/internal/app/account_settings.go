@@ -153,7 +153,7 @@ func (s *accountSettingsImpl) UpdateProfile(ctx context.Context, c *domain.Calle
 	if in.JobTitle != nil {
 		switch {
 		case kind == domain.AccountCustomer:
-			errs["jobTitle"] = "Job titles are for Seller Center and staff accounts"
+			errs["jobTitle"] = "Job titles are for Seller Center and admin accounts"
 		case utf8.RuneCountInString(*in.JobTitle) > maxJobTitleLength:
 			errs["jobTitle"] = "Use at most 80 characters"
 		}
@@ -247,7 +247,7 @@ func (s *accountSettingsImpl) audience(ctx context.Context, c *domain.Caller) (p
 		return p, "seller", nil
 	}
 	return port.UpProfile{}, "", domain.NewProblem(http.StatusForbidden, domain.CodeForbidden, "Forbidden",
-		"Alerts are for Seller Center and staff accounts.")
+		"Alerts are for Seller Center and admin accounts.")
 }
 
 func toAlertPreferences(up port.UpAlertPreferences, audience string) domain.AlertPreferences {

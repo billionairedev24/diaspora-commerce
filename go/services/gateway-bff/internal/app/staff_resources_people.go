@@ -14,7 +14,7 @@ import (
 // staffResources is the registry of every table of the console.
 func staffResources() map[string]*staffResource {
 	all := []*staffResource{
-		usersResource(), rolesResource(), applicationsResource(),
+		usersResource(), customersResource(), rolesResource(), applicationsResource(),
 	}
 	all = append(all, sellingResources()...)
 	all = append(all, partnersResources()...)
@@ -50,6 +50,29 @@ func platformRoleOptions() []domain.FieldOption {
 
 // ---------------------------------------------------------------- users (identity)
 
+// customersResource is Customers in the sidebar: the people table restricted to shoppers (identity's audience=customers),
+// with the account actions and without staff roles.
+func customersResource() *staffResource {
+	r := usersResource()
+	r.key, r.module, r.title = "customers", domain.CustomersModule, "Customers"
+	r.columns = []domain.Column{col("name", "Name", "strong", 28), col("email", "Email", "text", 34), col("status", "Status", "status", 12)}
+	r.list = listPaged("/v1/admin/users", upIdentity, func(q staffQuery, v url.Values) {
+		v.Del("status")
+		if q.Q != "" {
+			v.Set("q", q.Q)
+		}
+		v.Set("audience", "customers")
+	})
+	actions := []staffAction{}
+	for _, a := range r.actions {
+		if a.key != "assign-role" && a.key != "remove-role" {
+			actions = append(actions, a)
+		}
+	}
+	r.actions = actions
+	return r
+}
+
 func usersResource() *staffResource {
 	userStatus := func(o jobj) string {
 		if boolean(o, "enabled") {
@@ -64,10 +87,19 @@ func usersResource() *staffResource {
 			col("roles", "Roles", "text", 22), col("status", "Status", "status", 12)},
 		status: userStatus,
 		cells:  func(o jobj) map[string]any { return map[string]any{"status": userStatus(o)} },
+		// Staff accounts list the people who work at AfroTransact; customers have their own tab (Customer support ›
+		// Customers, status CUSTOMERS).
 		list: listPaged("/v1/admin/users", upIdentity, func(q staffQuery, v url.Values) {
 			v.Del("status")
 			if q.Q != "" {
 				v.Set("q", q.Q)
+			}
+			switch strings.ToUpper(q.Status) {
+			case "CUSTOMERS":
+				v.Set("audience", "customers")
+			case "ALL":
+			default:
+				v.Set("audience", "staff")
 			}
 		}),
 		get:        getByPath("/v1/admin/users/", upIdentity),
@@ -87,13 +119,33 @@ func usersResource() *staffResource {
 			return out
 		},
 		actions: []staffAction{
-			{key: "assign-role", label: "Assign role", tone: "primary", permission: "access:admin",
-				form: func(context.Context, staffCtx, jobj) *domain.Form {
-					return &domain.Form{Title: "Assign a role", SubmitLabel: "Assign", Fields: []domain.FormField{
-						withOptions(ff("roleKey", "Role", "select", true), platformRoleOptions()), withMax(ff("reason", "Reason", "text", true), 300)}}
+			// Give a person more roles at once (each role unlocks more of the console); the roles they hold are not offered.
+			{key: "assign-role", label: "Add roles", tone: "primary", permission: "access:admin",
+				form: func(_ context.Context, _ staffCtx, o jobj) *domain.Form {
+					held := strs(o, "roles")
+					opts := []domain.FieldOption{}
+					for _, opt := range platformRoleOptions() {
+						if !slices.Contains(held, opt.Value) {
+							opts = append(opts, opt)
+						}
+					}
+					return &domain.Form{Title: "Add roles", SubmitLabel: "Add", Intro: "Each role unlocks more of the console; they take effect the next time the person signs in.", Fields: []domain.FormField{
+						withOptions(ff("roleKeys", "Roles", "multiselect", true), opts), withMax(ff("reason", "Reason", "text", true), 300)}}
 				},
 				run: func(ctx context.Context, sc staffCtx, o jobj, v jobj) error {
-					return sc.call(ctx, sc.up.Identity, port.StaffCall{Method: http.MethodPut, Path: "/v1/admin/users/" + url.PathEscape(jstr(o, "id")) + "/roles/" + url.PathEscape(vs(v, "roleKey")), Query: reasonQ(v)}, nil)
+					keys := vlist(v, "roleKeys")
+					if k := vs(v, "roleKey"); k != "" && !slices.Contains(keys, k) {
+						keys = append(keys, k) // an older console sends one role
+					}
+					if len(keys) == 0 {
+						return domain.ValidationProblem(map[string]string{"roleKeys": "Choose at least one role"})
+					}
+					for _, k := range keys {
+						if err := sc.call(ctx, sc.up.Identity, port.StaffCall{Method: http.MethodPut, Path: "/v1/admin/users/" + url.PathEscape(jstr(o, "id")) + "/roles/" + url.PathEscape(k), Query: reasonQ(v)}, nil); err != nil {
+							return err
+						}
+					}
+					return nil
 				}},
 			{key: "remove-role", label: "Remove role", tone: "neutral", permission: "access:admin",
 				form: func(_ context.Context, _ staffCtx, o jobj) *domain.Form {
@@ -261,8 +313,8 @@ func applicationsResource() *staffResource {
 		}
 		return form, run
 	}
-	approveForm, approveRun := decision("/review", "APPROVE", "Approve for final review (step 1)", "Approve",
-		"The documents and details check out. The application goes to a different approver for the final decision; the applicant is not told yet.", false)
+	approveForm, approveRun := decision("/review", "APPROVE", "Approve (step 1 of 2)", "Approve",
+		"The documents and details check out. The application goes to a different person for the final approval; the applicant is not told yet.", false)
 	flagForm, flagRun := decision("/review", "FLAG", "Flag for senior review", "Flag",
 		"Something does not check out and needs a senior decision. The application moves to the final approver with the failed checks and your note. The applicant is not told, and cannot change anything until someone uses Return to applicant (you can, even though you flagged it).", false,
 		withOptions(ff("failedChecks", "Failed checks", "multiselect", true), domain.StaffOptions("TIN_MISMATCH", "IDENTITY_UNVERIFIED", "DOCUMENT_UNREADABLE", "PROHIBITED_CATEGORY", "ADDRESS_UNVERIFIED")))
@@ -296,7 +348,7 @@ func applicationsResource() *staffResource {
 	stepOneDone := past("AWAITING_FINAL_APPROVAL", "FLAGGED", "INFO_REQUESTED", "APPROVED", "REJECTED")
 	decided := past("APPROVED", "REJECTED")
 	return &staffResource{
-		key: "applications", module: "apps", title: "Applications", statusKey: "status", exportable: true,
+		key: "applications", module: "apps", title: "Applications", statusKey: "status", exportable: true, onlyAvailable: true, noRowMenu: true,
 		columns: []domain.Column{col("reference", "Reference", "mono", 11), col("displayName", "Business", "strong", 16), col("kind", "Kind", "text", 7),
 			col("with", "With", "text", 12), col("waiting", "Waiting", "duration", 8), col("sla", "SLA", "text", 8), col("escalation", "Escalation", "text", 9),
 			col("planCode", "Plan", "text", 7), col("submittedAt", "Submitted", "date", 10), col("status", "Status", "status", 12)},
@@ -318,7 +370,10 @@ func applicationsResource() *staffResource {
 		banner:   returnedBanner,
 		activity: func(_ context.Context, _ staffCtx, o jobj) []domain.ActivityEntry { return timelineActivity(o) },
 		sections: func(o jobj) []domain.DetailSection {
-			skip := []string{"workflow", "timeline", "accessLog", "reviewerId", "reviewerName", "finalApproverId", "finalApproverName"}
+			// What a reviewer reads: the business, its owners and documents. Internal bookkeeping (ids, wizard steps,
+			// prefilled field names) stays out; the documents are links at the top of the sheet.
+			skip := []string{"workflow", "timeline", "accessLog", "reviewerId", "reviewerName", "finalApproverId", "finalApproverName",
+				"id", "orgId", "prefilledFields", "steps", "completedSteps", "currentStep", "submissionCount", "documents", "updatedAt", "createdAt"}
 			return append(workflowSections(o), autoSections(o, "status", skip...)...)
 		},
 		// The documents the applicant uploaded open in a new tab for the reviewer; seller logs each opening.
@@ -352,15 +407,18 @@ func applicationsResource() *staffResource {
 		subtitleOf: func(o jobj) string {
 			return strings.TrimSpace(jstr(o, "reference") + " · " + domain.Humanize(jstr(o, "kind")) + " · " + stageLine(o))
 		},
-		actions: append(applicationAssignmentActions(), []staffAction{
-			{key: "review-approve", label: "Approve (step 1)", tone: "primary", permission: "applications:review", level: domain.LevelApprove, form: approveForm, when: inState("PENDING_REVIEW"), settled: stepOneDone, run: approveRun},
-			{key: "review-flag", label: "Flag for senior review", tone: "neutral", permission: "applications:review", level: domain.LevelApprove, form: flagForm, when: inState("PENDING_REVIEW"), settled: stepOneDone, run: flagRun},
-			{key: "review-request-info", label: "Return to applicant", tone: "neutral", permission: "applications:review", level: domain.LevelApprove, form: infoForm, when: inState("PENDING_REVIEW", "FLAGGED"), settled: past("INFO_REQUESTED", "AWAITING_FINAL_APPROVAL", "APPROVED", "REJECTED"), run: infoRun},
+		// Two people, two steps: a reviewer approves (or returns it to the applicant), then a different person gives
+		// the final approval, returns it, sends it back to the reviewer or rejects it. Only the step's own decisions
+		// show as buttons; claiming and reassigning sit under More.
+		actions: append([]staffAction{
+			{key: "review-approve", label: "Approve", tone: "primary", permission: "applications:review", level: domain.LevelApprove, form: approveForm, when: inState("PENDING_REVIEW"), settled: stepOneDone, run: approveRun},
+			{key: "review-request-info", label: "Return to applicant", tone: "neutral", permission: "applications:review", level: domain.LevelApprove, form: infoForm, when: inState("PENDING_REVIEW"), settled: past("INFO_REQUESTED", "AWAITING_FINAL_APPROVAL", "APPROVED", "REJECTED"), run: infoRun},
 			{key: "final-approve", label: "Final approval", tone: "primary", permission: "applications:approve", level: domain.LevelApprove, form: finalForm, when: finalStep, settled: decided, run: finalRun},
-			{key: "final-request-info", label: "Return to applicant (step 2)", tone: "neutral", permission: "applications:approve", level: domain.LevelApprove, form: finalInfoForm, when: finalStep, settled: past("INFO_REQUESTED", "APPROVED", "REJECTED"), run: finalInfoRun},
-			{key: "send-back", label: "Send back", tone: "neutral", permission: "applications:approve", level: domain.LevelApprove, form: backForm, when: finalStep, settled: decided, run: backRun},
+			{key: "final-request-info", label: "Return to applicant", tone: "neutral", permission: "applications:approve", level: domain.LevelApprove, form: finalInfoForm, when: finalStep, settled: past("INFO_REQUESTED", "APPROVED", "REJECTED"), run: finalInfoRun},
+			{key: "send-back", label: "Send back to reviewer", tone: "neutral", permission: "applications:approve", level: domain.LevelApprove, form: backForm, when: finalStep, settled: decided, run: backRun},
 			{key: "reject", label: "Reject", tone: "danger", permission: "applications:approve", level: domain.LevelApprove, form: rejectForm, when: finalStep, settled: decided, run: rejectRun},
-		}...),
+			{key: "review-flag", label: "Flag for senior review", tone: "neutral", more: true, permission: "applications:review", level: domain.LevelApprove, form: flagForm, when: inState("PENDING_REVIEW"), settled: stepOneDone, run: flagRun},
+		}, applicationAssignmentActions()...),
 	}
 }
 

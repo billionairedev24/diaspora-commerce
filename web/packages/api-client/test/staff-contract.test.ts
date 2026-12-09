@@ -215,9 +215,9 @@ describe('staff MSW mocks (every answer is parsed by the Zod client)', () => {
     const api = client('platform.trust_safety');
     const step1 = await api.runAction('applications', 'app-200', 'review-approve', { note: 'Documents check out' });
     expect(step1.status).toBe('AWAITING_FINAL_APPROVAL');
-    const final = step1.actions.find((a) => a.key === 'final-approve');
-    expect(final?.allowed).toBe(false);
-    expect(final?.reason).toMatch(/different approver/);
+    // Applications offer only what can be done now: the first reviewer is not offered the final approval.
+    expect(step1.actions.find((a) => a.key === 'final-approve')).toBeUndefined();
+    await expect(api.runAction('applications', 'app-200', 'final-approve', {})).rejects.toSatisfy((e) => isApiError(e) && e.status >= 400);
   });
 
   it('validates create and edit forms', async () => {

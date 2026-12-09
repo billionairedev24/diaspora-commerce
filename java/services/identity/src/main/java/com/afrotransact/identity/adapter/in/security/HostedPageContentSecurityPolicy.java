@@ -22,7 +22,7 @@ public class HostedPageContentSecurityPolicy implements HeaderWriter {
 
     /** Everything except {@code form-action}, which is appended per request. */
     static final String BASE = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-            + "font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'";
+            + "media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'";
 
     private static final Set<String> API_REFERENCE_PAGES = Set.of("/docs", "/redoc", "/swagger-ui.html");
 

@@ -79,9 +79,6 @@ CATALOGUE: List[Var] = [
     Var("STRIPE_CONNECT_WEBHOOK_SECRET", "Stripe", ("seller",), SECRET,
         "Connect account updates (verification, payouts enabled) at POST :8106/v1/webhooks/stripe-connect",
         "Connect events are rejected: Account health does not update", pattern=r"^whsec_", hint="whsec_…"),
-    Var("STRIPE_BILLING_WEBHOOK_SECRET", "Stripe", ("seller",), SECRET,
-        "plan-fee PaymentIntent results (bank debits that settle later) at POST :8106/v1/webhooks/stripe-billing",
-        "plan-fee events are rejected: a bank-debit plan fee stays processing (card-paid ones are unaffected)", pattern=r"^whsec_", hint="whsec_…"),
     Var("EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY", "Stripe", ("mobile-customer",), PUBLIC,
         "PaymentSheet in the customer app (inlined by Metro at bundle time)",
         "local.sh copies STRIPE_PUBLISHABLE_KEY; without either the app uses pk_test_mock (mock sheet)",
@@ -177,8 +174,6 @@ CATALOGUE: List[Var] = [
     Var("GEO_PROVIDERS", "Google Maps Platform", ("geo",), CONFIG,
         "autocomplete providers without a Google key (locally fixture,osm-nominatim); ignored when a key is set",
         "fixture,osm-nominatim"),
-    Var("SMARTY_AUTH_ID", "Smarty", ("geo",), PUBLIC, "US address autocomplete (provider smarty)", "not used"),
-    Var("SMARTY_AUTH_TOKEN", "Smarty", ("geo",), SECRET, "US address autocomplete (provider smarty)", "not used"),
     # Carriers -------------------------------------------------------------------------------------------------------
     Var("UPS_CLIENT_ID", "UPS", ("carrier-gateway",), PUBLIC, "UPS rates, labels, tracking (sandbox locally)",
         "UPS is skipped at start-up"),

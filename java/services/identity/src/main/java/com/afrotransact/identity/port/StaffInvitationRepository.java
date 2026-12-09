@@ -12,6 +12,12 @@ public interface StaffInvitationRepository {
 
     void insert(StaffInvitation invitation);
 
+    /** The roles granted with the invitation's main role on acceptance (staff_invitation_role). */
+    void saveExtraRoles(UUID invitationId, List<String> roleKeys);
+
+    /** The extra roles of an invitation, in the order they were chosen (empty when it has only its main role). */
+    List<String> extraRoles(UUID invitationId);
+
     Optional<StaffInvitation> findById(UUID id);
 
     Optional<StaffInvitation> findByTokenHash(String tokenHash);

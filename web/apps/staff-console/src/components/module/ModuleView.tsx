@@ -8,13 +8,16 @@ import { PublishedPagesView } from '@/components/pages/PublishedPagesView';
 import { ResourceTable } from '@/components/resources/ResourceTable';
 import { useT } from '@/i18n/t';
 import { MODULE_TABLES } from '@/lib/modules';
+import { useFeatures } from '@/lib/runtime-config';
 
 import { ModulePage } from './ModulePage';
 
 /** A module page: one server-driven table, or tabs when the module has several (claims and returns, people and roles…). */
 export function ModuleView({ module }: { module: StaffModuleKey }) {
   const t = useT();
-  const tables = MODULE_TABLES[module] ?? [];
+  const launched = useFeatures();
+  // A tab of a feature that is not launched is not shown.
+  const tables = (MODULE_TABLES[module] ?? []).filter((x) => !x.feature || launched[x.feature]);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -25,13 +28,13 @@ export function ModuleView({ module }: { module: StaffModuleKey }) {
   return (
     <ModulePage module={module}>
       {only ? (
-        <ResourceTable resource={only.resource} statusFilter={only.statusFilter} defaultStatus={only.defaultStatus} />
+        <ResourceTable resource={only.resource} statusFilter={only.statusFilter} defaultStatus={only.defaultStatus} fixedStatus={only.fixedStatus} />
       ) : (
         <Tabs
           label={t('st.moduleView.tables')}
           value={tab}
           onValueChange={(v) => router.replace(`${pathname}?${new URLSearchParams([...params.entries()].filter(([k]) => k === 'section').concat([['tab', v]])).toString()}`, { scroll: false })}
-          items={[...(pagesTab ? [{ value: 'published-pages', label: t('st.settings.pages.label'), content: <PublishedPagesView /> }] : []), ...tables.map((table) => ({ value: table.resource, label: table.labelKey ? t(table.labelKey) : table.label, content: <ResourceTable resource={table.resource} urlPrefix={table.resource} statusFilter={table.statusFilter} /> }))]}
+          items={[...(pagesTab ? [{ value: 'published-pages', label: t('st.settings.pages.label'), content: <PublishedPagesView /> }] : []), ...tables.map((table) => ({ value: table.resource, label: table.labelKey ? t(table.labelKey) : table.label, content: <ResourceTable resource={table.resource} urlPrefix={table.resource} statusFilter={table.statusFilter} fixedStatus={table.fixedStatus} /> }))]}
         />
       )}
     </ModulePage>

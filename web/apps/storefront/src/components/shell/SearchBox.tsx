@@ -10,6 +10,8 @@ import { type FormEvent, Fragment, type KeyboardEvent, type ReactNode, useEffect
 import { useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
 import { searchHref, searchQueries, siteQueries } from '@/lib/api/queries';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
+import { launchedNavigation } from '@/lib/features/flags';
 import { productHref } from '@/lib/links';
 import { departmentLabel } from '@/lib/nav/labels';
 
@@ -32,7 +34,8 @@ export function SearchBox() {
   const t = useT();
   const locale = useLocale();
   const { data: navData } = useQuery(siteQueries.navigation(browserApi()));
-  const departments = (navData ?? EMPTY_NAVIGATION).all;
+  const feat = useFeatures();
+  const departments = launchedNavigation(navData ?? EMPTY_NAVIGATION, feat).all;
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();

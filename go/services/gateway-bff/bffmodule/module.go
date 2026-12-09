@@ -15,7 +15,9 @@ import (
 
 	"github.com/billionairedev24/diaspora-commerce/go/pkg/httpserver"
 	"github.com/billionairedev24/diaspora-commerce/go/pkg/module"
+	"github.com/billionairedev24/diaspora-commerce/go/pkg/picturerules"
 	gatewaybff "github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff"
+	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/diversionmetrics"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/homemetrics"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/httpapi"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/httpclient"
@@ -82,10 +84,19 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	metrics := httpclient.NewMetrics(reg)
 	client := func(name string, u config.Upstream) httpclient.Client {
+		if u.Disabled {
+			// Switched off on purpose here (<NAME>_DISABLED=true): no calls, empty reads, MODULE_DISABLED for the rest.
+			log.Info("upstream module switched off in this environment", "upstream", name)
+			return httpclient.NewDisabled(name, disabledReads[name])
+		}
 		return httpclient.New(httpclient.Options{Name: name, BaseURL: u.URL, Timeout: u.Timeout, SlowTimeout: u.SlowTimeout, Retries: u.Retries,
 			BreakerFailures: u.Breaker.Failures, BreakerCooldown: u.Breaker.Cooldown, Metrics: metrics})
 	}
 	up := cfg.Upstreams
+	// The platform picture rules (profile and knobs owned by catalog), read with a 30 second cache; the storefront eligibility rule,
+	// Seller Center's messages and the staff page all read this one source. Before catalog answers, the environment's profile.
+	app.UsePictureRules(picturerules.NewClient(up.Catalog.URL, &http.Client{Timeout: 3 * time.Second}, picturerules.DefaultTTL,
+		picturerules.FromEnv(loader.Env(), cfg.PictureRules.Profile)))
 	// One client (and circuit breaker) per upstream, shared by the storefront and seller routes.
 	catalogClient, inventoryClient, identityClient := client("catalog", up.Catalog), client("inventory", up.Inventory), client("identity", up.Identity)
 	paymentsClient, ordersClient, offersClient := client("payments", up.Payments), client("orders", up.Orders), client("offers", up.Offers)
@@ -116,6 +127,8 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 	orders := upstreams.NewOrders(ordersClient)
 	notifications := upstreams.NewNotifications(client("notifications", up.Notifications))
 	sellerCases := upstreams.NewSellerCases(client("tax-returns", up.TaxReturns), client("trust-ops", up.TrustOps))
+	// diversion_text_rejected_total{field}: seller text refused for steering customers away from AfroTransact.
+	onDiversion := diversionmetrics.New(reg)
 	sellerDeps := app.SellerDeps{
 		Cases: sellerCases, Content: content,
 		Orgs: upstreams.NewOrgAccess(identityClient), Sellers: upstreams.NewSellerService(client("seller", up.Seller)), Addresses: identity,
@@ -231,9 +244,8 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 		SellerOffers:       app.NewSellerOffersService(sellerDeps),
 		SellerCoupons:      app.NewSellerCouponsService(sellerDeps),
 		SellerCases:        app.NewSellerCasesService(sellerDeps),
-		SellerReviews:      app.NewSellerReviewsService(sellerDeps),
+		SellerReviews:      app.NewSellerReviewsService(sellerDeps, onDiversion),
 		SellerTax:          app.NewSellerTaxService(sellerDeps),
-		SellerFba:          app.NewSellerFbaService(sellerDeps),
 	}
 	// Lola in Seller Center: looks things up through the seller services above, as the signed-in seller.
 	services.SellerAssistant = app.NewSellerAssistantService(sellerDeps, app.AssistantDeps{Model: upstreams.NewAssistantModel(client("ai-gateway", up.AIGateway)),
@@ -244,7 +256,7 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 		identityAPI: identity, serviceTokens: serviceTokens, offers: storefrontOffers, proofLinks: proofLinks, media: media, receipts: store, limiter: store, estimator: estimator, shippingSync: shippingSync,
 		taxMetrics: taxmetrics.New(reg), zipLookup: zipLookup, places: places, arrival: arrival}, services, log)
 	// A seller's branded storefront /b/{slug}: public read, and the Settings > Store page editor with its draft preview.
-	storePolicy := domain.StorePolicy{MediaPrefixes: cfg.StoreMediaPrefixes(loader.Env())}
+	storePolicy := domain.StorePolicy{MediaPrefixes: cfg.StoreMediaPrefixes(loader.Env()), OnDiversionReject: onDiversion}
 	if len(storePolicy.MediaPrefixes) == 0 {
 		log.Warn("storefront media: no allowed prefixes, set MEDIA_PUBLIC_URL; every storefront image will be refused")
 	} else {
@@ -280,6 +292,22 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 		Checks: []httpserver.ReadinessCheck{valkeyCheck{store: store}}, Logger: log, Registry: reg,
 	})
 	mediaFrom, mediaTo := cfg.MediaRewrite()
+	// Staff console › Inventory › New product: the same product builder as Seller Center, for staff holding catalog:retail,
+	// always as AfroTransact Retail (/v1/staff/own/seller/…; only the builder's routes are mounted, see
+	// httpapi.retailBuilderRoute). Catalog and media check the staff token again.
+	if cfg.Commerce.RetailOrgID != "" {
+		retailDeps := sellerDeps
+		retailDeps.RetailStaffOrg = cfg.Commerce.RetailOrgID
+		retailDeps.ListingCache = app.NewListingCache(time.Now)
+		retail := httpapi.Services{Sessions: services.Sessions, Maintenance: services.Maintenance,
+			SellerShell: app.NewSellerShellService(retailDeps), SellerCatalog: app.NewSellerCatalogService(retailDeps),
+			SellerListing: app.NewSellerListingService(retailDeps), SellerSizeCharts: app.NewSellerSizeChartService(retailDeps),
+			SellerProductTax: app.NewSellerProductTaxService(retailDeps), SellerScope: app.NewSellerScopeService(retailDeps),
+			// Bulk upload, image checks, selling status and ship-from addresses (read) are builder routes too.
+			SellerImports: app.NewSellerImportService(retailDeps, exportDeps.BasePath), SellerMatch: app.NewSellerMatchService(retailDeps),
+			SellerSelling: app.NewSellerSellingService(retailDeps), SellerRunPickups: app.NewSellerRunPickupsService(retailDeps)}
+		services.RetailBuilder = &retail
+	}
 	httpapi.New(services, store, httpapi.SecurityOptions{
 		MediaRewriteFrom: mediaFrom, MediaRewriteTo: mediaTo,
 		AllowedOrigins: cfg.Web.Origins, LocalDev: loader.Env() == "local", CookieName: cfg.Session.CookieName, CookieSecure: cfg.Session.CookieSecure,
@@ -318,4 +346,14 @@ func (v valkeyCheck) Check(ctx context.Context) error {
 		return fmt.Errorf("ping: %w", err)
 	}
 	return nil
+}
+
+// disabledReads are the storefront reads of an optional module that answer "nothing" when the module is switched off,
+// in the shape the storefront expects (contracts/openapi/gateway-bff.yaml): the feature then simply shows nothing.
+var disabledReads = map[string]map[string]string{
+	"delivery-runs": {
+		"/v1/public/preorders/open":    `{"windows":[]}`,
+		"/v1/public/preorders/resolve": `{}`,
+		"/v1/public/advertorials":      `{"items":[]}`,
+	},
 }

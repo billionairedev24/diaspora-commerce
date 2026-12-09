@@ -35,17 +35,17 @@ locals {
   # Instance keys for provider/module for_each (OpenTofu >= 1.9). Non-selected clouds get ZERO provider
   # instances, so their providers are never configured and need no credentials.
   on = {
-    aws       = local.is_aws ? toset(["aws"]) : toset([])
-    gcp       = local.is_gcp ? toset(["gcp"]) : toset([])
-    azure     = local.is_azure ? toset(["azure"]) : toset([])
-    ovh       = local.is_ovh ? toset(["ovh"]) : toset([])
+    aws   = local.is_aws ? toset(["aws"]) : toset([])
+    gcp   = local.is_gcp ? toset(["gcp"]) : toset([])
+    azure = local.is_azure ? toset(["azure"]) : toset([])
+    ovh   = local.is_ovh ? toset(["ovh"]) : toset([])
     # OVH extras that the launch profile leaves OFF: OKMS (Secret Manager) and the Harbor registry (GHCR is the registry of
     # record, secrets are SOPS/age). Turn on with ovh_okms / ovh_harbor.
     ovh_okms   = local.is_ovh && var.ovh_okms ? toset(["ovh"]) : toset([])
     ovh_harbor = local.is_ovh && var.ovh_harbor ? toset(["ovh"]) : toset([])
-    ec        = var.enable_elastic ? toset(["ec"]) : toset([])
-    confluent = var.enable_confluent ? toset(["confluent"]) : toset([])
-    temporal  = var.enable_temporal ? toset(["temporal"]) : toset([])
+    ec         = var.enable_elastic ? toset(["ec"]) : toset([])
+    confluent  = var.enable_confluent ? toset(["confluent"]) : toset([])
+    temporal   = var.enable_temporal ? toset(["temporal"]) : toset([])
   }
 
   # sizing.tf as written, except `disposable` (a trial or test run, variables.tf) which removes everything that would make
@@ -65,7 +65,7 @@ locals {
   # The cluster must sit next to the external database server (latency, and cross-region traffic is billed). Layerbase
   # Dedicated runs in US East (Virginia) and US West (Oregon) only.
   # OVH: the OVH US entity (endpoint ovh-us, a separate account from the EU/CA entities) has Vint Hill, Virginia as
-  # US-EAST-VA-1, the same metro as Layerbase Virginia (infra/ovh-vps/terraform/locations.json). It replaces the earlier
+  # US-EAST-VA-1, the same metro as Layerbase Virginia. It replaces the earlier
   # BHS5 (Quebec) mapping, which put the cluster tens of milliseconds away from the database.
   layerbase_regions = {
     virginia = { aws = "us-east-1", gcp = "us-east4", azure = "eastus", ovh = "US-EAST-VA-1" }
@@ -153,7 +153,7 @@ resource "terraform_data" "database_location" {
   lifecycle {
     precondition {
       condition     = local.size.managed_data || var.region == local.layerbase_regions[var.layerbase_region][var.cloud]
-      error_message = "With external data (Layerbase) the region must match layerbase_region (${var.layerbase_region}): that is ${local.layerbase_regions[var.layerbase_region][var.cloud] == "" ? "not available on " : local.layerbase_regions[var.layerbase_region][var.cloud] + " on "}${var.cloud}, but region is ${var.region}."
+      error_message = "With external data (Layerbase) the region must match layerbase_region (${var.layerbase_region}): that is ${local.layerbase_regions[var.layerbase_region][var.cloud] == "" ? "not available on " : "${local.layerbase_regions[var.layerbase_region][var.cloud]} on "}${var.cloud}, but region is ${var.region}."
     }
   }
 }
@@ -714,7 +714,7 @@ module "confluent" {
   services        = local.service_names
 }
 
-# Temporal Cloud namespace afrotransact-<env> (orders-service checkout saga; docs/runbooks/first-environment.md).
+# Temporal Cloud namespace afrotransact-<env> (orders-service checkout saga; not used on OVH, where Temporal is self-hosted).
 module "temporal" {
   source             = "../../modules/shared/temporal"
   for_each           = local.on.temporal
@@ -732,12 +732,12 @@ locals {
   egress_ips = one([for m in concat(values(module.aws_network), values(module.gcp_network), values(module.azure_network), values(module.ovh_network)) : m.network.egress_ips])
 
   p = {
-    network   = one(concat(values(module.aws_network), values(module.gcp_network), values(module.azure_network), values(module.ovh_network))).network
-    cluster   = one(concat(values(module.aws_cluster), values(module.gcp_cluster), values(module.azure_cluster), values(module.ovh_cluster)))
-    postgres  = one(concat(values(module.aws_postgres), values(module.gcp_postgres), values(module.azure_postgres), values(module.ovh_postgres)))
-    cache     = one(concat(values(module.aws_cache), values(module.gcp_cache), values(module.azure_cache), values(module.ovh_cache)))
+    network  = one(concat(values(module.aws_network), values(module.gcp_network), values(module.azure_network), values(module.ovh_network))).network
+    cluster  = one(concat(values(module.aws_cluster), values(module.gcp_cluster), values(module.azure_cluster), values(module.ovh_cluster)))
+    postgres = one(concat(values(module.aws_postgres), values(module.gcp_postgres), values(module.azure_postgres), values(module.ovh_postgres)))
+    cache    = one(concat(values(module.aws_cache), values(module.gcp_cache), values(module.azure_cache), values(module.ovh_cache)))
     # null on OVH: no OVH buckets (media + KYC on Cloudflare R2, backups on Backblaze B2)
-    bucket    = one(concat(values(module.aws_bucket), values(module.gcp_bucket), values(module.azure_bucket)))
+    bucket = one(concat(values(module.aws_bucket), values(module.gcp_bucket), values(module.azure_bucket)))
     # secrets and registry are null on OVH unless ovh_okms / ovh_harbor (the outputs below use try()).
     secrets   = one(concat(values(module.aws_secrets), values(module.gcp_secrets), values(module.azure_secrets), values(module.ovh_secrets)))
     registry  = one(concat(values(module.aws_registry), values(module.gcp_registry), values(module.azure_registry), values(module.ovh_registry)))

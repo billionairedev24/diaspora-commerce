@@ -149,7 +149,7 @@ func productReviewsResource() *staffResource {
 	}
 	decision := func(v jobj) jobj { return omitEmpty(jobj{"reasonCode": vs(v, "reasonCode"), "note": vs(v, "note")}) }
 	return &staffResource{
-		key: "product-reviews", module: "catalog", title: "Product reviews", statusKey: "status", exportable: true, searchPlaceholder: "Product ATIN",
+		key: "product-reviews", module: "disputes", title: "Product reviews", statusKey: "status", exportable: true, searchPlaceholder: "Product ATIN",
 		columns: []domain.Column{col("productTitle", "Product", "strong", 26), col("stars", "Rating", "text", 12), col("reviewerName", "Shown as", "text", 12),
 			col("sellerOrgName", "Seller", "text", 16), col("reportCount", "Reports", "number", 8), col("createdAt", "Written", "datetime", 14), col("status", "Status", "status", 10)},
 		facets: domain.StaffFacets("PENDING", "PUBLISHED", "REJECTED", "REMOVED"),
