@@ -75,8 +75,8 @@ class ImportListingRulesTest {
         assertThat(keys(cols)).contains("condition", "dangerous_goods", "attr:model");
         assertThat(column(cols, "dangerous_goods").required()).isTrue();
         assertThat(column(cols, "attr:model").required()).isTrue();
-        assertThat(column(cols, "gtin").required()).isTrue();
-        assertThat(keys(cols)).doesNotContain("gtin_exempt", "label_photo_url");
+        assertThat(column(cols, "gtin").required()).isFalse();
+        assertThat(keys(cols)).doesNotContain("label_photo_url");
     }
 
     @Test
@@ -263,7 +263,7 @@ class ImportListingRulesTest {
     }
 
     @Test
-    void aBarcodeIsRequiredWhereTheMatrixSaysRequiredAndAnExemptionIsNotAccepted() {
+    void aBarcodeMayBeLeftEmptyBecauseItIsOptional() {
         ValidationResult r = run(PLAIN, "phones", k -> switch (k) {
             case "gtin" -> "";
             case "dangerous_goods" -> "No";
@@ -271,7 +271,7 @@ class ImportListingRulesTest {
             default -> null;
         }, 1);
 
-        assertThat(errors(r, 0)).containsExactly("gtin: Required: enter the barcode");
+        assertThat(errors(r, 0)).isEmpty();
     }
 
     @Test

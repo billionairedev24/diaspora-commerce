@@ -296,18 +296,11 @@ describe('Order sheet: layout', () => {
     expect(within(sheet).getByText('Open')).toBeInTheDocument();
   });
 
-  it('shows no ids and no empty rows, and keeps ids under a collapsed Technical details with copy buttons', async () => {
+  it('shows no ids, no empty rows and no "Technical details" section', async () => {
     const { sheet } = await openOrder();
-    const technical = within(sheet).getByTestId('technical-details');
-    expect(technical).not.toHaveAttribute('open');
-    expect(within(technical).getByText('Technical details')).toBeInTheDocument();
-    expect(within(technical).getByRole('button', { name: 'Copy Order ID' })).toBeInTheDocument();
-    expect(within(technical).getByRole('button', { name: 'Copy Customer ID' })).toBeInTheDocument();
-
-    // Outside Technical details: no UUID, no payment id, no "—" placeholder, no internal field names.
-    const clone = sheet.cloneNode(true) as HTMLElement;
-    clone.querySelector('[data-testid="technical-details"]')?.remove();
-    const text = clone.textContent ?? '';
+    expect(within(sheet).queryByTestId('technical-details')).toBeNull();
+    const text = sheet.textContent ?? '';
+    expect(text).not.toMatch(/Technical details/);
     expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
     expect(text).not.toMatch(/Payment id|Partial|Attribution|—/);
   });
