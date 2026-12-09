@@ -41,7 +41,7 @@ describe('AfroTransact pickup and delivery fee', () => {
     const user = userEvent.setup();
     await renderScreen(<ShippingView />);
     const cards = await screen.findAllByTestId('shipping-location');
-    const katy = within(cards[1] as HTMLElement).getByRole('form', { name: 'Fulfilled by AfroTransact' });
+    const katy = within(cards[1] as HTMLElement).getByRole('form', { name: 'AfroTransact delivers' });
     const toggle = within(katy).getByRole('switch', { name: /AfroTransact collects from here/ });
     expect(toggle).toHaveAttribute('aria-checked', 'false');
     await user.click(toggle);
@@ -67,14 +67,14 @@ describe('AfroTransact pickup and delivery fee', () => {
     const user = userEvent.setup();
     await renderScreen(<ShippingView />);
     const cards = await screen.findAllByTestId('shipping-location');
-    const mama = within(cards[0] as HTMLElement).getByRole('form', { name: 'Fulfilled by AfroTransact' });
+    const mama = within(cards[0] as HTMLElement).getByRole('form', { name: 'AfroTransact delivers' });
     const toggle = within(mama).getByRole('switch', { name: /AfroTransact collects from here/ });
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     expect(within(mama).getByTestId('fulfilment-mode')).toHaveTextContent('delivered by AfroTransact');
     expect(within(mama).getByTestId('fulfilment-mode')).toHaveTextContent('pays the delivery fee');
     expect(within(mama).queryByTestId('self-ship-ack')).toBeNull();
     await user.click(toggle);
-    expect(within(mama).getByTestId('fulfilment-mode')).toHaveTextContent('Fulfilled by AfroTransact is off here');
+    expect(within(mama).getByTestId('fulfilment-mode')).toHaveTextContent('AfroTransact delivers is off here');
     // Mama Put's kitchen also offers Seller pickup, so customers can still buy from it: no warning.
     expect(within(mama).queryByText(/No customer can buy from this location yet/)).toBeNull();
     expect(within(mama).queryByRole('checkbox')).toBeNull();
@@ -84,13 +84,13 @@ describe('AfroTransact pickup and delivery fee', () => {
     await waitFor(async () => expect((await mockApi().listShipFrom())[0]?.afrotransactPickup.enabled).toBe(false));
   });
 
-  it('tells the seller what to enable when a location offers neither Fulfilled by AfroTransact nor Seller pickup', async () => {
+  it('tells the seller what to enable when a location offers neither AfroTransact delivers nor Seller pickup', async () => {
     await renderScreen(<ShippingView />);
     const cards = await screen.findAllByTestId('shipping-location');
-    const second = within(cards[1] as HTMLElement).getByRole('form', { name: 'Fulfilled by AfroTransact' });
+    const second = within(cards[1] as HTMLElement).getByRole('form', { name: 'AfroTransact delivers' });
     expect(within(second).getByRole('switch', { name: /AfroTransact collects from here/ })).toHaveAttribute('aria-checked', 'false');
     expect(within(second).getByText(/No customer can buy from this location yet/)).toBeInTheDocument();
-    expect(within(second).getByText(/Turn on Fulfilled by AfroTransact below, or Pick up in Settings > Pickup/)).toBeInTheDocument();
+    expect(within(second).getByText(/Turn on AfroTransact delivers below, or Pick up in Settings > Pickup/)).toBeInTheDocument();
   });
 
   it('explains why driver pickup can’t be turned on: outside the area, not geocoded', async () => {
@@ -110,13 +110,13 @@ describe('AfroTransact pickup and delivery fee', () => {
     expect(await within(nowhere).findByRole('alert')).toHaveTextContent('couldn’t locate this address at street level');
   });
 
-  it('sets an offer to “Fulfilled by AfroTransact (FBA)” with a pickup location', async () => {
+  it('sets an offer to “AfroTransact delivers” with a pickup location', async () => {
     const user = userEvent.setup();
     const listing = (await mockApi().listListings({ page: 0, size: 10 })).items.find((l) => l.fulfilment === 'SELLER' && l.atin);
     if (!listing) throw new Error('no listing');
     await renderScreen(<FulfilmentSheet listing={listing} onClose={() => undefined} />);
     const form = (await screen.findAllByTestId('offer-fulfilment'))[0] as HTMLElement;
-    await user.click(within(form).getByLabelText('Fulfilled by AfroTransact (FBA)'));
+    await user.click(within(form).getByLabelText('AfroTransact delivers'));
     const location = within(form).getByLabelText('Pickup location');
     expect(within(location).getAllByRole('option')).toHaveLength(2); // only the address with pickup on
     await user.selectOptions(location, 'sfa-store');

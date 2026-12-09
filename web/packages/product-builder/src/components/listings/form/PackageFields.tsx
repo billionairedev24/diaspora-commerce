@@ -3,7 +3,7 @@
 import { fieldStyles, InfoTip, RequiredMark, useFormLabels } from '@afrotransact/ui';
 
 import { type MessageKey, useT } from '../../../i18n/t';
-import { fieldId, type PackageInput, type PackageUnits, SIZE_UNITS, WEIGHT_UNITS } from '../form-model';
+import { fieldId, otherUnit, type PackageInput, type PackageUnits, SIZE_UNITS, WEIGHT_UNITS } from '../form-model';
 
 interface Props {
   /** The row key ('' = the product's single row). */
@@ -69,6 +69,12 @@ export function PackageInputs({ rowKey, value, units, onUnits, inherited, name, 
           {unit(units.weight, WEIGHT_UNITS, 'sc.pf.pkg.weightUnit', (u) => onUnits({ ...units, weight: u }))}
         </div>
       </div>
+      {otherUnit(value.weight, units.weight) || otherUnit(value.length, units.size) ? (
+        <p className="m-0 text-xs text-muted" data-testid="package-converted">
+          {[otherUnit(value.length, units.size) && `${otherUnit(value.length, units.size)} × ${otherUnit(value.width, units.size) || '–'} × ${otherUnit(value.height, units.size) || '–'}`,
+            otherUnit(value.weight, units.weight)].filter(Boolean).join(' · ')}
+        </p>
+      ) : null}
       <p id={msg} role={error ? 'alert' : undefined} className="m-0 min-h-0 text-xs text-danger" data-testid="package-error">{error}</p>
     </div>
   );
