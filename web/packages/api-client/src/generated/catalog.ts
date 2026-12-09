@@ -18,9 +18,29 @@ export interface paths {
         put?: never;
         /**
          * Add a brand the seller typed (pending staff review)
-         * @description Returns the existing brand (created=false) when the registry already has this name in the category, ignoring case, accents and punctuation. Otherwise creates a PENDING brand scoped to the category's department, usable at once by this organisation. 201 when created, 200 for a match.
+         * @description Returns the existing brand (created=false) when the registry already has this name in the category, ignoring case, accents and punctuation. Otherwise creates a PENDING brand scoped to the category's department, usable at once by this organisation, recorded in the audit trail and queued for staff (approve, merge into an existing brand or reject). 201 when created, 200 for a match. 422 with fieldErrors on attributes.brand when the name is not allowed (a web address, an e-mail address, profanity, odd characters, no letters) or a limit is reached (new brands per organisation per day, brands awaiting review); a name that matches an existing brand is never refused by a limit.
          */
         post: operations["createBrand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/brands/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Did you mean: the brand a typed name is, or close names
+         * @description For the brand combobox while the seller types a name that is not listed. exact is the brand the name already is in this category (case, accents and punctuation ignored); similar lists close names (one or two typing mistakes, or the same name with a few letters more). 422 with fieldErrors when the name could not be added (a web address, an e-mail address, profanity, odd characters).
+         */
+        get: operations["suggestBrands"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1841,7 +1861,7 @@ export interface paths {
          *     first, at most six, scored below the show threshold dropped. `SAME_NAME` is exact (the normalised name, brand and
          *     size are equal in the category); `SIMILAR` is fuzzy and is only a suggestion: both need the seller's click, and a
          *     page that states a size needs the one-tap size confirmation. Nothing about any seller is returned (no name, price,
-         *     stock or cost). An unreachable index answers `searchUnavailable` with no suggestions, never a guess. Limited per
+         *     stock or cost). When the search index cannot be asked or knows nothing, catalog matches on its own tables (live pages, same words) and counts `catalog_candidates_fallback_total{reason}`; only when that fails too is `searchUnavailable` true, with no suggestions, never a guess. Limited per
          *     organisation per hour (422 `catalog.match-rate-limited`). Needs catalog:write (sellers) or catalog:read.
          */
         post: operations["matchCandidates"];
@@ -1863,13 +1883,44 @@ export interface paths {
         /**
          * Record the seller's answer to the candidate list
          * @description `SELL_EXISTING`: the variant must have been in the list for the same `query` and `categoryId`, and when its page
-         *     states a size `sizeConfirmed` must be true (422 `catalog.match-size-unconfirmed`); the answer says whether the
+         *     states a size `sizeConfirmed` must be true (422 `catalog.match-size-unconfirmed`; a seller whose size is different asks for it to be added with `POST /v1/catalog/matches/size-requests` instead of being stopped); the answer says whether the
          *     organisation may sell it (`canOffer` with `blockers`), and the next step is the price, quantity and condition form.
          *     `NONE_OF_THESE`: stored with the pages that were shown. When one of them scored as likely, `possibleDuplicateQueued`
          *     is true and staff are asked to compare the new page with it later; it never blocks adding the page. Limited to a
          *     number of `NONE_OF_THESE` answers per organisation per day (422 `catalog.match-rate-limited`).
          */
         post: operations["matchDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/matches/size-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sell a different size of a page that exists - ask for it to be added as a variant
+         * @description For a seller whose product is on the page but in another size, weight or pack ("the page is 5 kg, I sell 1 kg").
+         *     Nobody creates a duplicate page: the size is added as one more variant (its own ATIN) under the page, after catalogue
+         *     staff check it like any new variant (a `NEW_VARIANT` change request, payload `source: SELLER_SIZE`). The variant must
+         *     have been in the list for the same `query` and `categoryId`, and the organisation must be allowed to sell on the page
+         *     (a blocker is 422 `catalog.variant-request-blocked`). The size is read like the sizes in names (`5 kg` = `5000 g`):
+         *     a size the page already has answers `ALREADY_ON_PAGE` with the variant to sell, the same size asked twice answers
+         *     `ALREADY_REQUESTED`. A page without variations takes a `Size` variation when staff approve (its only variant keeps its
+         *     own size as its option); a page that varies by something else (colour, size and colour) answers 422
+         *     `catalog.variant-theme-unsupported` and the seller adds the product as new. The variant needs no barcode. Limited to a
+         *     number of waiting requests per organisation (422 `catalog.match-rate-limited`; withdrawing or an answer frees a place).
+         *     When staff apply it the request carries `resultAtin` (GET /v1/change-requests) and the seller adds price, stock and
+         *     shipping with the normal offer form. Needs catalog:write (sellers) or catalog:read.
+         */
+        post: operations["matchSizeRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2143,6 +2194,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/picture-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The picture rules in force (public)
+         * @description Read by media, search, the indexer and the gateway (Go services) with a 30 second cache, and by Seller Center to word its messages. Nothing here is secret: it is the rule sellers are held to. The ETag is the stored version.
+         */
+        get: operations["getPublicPictureRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/picture-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The picture rules, who changed them last and the audit trail (catalog:moderate or catalog:picture-rules.manage) */
+        get: operations["getPictureRulesSetting"];
+        /**
+         * Change the profile and overrides (catalog:picture-rules.manage; reason and the version loaded as If-Match)
+         * @description 409 `catalog.concurrent-update` when the version is stale; 422 for an invalid value or a missing reason. An empty `overrides` object returns every knob to the profile's value.
+         */
+        put: operations["updatePictureRulesSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/catalog/settings": {
         parameters: {
             query?: never;
@@ -2171,6 +2263,99 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PictureKnobs: {
+            /** @description Pictures a listing needs before it can be published (0: none needed) */
+            minImages: number;
+            /** @description The longest side of the main picture, in pixels (the zoom rule) */
+            minLongSidePx: number;
+            /** @description The shortest side of every picture, in pixels */
+            minShortSidePx: number;
+            /** @description One file's size cap (the platform ceiling of 20 MB always applies) */
+            maxMegabytes: number;
+            /** @description Ask for a plain white background and a product that fills the frame (main picture) */
+            checkBackground: boolean;
+            /** @description Warn about very wide or very tall pictures */
+            checkAspect: boolean;
+            /** @description Hold pictures that carry text, logos or watermarks for review */
+            checkTextOverlay: boolean;
+            /** @description Home, rails and search show only products with a real photo */
+            requireRealPhotoForStorefront: boolean;
+            /** @description A page without a real photo is not offered as a match to sellers */
+            requirePhotoForMatching: boolean;
+            /** @description A stand-in image counts as a real photo */
+            allowPlaceholders: boolean;
+        };
+        /** @description Knobs changed on top of the profile; an absent key keeps the profile's value */
+        PictureOverrides: {
+            minImages?: number;
+            minLongSidePx?: number;
+            minShortSidePx?: number;
+            maxMegabytes?: number;
+            checkBackground?: boolean;
+            checkAspect?: boolean;
+            checkTextOverlay?: boolean;
+            requireRealPhotoForStorefront?: boolean;
+            requirePhotoForMatching?: boolean;
+            allowPlaceholders?: boolean;
+        };
+        PictureRules: {
+            /** @enum {string} */
+            profile: "strict" | "startup" | "testing";
+            knobs: components["schemas"]["PictureKnobs"];
+            /** @description Names of the knobs staff changed on top of the profile */
+            overridden: string[];
+            /** @description Accepted image types under every profile; SVG, HTML and executables are never accepted */
+            formats: ("image/jpeg" | "image/png" | "image/webp" | "image/avif")[];
+            /**
+             * Format: int64
+             * @description The stored version; 0 while the environment default is in force
+             */
+            version: number;
+            /** @description The rule in plain words, for messages ("at least 1 photo, at least 500 px on the longest side, ...") */
+            summary?: string;
+        };
+        PictureRulesChange: {
+            /** Format: int64 */
+            version: number;
+            /** @enum {string|null} */
+            previousProfile?: "strict" | "startup" | "testing" | null;
+            /** @enum {string} */
+            profile: "strict" | "startup" | "testing";
+            overridden: string[];
+            /** @description The staff member's id (the BFF names them) */
+            changedBy: string;
+            /** Format: date-time */
+            changedAt: string;
+            reason: string;
+        };
+        PictureRulesView: {
+            rules: components["schemas"]["PictureRules"];
+            overrides: components["schemas"]["PictureOverrides"];
+            /** @description The staff member's id (the BFF names them) */
+            updatedBy?: string | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
+            /** @description The caller holds catalog:picture-rules.manage */
+            canChange: boolean;
+            /**
+             * @description The profile this environment starts on (local and dev testing, uat and prod startup)
+             * @enum {string}
+             */
+            environmentDefault: "strict" | "startup" | "testing";
+            /** @description Any rule is looser than the strict standard: the console shows a warning */
+            relaxed: boolean;
+            /** @description The default knobs of every profile, for the comparison table */
+            profiles: components["schemas"]["PictureRules"][];
+            /** @description Newest first */
+            history: components["schemas"]["PictureRulesChange"][];
+        };
+        PictureRulesUpdate: {
+            /** @enum {string} */
+            profile: "strict" | "startup" | "testing";
+            overrides?: components["schemas"]["PictureOverrides"];
+            /** @description Why: logged with the person's name */
+            reason: string;
+        };
         /** @description Description, condition, search keywords, fulfilment, package, handling time and ship-from, and the seller's tax behaviour facts */
         ListingDetails: {
             /** @description Behaviour facts of this seller's listing (owner OFFER): sold_heated, heated_by_seller, utensils_provided. seller_is_bakery comes from the seller profile. */
@@ -3689,6 +3874,8 @@ export interface components {
             /** Format: int64 */
             sellers?: number;
             scope?: components["schemas"]["BrandScopeNode"][];
+            /** @description For a pending brand a seller typed in: close names it may duplicate (possible duplicate of ...); empty otherwise */
+            similarNames?: string[];
         };
         BrandScopeNode: {
             /** Format: uuid */
@@ -3739,6 +3926,11 @@ export interface components {
         Skipped: {
             sku?: string;
             reason?: string;
+        };
+        /** @description What typing a name would do: the brand it already is (exact), or the close names the seller probably meant (similar, at most three). Never another seller's pending brand. */
+        BrandSuggestions: {
+            exact?: components["schemas"]["Brand"];
+            similar?: components["schemas"]["Brand"][];
         };
         CreateBrandRequest: {
             name: string;
@@ -4066,6 +4258,8 @@ export interface components {
             suggestion?: string;
             /** @description Plain words for INVALID and RESTRICTED, for example "This number is for store use or coupons, not a product barcode." */
             message?: string;
+            /** @description What the page's category allows (listing rules D9). NEW alone where condition is not asked (groceries, food, beauty, health, baby feeding, pet food, clothing, jewelry, digital, services and some home goods), so the form hides the condition field and the server uses NEW; every condition where used or renewed items make sense (electronics, books, toys, furniture and small appliances, kitchenware, sports and office goods). */
+            allowedConditions?: components["schemas"]["ItemCondition"][];
         };
         MatchVariant: {
             atin?: string;
@@ -4129,6 +4323,8 @@ export interface components {
             likely?: boolean;
             canOffer?: boolean;
             blockers?: components["schemas"]["Blocker"][];
+            /** @description What the page's category allows (listing rules D9). NEW alone where condition is not asked (groceries, food, beauty, health, baby feeding, pet food, clothing, jewelry, digital, services and some home goods), so the form hides the condition field and the server uses NEW; every condition where used or renewed items make sense (electronics, books, toys, furniture and small appliances, kitchenware, sports and office goods). */
+            allowedConditions?: components["schemas"]["ItemCondition"][];
         };
         CandidateSearchResult: {
             /** @description Best first, at most six */
@@ -4137,7 +4333,7 @@ export interface components {
             category?: components["schemas"]["MatchCategory"];
             /** @description The name is too short to search yet */
             tooShort: boolean;
-            /** @description The search index did not answer; no suggestions, the seller may still add the product */
+            /** @description Neither the search index nor the catalogue database could answer (the database match runs when the index fails or is empty); no suggestions, the seller may still add the product */
             searchUnavailable: boolean;
         };
         MatchDecisionRequest: {
@@ -4179,6 +4375,43 @@ export interface components {
             /** @description Conditions the category allows (NEW only unless used items are allowed, listing rule D9) */
             allowedConditions?: ("NEW" | "RENEWED" | "USED_LIKE_NEW" | "USED_VERY_GOOD" | "USED_GOOD" | "USED_ACCEPTABLE")[];
             pageOwnerOrgId?: string;
+        };
+        /** @enum {string} */
+        ItemCondition: "NEW" | "RENEWED" | "USED_LIKE_NEW" | "USED_VERY_GOOD" | "USED_GOOD" | "USED_ACCEPTABLE";
+        /** @description The seller sells a different size, weight or pack of a page that was shown. Send the same query and category the list was searched with. */
+        SizeRequestInput: {
+            query: string;
+            /** Format: uuid */
+            categoryId?: string;
+            /** @description The page ATIN, or one of its variant ATINs, as shown */
+            atin: string;
+            /**
+             * @description Nothing but the size, with its unit or pack word - 1 kg, 500 ml, 6 pack. It is read like the sizes in names (5 kg = 5000 g).
+             * @example 1 kg
+             */
+            size: string;
+            /** @description Optional words for the reviewer */
+            note?: string;
+            /** @description Service and staff tokens only */
+            sellerOrgId?: string;
+        };
+        SizeRequestResult: {
+            /**
+             * @description REQUESTED: filed, catalogue staff check it like any new variant. ALREADY_REQUESTED: the organisation already has a waiting request for this size on the page. ALREADY_ON_PAGE: the page already has this size, sell that variant (existingAtin).
+             * @enum {string}
+             */
+            outcome: "REQUESTED" | "ALREADY_REQUESTED" | "ALREADY_ON_PAGE";
+            /** @description The size in the canonical spelling, for example 1 kg */
+            size?: string;
+            /** Format: uuid */
+            requestId?: string;
+            /** @description ALREADY_ON_PAGE - the variant that has the size */
+            existingAtin?: string;
+            /** Format: date-time */
+            reviewDueAt?: string;
+            /** @description ALREADY_ON_PAGE - whether the organisation may sell that variant now */
+            canOffer: boolean;
+            blockers: components["schemas"]["Blocker"][];
         };
         /** @enum {string} */
         ChangeRequestType: "IMAGE_ADD" | "IMAGE_REPLACE" | "TITLE" | "ATTRIBUTE" | "DESCRIPTION" | "CATEGORY" | "BRAND" | "NEW_VARIANT" | "WRONG_MATCH" | "DUPLICATE_PAGE";
@@ -4240,6 +4473,8 @@ export interface components {
             resolution?: string;
             /** Format: int64 */
             version: number;
+            /** @description NEW_VARIANT that staff applied: the ATIN of the variant that now exists on the page, so the seller can add price and stock to it. Null otherwise. */
+            resultAtin?: string;
         };
         ChangeRequestPage: {
             items?: components["schemas"]["ChangeRequest"][];
@@ -4450,6 +4685,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CreatedBrand"];
+                };
+            };
+        };
+    };
+    suggestBrands: {
+        parameters: {
+            query: {
+                name: string;
+                productType?: string;
+                category?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BrandSuggestions"];
                 };
             };
         };
@@ -7219,6 +7478,44 @@ export interface operations {
             };
         };
     };
+    matchSizeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SizeRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SizeRequestResult"];
+                };
+            };
+            /** @description Missing catalog:read or catalog:write */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description catalog.match-choice-not-shown, catalog.variant-size-invalid, catalog.variant-page-size-unknown, catalog.variant-theme-unsupported, catalog.variant-request-blocked or catalog.match-rate-limited */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     offerEligibility: {
         parameters: {
             query?: never;
@@ -7677,6 +7974,100 @@ export interface operations {
             };
             /** @description catalog.redirect-not-found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPublicPictureRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureRules"];
+                };
+            };
+        };
+    };
+    getPictureRulesSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureRulesView"];
+                };
+            };
+            /** @description Missing catalog:moderate or catalog:picture-rules.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updatePictureRulesSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PictureRulesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureRulesView"];
+                };
+            };
+            /** @description Missing catalog:picture-rules.manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description catalog.concurrent-update */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid value or missing reason */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

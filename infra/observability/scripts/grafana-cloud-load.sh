@@ -22,6 +22,7 @@
 #   PROM_DS_UID            dashboards: uid of the Prometheus data source (default grafanacloud-prom, UNVERIFIED: see Connections > Data sources)
 #   LOKI_DS_UID            dashboards: uid of the Loki data source (default grafanacloud-logs, UNVERIFIED)
 #   DEFAULT_ENV            dashboards: value the `env` variable starts with (default prod)
+#   GRAFANA_FOLDER_UID     dashboards: an existing folder to upload into (its uid from the URL /dashboards/f/<uid>/); skips creating "AfroTransact"
 # Needs: python3 (PyYAML), curl for dashboards, mimirtool for rules (https://grafana.com/docs/mimir/latest/manage/tools/mimirtool/).
 set -euo pipefail
 
@@ -35,7 +36,7 @@ DRY_RUN="${DRY_RUN:-}"
 
 # What the launch loads. The SLO files are not loaded yet: their metrics (checkout_attempts_total, payments_webhook_lag_seconds,
 # payouts_completed_total, notifications_delivery_duration_seconds) are in the metrics contract but not in the code.
-# elasticsearch.yaml and postgres.yaml need exporters that do not run on the lean platform.
+# postgres.yaml needs an exporter that does not run on the lean platform.
 RULE_FILES=(services.yaml kafka.yaml inventory.yaml payments-transfer-recovery.yaml backup.yaml catalog-tax-gate.yaml catalog-review-queue.yaml checkout-tax-estimate.yaml launch.yaml release-1.yaml)
 LOKI_RULE_FILES=(backup.yaml)   # LogQL alerts on the backup_metrics log line (infra/observability/loki-rules)
 DASHBOARDS=(launch-platform.json launch-payments.json platform-overview.json jvm.json kafka-consumer-lag.json release-1-modules.json)
@@ -62,11 +63,10 @@ assert "__ALERT" not in text and "example.invalid" not in text.lower(), "placeho
 doc = yaml.safe_load(text)
 rcv = {r["name"]: r for r in doc["receivers"]}
 assert rcv["ops-email"]["email_configs"][0]["to"] == ",".join(addrs)
-assert not rcv["trial-quiet"].get("email_configs"), "trial-quiet must stay silent"
+assert not rcv["uat-quiet"].get("email_configs"), "uat-quiet must stay silent"
 order = [(r["receiver"], tuple(r["matchers"])) for r in doc["route"]["routes"]]
 assert ("ops-email", ('env="prod"',)) in order, "prod must route to email"
-assert ("ops-email", ('env="trial"', 'severity="page"')) in order, "trial page must route to email"
-assert order.index(("ops-email", ('env="trial"', 'severity="page"'))) < order.index(("trial-quiet", ('env="trial"',))), "trial routes out of order"
+assert ("uat-quiet", ('env="uat"',)) in order, "uat must route to uat-quiet"
 pathlib.Path(out).write_text(text)
 print(f"alertmanager routing ok: {len(addrs)} recipients", file=sys.stderr)
 PY
@@ -135,14 +135,15 @@ alertmanager() {
 
 dashboards() {
   need python3; need curl; [[ -n "$DRY_RUN" ]] || req GRAFANA_SA_TOKEN
-  local d payload folder_uid="afrotransact"
-  if [[ -z "$DRY_RUN" ]]; then
-    # Folder "AfroTransact" (create if missing; a 412/409 means it exists).
+  local d payload folder_uid="${GRAFANA_FOLDER_UID:-afrotransact}"
+  if [[ -z "$DRY_RUN" && -z "${GRAFANA_FOLDER_UID:-}" ]]; then
+    # Folder "AfroTransact" (create if missing; a 412/409 means it exists). Stacks where the service account may not create
+    # top-level folders (folders:create): create the folder by hand, give the account Edit on it, pass GRAFANA_FOLDER_UID.
     curl -sS -o /dev/null -X POST "$GRAFANA_URL/api/folders" -H "Authorization: Bearer $GRAFANA_SA_TOKEN" -H 'Content-Type: application/json' \
       -d "{\"uid\":\"$folder_uid\",\"title\":\"AfroTransact\"}" || true
   fi
   for d in "${DASHBOARDS[@]}"; do
-    # Point the data-source uids at this stack, make `env` start on DEFAULT_ENV (trial noise never shows by default), wrap for the API.
+    # Point the data-source uids at this stack, make `env` start on DEFAULT_ENV (uat noise never shows by default), wrap for the API.
     payload="$(python3 - "$obs/grafana/dashboards/$d" "$PROM_DS_UID" "$LOKI_DS_UID" "$DEFAULT_ENV" "$folder_uid" <<'PY'
 import json, sys
 path, prom, loki, env, folder = sys.argv[1:6]
@@ -158,8 +159,11 @@ print(json.dumps({"dashboard": dash, "folderUid": folder, "overwrite": True, "me
 PY
 )"
     if [[ -n "$DRY_RUN" ]]; then echo "DRY RUN: POST $GRAFANA_URL/api/dashboards/db  $d ($(wc -c <<<"$payload") bytes)"; continue; fi
-    curl -sS -f -X POST "$GRAFANA_URL/api/dashboards/db" -H "Authorization: Bearer $GRAFANA_SA_TOKEN" -H 'Content-Type: application/json' \
-      -d "$payload" >/dev/null || die "upload failed for $d (token role, folder uid or data-source uid wrong?)"
+    local resp code
+    resp="$(curl -sS -w '\n%{http_code}' -X POST "$GRAFANA_URL/api/dashboards/db" -H "Authorization: Bearer $GRAFANA_SA_TOKEN" \
+      -H 'Content-Type: application/json' -d "$payload")"
+    code="${resp##*$'\n'}"
+    [[ "$code" == 2* ]] || die "upload failed for $d: HTTP $code ${resp%$'\n'*} (a glsa_ service-account token whose account has role Editor; GRAFANA_URL = your stack)"
     echo "uploaded $d"
   done
 }

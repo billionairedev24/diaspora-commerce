@@ -82,6 +82,21 @@ describe('Settings > Store page', () => {
     expect(screen.getByTestId('store-editor').textContent).not.toMatch(/\boffer/i);
   });
 
+  it('has no email switch and no Website network, says contact goes through messages, and states the policy', async () => {
+    const user = userEvent.setup();
+    await renderScreen(<StorePageView />);
+    const editor = await screen.findByTestId('store-editor');
+    expect(within(editor).queryByText(/Show my email/)).not.toBeInTheDocument();
+    expect(within(editor).queryByRole('switch', { name: /email/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('contact-via-messages')).toHaveTextContent('login email is never shown');
+    expect(editor.textContent).toContain('Off-platform sales and steering buyers away from AfroTransact are not allowed.');
+    expect(editor.textContent).toContain('not shown on your page');
+    await user.click(screen.getByRole('button', { name: /Add a link/ }));
+    const select = screen.getAllByRole('combobox', { name: 'Network' }).at(-1)!;
+    expect(within(select).queryByRole('option', { name: 'Website' })).not.toBeInTheDocument();
+    expect(within(select).getByRole('option', { name: 'WhatsApp' })).toBeInTheDocument();
+  });
+
   it('shows the preview before the page has an address, with no featured products and no hero image', async () => {
     const db = resetSellerDb(new Date());
     db.noPageAddress = true;
@@ -169,4 +184,40 @@ describe('Settings > Store page for a provider', () => {
     const r = await axe.run(document.body, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } });
     expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 80)}`)).toEqual([]);
   }, 20_000);
+});
+
+describe('Settings > Store page > Social links row', () => {
+  beforeEach(() => {
+    resetSellerDb(new Date());
+    asRole(null);
+  });
+
+  it('keeps the network, link and Remove controls in one row, with Remove named by its network', async () => {
+    const user = userEvent.setup();
+    await renderScreen(<StorePageView />);
+    await user.click(await screen.findByRole('button', { name: 'Add a link' }));
+    const row = await screen.findByTestId('social-row');
+    const select = within(row).getByLabelText('Network');
+    const input = within(row).getByLabelText('Link');
+    const remove = within(row).getByRole('button', { name: 'Remove Instagram link' });
+    // same row container, three direct cells (select cell, link cell, action cell), top-aligned, no end/baseline alignment
+    expect(row.children).toHaveLength(3);
+    expect(row.className).toMatch(/sm:items-start/);
+    expect(row.className).not.toMatch(/items-end/);
+    const action = remove.closest('[data-control-row-action]');
+    expect(action).not.toBeNull();
+    expect(action!.parentElement).toBe(row);
+    // the action cell carries a hidden label spacer so Remove shares the controls' line
+    expect(action!.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    // stacks full width on narrow screens
+    expect(remove.className).toMatch(/max-sm:w-full/);
+    // logical CSS and tokens only: no physical margins or raw colours on the row
+    expect(row.outerHTML).not.toMatch(/\b(ml|mr|pl|pr|left|right)-|#[0-9a-f]{3,8}\b/i);
+    // the name follows the chosen network
+    await user.selectOptions(select, 'tiktok');
+    expect(within(row).getByRole('button', { name: 'Remove TikTok link' })).toBeInTheDocument();
+    await user.type(input, 'https://tiktok.com/@shop');
+    await user.click(within(row).getByRole('button', { name: 'Remove TikTok link' }));
+    expect(screen.queryByTestId('social-row')).toBeNull();
+  });
 });

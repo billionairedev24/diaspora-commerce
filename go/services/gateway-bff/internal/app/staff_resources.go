@@ -51,6 +51,8 @@ type staffAction struct {
 	run     func(ctx context.Context, sc staffCtx, o jobj, v jobj) error
 	// removes reports that the record no longer exists after run (Act skips reload).
 	removes bool
+	// more lists the action under the sheet's "More" menu rather than as a button.
+	more bool
 }
 
 type staffEdit struct {
@@ -97,6 +99,9 @@ type staffResource struct {
 	actions []staffAction
 	// rowActions names the actions (keys of actions) that also appear in each table row's "⋯" menu.
 	rowActions []string
+	// noRowMenu keeps the table's rows free of a "⋯" menu: its decisions are made step by step in the record's sheet
+	// (applications and selling approvals: two people, in order).
+	noRowMenu bool
 	// actionsFor adds actions that depend on the record (one tap per shipment's next step); looked up like actions.
 	actionsFor func(o jobj) []staffAction
 	// shipments lays out an order's packages with the statuses the staff member may set on each.
@@ -105,6 +110,9 @@ type staffResource struct {
 	idsTitle string
 	edit     *staffEdit
 	create   *staffCreate
+	// onlyAvailable leaves out the actions the record's stage or the staff member cannot take now, instead of showing
+	// them locked (applications: each step shows its own decisions only).
+	onlyAvailable bool
 }
 
 func (r *staffResource) id(o jobj) string {

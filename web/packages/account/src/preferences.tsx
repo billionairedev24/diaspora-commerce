@@ -3,7 +3,7 @@
 import { type AccountPreferences, DATE_FORMATS, NUMBER_FORMATS, settingsKeys, settingsQueries, TABLE_DENSITIES } from '@afrotransact/api-client';
 import { writeDefaultDensity } from '@afrotransact/data-table';
 import { createFormatters, type FormatPreferences, intlTag, isLocale, type Locale, localeCookie, LOCALES, matchLocale } from '@afrotransact/i18n';
-import { FormatPreferencesProvider, useI18n } from '@afrotransact/i18n/react';
+import { FormatPreferencesProvider, LANGUAGE_SWITCH_ENABLED, useI18n } from '@afrotransact/i18n/react';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from 'react';
 
@@ -71,16 +71,18 @@ function PreferencesForm({ data, showDensity, onLanguageChanged }: { data: Accou
   return (
     <Block id="preferences" testId="preferences" title={t('prefs.title')} lead={t('prefs.lead')}>
       <form className={styles.settings} onSubmit={(e) => { e.preventDefault(); if (dirty) save.mutate(); }} noValidate>
-        <SettingRow label={t('prefs.language')} hint={t('prefs.languageHelp')}>
-          {(c) => (
-            <SettingSelect
-              control={c}
-              value={language}
-              onChange={(v) => isLocale(v) && setLanguage(v)}
-              options={LOCALES.map((l) => ({ value: l.code, label: l.code === 'en' ? l.name : `${l.name} · ${l.english}` }))}
-            />
-          )}
-        </SettingRow>
+        {LANGUAGE_SWITCH_ENABLED ? (
+          <SettingRow label={t('prefs.language')} hint={t('prefs.languageHelp')}>
+            {(c) => (
+              <SettingSelect
+                control={c}
+                value={language}
+                onChange={(v) => isLocale(v) && setLanguage(v)}
+                options={LOCALES.map((l) => ({ value: l.code, label: l.code === 'en' ? l.name : `${l.name} · ${l.english}` }))}
+              />
+            )}
+          </SettingRow>
+        ) : null}
         <SettingRow label={t('prefs.timeZone')} hint={t('prefs.timeZoneHelp')} error={error}>
           {(c) => <SettingSelect control={c} value={zone} onChange={setZone} options={zoneOptions} />}
         </SettingRow>

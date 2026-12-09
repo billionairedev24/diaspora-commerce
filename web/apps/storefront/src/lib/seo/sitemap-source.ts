@@ -1,5 +1,7 @@
 import { type ApiClient, SearchQuerySchema } from '@afrotransact/api-client';
 
+import { features } from '@/lib/features/flags';
+
 import { categoryPath, productPath } from './canonical';
 import { sitemapProductEligible } from './eligibility';
 import { chunkUrls, lastmodOf, type SitemapKind, type SitemapSet, type SitemapUrl } from './sitemap';
@@ -118,7 +120,9 @@ export async function collectStores(api: SeoApi, origin: string): Promise<Sitema
 
 /** Static pages, published help articles (lastmod = the article's update time) and legal documents (lastmod = effective date). */
 export async function collectContent(api: SeoApi, origin: string): Promise<SitemapUrl[]> {
-  const urls: SitemapUrl[] = STATIC_CONTENT_PATHS.map((p) => ({ loc: p === '/' ? origin : `${origin}${p}` }));
+  // A page of a feature not launched (FEATURE_SERVICES) is not offered to crawlers.
+  const launched = STATIC_CONTENT_PATHS.filter((p) => p !== '/services' || features().services);
+  const urls: SitemapUrl[] = launched.map((p) => ({ loc: p === '/' ? origin : `${origin}${p}` }));
   let cursor: string | undefined;
   for (let i = 0; i < MAX_HELP_PAGES; i++) {
     const page = await api.getHelpArticles({ limit: 50, ...(cursor ? { cursor } : {}) });

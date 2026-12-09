@@ -8,12 +8,12 @@
 #   - tag <full sha>-unverified an extra human-visible tag (not a valid promote input)
 #   - OCI label                 org.afrotransact.verified=false
 #   - cosign signature annotation org.afrotransact.verified=false (signed, tamper-proof; this is what the guard reads)
-# promote.yml / _deploy.yml refuse such an image for prod and trial (tools/release/image_verdict.py) and write image.unverified: true into
-# values-uat.yaml; check_launch_set.py --require-tags refuses that marker in values-prod.yaml / values-trial.yaml.
+# promote.yml / _deploy.yml refuse such an image for prod (tools/release/image_verdict.py) and write image.unverified: true into
+# values-uat.yaml; check_launch_set.py --require-tags refuses that marker in values-prod.yaml.
 # A green core.yml / afrotransact-go.yml run still produces the verified image (label and annotation = true) exactly as before.
 # Steps for the owner: docs/runbooks/release-1-go-live.md, "Interim: unverified UAT images".
 name: uat-unverified-image
-
+# MANUAL ONLY: automatic triggers are off (tools/ci/manual_only.py enable restores them).
 on:
   workflow_dispatch:
     inputs:
@@ -64,6 +64,10 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/java-jar
+        with:
+          project: apps/core
+          jar-glob: afrotransact-core*.jar
       - id: publish
         uses: ./.github/actions/publish-image
         with:
@@ -71,12 +75,12 @@ jobs:
           context: java
           dockerfile: java/Dockerfile
           build-args: |
-            SERVICE=core
-            PROJECT=apps/core
-            JAR_GLOB=afrotransact-core-*.jar
+            JAR_FROM=prebuilt
           push: "true"
           verified: "false"
-          max-size-mb: "420"
+          platforms: linux/amd64
+          # Same budget as core.yml (measured 369 MB, +~4%).
+          max-size-mb: "385"
           required-env: SPRING_PROFILES_ACTIVE=prod
       - name: Summary
         env:
@@ -88,7 +92,7 @@ jobs:
             echo "### UNVERIFIED image (UAT only): afrotransact-core"
             echo "- image: \`${IMAGE}:${TAG}@${DIGEST}\` (also tagged \`${TAG}-unverified\`)"
             echo "- next: promote with \`gh workflow run promote.yml --ref release-1 -f service=afrotransact-core -f environment=uat -f tag=${TAG}\`"
-            echo "- prod and trial refuse this image (label and signature annotation org.afrotransact.verified=false)"
+            echo "- prod refuses this image (label and signature annotation org.afrotransact.verified=false)"
           } >> "$GITHUB_STEP_SUMMARY"
 
   image-go:
@@ -105,15 +109,23 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/go-binary
+        with:
+          go-version: "1.27.4"
+          version: ${{ github.sha }}
       - id: publish
         uses: ./.github/actions/publish-image
         with:
           service: afrotransact-go
           context: go
           dockerfile: go/Dockerfile.afrotransact-go
+          build-args: |
+            BIN_FROM=prebuilt
           push: "true"
           verified: "false"
-          max-size-mb: "120"
+          platforms: linux/amd64
+          # Same budget as afrotransact-go.yml (measured 98.6 MB, +~4%).
+          max-size-mb: "103"
           required-env: APP_ENV=prod PORT=8080
       - name: Summary
         env:
@@ -125,5 +137,5 @@ jobs:
             echo "### UNVERIFIED image (UAT only): afrotransact-go"
             echo "- image: \`${IMAGE}:${TAG}@${DIGEST}\` (also tagged \`${TAG}-unverified\`)"
             echo "- next: promote with \`gh workflow run promote.yml --ref release-1 -f service=afrotransact-go -f environment=uat -f tag=${TAG}\`"
-            echo "- prod and trial refuse this image (label and signature annotation org.afrotransact.verified=false)"
+            echo "- prod refuses this image (label and signature annotation org.afrotransact.verified=false)"
           } >> "$GITHUB_STEP_SUMMARY"

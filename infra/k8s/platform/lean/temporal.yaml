@@ -4,7 +4,7 @@
 # One replica means workflows pause (and resume) during a restart; they are durable in Postgres.
 # Secret "temporal" (namespace temporal; infra/ops/secrets/apply.sh): POSTGRES_SEEDS (Layerbase host), DB_PORT, POSTGRES_USER
 # (temporal_app), POSTGRES_PWD. Both databases are created by infra/tofu/scripts/postgres-bootstrap.sh BEFORE this starts
-# (SKIP_DB_CREATE=true). Connections: DB_CONNECT_MAX_CONNS=5 per database, so at most 10 (docs/runbooks/ovh-production.md).
+# (SKIP_DB_CREATE=true). Connections: SQL_MAX_CONNS=1 per service per database: 4 services x 2 databases = at most 8 (Layerbase's direct port resets above ~20 new connections per 10 s per IP).
 apiVersion: v1
 kind: Service
 metadata:
@@ -35,10 +35,28 @@ spec:
         prometheus.io/port: "9090"
         prometheus.io/path: /metrics
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
         seccompProfile: {type: RuntimeDefault}
+      # auto-setup renders /etc/temporal/config/docker.yaml from config_template.yaml (dockerize) at every start. With a read-only
+      # root that directory must be a writable volume, so the image's own config tree is copied into it first.
+      initContainers:
+        - name: config-seed
+          image: temporalio/auto-setup:1.28.1
+          command: ["/bin/sh", "-ec", "cp -R /etc/temporal/config/. /seed/"]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /seed}
       containers:
         - name: temporal
           image: temporalio/auto-setup:1.28.1
@@ -52,13 +70,26 @@ spec:
             - {name: VISIBILITY_DBNAME, value: temporal_visibility}
             - {name: SKIP_DB_CREATE, value: "true"}
             - {name: POSTGRES_TLS_ENABLED, value: "true"}
+            # The schema setup reads POSTGRES_TLS_*, the SERVER reads SQL_TLS_* (config_template.yaml): without these the server
+            # connects in plain text and Layerbase refuses it ("no usable database connection found"). No host verification
+            # until the Layerbase CA is in hand (docs/runbooks/postgres-tls.md); the connection is still encrypted (sslmode=require).
+            - {name: SQL_TLS_ENABLED, value: "true"}
+            - {name: SQL_TLS, value: "true"}
+            - {name: SQL_HOST_VERIFICATION, value: "false"}
             - {name: DEFAULT_NAMESPACE, value: afrotransact}
             - {name: DEFAULT_NAMESPACE_RETENTION, value: 7d}
             - {name: NUM_HISTORY_SHARDS, value: "4"}
             - {name: SKIP_ADD_CUSTOM_SEARCH_ATTRIBUTES, value: "true"}
             - {name: TEMPORAL_ADDRESS, value: "temporal.temporal.svc.cluster.local:7233"}
-            - {name: DB_CONNECT_MAX_CONNS, value: "5"}
+            # The server reads SQL_MAX_CONNS / SQL_MAX_IDLE_CONNS (config_template.yaml), NOT DB_CONNECT_MAX_CONNS: without them each of the
+            # four services opened up to 20 connections per database at start, which tripped Layerbase's direct-port limit (20 new
+            # connections per 10 s per IP) and showed as "connection reset by peer". 2 x 4 services x 2 databases = 16 at most, which plus the
+            # schema setup still crossed 20 when everything starts at once (a fresh cluster, one shared egress IP): now 1 x 4 x 2 = 8.
+            - {name: SQL_MAX_CONNS, value: "1"}
+            - {name: SQL_MAX_IDLE_CONNS, value: "1"}
+            - {name: SQL_MAX_CONN_TIME, value: "1h"}
             - {name: PROMETHEUS_ENDPOINT, value: "0.0.0.0:9090"}
+            - {name: HOME, value: /tmp}   # CLI/tools may write ~/.config; the image home is on the read-only root
           readinessProbe:
             tcpSocket: {port: 7233}
             initialDelaySeconds: 30
@@ -68,7 +99,14 @@ spec:
             limits: {memory: 768Mi}
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true   # KSV-0014. Writable paths = the two mounts below (docs/runbooks/read-only-root-first-boot.md)
             capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/temporal/config}   # rendered docker.yaml + dynamicconfig (seeded by config-seed)
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: config, emptyDir: {sizeLimit: 16Mi}}
+        - {name: tmp, emptyDir: {sizeLimit: 128Mi}}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -83,6 +121,9 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels: {app.kubernetes.io/part-of: afrotransact}
+        # Temporal itself: the auto-setup creates the default namespace through the Service (TEMPORAL_ADDRESS). Without this the
+        # call was refused and the namespace "afrotransact" was never created (core then failed: "Namespace afrotransact is not found").
+        - podSelector: {}
       ports:
         - {port: 7233}
     # Grafana Alloy (namespace observability) scrapes metrics.

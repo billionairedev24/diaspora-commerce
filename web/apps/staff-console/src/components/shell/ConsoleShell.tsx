@@ -6,17 +6,18 @@ import { BackofficeFrame, Button, type NavLoop, useNavLoop } from '@afrotransact
 import { HourglassMedium, SignOut, WarningCircle } from '@phosphor-icons/react/ssr';
 import { useQuery } from '@tanstack/react-query';
 import { usePathname, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { StaffLolaLauncher } from '@/components/assistant/StaffLolaLauncher';
 import { ErrorState, NoAccess, Spinner } from '@/components/ui/States';
 import { useT } from '@/i18n/t';
 import { staffApi } from '@/lib/api';
 import { loginHref, signedOutHref, signOutEverywhere } from '@/lib/auth';
+import { launchedOnly } from '@/lib/features';
 import { setFormatPreferences } from '@/lib/format';
 import { hrefOf, moduleOf } from '@/lib/modules';
 import { navGuard } from '@/lib/nav-guard';
-import { useStorefrontUrl } from '@/lib/runtime-config';
+import { useFeatures, useStorefrontUrl } from '@/lib/runtime-config';
 import { StaffSessionProvider } from '@/lib/session';
 import { sessionApi } from '@/lib/session-api';
 import { sessionLabels } from '@/lib/session-labels';
@@ -262,7 +263,9 @@ function ConsoleShellContent({ children }: { children: ReactNode }) {
     queryFn: ({ signal }) => api.getSession(withTimeout(signal, SESSION_TIMEOUT_MS)),
     retry: (n, e) => !(isApiError(e) && e.status < 500) && n < 2
   });
-  const session = q.data;
+  // Modules of features not launched (FEATURE_PREORDERS off) are taken out of the session for the whole console.
+  const launched = useFeatures();
+  const session = useMemo(() => (q.data ? launchedOnly(q.data, launched) : undefined), [q.data, launched]);
   const active = moduleOf(pathname);
   const settingsActive = isSettingsPath(pathname);
   const loop = useNavLoop(navGuard);

@@ -67,6 +67,7 @@ export {
   TextLinkButton,
   type TextLinkButtonProps,
   textLinkClassName} from './flat/FlatPage';
+export { type BrandColourLabels, BrandColourPicker, type BrandColourPickerProps, DEFAULT_BRAND_COLOUR_LABELS } from './form/BrandColourPicker';
 export { Checkbox, type CheckboxProps } from './form/Checkbox';
 export { ChipGroup, type ChipGroupProps } from './form/ChipGroup';
 export { Combobox, type ComboboxOption, type ComboboxProps } from './form/Combobox';
@@ -85,6 +86,7 @@ export { PageStack, type PageStackProps } from './layout/PageStack';
 export { SheetTableScroll, type SheetTableScrollProps } from './layout/SheetTableScroll';
 export { type StatItem, StatStrip, type StatStripProps, type StatTone } from './layout/StatStrip';
 export { controlRowClassName, Toolbar, type ToolbarProps } from './layout/Toolbar';
+export { ChatComposer, type ChatComposerProps } from './voice/ChatComposer';
 export { MicButton, type MicButtonProps } from './voice/MicButton';
 export { type Dictation, type DictationReason, type DictationStatus, useDictation, type UseDictationOptions } from './voice/useDictation';
 export { DICTATION_FALLBACK_LANG, dictationLang, speechRecognitionCtor } from './voice/speech';

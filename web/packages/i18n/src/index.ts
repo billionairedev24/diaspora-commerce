@@ -74,6 +74,17 @@ export function parseAcceptLanguage(header: string | null | undefined): string[]
     .map((x) => x.tag);
 }
 
+/**
+ * Other languages are off for now: every app shows English whatever the browser or the at_locale cookie says, and the
+ * language pickers are hidden (LANGUAGE_SWITCH_ENABLED). The catalogues stay in place; set to true to bring them back.
+ */
+export const I18N_ENABLED = false;
+
+/** The locale a request is served in: negotiateLocale while I18N_ENABLED, else always English. */
+export function requestLocale(choice: string | null | undefined, acceptLanguage?: string | readonly string[] | null): Locale {
+  return I18N_ENABLED ? negotiateLocale(choice, acceptLanguage) : DEFAULT_LOCALE;
+}
+
 /** The explicit choice wins, then the browser/device languages, then English. */
 export function negotiateLocale(choice: string | null | undefined, acceptLanguage?: string | readonly string[] | null): Locale {
   if (isLocale(choice)) return choice;

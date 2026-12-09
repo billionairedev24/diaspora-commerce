@@ -97,7 +97,7 @@ class PasswordResetIT {
         // same Seller Center request.
         HttpResponse<String> signIn = s.get(absolute(BrowserSession.location(done)));
         assertThat(signIn.body()).contains("Sign in to Seller Center", "Your password was changed",
-                "value=\"" + email + "\"").doesNotContain("Staff console");
+                "value=\"" + email + "\"").doesNotContain("Admin console");
         HttpResponse<String> posted = s.form("/login", Map.of("username", email, "password", NEW_PASSWORD,
                 "_csrf", BrowserSession.csrfOf(signIn.body())));
         assertThat(BrowserSession.location(s.get(absolute(BrowserSession.location(posted)))))

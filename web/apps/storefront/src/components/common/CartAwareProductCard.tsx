@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 
 import { useT } from '@/i18n/t';
 import { lineForOffer, useCart, useCartMutation } from '@/lib/cart/useCart';
+import { isServicesDepartment } from '@/lib/features/flags';
 import { productHref } from '@/lib/links';
 import { useAvailability } from '@/lib/preorder/useAvailability';
 
@@ -43,7 +44,8 @@ export function CartAwareProductCard({ product, variant = 'grid', showDelivery, 
   const availability = useAvailability(product.preorderEligible);
   return (
     <ProductCard
-      product={product}
+      // Services are never Fulfilled by AfroTransact: no fulfilment badge on a Services-department item.
+      product={isServicesDepartment(product.department) ? { ...product, fulfilment: 'SELLER' } : product}
       href={productHref(product.atin)}
       variant={variant}
       showDelivery={showDelivery}

@@ -275,11 +275,20 @@ class BillingServiceImpl implements BillingService {
         validate(cmd);
         subs.lock(orgId).orElseThrow(() -> noSubscription(orgId));
         boolean makeDefault = cmd.makeDefault() || methods.list(orgId).isEmpty();
+        // A US bank account is verified once its SetupIntent succeeded (Financial Connections at once, or after the
+        // seller confirms the microdeposits: setup_intent.succeeded then arrives through payments); the mandate the
+        // seller accepted online is kept with it.
+        PlanPaymentsGateway.SetupResult setup = cmd.kind() == PaymentMethodKind.US_BANK_ACCOUNT
+                && cmd.setupIntentId() != null && cmd.setupIntentId().startsWith("seti_")
+                ? payments.setupIntent(cmd.setupIntentId()) : null;
+        boolean verified = cmd.kind() == PaymentMethodKind.CARD || setup != null && "succeeded".equals(setup.status());
         PaymentMethod pm = new PaymentMethod(UUID.randomUUID(), orgId, cmd.stripePaymentMethodId(), cmd.kind(),
                 cmd.brand() == null ? null : cmd.brand().toLowerCase(Locale.ROOT), cmd.last4(), cmd.expMonth(),
-                cmd.expYear(), cmd.bankName(), cmd.accountType(), cmd.kind() == PaymentMethodKind.CARD, false, false,
-                Instant.now(clock));
+                cmd.expYear(), cmd.bankName(), cmd.accountType(), verified, false, false, Instant.now(clock));
         methods.insert(pm);
+        if (setup != null && setup.mandateId() != null && verified) {
+            methods.markVerified(cmd.stripePaymentMethodId(), setup.mandateId());
+        }
         if (makeDefault) {
             methods.makeDefault(orgId, pm.id());
         }

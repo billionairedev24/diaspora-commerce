@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CheckoutView } from '@/components/checkout/CheckoutView';
-import { initialChoice, PackageCard, placeable } from '@/components/checkout/PackageCard';
+import { initialChoice, needsPickupConfirm, PackageCard, placeable } from '@/components/checkout/PackageCard';
 import { onRequestQuote } from '@/components/checkout/quote';
 
 import { installMockBff, signInDemo } from './mockBff';
@@ -19,7 +19,7 @@ installMockBff();
 /** Carrier and carrier-service names no shopper-facing text may carry while we are not shipping by carrier. */
 const CARRIER = /\b(usps|ups|fedex|dhl)\b|ground advantage|next day air|priority mail|express air/i;
 
-const delivery: DeliveryOption = { key: 'afrotransact_delivery', label: 'Delivery', eta: 'Tuesday, Nov 17', feeMinor: 599, free: false };
+const delivery: DeliveryOption = { key: 'afrotransact_delivery', label: 'Delivered by AfroTransact', eta: 'Tuesday, Nov 17', feeMinor: 599, free: false };
 const pickup: DeliveryOption = { key: 'pickup', label: 'Pickup', eta: 'Ready the same day', feeMinor: 0, free: true };
 const quote: DeliveryOption = { key: 'quote_required', label: 'Too far for standard delivery. Ask us for a quote', eta: '', feeMinor: 0, free: false };
 
@@ -61,11 +61,11 @@ describe('the delivery option list at launch (listing rules section 3)', () => {
   it('is a flat list: delivery with its price and date, no carrier, no express', () => {
     card(pkg([delivery, pickup]));
     const row = screen.getByTestId('delivery-option-afrotransact_delivery');
-    expect(row).toHaveTextContent('Delivery');
+    expect(row).toHaveTextContent('Delivered by AfroTransact');
     expect(row).toHaveTextContent('Tuesday, Nov 17');
     expect(screen.getByTestId('option-fee-afrotransact_delivery')).toHaveTextContent('$5.99');
     expect(screen.queryByTestId('delivery-option-express')).toBeNull();
-    expect(screen.getByRole('radio', { name: /^Delivery / })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /^Delivered by AfroTransact / })).toBeChecked();
     expect(document.body.textContent ?? '').not.toMatch(CARRIER);
   });
 
@@ -106,9 +106,77 @@ describe('an address outside every delivery zone', () => {
   it('keeps pickup as a way forward', async () => {
     const user = userEvent.setup();
     card(pkg([quote, pickup]));
-    expect(screen.getByTestId('fulfil-pickup')).toBeInTheDocument();
-    await user.click(screen.getByTestId('fulfil-pickup'));
-    expect(screen.getByText('Houston FC — Will Call')).toBeInTheDocument();
+    // Pick up is the only way here: named with its location, and the shopper confirms it (never assigned silently).
+    expect(screen.getByTestId('fulfil-pickup')).toHaveTextContent('Houston FC — Will Call');
+    await user.click(screen.getByTestId('pickup-confirm-button'));
+    expect(screen.getByTestId('pickup-confirm')).toHaveTextContent('Pick up confirmed · Houston FC — Will Call');
+  });
+});
+
+/** A seller's own "Pick up" offer: gateway-bff gives it no delivery option, only the pickup one (the reported checkout bug). */
+function sellerPickupOnly(): CheckoutPackage {
+  return { ...pkg([pickup]), packageId: 'org_s:SELLER', fulfilment: 'SELLER', heading: 'Sold by Mama Put', deliveryUnavailableReason: 'SELLER_PICKUP_ONLY' } as CheckoutPackage;
+}
+
+describe('pick up is never assigned silently (owner report: "it automatically said I should pickup at a location")', () => {
+  it('defaults to delivery and shows an explicit Delivery / Pick up choice when both are possible', () => {
+    const p = pkg([delivery, pickup]);
+    const c = initialChoice(p);
+    expect(c.option).toBe('afrotransact_delivery');
+    expect(needsPickupConfirm(c)).toBe(false);
+    card(p);
+    expect(screen.getByRole('group', { name: /How Lagos Foods/ })).toBeInTheDocument();
+    expect(screen.getByText('How would you like to get these items?')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /^Delivered by AfroTransact / })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /^Pickup / })).not.toBeChecked();
+  });
+
+  it('starts a pick up only package unconfirmed, says why in plain words, and needs the shopper to confirm the location', async () => {
+    const user = userEvent.setup();
+    const p = sellerPickupOnly();
+    expect(initialChoice(p)).toMatchObject({ option: 'pickup', pickupConfirm: 'unconfirmed' });
+    expect(needsPickupConfirm(initialChoice(p))).toBe(true);
+    card(p);
+    expect(screen.getByTestId('pickup-only')).toHaveTextContent('This seller offers pick up only');
+    expect(screen.getByTestId('package-promise')).toHaveTextContent('Confirm where you’ll pick up');
+    expect(screen.queryByRole('radio', { name: /^Delivered/ })).toBeNull();
+    await user.click(screen.getByTestId('pickup-confirm-button'));
+    expect(screen.getByTestId('pickup-confirm')).toHaveTextContent('Pick up confirmed');
+    expect(screen.getByTestId('package-promise')).toHaveTextContent('Pickup');
+  });
+
+  it('says delivery is not available to the address, with Change address, when that is why only pick up is left', () => {
+    const p = { ...pkg([quote, pickup]), deliveryUnavailableReason: 'ADDRESS' } as CheckoutPackage;
+    card(p);
+    expect(screen.getByTestId('pickup-only')).toHaveTextContent('Delivery isn’t available to this address');
+    expect(within(screen.getByTestId('pickup-only')).getByRole('button', { name: 'Change address' })).toBeInTheDocument();
+    expect(initialChoice(p)).toMatchObject({ option: 'pickup', pickupConfirm: 'unconfirmed' });
+  });
+
+  it('is an honest dead end when there is neither delivery nor pick up: Change address or Remove item', () => {
+    const p = { ...pkg([]), fulfilment: 'SELLER', noFulfilment: true } as CheckoutPackage;
+    card(p);
+    const dead = screen.getByTestId('no-way');
+    expect(dead).toHaveTextContent('This item can’t be delivered or picked up right now');
+    expect(within(dead).getByRole('button', { name: 'Change address' })).toBeInTheDocument();
+    expect(within(dead).getByRole('button', { name: /Remove/ })).toBeInTheDocument();
+    expect(screen.queryByTestId('pickup-confirm')).toBeNull();
+  });
+});
+
+describe('checkout page with a seller who offers pick up only (mock BFF)', () => {
+  it('shows the reason, blocks Place your order until the pick up location is confirmed, then allows it', async () => {
+    const user = userEvent.setup();
+    const api = await signInDemo();
+    await api.addToCart({ offerId: 'AT00000P11-patel-grocers', quantity: 1 }); // Patel Grocers: a seller's own Pick up offer
+    renderWithProviders(<CheckoutView />);
+    const pk = await screen.findByTestId('checkout-package');
+    expect(pk).toHaveAttribute('data-mode', 'pickup-only');
+    expect(within(pk).getByTestId('pickup-only')).toHaveTextContent('This seller offers pick up only');
+    expect(screen.getAllByRole('button', { name: 'Place your order' })[0]).toBeDisabled();
+    expect(screen.getByTestId('delivery-blocked-note')).toHaveTextContent('Confirm where you’ll pick up');
+    await user.click(within(pk).getByTestId('pickup-confirm-button'));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Place your order' })[0]).toBeEnabled());
   });
 });
 
@@ -127,9 +195,9 @@ describe('checkout page (mock BFF)', () => {
     await api.addToCart({ offerId: (await api.getProduct('AT000000P2')).buyBox?.offerId ?? '', quantity: 2 });
     renderWithProviders(<CheckoutView />);
     const pk = await screen.findByTestId('checkout-package');
-    expect(within(pk).getByTestId('delivery-option-afrotransact_delivery')).toHaveTextContent('Delivery');
+    expect(within(pk).getByTestId('delivery-option-afrotransact_delivery')).toHaveTextContent('Delivered by AfroTransact');
     expect(within(pk).getByTestId('option-fee-afrotransact_delivery')).toHaveTextContent('$5.99');
-    expect(screen.getByRole('button', { name: 'Place your order' })).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: 'Place your order' })[0] as HTMLElement).toBeEnabled();
     expect(document.body.textContent ?? '').not.toMatch(CARRIER);
   });
 
@@ -154,7 +222,7 @@ describe('checkout page (mock BFF)', () => {
     renderWithProviders(<CheckoutView />);
     const pk = await screen.findByTestId('checkout-package');
     expect(within(pk).getByTestId('quote-required')).toHaveTextContent('Too far for standard delivery. Ask us for a quote');
-    expect(screen.getByRole('button', { name: 'Place your order' })).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: 'Place your order' })[0] as HTMLElement).toBeDisabled();
     expect(screen.getByTestId('delivery-blocked-note')).toHaveTextContent(/too far for standard delivery/i);
     await user.click(within(pk).getByTestId('request-quote'));
     expect(onRequestQuote).toHaveBeenCalledTimes(1);

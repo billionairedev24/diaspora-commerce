@@ -146,13 +146,19 @@ class AccessAdminServiceImpl implements AccessAdminService {
     @Override
     @Transactional(readOnly = true)
     public PageView<UserAccessView> users(String query, String roleKey, int page, int size) {
+        return users(query, roleKey, null, page, size);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageView<UserAccessView> users(String query, String roleKey, String audience, int page, int size) {
         requirePeopleRead();
         int s = Math.max(1, Math.min(size, MAX_PAGE));
         int p = Math.max(0, page);
         String q = query == null ? "" : query.trim();
         String role = roleKey == null || roleKey.isBlank() ? null : roleKey.trim();
-        List<UserAccessView> items = users.search(q, role, s, p * s).stream().map(this::view).toList();
-        return new PageView<>(items, p, s, users.count(q, role));
+        List<UserAccessView> items = users.search(q, role, audience, s, p * s).stream().map(this::view).toList();
+        return new PageView<>(items, p, s, users.count(q, role, audience));
     }
 
     @Override
@@ -167,7 +173,7 @@ class AccessAdminServiceImpl implements AccessAdminService {
     public UserAccessView createStaffUser(CreateStaffUserCommand c) {
         Actor actor = permissions.require(IdentityPermissions.ACCESS_ADMIN);
         if (!invitationSettings.tempPasswordEnabled()) {
-            throw new ConflictException("identity.temp-password-disabled", "Staff accounts are created by invitation "
+            throw new ConflictException("identity.temp-password-disabled", "Admin accounts are created by invitation "
                     + "(POST /v1/admin/staff-invitations): the person sets their own password. "
                     + "at.identity.staff-invitations.temp-password-enabled turns this old path back on");
         }
