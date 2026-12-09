@@ -74,7 +74,9 @@ stage_check() {
   else
     warn "could not read the node's allocatable memory"
   fi
-  kubectl get storageclass 2>/dev/null | grep -q '(default)' && ok "a default storage class exists" || bad "no default storage class (kubectl get storageclass)"
+  # Capture first: with pipefail, `grep -q` closing the pipe early made a present default class look missing.
+  local classes; classes="$(kubectl get storageclass 2>/dev/null || true)"
+  if grep -q '(default)' <<<"$classes"; then ok "a default storage class exists"; else bad "no default storage class (kubectl get storageclass)"; fi
 
   say "repository settings"
   grep -Eq '^[[:space:]]*autoSync:[[:space:]]*true' infra/argocd/envs/uat/platform-values.yaml && ok "UAT auto-sync is on (infra/argocd/envs/uat/platform-values.yaml)" \
