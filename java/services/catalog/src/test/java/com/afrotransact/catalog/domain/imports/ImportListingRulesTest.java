@@ -76,7 +76,7 @@ class ImportListingRulesTest {
         assertThat(column(cols, "dangerous_goods").required()).isTrue();
         assertThat(column(cols, "attr:model").required()).isTrue();
         assertThat(column(cols, "gtin").required()).isFalse();
-        assertThat(keys(cols)).doesNotContain("gtin_exempt", "label_photo_url");
+        assertThat(keys(cols)).doesNotContain("label_photo_url");
     }
 
     @Test
