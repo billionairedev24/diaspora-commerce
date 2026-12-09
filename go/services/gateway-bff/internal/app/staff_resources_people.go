@@ -374,7 +374,7 @@ func applicationsResource() *staffResource {
 			// prefilled field names) stays out; the documents are links at the top of the sheet.
 			skip := []string{"workflow", "timeline", "accessLog", "reviewerId", "reviewerName", "finalApproverId", "finalApproverName",
 				"id", "orgId", "prefilledFields", "steps", "completedSteps", "currentStep", "submissionCount", "documents", "updatedAt", "createdAt"}
-			return append(workflowSections(o), autoSections(o, "status", skip...)...)
+			return append(append(workflowSections(o), autoSections(o, "status", skip...)...), applicationImages(o)...)
 		},
 		// The documents the applicant uploaded open in a new tab for the reviewer; seller logs each opening.
 		file: func(ctx context.Context, sc staffCtx, id, assetID string) (string, error) {
@@ -478,4 +478,30 @@ func auditResource() *staffResource {
 			return jstr(o, "actorName") + " · " + domain.Humanize(jstr(o, "entityType"))
 		},
 	}
+}
+
+// applicationImages shows what the applicant uploaded as pictures in the sheet itself (the reviewer should not have to open each
+// one): every document that is not a PDF, through the same logged file route the "View" links use.
+func applicationImages(o jobj) []domain.DetailSection {
+	var fields []domain.DetailField
+	for _, d := range objs(o, "documents") {
+		id := jstr(d, "assetId")
+		if id == "" {
+			continue
+		}
+		mime := strings.ToLower(firstNonEmpty(jstr(d, "contentType"), jstr(d, "mimeType"), jstr(d, "mime")))
+		name := strings.ToLower(firstNonEmpty(jstr(d, "fileName"), jstr(d, "filename"), jstr(d, "name")))
+		if strings.Contains(mime, "pdf") || strings.HasSuffix(name, ".pdf") {
+			continue
+		}
+		fields = append(fields, domain.DetailField{
+			Label: firstNonEmpty(jstr(d, "label"), domain.Humanize(jstr(d, "kind")), "Document"),
+			Value: staffBFFPath + "/v1/staff/resources/applications/" + url.PathEscape(jstr(o, "id")) + "/files/" + url.PathEscape(id),
+			Kind:  "image",
+		})
+	}
+	if len(fields) == 0 {
+		return nil
+	}
+	return []domain.DetailSection{{Title: "Uploaded pictures", Fields: fields}}
 }
