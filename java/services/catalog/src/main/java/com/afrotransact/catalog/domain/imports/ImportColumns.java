@@ -267,7 +267,7 @@ public final class ImportColumns {
                     List.of(), "12", false));
         }
         if (a.shown(RuleField.PRODUCT_ID)) {
-            boolean needed = isbn || a.required(RuleField.PRODUCT_ID);
+            boolean needed = a.required(RuleField.PRODUCT_ID);
             out.add(new ImportColumn(GTIN, isbn ? "ISBN-13" : "Barcode (GTIN/UPC/EAN)", isbn
                     ? "The book's ISBN-13 (978 or 979 prefix)." : "The manufacturer barcode (8, 12, 13 or 14 digits)."
                     + (needed ? "" : " Leave blank and answer Yes to \"No barcode\" for handmade or private-label items."),

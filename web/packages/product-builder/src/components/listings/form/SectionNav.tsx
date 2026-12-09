@@ -25,7 +25,7 @@ export function goToSection(key: SectionKey) {
 }
 
 /** Sticky section navigator: Basics … Compliance with a check or "N to do" each; the section in view is marked. */
-export function SectionNav({ items }: { items: NavItem[] }) {
+export function SectionNav({ items, beforeGo }: { items: NavItem[]; beforeGo?: (key: SectionKey) => void }) {
   const t = useT();
   const [active, setActive] = useState<SectionKey | null>(null);
   const keys = items.map((i) => i.key).join();
@@ -52,7 +52,7 @@ export function SectionNav({ items }: { items: NavItem[] }) {
           return (
             <li key={i.key} className="flex-none">
               <a href={`#pf-s-${i.key}`} data-state={i.status.state} aria-current={active === i.key ? 'location' : undefined}
-                onClick={(e) => { e.preventDefault(); goToSection(i.key); setActive(i.key); }}
+                onClick={(e) => { e.preventDefault(); beforeGo?.(i.key); if (beforeGo) window.setTimeout(() => goToSection(i.key), 60); else goToSection(i.key); setActive(i.key); }}
                 className={cx('flex min-h-11 items-center gap-1.5 border-b-2 px-2.5 text-sm whitespace-nowrap hover:bg-surface-hover sm:px-3',
                   active === i.key ? 'border-gold-500 font-semibold text-text' : 'border-transparent text-muted')}>
                 {done ? <CheckCircle size={18} weight="fill" aria-hidden className="text-success" /> : <Circle size={18} aria-hidden className="text-subtle" />}

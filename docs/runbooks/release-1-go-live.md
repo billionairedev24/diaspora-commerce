@@ -375,7 +375,7 @@ What is **not** in place: **admission control (Kyverno `signed-images`, `infra/k
 - **Database:** forward only. A schema change ships expand-then-contract, so the previous version still runs against the new schema for one release.
   Take `pg_dump -Fc <db>` of the affected database by hand before any release with a destructive migration. Never run a down-migration.
 - **Platform component:** `argocd app rollback` the Application, or `git revert` and sync.
-- **Whole cluster lost:** tofu apply in a new project (or the same after destroy), restore secrets from the SOPS files and `STATE_DIR` escrow, bootstrap Argo, sync in
+- **Whole cluster lost:** `tools/release/uat-bootstrap-cluster.sh all` does the cluster part for UAT in one guided run (checks, secrets, Argo CD, root application, wait). By hand: tofu apply in a new project (or the same after destroy), restore secrets from the SOPS files and `STATE_DIR` escrow, bootstrap Argo, sync in
   the order of section 7, reconnect to Layerbase (no data lost), `reindex-search`, republish the outbox if events were lost (`docs/runbooks/kafka-replay.md`).
   Target RTO 4 hours for the database, 2 to 4 for the cluster (**not proven**: the drill measures it).
 - **Maintenance mode:** `docs/runbooks/maintenance-mode.md`.

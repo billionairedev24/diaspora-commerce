@@ -186,6 +186,8 @@ at:
     # (auto-publish) when its tax details are ready; only flagged listings are reviewed. Off: the old review queue.
     selling-gate:
       enabled: ${SELLING_GATE_ENABLED:true}
+      # false (the default): sellers are never asked for approval to sell; only categories flagged for review wait for staff (listing rules).
+      require-approval: ${SELLING_REQUIRE_APPROVAL:false}
       page-size: 200
     listing:
       auto-publish: ${LISTING_AUTO_PUBLISH:true}

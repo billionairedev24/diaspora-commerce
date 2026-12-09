@@ -12,6 +12,7 @@ import {
   type PictureOverrides,
   type PictureProfile,
   type PictureRules,
+  PictureRulesShapeError,
   type PictureRulesView as View,
   staffPictureRulesKeys,
   staffPictureRulesQueries
@@ -52,7 +53,13 @@ export function PictureRulesView() {
   const api = staffApi().pictureRules;
   const q = useQuery(staffPictureRulesQueries.get(api));
   if (q.isPending) return <Spinner center={false} />;
-  if (q.isError || !q.data) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isError || !q.data)
+    return (
+      <>
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+        {q.error instanceof PictureRulesShapeError ? <p className="m-0 text-center text-xs text-muted" data-testid="pr-shape">{q.error.message}</p> : null}
+      </>
+    );
   const view = q.data;
   return (
     <>

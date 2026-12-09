@@ -11,7 +11,7 @@ import { MarketsView } from '@/components/markets/MarketsView';
 import { ModuleView } from '@/components/module/ModuleView';
 import { NotificationsView } from '@/components/notifications/NotificationsView';
 import { PublishedPagesView } from '@/components/pages/PublishedPagesView';
-import { SettingsPanel as PlanSettingsPanel } from '@/components/plans/SettingsPanel';
+import { PlansTabs } from '@/components/plans/PlansView';
 import { ResourceTable } from '@/components/resources/ResourceTable';
 import { EconomicsSettingsView } from '@/components/runs/EconomicsSettingsView';
 import { useT } from '@/i18n/t';
@@ -117,14 +117,7 @@ export function SectionBody({ section }: { section: SettingsKey }): ReactNode {
         </div>
       );
     case 'plans':
-      return (
-        <div className="flex flex-col gap-4">
-          <PlanSettingsPanel />
-          <p className="m-0 text-sm text-muted">
-            The plan catalogue, trials, rewards and each seller&rsquo;s billing are in <Link href="/plans">Plans &amp; billing</Link>.
-          </p>
-        </div>
-      );
+      return <PlansTabs />;
     default:
       return null;
   }
