@@ -12,7 +12,7 @@ import { renderWithProviders } from './render';
 import { nav } from './setup';
 
 const navHrefs = async () => {
-  const sidebar = (await screen.findAllByRole('navigation', { name: 'Staff console' }))[0];
+  const sidebar = (await screen.findAllByRole('navigation', { name: 'Admin console' }))[0];
   if (!sidebar) throw new Error('sidebar');
   return [...sidebar.querySelectorAll('a')].map((a) => a.getAttribute('href'));
 };
@@ -76,7 +76,7 @@ describe('staff console shell', () => {
         <p>x</p>
       </ConsoleShell>
     );
-    expect(await screen.findByRole('heading', { name: 'Staff only' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument();
     unmount();
     asRoles('guest');
     const assign = vi.fn();

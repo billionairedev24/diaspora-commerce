@@ -10,7 +10,7 @@ import { fakeApi, renderWith } from './helpers';
 beforeEach(() => window.localStorage.clear());
 
 describe('preferences', () => {
-  it('saves language, zone, formats and density, and makes compact the default table density', async () => {
+  it('saves zone, formats and density (no language while other languages are off), and makes compact the default table density', async () => {
     const user = userEvent.setup();
     const saveAccountPreferences = vi.fn(async (p: unknown) => p);
     const onLanguageChanged = vi.fn();
@@ -18,16 +18,15 @@ describe('preferences', () => {
       <PreferencesScreen showDensity onLanguageChanged={onLanguageChanged} />,
       fakeApi({ getAccountPreferences: vi.fn(async () => ({ locale: null, timeZone: null, dateFormat: 'AUTO', numberFormat: 'AUTO', tableDensity: 'COMFORTABLE' })), saveAccountPreferences })
     );
-    await user.selectOptions(await screen.findByLabelText('Language'), 'fr');
-    await user.selectOptions(screen.getByLabelText('Time zone'), 'America/Chicago');
+    await user.selectOptions(await screen.findByLabelText('Time zone'), 'America/Chicago');
+    expect(screen.queryByLabelText('Language')).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Date format'), 'DMY');
     await user.selectOptions(screen.getByLabelText('Number format'), 'DOT_COMMA');
     await user.click(screen.getByRole('radio', { name: 'Compact' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(saveAccountPreferences).toHaveBeenCalledWith({ locale: 'fr-FR', timeZone: 'America/Chicago', dateFormat: 'DMY', numberFormat: 'DOT_COMMA', tableDensity: 'COMPACT' }));
+    await waitFor(() => expect(saveAccountPreferences).toHaveBeenCalledWith({ locale: 'en-US', timeZone: 'America/Chicago', dateFormat: 'DMY', numberFormat: 'DOT_COMMA', tableDensity: 'COMPACT' }));
     await waitFor(() => expect(readDefaultDensity()).toBe('compact'));
-    expect(onLanguageChanged).toHaveBeenCalledWith('fr');
-    expect(document.cookie).toContain('at_locale=fr');
+    expect(onLanguageChanged).not.toHaveBeenCalled();
   });
 });
 
@@ -74,7 +73,7 @@ describe('preferences rows', () => {
 
   it('hides table rows where the app has no tables', async () => {
     renderWith(<PreferencesScreen showDensity={false} />, fakeApi({ getAccountPreferences: vi.fn(async () => prefs) }));
-    await screen.findByLabelText('Language');
+    await screen.findByLabelText('Time zone');
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
   });
 });

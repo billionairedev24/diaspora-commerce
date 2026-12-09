@@ -11,10 +11,12 @@ import { FlowPanel } from './FlowPanel';
 import { InboundPanel } from './InboundPanel';
 import { MovementsPanel } from './MovementsPanel';
 import { OverviewPanel } from './OverviewPanel';
+import { OwnProductsPanel } from './OwnProductsPanel';
 import { ReceivingPanel } from './ReceivingPanel';
 import { StockPanel } from './StockPanel';
 
 const TABS = [
+  ['own', 'AfroTransact products'],
   ['flow', 'Workflow'],
   ['overview', 'Overview'],
   ['inbound', 'Inbound shipments'],
@@ -30,9 +32,12 @@ export function InventoryHubView() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const tab = params.get('tab') ?? 'flow';
+  // AfroTransact products first: with Retail (1P) off it is how AfroTransact's own stock gets onto the platform.
+  const tab = params.get('tab') ?? 'own';
   const panel = (v: string) => {
     switch (v) {
+      case 'own':
+        return <OwnProductsPanel />;
       case 'overview':
         return <OverviewPanel />;
       case 'inbound':

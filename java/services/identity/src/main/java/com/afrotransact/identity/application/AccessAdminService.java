@@ -31,6 +31,9 @@ public interface AccessAdminService {
     /** People search narrowed to the holders of {@code roleKey} (null or blank: everyone). */
     PageView<UserAccessView> users(String query, String roleKey, int page, int size);
 
+    /** People search narrowed by role and audience ({@code staff}, {@code customers}; null or blank: everyone). */
+    PageView<UserAccessView> users(String query, String roleKey, String audience, int page, int size);
+
     UserAccessView user(UUID userId);
 
     /**

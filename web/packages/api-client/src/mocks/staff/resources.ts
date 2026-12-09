@@ -50,6 +50,8 @@ export interface MockAction {
   level?: AccessLevel;
   confirm?: string;
   form?: (r: MockRecord) => StaffForm;
+  /** Listed under the sheet's More menu (claim, reassign …). */
+  more?: boolean;
   /** null when the action is possible in the record's state, otherwise the reason it is not. */
   when: (r: MockRecord, ctx: ActionCtx) => string | null;
   /**
@@ -244,6 +246,8 @@ const reasonForm = (title: string, submit: string) => () => form(title, submit, 
 export const RESOURCES: Record<ResourceKey, MockResource> = {
   users: {
     title: 'People',
+    // Like the BFF: staff by default (Settings › Staff accounts), customers on Customer support › Customers, everyone with ALL.
+    queue: (r, status) => (status === 'ALL' ? true : status === 'CUSTOMERS' ? r.fields.principalType !== 'STAFF' : r.fields.principalType === 'STAFF'),
     columns: [col('name', 'Name', 'strong', 24), col('email', 'Email', 'text', 30), col('principalType', 'Type', 'text', 12), col('roles', 'Roles', 'text', 22), col('status', 'Status', 'status', 12)],
     statusKey: 'status',
     facets: facets('ACTIVE', 'DISABLED'),
@@ -254,15 +258,33 @@ export const RESOURCES: Record<ResourceKey, MockResource> = {
     subtitleOf: (r) => str(r.fields.email),
     actions: [
       {
-        key: 'assign-role', label: 'Assign role', tone: 'primary', permission: 'access:admin', when: () => null,
-        form: () => form('Assign a role', 'Assign', [field('roleKey', 'Role', 'select', true, { options: options('platform.customer_support', 'platform.finance', 'platform.trust_safety', 'platform.marketing', 'platform.auditor') }), field('reason', 'Reason', 'text', true, { maxLength: 300 })]),
+        // Like the BFF: several roles at once, each unlocking more of the console.
+        key: 'assign-role', label: 'Add roles', tone: 'primary', permission: 'access:admin', when: () => null,
+        form: () => form('Add roles', 'Add', [field('roleKeys', 'Roles', 'multiselect', true, { options: options('platform.customer_support', 'platform.finance', 'platform.trust_safety', 'platform.marketing', 'platform.auditor') }), field('reason', 'Reason', 'text', true, { maxLength: 300 })]),
         apply: (r, v, ctx) => {
           const roles = new Set(str(r.fields.roles).split(', ').filter(Boolean));
-          roles.add(str(v.roleKey));
+          const added = (Array.isArray(v.roleKeys) ? v.roleKeys : [v.roleKey]).map(String).filter(Boolean);
+          added.forEach((k) => roles.add(k));
           r.fields.roles = [...roles].join(', ');
-          log(r, ctx, `Assigned ${str(v.roleKey)} — ${str(v.reason)}`);
+          log(r, ctx, `Assigned ${added.join(', ')} — ${str(v.reason)}`);
         }
       },
+      { key: 'disable', label: 'Disable account', tone: 'danger', permission: 'access:admin', when: (r) => (r.fields.enabled ? null : 'Already disabled.'), form: reasonForm('Disable the account', 'Disable'), apply: (r, v, ctx) => { r.fields.enabled = false; r.fields.status = 'DISABLED'; log(r, ctx, `Disabled — ${str(v.reason)}`); } },
+      { key: 'enable', label: 'Enable account', tone: 'neutral', permission: 'access:admin', when: (r) => (r.fields.enabled ? 'Already enabled.' : null), confirm: 'Re-enable this account?', apply: (r, _v, ctx) => { r.fields.enabled = true; r.fields.status = 'ACTIVE'; log(r, ctx, 'Enabled'); } }
+    ]
+  },
+  // Customers in the sidebar (like the BFF): shoppers' accounts, with the account actions and no staff roles.
+  customers: {
+    title: 'Customers',
+    columns: [col('name', 'Name', 'strong', 28), col('email', 'Email', 'text', 34), col('status', 'Status', 'status', 12)],
+    statusKey: 'status',
+    facets: facets('ACTIVE', 'DISABLED'),
+    search: ['name', 'email'],
+    searchPlaceholder: 'Search by name or email',
+    exportable: true,
+    titleOf: (r) => str(r.fields.name),
+    subtitleOf: (r) => str(r.fields.email),
+    actions: [
       { key: 'disable', label: 'Disable account', tone: 'danger', permission: 'access:admin', when: (r) => (r.fields.enabled ? null : 'Already disabled.'), form: reasonForm('Disable the account', 'Disable'), apply: (r, v, ctx) => { r.fields.enabled = false; r.fields.status = 'DISABLED'; log(r, ctx, `Disabled — ${str(v.reason)}`); } },
       { key: 'enable', label: 'Enable account', tone: 'neutral', permission: 'access:admin', when: (r) => (r.fields.enabled ? 'Already enabled.' : null), confirm: 'Re-enable this account?', apply: (r, _v, ctx) => { r.fields.enabled = true; r.fields.status = 'ACTIVE'; log(r, ctx, 'Enabled'); } }
     ]
@@ -300,12 +322,12 @@ export const RESOURCES: Record<ResourceKey, MockResource> = {
     ],
     actions: [
       ...ASSIGNMENT_ACTIONS,
-      { key: 'review-approve', label: 'Approve (step 1)', tone: 'primary', permission: 'applications:review', level: 'APPROVE', form: noteForm('Approve for final review', 'Approve', false), when: (r) => stateReason(r, 'PENDING_REVIEW'), already: decidedIn('APPROVED', 'REJECTED'), apply: (r, v, ctx) => { r.fields.status = 'AWAITING_FINAL_APPROVAL'; r.fields.reviewerId = ctx.actorId; r.fields.reviewerName = ctx.actor; r.fields.reviewStep = 2; log(r, ctx, `Step 1 approved${v.note ? ` — ${str(v.note)}` : ''}`); } },
-      { key: 'review-flag', label: 'Flag for senior review', tone: 'neutral', permission: 'applications:review', level: 'APPROVE', form: () => form('Flag for senior review', 'Flag', [field('failedChecks', 'Failed checks', 'multiselect', true, { options: options('TIN_MISMATCH', 'DOCUMENT_UNREADABLE', 'PROHIBITED_CATEGORY', 'ADDRESS_UNVERIFIED') }), field('note', 'Note', 'textarea', false)]), when: (r) => stateReason(r, 'PENDING_REVIEW'), already: decidedIn('APPROVED', 'REJECTED'), apply: (r, v, ctx) => { r.fields.status = 'FLAGGED'; r.fields.reviewerId = ctx.actorId; r.fields.reviewerName = ctx.actor; r.fields.failedChecks = (Array.isArray(v.failedChecks) ? v.failedChecks : []).join(', '); log(r, ctx, 'Flagged'); } },
+      { key: 'review-approve', label: 'Approve', tone: 'primary', permission: 'applications:review', level: 'APPROVE', form: noteForm('Approve for final review', 'Approve', false), when: (r) => stateReason(r, 'PENDING_REVIEW'), already: decidedIn('APPROVED', 'REJECTED'), apply: (r, v, ctx) => { r.fields.status = 'AWAITING_FINAL_APPROVAL'; r.fields.reviewerId = ctx.actorId; r.fields.reviewerName = ctx.actor; r.fields.reviewStep = 2; log(r, ctx, `Step 1 approved${v.note ? ` — ${str(v.note)}` : ''}`); } },
+      { key: 'review-flag', label: 'Flag for senior review', tone: 'neutral', more: true, permission: 'applications:review', level: 'APPROVE', form: () => form('Flag for senior review', 'Flag', [field('failedChecks', 'Failed checks', 'multiselect', true, { options: options('TIN_MISMATCH', 'DOCUMENT_UNREADABLE', 'PROHIBITED_CATEGORY', 'ADDRESS_UNVERIFIED') }), field('note', 'Note', 'textarea', false)]), when: (r) => stateReason(r, 'PENDING_REVIEW'), already: decidedIn('APPROVED', 'REJECTED'), apply: (r, v, ctx) => { r.fields.status = 'FLAGGED'; r.fields.reviewerId = ctx.actorId; r.fields.reviewerName = ctx.actor; r.fields.failedChecks = (Array.isArray(v.failedChecks) ? v.failedChecks : []).join(', '); log(r, ctx, 'Flagged'); } },
       { key: 'review-request-info', label: 'Return to applicant', tone: 'neutral', permission: 'applications:review', level: 'APPROVE', form: () => form('Return to the applicant', 'Return to applicant', [field('requestedItems', 'What is missing', 'textarea', true, { help: 'One item per line' }), field('note', 'Message to the applicant', 'textarea', true)]), when: (r) => stateReason(r, 'PENDING_REVIEW', 'FLAGGED'), already: decidedIn('APPROVED', 'REJECTED'), apply: setStatus('INFO_REQUESTED', 'Returned to the applicant') },
-      { key: 'final-request-info', label: 'Return to applicant (step 2)', tone: 'neutral', permission: 'applications:approve', level: 'APPROVE', form: () => form('Return to the applicant', 'Return to applicant', [field('requestedItems', 'What is missing', 'textarea', true, { help: 'One item per line' }), field('note', 'Message to the applicant', 'textarea', true)]), when: finalStep, already: decidedIn('APPROVED', 'REJECTED'), apply: setStatus('INFO_REQUESTED', 'Returned to the applicant') },
+      { key: 'final-request-info', label: 'Return to applicant', tone: 'neutral', permission: 'applications:approve', level: 'APPROVE', form: () => form('Return to the applicant', 'Return to applicant', [field('requestedItems', 'What is missing', 'textarea', true, { help: 'One item per line' }), field('note', 'Message to the applicant', 'textarea', true)]), when: finalStep, already: decidedIn('APPROVED', 'REJECTED'), apply: setStatus('INFO_REQUESTED', 'Returned to the applicant') },
       { key: 'final-approve', label: 'Final approval', tone: 'primary', permission: 'applications:approve', level: 'APPROVE', form: noteForm('Give final approval', 'Approve', false), when: finalStep, already: decidedIn('APPROVED', 'REJECTED'), apply: setStatus('APPROVED', 'Final approval — organisation approved') },
-      { key: 'send-back', label: 'Send back', tone: 'neutral', permission: 'applications:approve', level: 'APPROVE', form: noteForm('Send back to the reviewer', 'Send back'), when: finalStep, already: decidedIn('APPROVED', 'REJECTED'), apply: setStatus('PENDING_REVIEW', 'Sent back to step 1') },
+      { key: 'send-back', label: 'Send back to reviewer', tone: 'neutral', permission: 'applications:approve', level: 'APPROVE', form: noteForm('Send back to the reviewer', 'Send back'), when: finalStep, already: decidedIn('APPROVED', 'REJECTED'), apply: setStatus('PENDING_REVIEW', 'Sent back to step 1') },
       { key: 'reject', label: 'Reject', tone: 'danger', permission: 'applications:approve', level: 'APPROVE', form: noteForm('Reject the application', 'Reject'), when: finalStep, already: decidedIn('APPROVED', 'REJECTED'), apply: setStatus('REJECTED', 'Rejected') }
     ]
   },

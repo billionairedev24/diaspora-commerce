@@ -92,7 +92,10 @@ export interface StaffInviteInput {
   firstName: string;
   lastName: string;
   email: string;
+  /** The main role (shown on the invitation). */
   roleKey: string;
+  /** Every role granted on acceptance, the main one first (optional: one role when absent). */
+  roleKeys?: string[];
   reason: string;
 }
 

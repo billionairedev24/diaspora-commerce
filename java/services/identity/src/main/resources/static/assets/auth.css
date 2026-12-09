@@ -3,23 +3,37 @@
    tokens only (tokens.css, copied from @afrotransact/tokens). Hover styles sit in @media (hover: hover), so a tap on a
    touch screen leaves no stuck hover colour; phones (320–560px) get a one-column, edge-to-edge layout (bottom). */
 
-/* ── Page and two-panel card ─────────────────────────────── */
-.page { min-height: 100dvh; padding: clamp(0px, 2vw, 24px); background: var(--at-color-canvas); }
-.card { display: flex; flex-wrap: wrap-reverse; align-items: stretch; min-height: calc(100dvh - 48px); max-width: 1280px; margin: 0 auto; border-radius: clamp(0px, 2vw, 16px); overflow: hidden; border: 1px solid var(--at-color-border); background: var(--at-color-surface); }
+/* ── Page: brand panel (left) and form (right), full height ─ */
+.page { min-height: 100dvh; background: var(--at-color-canvas); }
+.card { display: flex; align-items: stretch; min-height: 100dvh; background: var(--at-color-canvas); }
 
-.aside { position: relative; display: flex; flex-direction: column; flex: 1 1 420px; min-width: 0; background: var(--at-ink-1000); color: var(--at-ink-0); }
-.photo { position: relative; flex: 1; min-height: clamp(180px, 32vw, 300px); background: repeating-linear-gradient(135deg, var(--at-color-placeholder-a) 0 6px, var(--at-color-placeholder-b) 6px 12px); }
-.fade { position: absolute; inset: auto 0 0 0; height: 55%; background: linear-gradient(to top, var(--at-ink-1000), transparent); pointer-events: none; }
-.ad { position: relative; display: flex; flex-direction: column; gap: var(--at-space-4); margin-top: clamp(-120px, -8vw, -48px); padding: var(--at-space-6) clamp(20px, 3vw, 40px) clamp(24px, 3vw, 40px); }
-.tag { align-self: flex-start; padding: 4px 10px; border-radius: var(--at-radius-pill); background: var(--at-gold-500); color: var(--at-ink-1000); font-size: var(--at-text-2xs); font-weight: var(--at-weight-bold); letter-spacing: 0.08em; text-transform: uppercase; }
-.ad-head { margin: 0; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.05; font-weight: var(--at-weight-black); letter-spacing: var(--at-tracking-tight); }
-.ad-sub { margin: 0; max-width: 46ch; font-size: var(--at-text-md); color: var(--at-ink-200); }
-.points { display: flex; flex-direction: column; gap: var(--at-space-3); margin: 0; padding: 0; list-style: none; }
-.point { display: flex; gap: var(--at-space-3); align-items: flex-start; font-size: var(--at-text-sm); }
-.point svg { flex: none; width: var(--at-text-xl); height: var(--at-text-xl); fill: var(--at-gold-500); }
-.point-sub { color: var(--at-ink-200); }
+/* The brand panel: an optional shopping video or photo over a warm ink ground (gold glow and a faint woven pattern),
+   always under a scrim so the copy stays readable whatever the footage. */
+.aside { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; gap: var(--at-space-8); flex: 0 0 min(46%, 640px); min-width: 0; padding: clamp(28px, 4vw, 56px) clamp(28px, 4.5vw, 72px); overflow: hidden; background-color: var(--at-ink-1000); background-image: radial-gradient(120% 70% at 85% 0%, rgba(255, 212, 0, 0.22), transparent 60%), radial-gradient(90% 60% at 0% 100%, rgba(255, 212, 0, 0.10), transparent 65%), repeating-linear-gradient(45deg, rgba(255, 212, 0, 0.045) 0 2px, transparent 2px 22px), repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 22px); color: var(--at-ink-0); }
+.media { position: absolute; inset: 0; z-index: -1; }
+.media-still, .media-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.media-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.25) 35%, rgba(0, 0, 0, 0.80) 100%); }
+@media (prefers-reduced-motion: reduce) { .media-video { display: none; } }
+.aside .aside-logo { align-self: flex-start; color: var(--at-ink-0); }
+@media (hover: hover) { .aside .aside-logo:hover { color: var(--at-ink-0); } }
+.aside .app-tag { background: var(--at-gold-500); color: var(--at-ink-1000); }
+.ad { display: flex; flex-direction: column; gap: var(--at-space-5); max-width: 34rem; }
+.tag { align-self: flex-start; padding: 4px 10px; border-radius: var(--at-radius-pill); background: rgba(255, 212, 0, 0.14); color: var(--at-gold-400); font-size: var(--at-text-2xs); font-weight: var(--at-weight-bold); letter-spacing: 0.12em; text-transform: uppercase; }
+.ad-head { margin: 0; font-size: clamp(32px, 3.6vw, 52px); line-height: 1.04; font-weight: var(--at-weight-black); letter-spacing: var(--at-tracking-tight); text-wrap: balance; }
+.ad-sub { margin: 0; max-width: 44ch; font-size: var(--at-text-md); line-height: 1.55; color: var(--at-ink-200); }
+.points { display: flex; flex-direction: column; gap: var(--at-space-4); margin: var(--at-space-2) 0 0; padding: 0; list-style: none; }
+.point { display: flex; gap: var(--at-space-4); align-items: center; font-size: var(--at-text-sm); line-height: 1.4; }
+.point strong { display: block; font-size: var(--at-text-md); font-weight: var(--at-weight-semibold); }
+.point-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(140deg, var(--at-gold-300), var(--at-gold-600)); box-shadow: 0 6px 18px rgba(255, 212, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.point-icon svg { width: 22px; height: 22px; fill: var(--at-ink-1000); }
+.point-sub { display: block; color: var(--at-ink-300); }
+.aside-foot { display: flex; align-items: center; gap: var(--at-space-2); margin: 0; font-size: var(--at-text-xs); color: var(--at-ink-300); }
+.aside-foot svg { width: 14px; height: 14px; fill: var(--at-gold-500); }
 
-.form-col { display: flex; flex: 1 1 420px; flex-direction: column; align-items: center; justify-content: center; gap: var(--at-space-6); min-width: 0; padding: clamp(24px, 5vw, 64px) clamp(16px, 4vw, 32px); outline: none; }
+.form-col { display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; gap: var(--at-space-6); min-width: 0; padding: clamp(32px, 6vw, 72px) clamp(16px, 4vw, 48px); outline: none; background: var(--at-color-canvas); }
+/* With the brand panel on screen its logo is the one shown; the form keeps its own on phones and on pages without it. */
+.aside ~ .form-col > .logo { display: none; }
+.heading { display: flex; flex-direction: column; gap: var(--at-space-1); margin-bottom: var(--at-space-2); }
 .logo { display: flex; align-items: center; gap: var(--at-space-2); color: var(--at-color-text); text-decoration: none; }
 @media (hover: hover) {
   .logo:hover { color: var(--at-color-text); text-decoration: none; }
@@ -27,8 +41,8 @@
 .wordmark { font-size: var(--at-text-2xl); font-weight: var(--at-weight-black); letter-spacing: var(--at-tracking-tight); line-height: 1; }
 .app-tag { padding: 2px 8px; border-radius: var(--at-radius-pill); background: var(--at-ink-1000); color: var(--at-gold-500); font-size: var(--at-text-2xs); font-weight: var(--at-weight-bold); letter-spacing: var(--at-tracking-caps); text-transform: uppercase; }
 
-.form { display: flex; flex-direction: column; gap: var(--at-space-3); width: min(480px, 100%); margin: 0; }
-.h1 { margin: 0; font-size: var(--at-text-2xl); font-weight: var(--at-weight-bold); }
+.form { display: flex; flex-direction: column; gap: var(--at-space-4); width: min(420px, 100%); margin: 0; }
+.h1 { margin: 0; font-size: clamp(24px, 2.2vw, 30px); line-height: 1.15; font-weight: var(--at-weight-bold); letter-spacing: var(--at-tracking-tight); text-wrap: balance; }
 .lead { margin: 0; font-size: var(--at-text-md); color: var(--at-color-text-muted); }
 .divider { display: flex; align-items: center; gap: var(--at-space-3); font-size: var(--at-text-xs); color: var(--at-color-text-muted); }
 .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--at-color-border); }
@@ -128,13 +142,16 @@ select.control { padding: 0 var(--at-space-2); cursor: pointer; }
 
 /* Phones (320–560px): the form comes first (the brand panel wraps under it), one column, edge to edge, with the
    notch insets as padding (viewport-fit=cover). */
+/* Below 900px the brand panel steps aside: the form stands alone with its own logo. */
+@media (max-width: 899px) {
+  .aside { display: none; }
+  .aside ~ .form-col > .logo { display: flex; }
+  .form-col { justify-content: flex-start; padding-top: clamp(32px, 8vw, 64px); }
+}
+
+/* Phones (320–560px): one column, edge to edge, with the notch insets as padding (viewport-fit=cover). */
 @media (max-width: 560px) {
-  .page { padding: 0; }
-  .card { min-height: 100dvh; border: 0; border-radius: 0; }
-  .form-col { justify-content: flex-start; gap: var(--at-space-5); padding: calc(var(--at-space-6) + env(safe-area-inset-top, 0px)) max(var(--at-space-4), env(safe-area-inset-right, 0px)) var(--at-space-8) max(var(--at-space-4), env(safe-area-inset-left, 0px)); }
-  .aside { flex-basis: 100%; }
-  .photo { min-height: 140px; }
-  .ad { padding-bottom: calc(var(--at-space-8) + env(safe-area-inset-bottom, 0px)); }
+  .form-col { gap: var(--at-space-5); padding: calc(var(--at-space-6) + env(safe-area-inset-top, 0px)) max(var(--at-space-4), env(safe-area-inset-right, 0px)) calc(var(--at-space-8) + env(safe-area-inset-bottom, 0px)) max(var(--at-space-4), env(safe-area-inset-left, 0px)); }
   .grid2 { grid-template-columns: 1fr; }
   .span2 { grid-column: auto; }
   .rules { grid-template-columns: 1fr; }

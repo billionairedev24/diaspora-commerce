@@ -462,7 +462,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
         <td
           key={cell.id}
           style={pinStyle(c)}
-          className={cx('px-3 align-middle', pad, pinned && bg, fixedCell, '@max-xl/dt:static! @max-xl/dt:col-start-2 @max-xl/dt:row-start-1 @max-xl/dt:-my-2 @max-xl/dt:-mr-2 @max-xl/dt:bg-transparent @max-xl/dt:p-0')}
+          className={cx('px-3 align-middle', pad, pinned && bg, fixedCell, '@max-xl/dt:static! @max-xl/dt:col-start-4 @max-xl/dt:row-start-1 @max-xl/dt:justify-self-end @max-xl/dt:-my-2 @max-xl/dt:-mr-2 @max-xl/dt:bg-transparent @max-xl/dt:p-0')}
           data-no-row-click
         >
           {/* The label is the touch target (44px on coarse pointers); the checkbox keeps its own name. */}
@@ -482,7 +482,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
     const primary = c.id === firstColumn;
     if (c.columnDef.meta?.actions) {
       return (
-        <td key={cell.id} className={cx('px-1 align-middle', pad, fixedCell, '@max-xl/dt:static! @max-xl/dt:col-start-2 @max-xl/dt:row-start-1 @max-xl/dt:-my-2 @max-xl/dt:p-0')} data-no-row-click>
+        <td key={cell.id} className={cx('px-1 align-middle', pad, fixedCell, '@max-xl/dt:static! @max-xl/dt:col-start-4 @max-xl/dt:row-start-1 @max-xl/dt:justify-self-end @max-xl/dt:-my-2 @max-xl/dt:p-0')} data-no-row-click>
           {flexRender(c.columnDef.cell, cell.getContext())}
         </td>
       );
@@ -505,8 +505,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
           // Narrow (cards): the first column is the card's title; every other cell is a label / value pair.
           '@max-xl/dt:static! @max-xl/dt:border-r-0 @max-xl/dt:bg-transparent @max-xl/dt:p-0 @max-xl/dt:text-left',
           primary
-            ? '@max-xl/dt:col-start-1 @max-xl/dt:row-start-1 @max-xl/dt:block @max-xl/dt:text-md @max-xl/dt:font-semibold'
-            : '@max-xl/dt:col-span-2 @max-xl/dt:grid @max-xl/dt:grid-cols-[minmax(6rem,38%)_minmax(0,1fr)] @max-xl/dt:gap-3 @max-xl/dt:before:text-xs @max-xl/dt:before:font-semibold @max-xl/dt:before:text-muted @max-xl/dt:before:content-[attr(data-label)] @max-xl/dt:empty:hidden'
+            ? '@max-xl/dt:col-span-3 @max-xl/dt:col-start-1 @max-xl/dt:row-start-1 @max-xl/dt:block @max-xl/dt:text-md @max-xl/dt:font-semibold'
+            : '@max-xl/dt:col-span-2 @max-xl/dt:flex @max-xl/dt:min-w-0 @max-xl/dt:flex-col @max-xl/dt:gap-0.5 @max-xl/dt:text-sm @max-xl/dt:leading-snug @max-xl/dt:before:text-xs @max-xl/dt:before:font-semibold @max-xl/dt:before:text-muted @max-xl/dt:before:content-[attr(data-label)] @max-xl/dt:empty:hidden'
         )}
       >
         {flexRender(c.columnDef.cell, cell.getContext())}
@@ -668,7 +668,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
               </tr>
             ))}
           </thead>
-          <tbody className={cx(fetching && !loading && 'opacity-60', '@max-xl/dt:flex @max-xl/dt:flex-col @max-xl/dt:gap-2')}>
+          <tbody className={cx(fetching && !loading && 'opacity-60', '@max-xl/dt:flex @max-xl/dt:flex-col @max-xl/dt:gap-0 @max-xl/dt:border-t @max-xl/dt:border-border')}>
             {error ? (
               <tr className="@max-xl/dt:block">
                 <td colSpan={visibleCount} className="p-4 @max-xl/dt:block">
@@ -715,9 +715,9 @@ export function DataTable<T>(props: DataTableProps<T>) {
                         : undefined
                     }
                     className={cx(
-                      'group/row border-t border-border',
+                      'group/row border-t border-border @max-xl/dt:border-t-0',
                       // Narrow: a card — title and checkbox on top, label / value pairs below.
-                      '@max-xl/dt:grid @max-xl/dt:grid-cols-[minmax(0,1fr)_auto] @max-xl/dt:gap-x-3 @max-xl/dt:gap-y-1.5 @max-xl/dt:rounded-md @max-xl/dt:border @max-xl/dt:p-3',
+                      '@max-xl/dt:grid @max-xl/dt:grid-cols-4 @max-xl/dt:gap-x-3 @max-xl/dt:gap-y-1.5 @max-xl/dt:border-b @max-xl/dt:border-border @max-xl/dt:px-1 @max-xl/dt:py-3.5',
                       onRowClick && 'cursor-pointer',
                       active ? 'bg-gold-50' : row.getIsSelected() ? 'bg-green-50' : 'hover:bg-surface-hover'
                     )}

@@ -1,0 +1,5 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": { "types": ["node"], "resolveJsonModule": true },
+  "include": ["src", "../ui/src/css.d.ts"]
+}

@@ -27,6 +27,12 @@ export function storefrontUrl(): string {
   return (env('PUBLIC_WEB_URL') ?? env('NEXT_PUBLIC_STOREFRONT_URL') ?? DEFAULT_STOREFRONT_URL).replace(/\/+$/, '');
 }
 
+/** Seller Center origin (SELLER_CENTER_URL, shared with the storefront): AfroTransact products build a brand-new product
+    there with the one product builder. Read per request on the server like storefrontUrl(). */
+export function sellerCenterUrl(): string {
+  return (env('SELLER_CENTER_URL') ?? 'http://localhost:3010').replace(/\/+$/, '');
+}
+
 /** Path the browser uses for every BFF call (same origin; the route handler proxies or mocks). */
 export const BFF_BASE_PATH = '/api/bff';
 

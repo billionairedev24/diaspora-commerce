@@ -14,6 +14,8 @@ export interface MicButtonProps {
   /** Why it is unavailable (also the accessible description). */
   reason?: string | null;
   className?: string;
+  /** No border or fill until it is listening: for a button that sits inside a composer. */
+  bare?: boolean;
 }
 
 /**
@@ -21,11 +23,11 @@ export interface MicButtonProps {
  * rely on animation alone (stop icon + colour), and `aria-disabled` (not `disabled`) when unavailable so screen readers
  * still reach the reason.
  */
-export function MicButton({ listening, unavailable, onToggle, startLabel, stopLabel, reason, className }: MicButtonProps) {
+export function MicButton({ listening, unavailable, onToggle, startLabel, stopLabel, reason, className, bare }: MicButtonProps) {
   return (
     <button
       type="button"
-      className={cx(styles.mic, listening && styles.listening, unavailable && styles.unavailable, className)}
+      className={cx(styles.mic, bare && styles.bare, listening && styles.listening, unavailable && styles.unavailable, className)}
       aria-pressed={listening}
       aria-disabled={unavailable || undefined}
       aria-label={listening ? stopLabel : startLabel}

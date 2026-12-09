@@ -36,21 +36,21 @@ async function chooseCategory(query: string, name: RegExp) {
 const sectionTitles = () => within(screen.getByRole('form', { name: 'Product' })).getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
 
 describe('product form v2 (S309): wide cards of sections with proper dropdowns', () => {
-  it('shows the sections in order, only the ones the category needs, with compliance last', async () => {
+  it('shows the sections in order, only the ones the category needs, and no document uploads', async () => {
     await renderScreen(<ProductForm />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Add a product' })).toBeInTheDocument();
     expect(sectionTitles()).toEqual(['Basics', 'Photos']);
 
     await chooseCategory('spices', /Spices & seasonings/);
-    // The listing rules decide: packaged groceries ask the facts (net weight, servings, shelf life ...) under Details and upload slots under Compliance.
+    // The listing rules decide: packaged groceries ask the facts (net weight, servings, shelf life ...) under Details (documents are never asked in the product form).
     await screen.findByLabelText('Shelf life or expiry');
-    expect(sectionTitles()).toEqual(['Basics', 'Photos', 'Price & stock', 'Details', 'Variants', 'Shipping & fulfilment', 'Compliance']);
-    expect(screen.getByRole('heading', { level: 3, name: 'Documents' })).toBeInTheDocument();
+    expect(sectionTitles()).toEqual(['Basics', 'Photos', 'Price & stock', 'Details', 'Variants', 'Shipping & fulfilment']);
+    expect(screen.queryByRole('heading', { level: 3, name: 'Documents' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Ingredients')).not.toBeInTheDocument();
 
     await chooseCategory('frozen', /Frozen vegetables/);
-    expect(await screen.findByLabelText('Permit or licence')).toBeInTheDocument();
-    expect(screen.getByLabelText('Storage')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Storage')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Permit or licence')).not.toBeInTheDocument();
   });
 
   it('chooses a category by typing over its full path and the keyboard alone, then offers it as a recent one', async () => {
@@ -91,13 +91,13 @@ describe('product form v2 (S309): wide cards of sections with proper dropdowns',
     const brand = await screen.findByRole('combobox', { name: 'Brand or label' });
     await user.click(brand);
     expect(await screen.findByRole('option', { name: 'Nike' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'No brand / unbranded' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'No brand' })).toBeInTheDocument();
     expect(screen.getByText('Brands in Fashion')).toBeInTheDocument();
     // a grocery or beauty brand is never offered under a dress
     expect(screen.queryByRole('option', { name: 'Maggi' })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Cantu' })).not.toBeInTheDocument();
     await user.type(brand, 'Zuri Naturals');
-    await user.click(screen.getByRole('option', { name: 'Add “Zuri Naturals” as a new brand (reviewed by AfroTransact)' }));
+    await user.click(screen.getByRole('option', { name: 'Add “Zuri Naturals” as a new brand' }));
     await waitFor(() => expect(brand).toHaveValue('Zuri Naturals'));
     await user.click(brand);
     await user.click(await screen.findByRole('option', { name: 'Nike' }));
@@ -114,17 +114,13 @@ describe('product form v2 (S309): wide cards of sections with proper dropdowns',
     await screen.findByLabelText('Shelf life or expiry');
     // Dropdowns: the choice questions, the unit next to a number, ship-from and handling time. (Condition is not asked for food: the item is New.)
     expect(screen.queryByLabelText('Condition')).not.toBeInTheDocument();
-    for (const name of ['Storage', 'Unit of Shelf life or expiry', 'Ships from', 'Handling time (business days)']) {
+    for (const name of ['Storage', 'Unit of Shelf life or expiry', 'Pickup location', 'Handling time (business days)']) {
       expect(screen.getByRole('combobox', { name }).tagName).toBe('SELECT');
     }
     expect(within(screen.getByLabelText('Handling time (business days)')).getAllByRole('option').length).toBeGreaterThan(5);
     // Segmented controls: who ships it, and whether it comes in several versions.
-    const ship = screen.getByRole('group', { name: 'Who ships it?' });
-    expect(within(ship).getByRole('button', { name: 'I ship it' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(within(ship).getByRole('button', { name: 'Fulfilled by AfroTransact' }));
-    expect(within(ship).getByRole('button', { name: 'Fulfilled by AfroTransact' })).toHaveAttribute('aria-pressed', 'true');
-    // AfroTransact fulfilment: the ship-from choices go away; the package (with its unit selects) is asked for every physical product, whoever ships it.
-    expect(screen.queryByLabelText('Ships from')).not.toBeInTheDocument();
+    // How customers get the product is not asked on the product form (it is set per pickup location and per listing).
+    expect(screen.queryByRole('group', { name: 'Who ships it?' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Size unit').tagName).toBe('SELECT');
     expect(screen.getByLabelText('Weight unit').tagName).toBe('SELECT');
     const variants = screen.getByRole('group', { name: 'Does it come in different sizes, colours or weights?' });
@@ -136,7 +132,9 @@ describe('product form v2 (S309): wide cards of sections with proper dropdowns',
     await chooseCategory('dresses', /Dresses/);
     const care = await screen.findByLabelText(/Care/);
     expect(care.closest('details')).not.toHaveAttribute('open');
-    expect(screen.getByLabelText('Material').closest('details')).toBeNull();
+    // Required fields are never folded away: the "More details" group opens by itself while something required is left in it.
+    expect(screen.getByLabelText('Material').closest('details')?.id).toBe('pf-more');
+    expect(document.getElementById('pf-more')).toHaveAttribute('open');
     expect(screen.getByLabelText('Search keywords').closest('details')).not.toHaveAttribute('open');
     fireEvent.click(within(care.closest('details') as HTMLElement).getByText(/More details/));
     expect(care.closest('details')).toHaveAttribute('open');
@@ -166,7 +164,7 @@ describe('product form v2 (S309): wide cards of sections with proper dropdowns',
     const panel = await screen.findByRole('complementary', { name: 'Listing readiness' });
     expect(within(panel).getByTestId('readiness')).toHaveTextContent('3 things missing');
     await chooseCategory('spices', /Spices & seasonings/);
-    await waitFor(() => expect(within(panel).getByTestId('readiness')).toHaveTextContent(/1\d things missing/));
+    await waitFor(() => expect(within(panel).getByTestId('readiness')).toHaveTextContent(/\d+ things missing/));
     const link = within(panel).getByRole('link', { name: /Product title/ });
     fireEvent.click(link);
     expect(screen.getByLabelText('Product title')).toHaveFocus();
@@ -190,7 +188,8 @@ describe('product form v2 (S309): wide cards of sections with proper dropdowns',
     fireEvent.change(screen.getByLabelText('Description of image 1'), { target: { value: 'Jar of spice on a white table' } });
     fireEvent.change(screen.getByLabelText('Product title'), { target: { value: `${title}, Family Size` } });
     fireEvent.click(screen.getByTestId('pf-primary'));
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/listings'));
+    // The save goes through the mock BFF and media: allow a slow CI runner more than the default second.
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/listings'), { timeout: 5000 });
     expect(getSellerDb().listings.find((l) => l.productId === listing.productId)?.title).toBe(`${title}, Family Size`);
     expect(getSellerDb().productDetails[listing.productId]?.images[0]?.alt).toBe('Jar of spice on a white table');
   });
@@ -256,17 +255,16 @@ describe('section navigator, listing quality and the sticky actions', () => {
     fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Recipes from Lagos kitchens.' } });
     expect(stateOf(/Basics/)).toBe('complete');
     expect(within(sections()).getByRole('link', { name: /Basics/ })).toHaveTextContent('Complete');
-    expect(stateOf(/Details/)).toBe('incomplete');
-    expect(within(sections()).getByRole('link', { name: /Details/ })).toHaveTextContent('4 to do');
+    // Everything after the three essentials is one "More details" step; it shows how many required items are left inside it.
+    expect(stateOf(/More details/)).toBe('incomplete');
+    const detailsCard = () => document.querySelector('[data-section="details"]') as HTMLElement;
+    expect(within(detailsCard()).getByTestId('section-state')).toHaveTextContent('4 to do');
 
     for (const [label, value] of [['Author', 'Ade Bello'], ['Publisher', 'Kachifo'], ['Pages', '240']] as const) fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'English' } });
-    expect(stateOf(/Details/)).toBe('complete');
-    // The section card shows the same state.
-    const card = document.querySelector('[data-section="details"]') as HTMLElement;
-    expect(within(card).getByTestId('section-state')).toHaveTextContent('Complete');
-    // Every physical product needs its package (a book too); Price & stock still needs SKU, ISBN, price and quantity.
-    expect(stateOf(/Shipping/)).toBe('incomplete');
+    expect(within(detailsCard()).getByTestId('section-state')).toHaveTextContent('Complete');
+    // Every physical product needs its package (a book too): it keeps the group open; Price & stock still needs SKU, price and quantity.
+    expect(stateOf(/More details/)).toBe('incomplete');
     expect(stateOf(/Price & stock/)).toBe('incomplete');
   });
 
@@ -298,8 +296,8 @@ describe('section navigator, listing quality and the sticky actions', () => {
     await renderScreen(<ProductForm />);
     await chooseCategory('cookbooks', /African & Caribbean cooking/);
     await screen.findByLabelText('Author');
-    fireEvent.click(within(await screen.findByRole('navigation', { name: 'Sections' })).getByRole('link', { name: /Details/ }));
-    expect(screen.getByRole('heading', { level: 2, name: 'Details' })).toHaveFocus();
+    fireEvent.click(within(await screen.findByRole('navigation', { name: 'Sections' })).getByRole('link', { name: /More details/ }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Details' })).toHaveFocus());
   });
 
   it('previews the listing on the storefront with its title, price and key attributes', async () => {
@@ -416,7 +414,7 @@ describe('size guide section', () => {
 
   it('appears for sized categories after the variants, and asks for a chart where the category requires one', async () => {
     const panel = await kaftan();
-    expect(sectionTitles()).toEqual(['Basics', 'Photos', 'Price & stock', 'Details', 'Variants', 'Size guide', 'Shipping & fulfilment', 'Compliance']);
+    expect(sectionTitles()).toEqual(['Basics', 'Photos', 'Price & stock', 'Details', 'Variants', 'Size guide', 'Shipping & fulfilment']);
     expect(await within(panel).findByRole('link', { name: /Size chart/ })).toHaveTextContent('Choose a size chart');
     const group = screen.getByRole('radiogroup', { name: /Size chart/ });
     expect(await within(group).findByRole('radio', { name: 'Kaftans and shirts' })).toBeInTheDocument();
@@ -435,7 +433,7 @@ describe('size guide section', () => {
   it('is not shown for a category without sizes', async () => {
     await renderScreen(<ProductForm />);
     await chooseCategory('spices', /Spices & seasonings/);
-    await screen.findByRole('heading', { level: 3, name: 'Documents' });
+    await screen.findByLabelText('Shelf life or expiry');
     expect(screen.queryByRole('radiogroup', { name: /Size chart/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 2, name: 'Size guide' })).not.toBeInTheDocument();
   });

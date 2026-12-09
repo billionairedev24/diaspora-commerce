@@ -68,7 +68,7 @@ class LocalPortsSignOutIT {
         String verifier = BrowserSession.randomVerifier();
         String login = BrowserSession.location(s.get(authorizeUrl(CALLBACK, verifier, "")));
         HttpResponse<String> page = s.get(absolute(login));
-        assertThat(page.body()).contains("Sign in to Seller Center").doesNotContain("Staff console");
+        assertThat(page.body()).contains("Sign in to Seller Center").doesNotContain("Admin console");
         assertThat(s.get(base() + "/login/forgot").body()).contains("data-app=\"seller\"");
         HttpResponse<String> posted = s.form("/login", Map.of("username", email, "password", PASSWORD,
                 "_csrf", BrowserSession.csrfOf(page.body())));

@@ -503,8 +503,10 @@ export const SellerShipmentSchema = z.object({
   status: ShipmentStatusSchema,
   statusLabel: z.string(),
   fulfilment: FulfilmentKindSchema,
-  /** Two modes exist. afrotransact_delivery: Fulfilled by AfroTransact from your location (the customer pays the delivery fee, you pay nothing for it); fulfilled_by_afrotransact: AfroTransact fulfils and delivers it; pickup: Seller pickup. legacy_seller_shipped: an old order you shipped yourself before self-shipping was retired (history, no steps). */
+  /** seller_ships: you ship it yourself at your own shipping charge (only while AfroTransact lets sellers do that: a staff switch, off by default). Otherwise two modes exist. afrotransact_delivery: Fulfilled by AfroTransact from your location (the customer pays the delivery fee, you pay nothing for it); fulfilled_by_afrotransact: AfroTransact fulfils and delivers it; pickup: Seller pickup. legacy_seller_shipped: an old order you shipped yourself before self-shipping was retired (history, no steps). */
   fulfilmentMode: FulfilmentModeSchema,
+  /** The next step is Mark shipped and you ship it yourself: say how it left (tracking number or details). Only with seller_ships. */
+  needsShipDetails: z.boolean().default(false),
   perishable: z.boolean(),
   lines: z.array(
     z.object({ title: z.string(), quantity: z.number().int(), unitPriceMinor: z.number().int(), itemsMinor: z.number().int(), variantAtin: z.string(), imageUrl: nullableString })
@@ -535,6 +537,20 @@ export const SellerShipmentSchema = z.object({
     .nullable()
 });
 export type SellerShipment = z.infer<typeof SellerShipmentSchema>;
+/**
+ * Your own shipping (orders): one flat charge for each order package of yours, never per product. `available` is a staff switch that
+ * is off by default; while false nothing about it is shown. You keep the whole charge and are responsible for it being fair.
+ */
+export const SellerSelfShippingSchema = z.object({
+  available: z.boolean(),
+  enabled: z.boolean(),
+  chargeMinor: z.number().int().min(0).max(10_000),
+  currency: z.string(),
+  version: z.number().int()
+});
+export type SellerSelfShipping = z.infer<typeof SellerSelfShippingSchema>;
+export const SellerSelfShippingRequestSchema = z.object({ enabled: z.boolean(), chargeMinor: z.number().int().min(0).max(10_000) });
+export type SellerSelfShippingRequest = z.infer<typeof SellerSelfShippingRequestSchema>;
 export const OrderEarningsSchema = z.object({
   itemsMinor: z.number().int(),
   shippingMinor: z.number().int(),
@@ -1740,6 +1756,9 @@ export type BrandList = z.infer<typeof BrandListSchema>;
 /** Typing a brand in: the existing match (created false) or a new pending brand. */
 export const CreatedBrandSchema = z.object({ brand: BrandSchema, created: z.boolean() });
 export type CreatedBrand = z.infer<typeof CreatedBrandSchema>;
+/** What typing a name would do: the brand it already is (exact) or the close names the seller probably meant (similar). */
+export const BrandSuggestionsSchema = z.object({ exact: BrandSchema.nullable(), similar: z.array(BrandSchema) });
+export type BrandSuggestions = z.infer<typeof BrandSuggestionsSchema>;
 /** Which category (node id or code) or product type the brands are for. */
 export interface BrandScope {
   category?: string;
@@ -1834,8 +1853,9 @@ export interface StockImportRowsQuery {
 export const UploadRequestSchema = z.object({
   purpose: z.enum(['product-image', 'storefront']),
   fileName: z.string().min(1).max(200),
-  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
-  size: z.number().int().min(1).max(8 * 1024 * 1024),
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/avif']),
+  /** The cap is the active picture rule (the platform ceiling is 20 MB); the server answers 422 above it. */
+  size: z.number().int().min(1).max(20 * 1024 * 1024),
   /** product-image only: also add it to the image library (matched to SKUs by file name). */
   library: z.boolean().optional(),
   /** product-image only: what the picture is for; MAIN is judged by the strict main-image rules (default OTHER). */
@@ -2116,9 +2136,22 @@ export const InvoiceSchema = z.object({
   paidFromSalesMinor: z.number().int(),
   paidByCardMinor: z.number().int(),
   waivedMinor: z.number().int(),
-  canRetry: z.boolean()
+  canRetry: z.boolean(),
+  /** Your bank asks you to confirm a charge (3-D Secure): show Confirm payment. */
+  actionRequired: z.boolean().optional().default(false),
+  /** A bank debit (up to 4 business days) or card charge is in progress; lastError says which. */
+  paymentInProgress: z.boolean().optional().default(false)
 });
 export type Invoice = z.infer<typeof InvoiceSchema>;
+/** POST /v1/seller/billing/invoices/{id}/confirm-payment: what stripe.confirmCardPayment needs (clientSecret null = already paid). */
+export const PlanPaymentConfirmationSchema = z.object({
+  invoiceId: z.string(),
+  clientSecret: nullableString,
+  paymentMethodId: nullableString,
+  publishableKey: z.string(),
+  status: z.enum(['SUCCEEDED', 'PROCESSING', 'REQUIRES_ACTION', 'FAILED'])
+});
+export type PlanPaymentConfirmation = z.infer<typeof PlanPaymentConfirmationSchema>;
 /** A condition staff put on plan charges, with the seller's progress. */
 export const ChargeGateSchema = z.object({
   mode: z.enum(['START_AFTER', 'WAIVE_WHILE', 'WAIVE_UNTIL']),
@@ -2261,6 +2294,8 @@ export interface AddBillingPaymentMethodInput {
   bankName?: string;
   accountType?: string;
   makeDefault?: boolean;
+  /** The confirmed SetupIntent: seller reads whether a bank account is verified and its ACH mandate. */
+  setupIntentId?: string;
 }
 
 /* ── Team ──────────────────────────────────────────────── */

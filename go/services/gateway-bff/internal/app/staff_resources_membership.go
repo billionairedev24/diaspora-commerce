@@ -413,7 +413,7 @@ func membershipsResource() *staffResource {
 	}
 	list := listAll(load)
 	return &staffResource{
-		key: "memberships", module: "payouts", title: "Members", statusKey: "status", exportable: true,
+		key: "memberships", module: "customers", title: "Members", statusKey: "status", exportable: true,
 		searchPlaceholder: "Member, tier or status",
 		names:             []nameRef{customerRef("customerId")},
 		columns: []domain.Column{col("customerName", "Member", "strong", 20), col("tierName", "Tier", "text", 12), col("status", "Status", "status", 11), col("interval", "Billed", "text", 9),
@@ -644,7 +644,7 @@ func membershipReportResource() *staffResource {
 	}
 	list := listAll(load)
 	return &staffResource{
-		key: "membership-report", module: "payouts", title: "Membership: members, churn, cost and revenue", exportable: true,
+		key: "membership-report", module: "customers", title: "Membership: members, churn, cost and revenue", exportable: true,
 		columns: []domain.Column{col("item", "What", "strong", 32), col("amountMinor", "Amount", "money", 14), col("count", "Count", "number", 10), col("note", "What it means", "text", 44)},
 		list:    list,
 		get:     findIn(list, "id"),

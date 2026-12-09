@@ -21,6 +21,13 @@ const nodeIn = async (path: string) => {
   return found;
 };
 
+/** The tree starts collapsed; these tests need its branches. */
+async function openTree() {
+  const tree = await screen.findByRole('tree');
+  await userEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+  return tree;
+}
+
 describe('category model', () => {
   it('offers only valid places to move to: other departments for a category, other categories for a product type', async () => {
     const { nodes } = await api().tree();
@@ -64,7 +71,7 @@ describe('the category tree', () => {
 
   it('shows departments, categories and product types with the products under each', async () => {
     await renderScreen(<CategoriesView />);
-    const tree = await screen.findByRole('tree', { name: 'Departments, categories and product types' });
+    const tree = await openTree();
     const fashion = within(tree).getByRole('button', { name: /^Open Fashion to see/ }).closest('li')!;
     expect(within(fashion).getAllByTestId('node-count')[0]).toHaveTextContent('103 products');
     expect(within(tree).getByRole('button', { name: /^Open Dresses to see/ })).toBeInTheDocument();
@@ -74,7 +81,7 @@ describe('the category tree', () => {
   it('collapses a department and finds a category by search', async () => {
     const user = userEvent.setup();
     await renderScreen(<CategoriesView />);
-    await screen.findByRole('tree');
+    await openTree();
     await user.click(screen.getByRole('button', { name: 'Collapse all' }));
     expect(screen.queryByRole('button', { name: /^Open Dresses to see/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open Fashion' }));
@@ -90,7 +97,7 @@ describe('the category tree', () => {
   it('renames a category: Save is disabled until the name differs, a reason is required, and the paths follow', async () => {
     const user = userEvent.setup();
     await renderScreen(<CategoriesView />);
-    await screen.findByRole('tree');
+    await openTree();
     await user.click(row('Women'));
     const sheet = await screen.findByTestId('node-sheet');
     await user.click(within(sheet).getByRole('button', { name: 'Rename' }));
@@ -113,7 +120,7 @@ describe('the category tree', () => {
   it('will not retire a category that has products and says why; an empty one is retired and restored', async () => {
     const user = userEvent.setup();
     await renderScreen(<CategoriesView />);
-    await screen.findByRole('tree');
+    await openTree();
     await user.click(row('Women'));
     let sheet = await screen.findByTestId('node-sheet');
     expect(within(sheet).getByRole('button', { name: 'Retire' })).toBeDisabled();
@@ -141,7 +148,7 @@ describe('the category tree', () => {
   it('moves a product type to another category', async () => {
     const user = userEvent.setup();
     await renderScreen(<CategoriesView />);
-    await screen.findByRole('tree');
+    await openTree();
     await user.click(row('Tops'));
     const sheet = await screen.findByTestId('node-sheet');
     await user.click(within(sheet).getByRole('button', { name: 'Move' }));
@@ -156,7 +163,7 @@ describe('the category tree', () => {
   it('adds a department and then a category in it, each with a reason', async () => {
     const user = userEvent.setup();
     await renderScreen(<CategoriesView />);
-    await screen.findByRole('tree');
+    await openTree();
     await user.click(screen.getByRole('button', { name: 'Add a department' }));
     let sheet = await screen.findByTestId('node-sheet');
     await user.type(within(sheet).getByLabelText('Name'), 'Toys');
@@ -176,7 +183,7 @@ describe('the category tree', () => {
   it('arranges siblings with the arrows, then saves the order with a reason', async () => {
     const user = userEvent.setup();
     await renderScreen(<CategoriesView />);
-    await screen.findByRole('tree');
+    await openTree();
     await user.click(screen.getByRole('button', { name: 'Move Groceries up' }));
     expect(await screen.findByText(/New order for the departments \(not saved yet\)/)).toBeInTheDocument();
     const names = () => Array.from(screen.getByRole('tree').children).map((li) => li.querySelector('strong')?.textContent);
@@ -194,7 +201,7 @@ describe('the category tree', () => {
   it('shows the tree read-only to staff who cannot edit it', async () => {
     asRoles('platform.catalog_manager');
     await renderScreen(<CategoriesView />);
-    await screen.findByRole('tree');
+    await openTree();
     expect(screen.getByRole('button', { name: 'Add a department' })).toBeInTheDocument();
   });
 });
@@ -220,7 +227,7 @@ describe('product-type details with the live seller-form preview', () => {
   it('previews the form as it is edited: a new detail appears, "not asked" hides it, and nothing saves without a reason', async () => {
     const user = userEvent.setup();
     await renderScreen(<CategoriesView />);
-    await screen.findByRole('tree');
+    await openTree();
     const books = screen.getAllByRole('button', { name: /^Open Books to see and change it/ });
     await user.click(books[books.length - 1]!);
     let sheet = await screen.findByTestId('node-sheet');
@@ -268,7 +275,7 @@ describe('product-type details with the live seller-form preview', () => {
   it('a new product type starts from another one and opens its details to refine', async () => {
     const user = userEvent.setup();
     await renderScreen(<CategoriesView />);
-    await screen.findByRole('tree');
+    await openTree();
     await user.click(row('Pantry'));
     const sheet = await screen.findByTestId('node-sheet');
     await user.click(within(sheet).getByRole('button', { name: 'Add a product type' }));

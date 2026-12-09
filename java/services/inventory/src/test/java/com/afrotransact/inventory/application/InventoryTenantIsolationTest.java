@@ -51,6 +51,7 @@ import com.afrotransact.inventory.port.NodeRepository;
 import com.afrotransact.inventory.port.Page;
 import com.afrotransact.inventory.port.PositionRepository;
 import com.afrotransact.inventory.port.PositionRepository.PositionQuery;
+import com.afrotransact.inventory.port.ReceiptSourceRepository;
 import com.afrotransact.inventory.port.ReconciliationRepository;
 import com.afrotransact.inventory.port.ReservationRepository;
 import com.afrotransact.inventory.port.StockImportRepository;
@@ -138,7 +139,8 @@ class InventoryTenantIsolationTest {
         returns = new ReturnServiceImpl(mock(ReservationRepository.class), positions, lots, ledger, nodes, writer,
                 mock(IdempotencyStore.class), access, CLOCK);
         receiving = new ReceivingServiceImpl(nodes, positions, lots, null, writer, mock(IdempotencyStore.class),
-                access, settings, inbounds, null, mock(DomainEventPublisher.class), CLOCK);
+                access, settings, inbounds, null, mock(ReceiptSourceRepository.class),
+                mock(DomainEventPublisher.class), CLOCK);
         insights = new InventoryInsightsServiceImpl(insightsRepo, lots, ledger, access,
                 settings);
         reservations = new ReservationServiceImpl(mock(ReservationRepository.class), positions, lots, nodes, null,

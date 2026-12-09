@@ -59,7 +59,7 @@ public final class ImportValidator {
     private static final Pattern DECIMAL_COMMA = Pattern.compile("^\\$?\\s*(\\d+),(\\d{1,2})$");
     private static final Pattern INTEGER = Pattern.compile("^\\d+(?:\\.0+)?$");
     private static final Pattern URL_SPLIT = Pattern.compile("[\\s|]+");
-    private static final Set<String> IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
+    private static final Set<String> IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp", "avif");
     private static final long MAX_PRICE_MINOR = 100_000_000L;
     private static final Set<String> TRUE = Set.of("yes", "y", "true", "1", "oui", "si", "sí", "bẹẹni");
     private static final Set<String> FALSE = Set.of("no", "n", "false", "0", "non", "rara");
@@ -758,7 +758,7 @@ public final class ImportValidator {
                 int dot = path.lastIndexOf('.');
                 if (dot > path.lastIndexOf('/') && !IMAGE_EXTENSIONS.contains(path.substring(dot + 1))) {
                     add(first, RowMessage.warning(ImportColumns.IMAGES, idx(ImportColumns.IMAGES),
-                            "Not a JPG, PNG or WebP link; it may be refused: " + abbreviate(u)));
+                            "Not a JPG, PNG, WebP or AVIF link; it may be refused: " + abbreviate(u)));
                 }
                 out.add(u);
             }

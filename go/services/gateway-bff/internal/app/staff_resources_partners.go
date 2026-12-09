@@ -32,6 +32,7 @@ func organisationsResource() *staffResource {
 				break
 			}
 		}
+		fillFromApplications(ctx, sc, out)
 		if q.Q != "" {
 			needle := strings.ToLower(strings.TrimSpace(q.Q))
 			filtered := out[:0]
@@ -232,4 +233,56 @@ func displayBool(on bool) string {
 		return "Yes"
 	}
 	return "No"
+}
+
+// fillFromApplications gives an organisation still in onboarding the name, offering and country its application
+// carries: the directory mirror only has them once the organisation is approved, so a pending seller would show as "—".
+func fillFromApplications(ctx context.Context, sc staffCtx, orgs []jobj) {
+	missing := false
+	for _, o := range orgs {
+		if firstNonEmpty(jstr(o, "displayName"), jstr(o, "legalName")) == "" {
+			missing = true
+			break
+		}
+	}
+	if !missing {
+		return
+	}
+	var page jobj
+	if sc.get(ctx, sc.up.Seller, "/v1/applications", url.Values{"queue": {"ALL"}, "size": {"200"}}, &page) != nil {
+		return // the directory still lists the organisation; only the filled-in details are missing
+	}
+	byOrg := map[string]jobj{}
+	for _, a := range objs(page, "items") {
+		if id := jstr(a, "orgId"); id != "" {
+			if _, seen := byOrg[id]; !seen {
+				byOrg[id] = a
+			}
+		}
+	}
+	for _, o := range orgs {
+		a, ok := byOrg[jstr(o, "orgId")]
+		if !ok {
+			continue
+		}
+		if firstNonEmpty(jstr(o, "displayName"), jstr(o, "legalName")) == "" {
+			o["displayName"] = firstNonEmpty(jstr(a, "displayName"), jstr(a, "legalName"), jstr(a, "reference"))
+		}
+		if jstr(o, "offering") == "" {
+			switch strings.ToUpper(firstNonEmpty(jstr(a, "kind"), jstr(o, "kind"))) {
+			case "SELLER":
+				o["offering"] = "PRODUCTS"
+			case "PROVIDER":
+				o["offering"] = "SERVICES"
+			case "BOTH":
+				o["offering"] = "BOTH"
+			}
+		}
+		if jstr(o, "country") == "" && jstr(a, "state") != "" {
+			o["country"] = "US" // applications name a US state: the one live market
+		}
+		if jstr(o, "applicationRef") == "" {
+			o["applicationRef"] = jstr(a, "reference")
+		}
+	}
 }

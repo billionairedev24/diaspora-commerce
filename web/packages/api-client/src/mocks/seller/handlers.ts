@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { categoryClosed, taxQuestionsOf } from '../../fact-rules';
 import { type BookingTakeHome, type SellerRateCard } from '../../fee-rates';
 import { applyBps } from '../../fees';
+import { PICTURE_FORMATS, PICTURE_PROFILE_KNOBS, type PictureProfile, summaryOfKnobs } from '../../picture-rules';
 import { bffProblemType } from '../../problem-types';
 import { ExportColumnKindSchema, ExportFormatSchema, type ExportJob } from '../../schemas/exports';
 import { REVIEW_REASON_CODES, SELLER_REPLY_MAX } from '../../schemas/reviews';
@@ -64,17 +65,17 @@ import {
   validatePickupHours
 } from '../../schemas/seller';
 import { defaultStoreConfig, StoreConfigSchema, type StorePageSettings } from '../../schemas/storefront';
-import { CandidateRequestSchema, ChangeRequestInputSchema, ChangeRequestStatusSchema, DecisionRequestSchema, MatchRequestSchema, type ProductImageSlot } from '../../seller-matching';
+import { CandidateRequestSchema, ChangeRequestInputSchema, ChangeRequestStatusSchema, DecisionRequestSchema, MatchRequestSchema, type ProductImageSlot, SizeRequestInputSchema } from '../../seller-matching';
 import { cleanValue, sizesMissingFromChart, valueKey } from '../../size-charts';
 import { mockAddressSuggestions, mockResolveAddress } from '../addresses';
 import { miles } from '../delivery';
 import { exportFileOf } from '../export-file';
-import { type HubGate, sellerFbaHandlers } from '../inventory-hub';
 import { sessionHandlers } from '../session';
 import { SERVICE_PLACES } from '../shopper-state';
 import { buildStorefront, publishMockStore, searchStoreProducts, unpublishMockStore } from '../storefront';
 import { providerKeyForOrg } from '../storefront';
 import { parseSort, queryRows, type SortKey, type TableColumnLike } from '../table';
+import { brandNameProblem, nearBrandKeys } from './brand-similarity';
 import {
   applyStockRows,
   FEED_SAMPLE,
@@ -123,6 +124,7 @@ import {
   matchCatalog,
   MatchingMockError,
   registerPage,
+  requestSize,
   searchCandidates,
   verdictForFile,
   withdrawChange
@@ -146,6 +148,13 @@ import { applyToSell, resubmitSelling, sellingApplication, sellingApplications, 
 import { sellerSettingsHandlers } from './settings';
 import { chartProblems, type MockSizeChart, readSizeChartCsv, sizeChartTemplateCsv, sizeProblems, suggestionsFor } from './size-charts';
 import { emptyStorePage, validateMockStoreConfig } from './store-page';
+
+let mockPictureProfile: PictureProfile = 'strict';
+
+/** Test hook: the picture rules profile the mock seller BFF reports (strict, today's behaviour, by default). */
+export function setMockSellerPictureProfile(profile: PictureProfile): void {
+  mockPictureProfile = profile;
+}
 
 export const MOCK_ROLE_COOKIE = 'at_mock_role';
 
@@ -720,7 +729,7 @@ function planFeeView(ctx: { db: MockSellerDb; org: MockOrg; role: string; now: D
 const AddPaymentMethodBody = z.object({
   stripePaymentMethodId: z.string().regex(/^pm_/, 'Expected a Stripe payment method id (pm_…)'), kind: z.enum(['CARD', 'US_BANK_ACCOUNT']), brand: z.string().optional(),
   last4: z.string().regex(/^[0-9]{4}$/, 'Four digits'), expMonth: z.number().int().optional(), expYear: z.number().int().optional(), bankName: z.string().optional(),
-  accountType: z.string().optional(), makeDefault: z.boolean().optional()
+  accountType: z.string().optional(), makeDefault: z.boolean().optional(), setupIntentId: z.string().optional()
 });
 const InviteBody = z.object({ email: z.email('Enter a valid email address'), roleKey: z.string().min(1) });
 const RoleBody = z.object({ roleKey: z.string().min(1) });
@@ -749,6 +758,7 @@ const OfferTermsBody = z.object({
   version: z.number().int().optional()
 });
 const OfferStatusBody = z.object({ version: z.number().int().min(0).optional() });
+const SelfShippingBody = z.object({ enabled: z.boolean(), chargeMinor: z.number().int().min(0, 'Enter a charge of $0.00 or more').max(10_000, 'Enter a charge of $100.00 or less') });
 const OfferFulfilmentBody = z.object({ fulfilment: FulfilmentKindSchema, shipFromLocationId: z.string().max(64).nullable().optional() });
 
 const TokenBody = z.object({ token: z.string().trim().min(1, 'This invitation link is incomplete. Open it again from the email.').max(200) });
@@ -781,6 +791,27 @@ const query = (ctx: Ctx) => new URL(ctx.request.url).searchParams;
 /** Comparison key of a brand name: case, accents and punctuation ignored (as the catalog does). */
 const normaliseBrand = (s: string) => s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const nextId = (db: MockSellerDb, prefix: string) => `${prefix}-${++db.seq}`;
+
+/** The seller service's logo rule: https, or http on a local-only host (the local media service is http://localhost). */
+export function logoAddressAccepted(url: string): boolean {
+  if (/\s/.test(url) || url.length > 2048) return false;
+  try {
+    const u = new URL(url);
+    if (u.username || u.password) return false;
+    if (u.protocol === 'https:') return true;
+    const h = u.hostname;
+    return u.protocol === 'http:' && (h === 'localhost' || h.endsWith('.localhost') || h === 'host.docker.internal' || /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h === '[::1]');
+  } catch {
+    return false;
+  }
+}
+
+const normaliseColour = (v: string): string | null => {
+  const m = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(v.trim());
+  if (!m?.[1]) return null;
+  const x = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
+  return `#${x.toLowerCase()}`;
+};
 
 const BusinessPageBody = z.object({ description: z.string().max(2000).default(''), brandColor: z.string().max(7).default(''), logoUrl: z.string().max(2048).default('') });
 
@@ -895,18 +926,6 @@ function activeMember(ctx: Ctx, userId: string | undefined): TeamMember {
 }
 
 const owners = (ctx: Ctx) => (ctx.db.team[ctx.org.id] ?? []).filter((m) => m.status !== 'INVITED' && m.roleKey.endsWith('.owner')).length;
-
-/** Seller Center FBA routes (S281): approved seller organisations, Inventory module, lists limited to the active org. */
-const fbaGate: HubGate = (request, _area, level) => {
-  try {
-    const ctx = context(request);
-    require(ctx, 'inventory', level === 'VIEW' ? 'VIEW' : 'EDIT', 'SELLER');
-    return { ownerOrg: ctx.org.id, actor: ctx.role };
-  } catch (e) {
-    if (e instanceof SellerProblem) return { status: e.status, code: e.code, title: e.title, detail: e.message };
-    throw e;
-  }
-};
 
 /* ── The application wizard (S286, S289): see ./onboarding ── */
 
@@ -1235,12 +1254,14 @@ export const sellerHandlers = [
     `${W}/onboarding/business`,
     saveStep(BusinessBody, (app, b) => {
       if (b.storeName !== undefined && b.storeName.trim().length === 1) return { storeName: '2 to 80 characters' } as FieldErrors;
-      if (b.brandColor && !/^#[0-9a-fA-F]{6}$/.test(b.brandColor)) return { brandColor: 'Use a colour like #1a7f4b' } as FieldErrors;
+      // The seller service's own field names (business.branding.*): the wizard maps them back onto its fields.
+      if (b.brandColor && !normaliseColour(b.brandColor)) return { 'business.branding.brandColor': 'Choose a colour from the list, or enter a hex code like #1a7f4b' } as FieldErrors;
+      if (b.logoUrl && !logoAddressAccepted(b.logoUrl)) return { 'business.branding.logoUrl': 'We couldn\'t use this logo. Remove it and upload it again, or continue without a logo' } as FieldErrors;
       if (b.description && b.description.length > 500) return { description: 'At most 500 characters' } as FieldErrors;
       const next = {
         ...app.form,
         business: { offering: b.offering ?? null, entityType: b.entityType ?? null, country: blankToNull(b.country)?.toUpperCase() ?? null, storeName: blankToNull(b.storeName),
-          contactEmail: blankToNull(b.contactEmail), phone: blankToNull(b.phone), description: blankToNull(b.description), brandColor: blankToNull(b.brandColor)?.toLowerCase() ?? null, logoUrl: blankToNull(b.logoUrl) }
+          contactEmail: blankToNull(b.contactEmail), phone: blankToNull(b.phone), description: blankToNull(b.description), brandColor: b.brandColor ? normaliseColour(b.brandColor) : null, logoUrl: blankToNull(b.logoUrl) }
       };
       app.form = { ...next, owners: b.entityType === 'SOLE_PROPRIETOR' ? [] : next.owners, prefilled: app.form.prefilled.filter((k) => !k.startsWith('business.') ||
         JSON.stringify((app.form.business as Record<string, unknown>)[k.slice(9)] ?? null) === JSON.stringify((next.business as Record<string, unknown>)[k.slice(9)] ?? null)) };
@@ -1490,6 +1511,28 @@ export const sellerHandlers = [
       s.timeline.push({ status, at: ctx.now.toISOString(), actor: 'seller' });
       refreshShipment(o, s.shipmentId);
       return o;
+    })
+  ),
+  // Seller self-shipping (a staff switch, off by default): one flat charge per order; refused with 409 while the switch is off.
+  http.get(
+    `${W}/self-shipping`,
+    route((ctx) => {
+      require(ctx, 'orders', 'VIEW', 'SELLER');
+      const s = ctx.db.selfShipping;
+      return { available: s.available, enabled: s.available && s.enabled, chargeMinor: s.chargeMinor, currency: 'USD', version: s.version };
+    })
+  ),
+  http.put(
+    `${W}/self-shipping`,
+    route(async (ctx) => {
+      const b = await body(ctx.request, SelfShippingBody);
+      require(ctx, 'orders', 'EDIT', 'SELLER');
+      const s = ctx.db.selfShipping;
+      if (!s.available) throw conflict('Sellers can’t ship orders themselves yet, so there is no shipping charge to set.');
+      s.enabled = b.enabled;
+      s.chargeMinor = b.chargeMinor;
+      s.version += 1;
+      return { available: true, enabled: s.enabled, chargeMinor: s.chargeMinor, currency: 'USD', version: s.version };
     })
   ),
   http.get(`${W}/orders/:orderNumber/shipments/:shipmentId/label`, () =>
@@ -2077,6 +2120,14 @@ export const sellerHandlers = [
       return t;
     })
   ),
+  // The picture rule in force: the strict standard until a test picks another profile (setMockSellerPictureProfile).
+  http.get(
+    `${W}/picture-rules`,
+    route(() => {
+      const knobs = PICTURE_PROFILE_KNOBS[mockPictureProfile];
+      return { profile: mockPictureProfile, knobs, overridden: [], formats: [...PICTURE_FORMATS], version: 0, summary: summaryOfKnobs(knobs), relaxed: mockPictureProfile !== 'strict' };
+    })
+  ),
   http.get(
     `${W}/catalog/listing-rules`,
     route((ctx) => {
@@ -2118,6 +2169,14 @@ export const sellerHandlers = [
       const b = await body(ctx.request, DecisionRequestSchema);
       require(ctx, 'listings', 'EDIT', 'SELLER');
       return matchingMock(() => decideMatch(ctx.db, ctx.org.id, b));
+    })
+  ),
+  http.post(
+    `${W}/catalog/candidates/size-requests`,
+    route(async (ctx) => {
+      const b = await body(ctx.request, SizeRequestInputSchema);
+      require(ctx, 'listings', 'EDIT', 'SELLER');
+      return matchingMock(() => requestSize(ctx.db, ctx.org.id, b, ctx.now));
     })
   ),
   http.post(
@@ -2243,6 +2302,28 @@ export const sellerHandlers = [
       return { departmentId: depts.length === 1 ? (depts[0]?.id ?? null) : null, departmentName: depts.length === 1 ? (depts[0]?.name ?? null) : null, brands };
     })
   ),
+  http.get(
+    `${W}/catalog/brands/similar`,
+    route((ctx) => {
+      require(ctx, 'listings', 'VIEW', 'SELLER');
+      const params = query(ctx);
+      const name = (params.get('name') ?? '').trim().replace(/\s+/g, ' ');
+      const depts = departmentsOf(CATEGORY_TREE, { category: params.get('category'), productType: params.get('productType') });
+      if (name.length < 2 || name.length > 120) throw invalid({ name: '2 to 120 characters' });
+      if (depts.length === 0) throw invalid({ category: 'Choose a category first' });
+      const key = normaliseBrand(name);
+      const deptIds = depts.map((d) => d.id);
+      const visible = [
+        ...MOCK_BRANDS.filter((b) => deptIds.includes(b.departmentId)).map((b) => ({ id: b.id, name: b.name, status: 'APPROVED' as const, products: b.products })),
+        ...ctx.db.pendingBrands.filter((b) => deptIds.includes(b.departmentId)).map((b) => ({ id: b.id, name: b.name, status: 'PENDING' as const, products: 0 }))
+      ].map((b) => ({ id: b.id, name: b.name, source: b.status === 'PENDING' ? ('OWN' as const) : ('CATALOG' as const), status: b.status, ownProducts: 0, products: b.products }));
+      const exact = visible.find((b) => normaliseBrand(b.name) === key) ?? null;
+      if (exact) return { exact, similar: [] };
+      const problem = brandNameProblem(name);
+      if (problem) throw invalid({ 'attributes.brand': problem });
+      return { exact: null, similar: visible.filter((b) => nearBrandKeys(key, normaliseBrand(b.name))).slice(0, 3) };
+    })
+  ),
   http.post(
     `${W}/catalog/brands`,
     route(async (ctx) => {
@@ -2258,6 +2339,8 @@ export const sellerHandlers = [
       if (known) return { created: false, brand: { id: known.id, name: known.name, source: 'CATALOG' as const, status: 'APPROVED' as const, ownProducts: 0, products: known.products } };
       const mine = ctx.db.pendingBrands.find((x) => normaliseBrand(x.name) === key && deptIds.includes(x.departmentId));
       if (mine) return { created: false, brand: { id: mine.id, name: mine.name, source: 'OWN' as const, status: 'PENDING' as const, ownProducts: 0, products: 0 } };
+      const problem = brandNameProblem(name);
+      if (problem) throw invalid({ 'attributes.brand': problem });
       const made = { id: nextId(ctx.db, 'brand'), name, departmentId: depts[0]?.id ?? '' };
       ctx.db.pendingBrands.push(made);
       return { created: true, brand: { id: made.id, name, source: 'OWN' as const, status: 'PENDING' as const, ownProducts: 0, products: 0 } };
@@ -2419,6 +2502,18 @@ export const sellerHandlers = [
       if (!inv.canRetry) throw conflict('That invoice is not waiting for payment.');
       Object.assign(inv, { status: 'PAID', amountPaidMinor: inv.amountDueMinor, paidByCardMinor: inv.amountDueMinor, paidAt: ctx.now.toISOString(), lastError: null, nextAttemptAt: null, canRetry: false });
       return inv;
+    })
+  ),
+  http.post(
+    `${W}/billing/invoices/:invoiceId/confirm-payment`,
+    route((ctx, p) => {
+      if (!ctx.role.endsWith('.owner') && !ctx.role.endsWith('.finance')) throw forbidden('Only the owner or a finance member can confirm a payment.');
+      const inv = ctx.db.invoices.find((i) => i.id === p.invoiceId);
+      if (!inv) throw notFound('We couldn’t find that invoice.');
+      if (!inv.actionRequired) throw conflict('No payment on that invoice is waiting for you.');
+      // The mock has no bank check: confirming settles the invoice, as Stripe's event would.
+      Object.assign(inv, { status: 'PAID', amountPaidMinor: inv.amountDueMinor, paidByCardMinor: inv.amountDueMinor, paidAt: ctx.now.toISOString(), lastError: null, nextAttemptAt: null, canRetry: false, actionRequired: false });
+      return { invoiceId: inv.id, clientSecret: null, paymentMethodId: null, publishableKey: 'pk_test_mock', status: 'SUCCEEDED' };
     })
   ),
   http.get(`${W}/billing/invoices/:invoiceId/document`, ({ params }) =>
@@ -2788,10 +2883,10 @@ export const sellerHandlers = [
       const b = await body(ctx.request, BusinessPageBody);
       const errors: Record<string, string> = {};
       if (b.description.trim().length > 500) errors.description = 'At most 500 characters';
-      if (b.brandColor.trim() && !/^#[0-9a-fA-F]{6}$/.test(b.brandColor.trim())) errors.brandColor = 'Use a colour like #1a7f4b';
-      if (b.logoUrl.trim() && !/^https:\/\/\S+$/.test(b.logoUrl.trim())) errors.logoUrl = 'Upload your logo again';
+      if (b.brandColor.trim() && !normaliseColour(b.brandColor)) errors.brandColor = 'Choose a colour from the list, or enter a hex code like #1a7f4b';
+      if (b.logoUrl.trim() && !logoAddressAccepted(b.logoUrl.trim())) errors.logoUrl = 'We couldn\'t use this logo. Remove it and upload it again, or continue without a logo';
       if (Object.keys(errors).length) throw invalid(errors);
-      ctx.db.businessPage[ctx.org.id] = { description: b.description.trim(), brandColor: b.brandColor.trim().toLowerCase(), logoUrl: b.logoUrl.trim() };
+      ctx.db.businessPage[ctx.org.id] = { description: b.description.trim(), brandColor: normaliseColour(b.brandColor) ?? '', logoUrl: b.logoUrl.trim() };
       return businessPage(ctx);
     })
   ),
@@ -3168,7 +3263,6 @@ export const sellerHandlers = [
     return { created };
   }, (out) => ((out as { created: boolean }).created ? 201 : 200))),
   /* Send to AfroTransact (S281) */
-  ...sellerFbaHandlers(W, fbaGate),
   /* Anything else under /v1/seller is not part of the contract. */
   http.all(`${W}/*`, () => problemResponse(notFound('No such seller route.'))),
   /* My account (profile, sign-in & security, alerts, preferences): /v1/account/… */

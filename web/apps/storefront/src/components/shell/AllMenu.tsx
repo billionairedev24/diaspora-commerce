@@ -12,6 +12,7 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
 import { searchHref, searchQueries } from '@/lib/api/queries';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
 import { signInHref } from '@/lib/links';
 import { communityLabel, departmentLabel } from '@/lib/nav/labels';
 import { setAttribution } from '@/lib/preorder/attribution';
@@ -63,6 +64,7 @@ export interface AllMenuProps {
  */
 export function AllMenu({ navigation, locale, me, preorder, deliverLabel, onDeliverTo }: AllMenuProps) {
   const t = useT();
+  const feat = useFeatures();
   const { dir } = useI18n();
   const pathname = usePathname();
   const signOut = useSignOut();
@@ -225,7 +227,8 @@ export function AllMenu({ navigation, locale, me, preorder, deliverLabel, onDeli
     const programs: Row[] = programRows({
       navigation,
       me,
-      preorder: preorder !== null
+      preorder: preorder !== null,
+      features: feat
     }).map((p) => {
       const label = t(p.label);
       return {

@@ -2,7 +2,7 @@
 
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 
-import { createFormatters, DEFAULT_LOCALE, type Direction, dirOf, type FormatPreferences, type Formatters, isLocale, type Locale, localeCookie, LOCALES, type Messages } from './index';
+import { createFormatters, DEFAULT_LOCALE, type Direction, dirOf, type FormatPreferences, type Formatters, I18N_ENABLED, isLocale, type Locale, localeCookie, LOCALES, type Messages } from './index';
 
 export interface I18nValue {
   locale: Locale;
@@ -56,7 +56,7 @@ export function useFormatters(): Formatters {
  * The language picker is hidden everywhere for now (only English is offered). Set to true to bring it back in the
  * seller centre, staff console and storefront footer; the translations and the at_locale cookie stay in place.
  */
-export const LANGUAGE_SWITCH_ENABLED = false;
+export const LANGUAGE_SWITCH_ENABLED = I18N_ENABLED;
 
 /**
  * Language picker for the web apps: stores the choice in the at_locale cookie and calls onChanged (the app refreshes
