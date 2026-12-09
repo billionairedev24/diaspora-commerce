@@ -84,31 +84,10 @@ class GtinExemptionServiceImplTest {
     }
 
     @Test
-    void aBrandGatedCategoryNeedsStaffApproval() {
-        assertThat(service.requirement(rules("CLO", "brand_gated"), "dress", Map.of()))
-                .contains(ExemptionRequirement.BRAND_GATED_CATEGORY);
-    }
-
-    @Test
-    void anUnbrandedOrHandmadeItemInABrandGatedCategoryNeedsNoStaffApprovalForTheMissingBarcode() {
+    void aBrandGatedCategoryNoLongerNeedsStaffApprovalBecauseBrandsAreTypedByTheSeller() {
+        assertThat(service.requirement(rules("CLO", "brand_gated"), "dress", Map.of())).isEmpty();
         assertThat(service.requirement(rules("CLO", "brand_gated"), "dress", Map.of(BrandKeys.REASON, "UNBRANDED"))).isEmpty();
-        assertThat(service.requirement(rules("CLO", "brand_gated"), "dress", Map.of(BrandKeys.REASON, "handmade"))).isEmpty();
-    }
-
-    @Test
-    void aNamedBrandInABrandGatedCategoryStillFollowsTheGateEvenWithAReasonLeftOver() {
-        assertThat(service.requirement(rules("CLO", "brand_gated"), "dress", Map.of(BrandKeys.NAME, "Gucci",
-                BrandKeys.ID, BRAND_ID, BrandKeys.REASON, "HANDMADE"))).contains(ExemptionRequirement.BRAND_GATED_CATEGORY);
-        assertThat(service.requirement(rules("CLO", "brand_gated"), "dress", Map.of(BrandKeys.NAME, "Gucci")))
-                .contains(ExemptionRequirement.BRAND_GATED_CATEGORY);
-    }
-
-    @Test
-    void anUnknownReasonOrNoReasonIsNotUnbranded() {
-        assertThat(service.requirement(rules("CLO", "brand_gated"), "dress", Map.of(BrandKeys.REASON, "WHATEVER")))
-                .contains(ExemptionRequirement.BRAND_GATED_CATEGORY);
-        assertThat(service.requirement(rules("CLO", "brand_gated"), "dress", Map.of(BrandKeys.REASON, " ")))
-                .contains(ExemptionRequirement.BRAND_GATED_CATEGORY);
+        assertThat(service.requirement(rules("CLO", "brand_gated"), "dress", Map.of(BrandKeys.NAME, "Gucci"))).isEmpty();
     }
 
     @Test
