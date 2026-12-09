@@ -5,6 +5,7 @@
 #   tools/release/uat-bootstrap-cluster.sh check      read-only: kubectl context, node Ready, memory, storage class, tools, state dir
 #   tools/release/uat-bootstrap-cluster.sh secrets    render the Secrets from your private files and apply them (namespaces first)
 #   tools/release/uat-bootstrap-cluster.sh argocd     install Argo CD (latest 3.x unless ARGOCD_VERSION is set), repo credential, root app
+#   tools/release/uat-bootstrap-cluster.sh argocd-password   reset the Argo CD admin password (ARGOCD_ADMIN_PASSWORD, or a random one printed once)
 #   tools/release/uat-bootstrap-cluster.sh status     read-only: nodes, Argo CD applications, the pods that are not Running
 #   tools/release/uat-bootstrap-cluster.sh all        check, secrets, argocd, then wait and show status
 #
@@ -126,6 +127,9 @@ stage_argocd() {
   confirm "install Argo CD $v in namespace argocd, add the repository credential, and apply the UAT root application (auto-sync stays ON)" || return 0
   kubectl get namespace argocd >/dev/null 2>&1 || kubectl create namespace argocd || die "cannot create namespace argocd"
   kubectl apply -n argocd --server-side --force-conflicts -f "https://raw.githubusercontent.com/argoproj/argo-cd/$v/manifests/install.yaml" || die "Argo CD install failed"
+  # TLS ends at the Cloudflare tunnel, so the server speaks plain HTTP behind it (otherwise the UI route loops or fails).
+  kubectl -n argocd patch configmap argocd-cmd-params-cm --type merge -p '{"data":{"server.insecure":"true"}}' >/dev/null || warn "could not set server.insecure"
+  kubectl -n argocd rollout restart deploy/argocd-server >/dev/null 2>&1 || true
   kubectl -n argocd scale deploy argocd-dex-server argocd-notifications-controller --replicas=0 || warn "could not scale dex/notifications to 0"
   kubectl wait --for=condition=Established --timeout=120s crd/applications.argoproj.io || die "the Application CRD did not appear"
   for d in argocd-server argocd-repo-server argocd-redis argocd-applicationset-controller; do
@@ -144,7 +148,21 @@ stage_argocd() {
 
   kubectl apply -n argocd -f infra/argocd/bootstrap/root-uat.yaml || die "applying root-uat failed"
   ok "root-uat applied: Argo CD now creates the applications and (UAT auto-sync) syncs them"
-  echo "Admin password: kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo   (change it after login, never paste it anywhere)"
+  set_argocd_password
+}
+
+# Sets the Argo CD admin password from ARGOCD_ADMIN_PASSWORD, or resets it to a fresh random one that is printed once. Safe to re-run any
+# time the password is lost: tools/release/uat-bootstrap-cluster.sh argocd-password
+set_argocd_password() {
+  local pw="${ARGOCD_ADMIN_PASSWORD:-}" generated=0 hash
+  if [[ -z "$pw" ]]; then pw="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)"; generated=1; fi
+  if command -v htpasswd >/dev/null 2>&1; then hash="$(htpasswd -nbBC 10 '' "$pw" | tr -d ':\n' | sed 's/^\$2y/$2a/')"
+  elif python3 -c 'import bcrypt' >/dev/null 2>&1; then hash="$(PW="$pw" python3 -c 'import bcrypt,os;print(bcrypt.hashpw(os.environ["PW"].encode(),bcrypt.gensalt(10)).decode())')"
+  else warn "need htpasswd (apache2-utils) or python3 bcrypt to set the Argo CD password; the initial secret still works: kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d"; return 0; fi
+  kubectl -n argocd patch secret argocd-secret --type merge \
+    -p "{\"stringData\":{\"admin.password\":\"$hash\",\"admin.passwordMtime\":\"$(date -u +%FT%TZ)\"}}" >/dev/null || { warn "could not set the Argo CD admin password"; return 0; }
+  kubectl -n argocd rollout restart deploy/argocd-server >/dev/null 2>&1 || true
+  if [[ $generated == 1 ]]; then ok "Argo CD admin password reset. User: admin   Password: $pw   (shown once; store it in your password manager)"; else ok "Argo CD admin password set from ARGOCD_ADMIN_PASSWORD"; fi
 }
 
 # ---------------------------------------------------------------------------------------------------------------- status
@@ -174,6 +192,7 @@ case "${1:-}" in
   check)   stage_check ;;
   secrets) stage_secrets ;;
   argocd)  stage_argocd ;;
+  argocd-password) require_context; set_argocd_password ;;
   status)  stage_status ;;
   all)     stage_check || exit 1; stage_secrets; stage_argocd; wait_for_apps; stage_status
            echo; echo "Next: reindex search once the search pod runs (runbook section 7), then smoke: tools/release/uat-tonight.sh smoke" ;;
