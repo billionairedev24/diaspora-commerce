@@ -224,8 +224,7 @@ def attributes_for(p: D.Product, ptype: dict[str, Any], credits: list[str]) -> d
     if p.unit:
         out["unit"] = p.unit
     out.setdefault("origin", p.origin)
-    if credits:
-        out["imageCredits"] = " | ".join(credits)[:1000]
+    # Image credits are kept in ATTRIBUTION.md only; they are never shown on a product.
     return out
 
 
