@@ -27,6 +27,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode } from 'react';
 
 import { type MessageKey, useT } from '@/i18n/t';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
 
 import styles from './AccountMenu.module.css';
 import { type AccountMenuIcon, accountMenuModel } from './accountMenuItems';
@@ -63,7 +64,8 @@ export function AccountMenu({ me, inline, defaultOpen, memberTier }: AccountMenu
   const router = useRouter();
   const pathname = usePathname();
   const signOut = useSignOut();
-  const model = accountMenuModel(me, pathname ?? '/');
+  const { services } = useFeatures();
+  const model = accountMenuModel(me, pathname ?? '/', services);
   const isUser = model.variant === 'user';
   const title = isUser ? model.title : t(model.title as MessageKey);
   const subtitle = isUser ? model.subtitle : t(model.subtitle as MessageKey);

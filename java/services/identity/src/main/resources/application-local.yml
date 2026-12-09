@@ -52,7 +52,7 @@ at:
       # LAN mode (make up MOBILE_HOST=lan): the same apps on http://<LAN IP>:…, comma-separated; set by tools/dev/local.sh.
       - ${LAN_WEB_ORIGINS:}
     bootstrap-admin:
-      email: ${BOOTSTRAP_ADMIN_EMAIL:admin@afrotransact.com}
+      email: ${BOOTSTRAP_ADMIN_EMAIL:local.admin@afrotransact.com}
       password: ${BOOTSTRAP_ADMIN_PASSWORD:LocalAdmin2026!}
       phone: ${BOOTSTRAP_ADMIN_PHONE:+17132490142}
     # Hosted sign-in / sign-up pages: branding per app (by the authorization request) and their links.

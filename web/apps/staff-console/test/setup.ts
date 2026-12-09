@@ -5,7 +5,7 @@ import { cleanup } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { afterEach, vi } from 'vitest';
 
-import { mockApi, mockSessionApi, mockSettingsApi } from './mock-api';
+import { mockApi, mockRetailBuilderApi, mockSessionApi, mockSettingsApi } from './mock-api';
 
 afterEach(() => {
   cleanup();
@@ -47,7 +47,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 // Every screen talks to the in-process staff MSW runtime (the same handlers `pnpm dev:mocks` serves).
-vi.mock('@/lib/api', () => ({ staffApi: () => mockApi() }));
+vi.mock('@/lib/api', async (orig) => ({ ...(await orig<Record<string, unknown>>()), staffApi: () => mockApi(), retailBuilderApi: () => mockRetailBuilderApi() }));
 vi.mock('@/lib/settings', () => ({ settingsApi: () => mockSettingsApi() }));
 vi.mock('@/lib/session-api', () => ({ sessionApi: () => mockSessionApi() }));
 

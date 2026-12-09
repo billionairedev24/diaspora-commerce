@@ -22,6 +22,7 @@ dir="${1:-$root/$ENV}"
 [[ -d "$dir" ]] || { echo "error: $dir is not a directory" >&2; exit 1; }
 command -v kubectl >/dev/null || { echo "error: kubectl not found" >&2; exit 1; }
 $plain || command -v sops >/dev/null || { echo "error: sops not found (https://github.com/getsops/sops)" >&2; exit 1; }
+python3 -c "import yaml" 2>/dev/null || { echo "error: python3 has no yaml module (PyYAML). macOS: python3 -m venv ~/.afrotransact/venv && ~/.afrotransact/venv/bin/pip install pyyaml, then put ~/.afrotransact/venv/bin first in PATH" >&2; exit 1; }
 
 ctx="$(kubectl config current-context)"
 echo "kubectl context: $ctx"

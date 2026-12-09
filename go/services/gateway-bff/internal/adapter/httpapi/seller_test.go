@@ -135,6 +135,11 @@ func TestSellerContractConformance(t *testing.T) {
 	mustStatus(t, b.do("GET", "/v1/seller/orders?status=SHIPPED_NOPE", nil), 422)
 	mustStatus(t, b.do("GET", "/v1/seller/orders/AT-2026-000123", nil), 200)
 	mustStatus(t, b.do("GET", "/v1/seller/orders/AT-0000", nil), 404)
+	// Seller self-shipping: the staff switch is off by default, so the seller's setting says not available and a change is refused.
+	if v := b.do("GET", "/v1/seller/self-shipping", nil).json(t); v["available"] != false || v["enabled"] != false {
+		t.Fatalf("switch off by default: %v", v)
+	}
+	mustStatus(t, b.do("PUT", "/v1/seller/self-shipping", map[string]any{"enabled": true, "chargeMinor": 500}), 409)
 	mustStatus(t, b.do("POST", orderPath+"/status", map[string]any{"status": "DELIVERED", "handoverCode": "12"}), 422) // a code, when given, has 4 digits
 	mustStatus(t, b.do("POST", orderPath+"/status", map[string]any{"status": "DELIVERED"}), 409)                       // no code: orders decides (placed → delivered is not a step)
 	mustStatus(t, b.do("POST", orderPath+"/status", map[string]any{"status": "PACKED"}), 409)
@@ -207,6 +212,18 @@ func TestSellerContractConformance(t *testing.T) {
 	mustStatus(t, b.do("POST", "/v1/seller/catalog/brands", map[string]any{"name": "NIKE", "category": "cat-dress"}), 200)
 	mustStatus(t, b.do("POST", "/v1/seller/catalog/brands", map[string]any{"name": "x", "category": "cat-dress"}), 422)
 	mustStatus(t, b.do("POST", "/v1/seller/catalog/brands", map[string]any{"name": "Nike"}), 422)
+	// Did you mean: the exact match, close names, a refused name and the required parts.
+	if r := b.do("GET", "/v1/seller/catalog/brands/similar?name=Nike&category=cat-dress", nil); r.status != 200 || !strings.Contains(string(r.body), `"exact":{`) ||
+		!strings.Contains(string(r.body), `"similar":[]`) {
+		t.Fatalf("exact brand = %d %s", r.status, r.body)
+	}
+	if r := b.do("GET", "/v1/seller/catalog/brands/similar?name=Nikee&category=cat-dress", nil); r.status != 200 || !strings.Contains(string(r.body), `"exact":null`) ||
+		!strings.Contains(string(r.body), `"name":"Nike"`) {
+		t.Fatalf("similar brands = %d %s", r.status, r.body)
+	}
+	mustStatus(t, b.do("GET", "/v1/seller/catalog/brands/similar?name=me@shop.com&category=cat-dress", nil), 422)
+	mustStatus(t, b.do("GET", "/v1/seller/catalog/brands/similar?name=x&category=cat-dress", nil), 422)
+	mustStatus(t, b.do("GET", "/v1/seller/catalog/brands/similar?name=Nikee", nil), 422)
 
 	// Listings and the product builder.
 	mustStatus(t, b.do("GET", "/v1/seller/listings?page=0&size=25", nil), 200)
@@ -270,6 +287,10 @@ func TestSellerContractConformance(t *testing.T) {
 	}
 	mustStatus(t, b.do("GET", "/v1/seller/catalog/listing-rules?categoryCode=nope", nil), 404)
 	mustStatus(t, b.do("GET", "/v1/seller/catalog/listing-rules", nil), 422)
+	// The active picture rule, so the form says "at least 1 photo, at least 500 px" and not a fixed rule.
+	if r := b.do("GET", "/v1/seller/picture-rules", nil); r.status != 200 || r.json(t)["profile"] == nil || r.json(t)["summary"] == nil {
+		t.Fatalf("picture rules = %d %s", r.status, r.body)
+	}
 	mustStatus(t, b.do("GET", "/v1/seller/catalog/gtin/4006381333931", nil), 200)
 	mustStatus(t, b.do("GET", "/v1/seller/category-requests", nil), 200)
 	mustStatus(t, b.do("POST", "/v1/seller/category-requests", map[string]any{"parentPath": "Fashion › Women", "name": "Bridal aso-ebi sets",
@@ -277,6 +298,15 @@ func TestSellerContractConformance(t *testing.T) {
 	mustStatus(t, b.do("POST", "/v1/seller/category-requests", map[string]any{"parentPath": "", "name": "x", "exampleProduct": "", "detailsNeeded": ""}), 422)
 	mustStatus(t, b.do("POST", "/v1/seller/uploads", map[string]any{"purpose": "product-image", "fileName": "ofada.webp", "contentType": "image/webp", "size": 182000}), 201)
 	mustStatus(t, b.do("POST", "/v1/seller/uploads", map[string]any{"purpose": "product-image", "fileName": "ofada.gif", "contentType": "image/gif", "size": 182000}), 422)
+	// AVIF is accepted next to JPEG, PNG and WebP; an SVG, a page or a program never is; the size cap is the active picture rule (8 MB strict).
+	mustStatus(t, b.do("POST", "/v1/seller/uploads", map[string]any{"purpose": "product-image", "fileName": "ofada.avif", "contentType": "image/avif", "size": 182000}), 201)
+	for _, bad := range []string{"image/svg+xml", "text/html", "application/x-msdownload", "image/heic"} {
+		mustStatus(t, b.do("POST", "/v1/seller/uploads", map[string]any{"purpose": "product-image", "fileName": "x.png", "contentType": bad, "size": 182000}), 422)
+	}
+	if r := b.do("POST", "/v1/seller/uploads", map[string]any{"purpose": "product-image", "fileName": "big.avif", "contentType": "image/avif", "size": 9 << 20}); r.status != 422 ||
+		!strings.Contains(string(r.body), "8 MB or smaller") {
+		t.Fatalf("over the cap = %d %s", r.status, r.body)
+	}
 	mustStatus(t, b.do("POST", "/v1/seller/uploads/asset-1/complete", nil), 200)
 	draft := map[string]any{"categoryId": "cat-grocery", "title": "Ofada Rice, Destoned · 5 lb", "attributes": map[string]string{"brand": "Ade's"},
 		"images":         []map[string]any{{"url": "https://img.example/asset-1.webp", "contentType": "image/webp", "width": 1600, "height": 1600}},
@@ -292,7 +322,6 @@ func TestSellerContractConformance(t *testing.T) {
 	mustStatus(t, b.do("GET", "/v1/seller/inventory", nil), 200)
 	mustStatus(t, b.do("POST", "/v1/seller/inventory/adjustments", map[string]any{"sku": "OFADA-5LB", "quantity": 30, "reason": "STOCK_TAKE"}), 503)
 	mustStatus(t, b.do("POST", "/v1/seller/inventory/adjustments", map[string]any{"sku": "", "quantity": -1, "reason": "?"}), 422)
-	exerciseSellerFba(t, b)
 	exerciseSellerListing(t, bff, b)
 	exerciseSellerBulkModes(t, bff, b)
 	exerciseSellerSizeCharts(t, bff, b)
@@ -414,6 +443,10 @@ func TestSellerContractConformance(t *testing.T) {
 	mustStatus(t, b.do("POST", "/v1/seller/billing/payment-methods", map[string]any{"stripePaymentMethodId": "pm_card_visa", "kind": "CARD",
 		"brand": "Visa", "last4": "4242", "expMonth": 12, "expYear": 2030}), 201)
 	mustStatus(t, b.do("POST", "/v1/seller/billing/payment-methods", map[string]any{"stripePaymentMethodId": "card_1", "kind": "CASH"}), 422)
+	// US bank debit (ACH) is a plan payment method; a charge the bank asks about is confirmed with Stripe.js.
+	mustStatus(t, b.do("POST", "/v1/seller/billing/payment-methods", map[string]any{"stripePaymentMethodId": "pm_ach_1", "kind": "US_BANK_ACCOUNT",
+		"bankName": "STRIPE TEST BANK", "last4": "6789", "setupIntentId": "seti_1"}), 201)
+	mustStatus(t, b.do("POST", "/v1/seller/billing/invoices/inv_1/confirm-payment", nil), 200)
 	// Team.
 	mustStatus(t, b.do("GET", "/v1/seller/team", nil), 200)
 	invited := b.do("POST", "/v1/seller/team/invitations", map[string]any{"email": "kemi@example.com", "roleKey": "seller.fulfilment"})
@@ -771,6 +804,7 @@ func TestSellerContractConformance(t *testing.T) {
 
 	// Reviews (S324): list, reply once, report.
 	mustStatus(t, kb.do("GET", "/v1/seller/reviews?unanswered=true", nil), 200)
+	mustStatus(t, kb.do("POST", "/v1/seller/reviews/"+testkit.ReviewSeededID+"/reply", map[string]any{"text": "Thanks! Call me on 713-555-1234 or order direct"}), 422)
 	mustStatus(t, kb.do("POST", "/v1/seller/reviews/"+testkit.ReviewSeededID+"/reply", map[string]any{"text": "Thank you, Amara."}), 200)
 	mustStatus(t, kb.do("POST", "/v1/seller/reviews/"+testkit.ReviewSeededID+"/reply", map[string]any{"text": "Again"}), 409)
 	mustStatus(t, kb.do("POST", "/v1/seller/reviews/"+testkit.ReviewSeededID+"/reports", map[string]any{"reasonCode": "SPAM"}), 201)
@@ -778,12 +812,13 @@ func TestSellerContractConformance(t *testing.T) {
 
 	for _, op := range []string{"getSellerSession", "setActiveOrg", "getOnboarding", "getCompliance", "getDashboard", "listSellerOrders", "getSellerOrder",
 		"updateShipmentStatus", "quoteShippingRates", "buyShippingLabel", "listListings", "setListingActive", "submitProduct", "getCategoryTree", "getSellerCatalogScope", "listSellerDepartments", "requestSellerDepartment",
-		"getProductType", "checkGtin", "listCategoryRequests", "requestCategory", "requestUpload", "completeUpload", "getInventory", "adjustStock",
+		"getProductType", "getSellerPictureRules", "checkGtin", "listCategoryRequests", "requestCategory", "requestUpload", "completeUpload", "getInventory", "adjustStock",
 		"getPayouts", "requestPayout", "getSellerFees", "getBilling", "changePlan", "makeDefaultPaymentMethod", "removePaymentMethod", "getTeam", "inviteMember",
 		"assignRole", "removeMember", "revokeInvitation", "lookupInvitation", "acceptInvitation", "getCalendar", "listBookingRequests", "actOnBooking", "getWorkingHours", "saveWorkingHours", "listServices", "createService",
 		"updateService", "getCancellationPolicy", "saveCancellationPolicy", "getEarnings",
 		"saveOnboardingOwners", "createSellerStripeSession", "saveOnboardingPlan", "saveOnboardingCompliance", "getOnboardingPlans", "createOnboardingStripeSession",
-		"listSellerReviews", "replyToSellerReview", "reportSellerReview", "refreshOnboardingStripe", "submitOnboarding", "requestOnboardingUpload", "completeOnboardingUpload"} {
+		"listSellerReviews", "replyToSellerReview", "reportSellerReview", "refreshOnboardingStripe", "submitOnboarding", "requestOnboardingUpload", "completeOnboardingUpload",
+		"getSelfShipping", "setSelfShipping"} {
 		if validated[op] == 0 {
 			t.Errorf("operation %s was not validated", op)
 		}
@@ -996,4 +1031,20 @@ func TestStorePagePreviewWorksBeforeThePageHasAnAddress(t *testing.T) {
 			t.Fatalf("%s publishing needs the address: %v", org.kind, sp)
 		}
 	}
+}
+
+// With the staff switch on (it is off by default) a seller sets one flat shipping charge per order; the server still refuses a
+// charge outside $0 to $100, a missing field is refused too, and the sheet of a self-shipped order asks how it left.
+func TestSellerSelfShippingWithTheSwitchOn(t *testing.T) {
+	_, b := sellerSetup(t, testkit.Options{SellerPending: true, SellerSelfShipping: true})
+	if v := b.do("GET", "/v1/seller/self-shipping", nil).json(t); v["available"] != true || v["enabled"] != false || v["chargeMinor"] != float64(0) {
+		t.Fatalf("on, not yet set: %v", v)
+	}
+	r := b.do("PUT", "/v1/seller/self-shipping", map[string]any{"enabled": true, "chargeMinor": 750})
+	mustStatus(t, r, 200)
+	if v := r.json(t); v["enabled"] != true || v["chargeMinor"] != float64(750) {
+		t.Fatalf("saved: %v", v)
+	}
+	mustStatus(t, b.do("PUT", "/v1/seller/self-shipping", map[string]any{"enabled": true, "chargeMinor": 10001}), 422)
+	mustStatus(t, b.do("PUT", "/v1/seller/self-shipping", map[string]any{"enabled": true, "chargeMinor": -1}), 422)
 }

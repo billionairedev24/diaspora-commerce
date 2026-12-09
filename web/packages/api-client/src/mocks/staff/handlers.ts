@@ -54,21 +54,24 @@ import { accessHandlers } from './access';
 import { aiSpendHandlers } from './ai-spend';
 import { contentPageHandlers } from './content-pages';
 import { getStaffDb, type MockRecord, type MockStaffDb, type Scalar } from './db';
+import { deliveryHandlers } from './delivery';
 import { departmentHandlers, pendingDepartmentRequests } from './departments';
 import { canAdvance, planRun } from './dispatch';
 import { feeRateHandlers } from './fee-rates';
 import { activeFeeSchedule, createFeeSchedule, FEE_ORGS, feeRecords, feesOverview, feeView, MOCK_RETAIL_ORG_ID, quoteDelivery, searchFeeOrgs } from './fees';
 import { staffHomeModules } from './home-modules';
-import { deliveryHandlers } from './delivery';
 import { homeSettingsHandlers } from './home-settings';
 import { identityDocuments, inspectToken, retireActiveKeys, sessionsToDrop, stepUpErrors } from './identity';
 import { MOCK_DRIVERS, MOCK_STAFF } from './lookups';
 import { marketHandlers } from './markets';
 import { allows, levelOf, navigation, permissionsOf, refundLimit, RESOURCE_MODULE, roleLabel } from './model';
 import { type MockTemplateRow } from './notification-templates';
+import { ownProductHandlers } from './own-products';
+import { pictureRulesHandlers } from './picture-rules';
 import { planHandlers } from './plans';
 import { ordersOf, PREORDER_ORDER_COLUMNS, preorderHandlers, preorderOrderRow } from './preorders';
 import { type ActionCtx, detailKind, humanize, type MockAction, RESOURCES, toneOf } from './resources';
+import { retailBuilderHandlers } from './retail-builder';
 import { runHandlers } from './runs';
 import { staffSettingsHandlers } from './settings';
 import { taxHandlers } from './tax';
@@ -240,7 +243,7 @@ function actionView(ctx: Ctx, resource: ResourceKey, r: MockRecord, a: MockActio
     : !lv || RANK[lv] < RANK[min]
       ? `Needs ${min.toLowerCase()} access to ${humanize(RESOURCE_MODULE[resource]).toLowerCase()}.`
       : a.when(r, ctx.action);
-  return { key: a.key, label: a.label, tone: a.tone, allowed: reason === null, reason, permission: a.permission, confirm: a.confirm ?? null, form: a.form ? a.form(r) : null };
+  return { key: a.key, label: a.label, tone: a.tone, allowed: reason === null, reason, permission: a.permission, confirm: a.confirm ?? null, form: a.form ? a.form(r) : null, more: a.more ?? false };
 }
 
 function detail(ctx: Ctx, resource: ResourceKey, r: MockRecord): RecordDetail {
@@ -275,7 +278,8 @@ function detail(ctx: Ctx, resource: ResourceKey, r: MockRecord): RecordDetail {
     ...(def.banner?.(r) ? { banner: def.banner(r) ?? undefined } : {}),
     notes: [],
     notesEnabled: false,
-    actions: def.actions.map((a) => actionView(ctx, resource, r, a)),
+    // Applications show only what can be done now (the BFF's onlyAvailable): each step's own decisions.
+    actions: def.actions.map((a) => actionView(ctx, resource, r, a)).filter((a) => resource !== 'applications' || a.allowed),
     editForm: canEdit && def.edit ? def.edit.form(r) : null,
     links: def.links ? def.links(r) : [],
     version: r.fields.version === undefined || r.fields.version === null ? null : String(r.fields.version),
@@ -692,6 +696,7 @@ const hubGate: HubGate = (request, area, level) => {
 };
 
 export const staffHandlers = [
+  ...retailBuilderHandlers,
   ...sessionHandlers('staff', { withMe: true }),
   // Address fields (Google-like: resolved when picked), as the shopper mocks answer.
   http.get('*/v1/geo/address-suggestions', ({ request }) => {
@@ -1345,6 +1350,7 @@ export const staffHandlers = [
   ...marketHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }),
   ...accessHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }),
   ...aiSpendHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }),
+  ...pictureRulesHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }),
   ...homeSettingsHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }),
   ...departmentHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }),
   /* Settings → Published pages: the legal and help editors, drafts, publication and rollback */
@@ -1354,6 +1360,7 @@ export const staffHandlers = [
   ...taxonomyHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }),
   /* Plans & billing (S292–S297): the seller service's catalogue, trials, rewards and per-seller billing */
   ...planHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }),
+  ...ownProductHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }),
   ...feeRateHandlers(W, { route, json, problem: (status, code, title, detail, errors) => new StaffProblem(status, code, title, detail, errors) }, (ctx) => activeFeeSchedule(ctx.db.feeSchedules, ctx.now)),
   /* Inventory hub and AfroTransact Retail (1P) (S281) */
   ...inventoryHubHandlers(W, hubGate, (request) =>

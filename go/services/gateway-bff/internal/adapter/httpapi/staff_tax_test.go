@@ -103,6 +103,9 @@ func newFakeTax(t *testing.T) *fakeTax {
 				n++
 				f.codes[p][code] = map[string]any{"internalTaxCode": code, "categoryCode": c["code"], "outcome": row["outcome"], "provider": p, "providerCode": v,
 					"verified": v != nil && n%3 == 0, "mapVersion": 1, "changedBy": "stf-admin", "changedAt": "2026-11-02T09:00:00Z"}
+				if p == "AVALARA" { // a row nobody has touched: tax-returns sends nulls
+					f.codes[p][code]["changedBy"], f.codes[p][code]["changedAt"], f.codes[p][code]["note"] = nil, nil, nil
+				}
 			}
 		}
 	}
@@ -890,7 +893,7 @@ func TestStaffTaxReviewNamesTheItemByVariantATIN(t *testing.T) {
 	}
 }
 
-// TestStaffTaxReviewNamesWhoDecided: the person who decided is named, "Former staff member" when identity no longer knows
+// TestStaffTaxReviewNamesWhoDecided: the person who decided is named, "Former admin" when identity no longer knows
 // them, and the signed-in reviewer is never unknown to themselves even without the right to read other users.
 func TestStaffTaxReviewNamesWhoDecided(t *testing.T) {
 	f, do, _ := taxBFF(t)
@@ -909,7 +912,7 @@ func TestStaffTaxReviewNamesWhoDecided(t *testing.T) {
 		}
 		return "<missing>"
 	}
-	if got := decidedBy("admin", "AT-GONE"); got != "Former staff member" {
+	if got := decidedBy("admin", "AT-GONE"); got != "Former admin" {
 		t.Errorf("a person identity cannot name = %q", got)
 	}
 	if got := decidedBy("catalog", "AT-MINE"); got != "Test catalog" {
@@ -919,10 +922,10 @@ func TestStaffTaxReviewNamesWhoDecided(t *testing.T) {
 		t.Errorf("a staff member identity names = %q", got)
 	}
 	sheet := do("admin", "GET", "/v1/staff/tax/reviews/AT-GONE", nil, 200)
-	if got := sheet["decision"].(map[string]any)["reviewedByName"]; got != "Former staff member" {
+	if got := sheet["decision"].(map[string]any)["reviewedByName"]; got != "Former admin" {
 		t.Errorf("sheet decision = %v", got)
 	}
-	if got := sheet["audit"].([]any)[0].(map[string]any)["actorName"]; got != "Former staff member" {
+	if got := sheet["audit"].([]any)[0].(map[string]any)["actorName"]; got != "Former admin" {
 		t.Errorf("history actor = %v", got)
 	}
 }
@@ -963,6 +966,13 @@ func TestStaffTaxCodeMap(t *testing.T) {
 	av := do("admin", "GET", "/v1/staff/tax/code-map?provider=AVALARA&size=10", nil, 200)
 	if c := av["completeness"].(map[string]any); c["unmapped"] != float64(104) || c["percent"] != float64(0) {
 		t.Errorf("avalara completeness = %v", c)
+	}
+	for _, e := range items(t, av) { // the staff console's schema rejects null text, which failed the whole Avalara page
+		for _, k := range []string{"providerCode", "categoryCode", "note", "verifiedNote", "changedBy", "changedByName", "changedAt"} {
+			if v, ok := e[k]; ok && v == nil {
+				t.Errorf("avalara %s: %s is null", e["internalTaxCode"], k)
+			}
+		}
 	}
 	un := do("admin", "GET", "/v1/staff/tax/code-map?provider=AVALARA&unmappedOnly=true&size=200", nil, 200)
 	if un["total"] != float64(104) {

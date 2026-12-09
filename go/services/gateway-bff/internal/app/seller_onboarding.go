@@ -100,8 +100,8 @@ func (s *sellerShellImpl) StartOnboarding(ctx context.Context, c *domain.Caller,
 		return domain.OnboardingStatus{}, false, mapErr("identity", err)
 	}
 	if isStaff(m.Roles) {
-		return domain.OnboardingStatus{}, false, domain.NewProblem(http.StatusForbidden, domain.CodeStaffCannotApply, "Staff accounts can't apply",
-			"AfroTransact staff accounts can't apply to sell or offer services. Sign in with a personal account to apply.")
+		return domain.OnboardingStatus{}, false, domain.NewProblem(http.StatusForbidden, domain.CodeStaffCannotApply, "Admin accounts can't apply",
+			"AfroTransact admin accounts can't apply to sell or offer services. Sign in with a personal account to apply.")
 	}
 	if o, ok := approvedOrgOf(m, k); ok {
 		return domain.OnboardingStatus{}, false, domain.NewProblem(http.StatusConflict, domain.CodeAlreadyApproved, "Already approved",

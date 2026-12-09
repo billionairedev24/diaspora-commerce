@@ -20,7 +20,7 @@ ENV          ?= dev
 TOFU         ?= $(shell command -v tofu 2>/dev/null || echo $(HOME)/go/bin/tofu)
 CONFTEST     ?= $(shell command -v conftest 2>/dev/null || echo $(HOME)/go/bin/conftest)
 
-.PHONY: supply-chain-check help db-reset ovh-gh-setup deploy-guide deploy-guide-test upup-infra down logs ps reset apps-up apps-down mobile docs-up secrets-check stripe-setup \
+.PHONY: supply-chain-check help db-reset upup-infra down logs ps reset apps-up apps-down mobile docs-up secrets-check stripe-setup \
         java-verify go-verify verify tools dev-up dev-down dev-status dev-logs dev-restart web dev-links repair-orgs reindex-search \
         taxonomy-check category-tax-verify helm-lint gitops-render rules dashboards observability-check \
         env-check render tf-check security coverage smoke-carriers perf-k6 perf-k6-smoke perf-ab perf-hey perf-wrk \
@@ -32,16 +32,6 @@ help: ## List targets
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z0-9_-]+:.*?## / {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 # ------------------------------------------------------------------------------------------------ local stack
-ovh-gh-setup: ## One-time set-up of the single-server OVHcloud environment: asks for your values, creates the GitHub Environment ovh-vps and stores them as secrets/variables (docs/runbooks/ovh-vps.md)
-	tools/ovh/gh-setup.sh
-
-deploy-guide: ## Guided, resumable deploy of the OVH + Cloudflare test environment (ARGS="--status|--explain|--doctor|--dry-run|--from N|--only N|--set NAME", docs/runbooks/deploy-guide.md)
-	tools/deploy/guide.sh $(ARGS)
-
-deploy-guide-test: ## Static tests of the deploy guide with stubbed gh/curl/dig/openssl (no network, nothing is deployed), and of the OVH web host logic
-	bash tools/deploy/test/test-guide.sh
-	bash tools/ovh/test/web-hosts.test.sh
-
 up: ## Start EVERYTHING locally with ONE command and print all links. Release 1 (STACK=monolith, default): preflight, infra, the `core` database, afrotransact-core :8120 (old ports 8100-8115 too), afrotransact-go :8200, web apps, docs portal, mobile apps, demo data. STACK=services starts the 16+10 standalone services instead. Web apps are production builds (DEV=1 for Next dev servers, REBUILD=1 to rebuild everything), MOBILE_HOST=lan serves it on your Wi-Fi address for a phone, OBS=0 leaves out Grafana/Prometheus/Loki/Tempo, DRYRUN=1 prints the plan, SERVICES="geo identity" starts only the deployables holding them
 	PROD=$(PROD) DEV=$(DEV) REBUILD=$(REBUILD) tools/dev/local.sh up $(SERVICES)
 
@@ -182,6 +172,8 @@ release-1-check: ## Release 1 delivery files, offline: workflows generated, laun
 	python3 tools/release/test_capacity.py
 	python3 tools/release/check_capacity.py
 	python3 tools/release/test_merge_backlog.py
+	tools/release/uat-env.sh drift
+	bash tools/release/test_uat_env.sh
 	bash tools/release/test_sync.sh
 	python3 tools/release/parity.py
 	shellcheck -S warning infra/ops/postgres/release-1-bootstrap.sh infra/local/postgres/20-release-1.sh tools/ci/core_ci_db.sh \
@@ -341,6 +333,27 @@ seed-test: ## Unit tests of the demo-data seeder (tools/seed/tests, Python stdli
 seed-check: ## Offline, read-only: every demo product against the catalog's recorded schemas and publish gate (tools/seed/testdata)
 	python3 tools/seed/gen_testdata.py --check
 	python3 tools/seed/seed_check.py $(ARGS)
+
+migrate-v1-up: ## Old AfroTransact (v1, V1_DIR=~/workspace/afrot/refined) beside v2 for the users migration: PostgreSQL :5433 and Keycloak :8180. FULL=1 starts the whole v1 backend (then its web app on :3001)
+	tools/migrate/v1-local.sh $(if $(FULL),full,up)
+
+migrate-v1-down: ## Stop the local v1 stack (keeps its data)
+	tools/migrate/v1-local.sh down
+
+migrate-rehearse: ## v1 -> v2 migration on this machine: seed v1 test users and order history; import users (addresses verified with Google), orders with payments and refunds, reviews; each twice, verified; sign in to v2 as each (ARGS=--no-seed for a restored UAT copy). Needs make migrate-v1-up and make up
+	tools/migrate/rehearse.sh $(ARGS)
+
+migrate-console: ## The v1 -> v2 migration in your browser (127.0.0.1 only, Go: tools/migrate): connect each database on its own (details in memory only, never stored), then Users, Sellers, Orders, Reviews with preview, typed confirmation, verify, undo. For local, UAT and prod
+	cd tools/migrate && go run ./cmd/migrate
+
+migrate-clean: ## Remove the rehearsal's test users and MIGT- orders (with payments, refunds, reviews) from local v1 and v2, so a run moves only real v1 data
+	tools/migrate/clean.sh
+
+migrate-undo: ## Also remove from local v2 everything the v1 imports wrote (accounts, addresses, orders, payments, reviews); v1 untouched
+	tools/migrate/clean.sh --imported
+
+migrate-test: ## Unit tests of the v1 -> v2 migration program (tools/migrate, Go; no stack needed)
+	cd tools/migrate && go test ./...
 
 smoke: ## Proof the running stack works: one PASS/FAIL line per check (health, catalogue, photos, search, cart, tax, checkout, apps, orders, metrics). STACK=services too; SMOKE_CHECKOUT=0 skips the checkout
 	tools/smoke/release1.sh

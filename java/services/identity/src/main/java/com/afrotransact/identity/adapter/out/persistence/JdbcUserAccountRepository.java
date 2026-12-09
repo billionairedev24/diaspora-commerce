@@ -21,6 +21,9 @@ class JdbcUserAccountRepository implements UserAccountRepository {
              where (:q = '' or lower(u.email) like :like or lower(u.first_name || ' ' || u.last_name) like :like)
                and (cast(:role as varchar) is null
                     or exists (select 1 from user_role ur where ur.user_id = u.id and ur.role_key = :role))
+               and (cast(:audience as varchar) is null
+                    or (:audience = 'staff') = exists (select 1 from user_role sr join role r on r.key = sr.role_key
+                         where sr.user_id = u.id and r.portal = 'PLATFORM' and r.key <> 'platform.driver'))
             """;
 
     private final JdbcClient jdbc;
@@ -112,6 +115,16 @@ class JdbcUserAccountRepository implements UserAccountRepository {
 
     @Override
     public List<UserAccount> search(String query, String roleKey, int limit, int offset) {
+        return search(query, roleKey, null, limit, offset);
+    }
+
+    @Override
+    public long count(String query, String roleKey) {
+        return count(query, roleKey, null);
+    }
+
+    @Override
+    public List<UserAccount> search(String query, String roleKey, String audience, int limit, int offset) {
         return jdbc.sql("select * from user_account u" + WHERE + """
                  order by lower(last_name), lower(first_name), id
                  limit :limit offset :offset
@@ -119,18 +132,26 @@ class JdbcUserAccountRepository implements UserAccountRepository {
                 .param("q", query)
                 .param("like", "%" + query.toLowerCase(Locale.ROOT) + "%")
                 .param("role", blankToNull(roleKey))
+                .param("audience", audience(audience))
                 .param("limit", limit)
                 .param("offset", offset)
                 .query(JdbcUserAccountRepository::map).list();
     }
 
     @Override
-    public long count(String query, String roleKey) {
+    public long count(String query, String roleKey, String audience) {
         return jdbc.sql("select count(*) from user_account u" + WHERE)
                 .param("q", query)
                 .param("like", "%" + query.toLowerCase(Locale.ROOT) + "%")
                 .param("role", blankToNull(roleKey))
+                .param("audience", audience(audience))
                 .query(Long.class).single();
+    }
+
+    /** staff or customers; anything else (or nothing) is no audience filter. */
+    private static String audience(String a) {
+        String v = blankToNull(a);
+        return "staff".equalsIgnoreCase(v) ? "staff" : "customers".equalsIgnoreCase(v) ? "customers" : null;
     }
 
     private static String blankToNull(String s) {

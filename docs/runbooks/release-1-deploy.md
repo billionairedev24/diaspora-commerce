@@ -1,16 +1,16 @@
-# Release 1 deploy: build, deploy, cut over per batch, roll back, watch
+# Release 1 deploy: build, deploy, which modules run where, roll back, watch
 
 Status: **written, never run against a live cluster.** Checked offline: workflow YAML (`actionlint` 1.7.7 with shellcheck), shellcheck, the SQL on a scratch
-PostgreSQL 16, the Argo CD emulation in `infra/argocd/scripts` with `kustomize` 5.6 (all four environments: `make launch-set-check`, `render_apps.py`), and
+PostgreSQL 16, the Argo CD emulation in `infra/argocd/scripts` with `kustomize` 5.6 (every environment: `make launch-set-check`, `render_apps.py`), and
 **`helm` 3 with `kubeconform` 0.7** (lint, template for dev, uat and prod, and `tools/release/test_cutover_render.sh`, which had never run with a real helm: both
 `Chart.yaml` files were invalid YAML, so the helm jobs could not have passed until 2026-11-16). `tofu` was **not** run. The first run of `core.yml` and of the first
-cutover will find things: treat the trial (`ovh-production.md`, "Trial") as the rehearsal. Vendor facts are tagged **UNVERIFIED** as elsewhere in this repository.
+cutover will find things: treat UAT ([release-1-go-live.md](release-1-go-live.md)) as the rehearsal. Vendor facts are tagged **UNVERIFIED** as elsewhere in this repository.
 
 **Go-live (UAT dry run, then PROD, one parameterised ordered checklist): [release-1-go-live.md](release-1-go-live.md).**
 
-Decision and success criteria: [ADR 0011](../adr/0011-modular-monolith-release-1.md). Shape and inventory:
+Decision and success criteria: [ADR 0015](../adr/0015-modular-monolith-release-1.md) (formerly numbered 0011). Shape and inventory:
 [release-1-architecture.md](../engineering/release-1-architecture.md). Local run: [release-1-local.md](release-1-local.md).
-Production from zero: [ovh-production.md](ovh-production.md). Sizing and cost: [cloud-cost.md](../engineering/cloud-cost.md).
+Production from zero: [release-1-go-live.md](release-1-go-live.md). Sizing and cost: [cloud-cost.md](../engineering/cloud-cost.md).
 
 ## 1. What ships
 
@@ -23,7 +23,7 @@ Production from zero: [ovh-production.md](ovh-production.md). Sizing and cost: [
 | Argo CD Application | `afrotransact-core-<env>` | `afrotransact-go-<env>` |
 | Secret | `afrotransact-core-secrets` | `afrotransact-go-secrets` |
 | Database | `core` (one schema and one role per module) | `go` (one schema and one role per module) |
-| Memory | request 768 Mi growing to 1,536 Mi with the batches (section 6), limit 2,048 Mi (= the S1 cap, 2.0 GiB RSS) | request 128 Mi, limit 384 Mi (**UNMEASURED estimate**) |
+| Memory | request 1,536 Mi (the whole launch set, `values-uat.yaml` / `values-prod.yaml`), limit 2,048 Mi (= the S1 cap, 2.0 GiB RSS) | request 128 Mi, limit 384 Mi (**UNMEASURED estimate**) |
 | Connections | pools add up to 48 per pod, 96 with a rolling-update surge | 4 x 3 = 12 per pod, 24 with a surge |
 
 The per-service workflows (`java-<service>.yml`, `go-<service>.yml`), charts and Argo Applications still exist. The workflows trigger only on
@@ -35,7 +35,7 @@ Where things are:
 
 | Concern | File |
 |---|---|
-| Which modules each environment runs, batch order | `infra/argocd/launch-set/release-1.yaml` (reviewed list) and `cutover.services` in `infra/argocd/envs/<env>/platform-values.yaml` (what Argo CD reads) |
+| Which modules each environment runs (uat and prod: all 21; the `batches` list is the dev history) | `infra/argocd/launch-set/release-1.yaml` (reviewed list) and `cutover.services` in `infra/argocd/envs/<env>/platform-values.yaml` (what Argo CD reads) |
 | The two Applications per environment | `infra/argocd/applicationsets/deployables.yaml` (and `lean/deployables.yaml`) |
 | Scale an old Application to 0 and route its Service | `cutover.movedTo` parameter in `services.yaml`, implemented in `infra/helm/library/at-service` |
 | Generators and root apps read the release-1 branch | `infra/argocd/release-branch/`, `infra/argocd/bootstrap/root-<env>.yaml` (`targetRevision: release-1`) |
@@ -54,8 +54,8 @@ route-diff tests, shellcheck), then `make launch-set-check` (needs `kustomize` o
 1. **GHCR.** The packages `afrotransact-core` and `afrotransact-go` are created by the first push of `core.yml` / `afrotransact-go.yml` from release-1,
    private by default. Link each package to the repository (Package settings, "Manage Actions access": this repository, role Write) so
    `GITHUB_TOKEN` can push. Create the read-only pull token (`read:packages`) that `GHCR_TOKEN` in `secrets.local.env` carries (the `ghcr` pull Secret; already part of
-   `ovh-production.md` section 6). Names only: `GHCR_USER`, `GHCR_TOKEN`.
-2. **GitHub environments** `dev`, `uat`, `trial`, `prod` (they already exist for the per-service deploys): `_deploy.yml` reads their variables `CLOUD` (= `ovh`) and
+   `release-1-go-live.md` section 6). Names only: `GHCR_USER`, `GHCR_TOKEN`.
+2. **GitHub environments** `dev`, `uat`, `prod` (they already exist for the per-service deploys): `_deploy.yml` reads their variables `CLOUD` (= `ovh`) and
    `REGISTRY_URL` (= `ghcr.io/<owner>/<repo>`, so nothing is mirrored). `prod` keeps its required reviewers. Secrets `GITOPS_APP_ID` and `GITOPS_APP_PRIVATE_KEY` (the GitOps
    app) must be allowed to push to **release-1**: the deployables' image pins are committed there (`values-<env>.yaml`), not on main.
 3. **Branch protection on `release-1`:** see section 10b for the exact list (the checks of `release-1-parity`, `core` and `afrotransact-go`; **not** `release-1-guard`). The GitOps app must be a bypass actor
@@ -64,8 +64,8 @@ route-diff tests, shellcheck), then `make launch-set-check` (needs `kustomize` o
    `targetRevision: release-1`). A running cluster that was bootstrapped from main: apply the new file over the old Application.
 5. **Layerbase:** the plan now needs **4 databases** (`core`, `go`, `temporal`, `temporal_visibility`) instead of 19, and the admin needs `CREATEROLE` and `CREATEDB`, the ability
    to `GRANT` a role to itself (`WITH SET TRUE`, PostgreSQL 16 syntax), `CREATE EXTENSION postgis` and `btree_gist`, and `pg_read_all_data` (or superuser) for the dump. The `max_connections` of
-   the plan: the owner says up to 500 (UNVERIFIED in writing; ask, `ovh-production.md` section 14). Roles carry `CONNECTION LIMIT`; check Layerbase accepts it.
-6. **Secrets** (names only, values come from `secrets.local.env`, never from git): unchanged from `ovh-production.md` section 6; the only new inputs are `DB_LAYOUT=schema` and
+   the plan: the owner says up to 500 (UNVERIFIED in writing; ask, `release-1-go-live.md` section 16). Roles carry `CONNECTION LIMIT`; check Layerbase accepts it.
+6. **Secrets** (names only, values come from `secrets.local.env`, never from git): unchanged from `release-1-go-live.md` section 6; the only new inputs are `DB_LAYOUT=schema` and
    the two Secrets it renders.
 
 ## 3. Build
@@ -78,7 +78,7 @@ On a push or pull request to `release-1` touching `java/**` (or the shared input
 | `verify` | `./mvnw verify` on the **whole Java reactor**: Checkstyle, every module's tests, ArchUnit (module boundaries and the existing per-service `ArchitectureTest`), Testcontainers ITs, core's context tests; then the **contract route diff** | Postgres 17 service container (`imresamu/postgis:17-3.5.4-alpine3.22`, the image the local stack uses) provisioned by `tools/ci/core_ci_db.sh` with the production SQL; Maven cache through `setup-java`; 75-minute timeout |
 | `security` | gitleaks, Trivy filesystem (HIGH/CRITICAL, fixable) | Semgrep, CodeQL and the OWASP scan stay on `security.yml` |
 | `helm` | `helm-check` (lint, template for dev/uat/prod and every cloud, kubeconform) and `tools/release/test_cutover_render.sh` | proves: a cutover entry turns a module on, scales the old service to 0 and routes its Service; the pool budget guard fails the render |
-| `image` | one multi-arch image, image policy (non-root, port 8080, `SPRING_PROFILES_ACTIVE=prod`, size budget **420 MB: a guard rail to tighten**), Trivy image scan, SBOM, **cosign keyless sign** | pushes only on a push to release-1; pull requests build without pushing |
+| `image` | one multi-arch image, image policy (non-root, port 8080, `SPRING_PROFILES_ACTIVE=prod`, size budget **385 MB, measured 369 MB** (go: 103 MB, measured 98.6 MB), amd64 only), Trivy image scan, SBOM, **cosign keyless sign** | pushes only on a push to release-1; pull requests build without pushing |
 | `deploy-dev` | `_deploy.yml` verifies the signature, then pins `image.tag` and `image.digest` in `java/apps/core/deploy/helm/values-dev.yaml` **on release-1** | `dev` syncs by itself |
 
 The **route diff** (`tools/release/route_diff.py`, success criterion S4) boots the built jar against the CI Postgres with the modules that are enabled by default, and fails when a route of
@@ -107,12 +107,12 @@ every environment. **`release-1-sync.yml`** opens the pull request that carries 
 | Workflow | On release-1 |
 |---|---|
 | `java-<service>.yml`, `go-<service>.yml`, `_java-service.yml`, `_go-service.yml` | per-service, trigger on **main and develop only**: release-1 builds the two images |
-| `backlog`, `contracts`, `deploy-guide`, `docs`, `env-urls`, `kafka-topics`, `legal-documents`, `observability-config`, `security`, `seed-guard`, `storybook`, `tofu`, `tool-kafka-replay`, `workflows` | validate release-1 pushes too (`branches: [main, release-1]`) and pull requests into it |
+| `backlog`, `contracts`, `docs`, `env-urls`, `kafka-topics`, `legal-documents`, `observability-config`, `security`, `seed-guard`, `storybook`, `tofu`, `tool-kafka-replay`, `workflows` | validate release-1 pushes too (`branches: [main, release-1]`) and pull requests into it |
 | `web-*` (generated) | preview on pull requests, dev on pushes to main **and** release-1 (one concurrency group), prod only by dispatch and only of a commit release-1 contains |
 | `mobile` | OTA preview from release-1; a production store build only of a commit release-1 contains |
 | `promote` (generated) | runs only from release-1; the tag's commit must be on release-1 (deployables) or main/release-1 (a per-service image) |
-| `_deploy` | pins of the deployables **and of every uat, trial and prod promotion** are committed to release-1 (Argo CD tracks it); a per-service dev pin stays on the GitOps branch (main) and arrives with the sync |
-| `ovh-images`, `ovh-vps`, `ovh-web`, `trial`, `carrier-sandboxes` | manual only; `ovh-images` and `ovh-vps` are the per-service single-VPS path and need images built on main |
+| `_deploy` | pins of the deployables **and of every uat and prod promotion** are committed to release-1 (Argo CD tracks it); a per-service dev pin stays on the GitOps branch (main) and arrives with the sync |
+| `uat-unverified-image`, `carrier-sandboxes` | manual only; `uat-unverified-image` builds an unverified image for UAT only (go-live section 4.3) |
 
 Verify a published image by hand:
 
@@ -124,7 +124,7 @@ cosign verify ghcr.io/<owner>/<repo>/afrotransact-core:<full-sha> \
 
 ## 4. Database and secrets for a new environment
 
-1. Bootstrap the Postgres (once, then whenever a module is added): `ovh-production.md` section 5. In short:
+1. Bootstrap the Postgres (once, then whenever a module is added): `release-1-go-live.md` section 5.4. In short:
    `PGHOST=... PGUSER=<admin> PGPASSWORD=... PGSSLMODE=require STATE_DIR=$HOME/.afrotransact-prod infra/ops/postgres/release-1-bootstrap.sh`
    (or `DB_LAYOUT=schema infra/tofu/scripts/postgres-bootstrap.sh`, or `DB_LAYOUT=schema ... infra/ovh-vps/secrets.sh databases`: all three run the same SQL). It creates the roles **without a password**, sets
    the passwords from `STATE_DIR/generated.env` (`DBPW_<schema>`, generated once, 0600, never printed) and runs `release-1-verify.sql`, which fails if a role is too powerful, a connection limit
@@ -134,9 +134,9 @@ cosign verify ghcr.io/<owner>/<repo>/afrotransact-core:<full-sha> \
    and `afrotransact-go-secrets` (`<MODULE>_DB_URL`, ...). Encrypt with SOPS and apply as before (`infra/ops/secrets/README.md`).
 3. Local: a fresh `make up` volume creates both databases (`infra/local/postgres/20-release-1.sh`); an existing volume: `make db-release-1`. Roles are named after the module, password = the name.
 
-Data that already lives in per-service databases (dev, uat, or the trial) is **not** moved by any of this. Prod has none (it was never deployed). To bring a dev database over: in a scratch copy of the old database run
+Data that already lives in per-service databases (dev or uat) is **not** moved by any of this. Prod has none (it was never deployed). To bring a dev database over: in a scratch copy of the old database run
 `ALTER SCHEMA public RENAME TO <schema>`, `pg_dump -Fc --no-owner`, then `pg_restore --no-owner --role=<schema>_app -d core -n <schema>` into the empty schema made by the bootstrap and run `release-1-verify.sql`.
-**Untested**: rehearse it on the trial before relying on it.
+**Untested**: rehearse it on UAT before relying on it.
 
 ## 5. Deploy
 
@@ -145,11 +145,11 @@ Data that already lives in per-service databases (dev, uat, or the trial) is **n
 **uat and prod**: promote a signed build, then sync by hand (prod is manual, `argocd.autoSync: false`).
 
 1. Actions > `promote` > service `afrotransact-core` (or `afrotransact-go`), environment `prod`, tag = the **full sha** of a green release-1 build. `prod` waits for its reviewers; the workflow verifies the signature
-   and commits `image.tag` and `image.digest` to `values-prod.yaml` on release-1. (`trial` has its own pin file, `values-trial.yaml`.)
+   and commits `image.tag` and `image.digest` to `values-prod.yaml` on release-1.
 2. `python3 infra/argocd/scripts/check_launch_set.py --env prod --require-tags` (every deployable pinned by tag and digest).
-3. `argocd app diff afrotransact-core-prod`, then `argocd app sync afrotransact-core-prod`. A rolling update runs two core pods for about a minute (`maxSurge 25 %`, `maxUnavailable 0`): 2 x 48 connections and 2 x the current memory request (fits while the request follows the batch schedule, `cloud-cost.md`).
+3. `argocd app diff afrotransact-core-prod`, then `argocd app sync afrotransact-core-prod`. A rolling update runs two core pods for about a minute (`maxSurge 25 %`, `maxUnavailable 0`): 2 x 48 connections and 2 x the memory request (the surge fits the node, `cloud-cost.md` and go-live section 3).
 
-A deployable whose `cutover.services` has no entry for it renders **replicas 0**: the Application is Healthy and costs nothing until its first batch.
+A deployable whose `cutover.services` has no entry for it renders **replicas 0**: the Application is Healthy and costs nothing until a module is enabled in it.
 
 ## 5a. Upstream wiring (who calls whom, outside the local profile)
 
@@ -177,7 +177,7 @@ nothing is scraped twice). They are **not** a valid upstream: a **flat** call th
 through the alias of a **prefixed** Go module (`http://cart`, `http://search`) reaches gateway-bff's facade, not the module, and `http://payments` + `POST /v1/reconciliation/runs` reaches
 the first module that maps it (inventory). The only things that still use alias names are the public HTTPRoutes (`api` -> `gateway-bff`, `/identity`, `/bookings`, `/fulfilment`, `/media`, `/notifications`,
 `/payments/v1/webhooks`, `/seller/v1/webhooks/*`; `auth` -> `identity`), which keep working before and after a cutover for exactly that reason, so **a per-service Application must exist for every
-Service the routes name until the cutover phase**. Rolling a batch back is therefore always: remove the `cutover.services` line (URLs go back to the standalone Services by themselves).
+Service the routes name until the cutover phase**. Rolling a module back is therefore always: remove the `cutover.services` line (URLs go back to the standalone Services by themselves).
 
 **Exposure.** A moved Service selects a deployable's pods, which serve **every** module of the deployable, not only the one the route was written for. The route files
 (`infra/k8s/platform/edge/overlays/<env>/routes.yaml`) therefore deny `<prefix>/modules` on every prefix, `<prefix>/mcp`, `/v1/tools` and `/.well-known/oauth-protected-resource` on the prefixes that land on core,
@@ -195,46 +195,24 @@ edge; it also checks the routes above (private Services, rule limit) and `MCP_PU
 **Set by the owner in the cluster:** nothing new for the URLs. Before the first cutover of a module that the Go deployable calls (everything but `geo`, `media`, `notifications`), check `kubectl -n afrotransact-<env> get svc afrotransact-core afrotransact-go`
 (created by the deployable charts at replicas 0 already).
 
-## 6. Cutover, one batch at a time
+## 6. Which modules run where (no batches)
 
-A batch is a few modules that move from their own Deployments into a deployable (batches: `release-1.yaml`, `batches`). **Nothing is deleted**: the old Deployment is scaled to 0 and its Service keeps its name and
-now selects the deployable's pods (the rollback path and what the public HTTPRoutes use); callers do not rely on it: their URLs are rendered from `cutover.services` (section 5a).
+UAT and PROD run the **whole launch set at once** inside the two deployables (owner decision 2026-11-17; nothing ran in either before, so there is no
+standalone traffic to protect): `enabled.uat` / `enabled.prod` in `infra/argocd/launch-set/release-1.yaml` and `cutover.services` in
+`infra/argocd/envs/<env>/platform-values.yaml` list all 21 modules, and the old per-service Applications stay at replicas 0 (rollback path only).
+Go-live steps: [release-1-go-live.md](release-1-go-live.md) sections 5 to 8.
 
-**Before the batch (once per batch)**
+The same two files switch a module on or off later (a new module, or taking one out):
 
-1. The deployable's image is pinned and healthy in this environment (section 5), with the modules of earlier batches running. **Set core's memory request for this batch** in `java/apps/core/deploy/helm/values-prod.yaml`
-   (`resources.requests.memory`: batch 1 **768Mi**, batch 2 1024Mi, batch 3 1280Mi, batch 4 on 1536Mi; the limit stays 2048Mi). With the old pods still up, 1,536 Mi twice (the rolling-update surge) does not fit the ~13 GiB node (`cloud-cost.md`).
-2. The module's schema exists and is verified (section 4) and **its data is there**: in prod from the start (schema layout), in dev/uat after the move in section 4.
-3. The module's secrets are in `afrotransact-core-secrets` (check the key names for the module: `<MODULE>_DB_USER`, `<MODULE>_DB_PASSWORD`, `<X>_CLIENT_SECRET`, third-party keys).
-4. `tools/release/route_diff.py` is green in CI for the module and `make release-1-check` is green.
-
-**The change (one pull request, reviewed)**
-
-5. In `infra/argocd/launch-set/release-1.yaml` add the modules under `enabled.<env>.<deployable>` **and** add `service: deployable` lines to `cutover.services` in
-   `infra/argocd/envs/<env>/platform-values.yaml` (for example `catalog: afrotransact-core`). Do one environment per pull request, dev first, then uat, then prod.
-6. `make launch-set-check` must print, for the environment, `catalog-<env>   scaled to 0, Service routed to afrotransact-core` and `afrotransact-core-<env>: runs 1 module(s) catalog`, and end with `OK`
-   (a mismatch between the two files fails it).
-
-**Apply (the order matters: never two writers on one schema)**
-
-7. dev and uat: merge; Argo CD syncs both Applications. Argo applies them in the same wave, so a few seconds of overlap are possible: the old pod's and core's schedulers and outbox relays may both run once, and the
-   Kafka consumers share the old group ids (so they split partitions rather than duplicate). If you are not sure a module tolerates that, use the prod order below there too.
-8. **prod (manual, in this order):** (a) `argocd app sync <module>-prod` for each moved module: its Deployment goes to 0 and its Service now selects core pods; (b) `argocd app sync afrotransact-core-prod`: the module's
-   env switch (`MODULE_<NAME>_ENABLED=true`) is rendered and core rolls. The module is unavailable between (a) and core being Ready again (target under 60 s, ADR 0011 S2). For an urgent order
-   path do it in a quiet hour: this is the same downtime class as any single-replica deploy on this cluster (ADR 0004).
-
-**Verify (do not skip; 15 minutes)**
-
-9. `kubectl -n afrotransact-<env> get deploy` shows the old Deployment at 0/0 and core 1/1; `kubectl -n afrotransact-<env> get svc catalog -o jsonpath='{.spec.selector}'` says `afrotransact-core`.
-10. Readiness: `kubectl -n afrotransact-<env> port-forward deploy/afrotransact-core 9090` then `curl -s localhost:9090/actuator/health/readiness` lists the module UP; `/actuator/health/<module>` adds its database.
-11. Dashboard **AfroTransact / Release 1 modules**: the module is `UP`, its pool is not saturated, p95 and 5xx by module are as before the cutover. Alerts `ModuleNotReady`, `CoreMemoryNearCap` quiet.
-12. Kafka: consumer group lag of the module's groups (`<module>-service`) is 0 or falling (`kafka-consumer-lag` board): the group ids are the old ones, so offsets carried over.
-13. Outbox: `outbox_pending_events` is not growing (the module's relay runs in core).
-14. One real journey through gateway-bff that touches the module (`tools/smoke`, or by hand: the smoke test of `ovh-production.md` section 10 for the batch's modules).
-15. Memory: `kubectl top pod -l app.kubernetes.io/name=afrotransact-core` after 30 minutes. **If a batch adds more than 80 MB RSS per module or core startup passes 60 s, stop and re-plan** (ADR 0011 review rule).
-
-Keep a batch in place for at least a week (checkout SLO unchanged for the money path) before the next one. Do not delete the old chart, workflow or Application: only the cutover phase of ADR 0011, after two release cycles
-without a rollback, may.
+1. One pull request per environment: add (or remove) the module under `enabled.<env>.<deployable>` in `release-1.yaml` **and** the matching
+   `<module>: <deployable>` line in `cutover.services`.
+2. `make launch-set-check` must print, for the environment, `<module>-<env>   scaled to 0, Service routed to <deployable>` and `<deployable>-<env>: runs N module(s) ...`,
+   and end with `OK` (a mismatch between the two files fails it). The module's schema, role and secrets must exist first (section 4).
+3. prod (manual, in this order, never two writers on one schema): `argocd app sync <module>-prod` (its Deployment goes to 0), then
+   `argocd app sync afrotransact-core-prod` (or `afrotransact-go-prod`): `MODULE_<NAME>_ENABLED=true` is rendered and the deployable rolls.
+4. Verify: readiness lists the module UP (`/actuator/health/readiness` on 9090, `/readyz` for Go), the **AfroTransact / Release 1 modules** board shows it `UP`,
+   consumer lag of its groups is 0 or falling, `outbox_pending_events` is not growing, one real journey through gateway-bff that touches it works, and core's RSS
+   after 30 minutes is within budget (`CoreMemoryNearCap` quiet; stop and re-plan if startup passes 60 s, ADR 0015 review rule).
 
 ## 7. Roll back
 
@@ -328,7 +306,7 @@ Delivery files that main also edits and where a merge can conflict: the **genera
 | Repository secrets | `GITOPS_APP_ID`, `GITOPS_APP_PRIVATE_KEY` of the GitOps app, with **Contents, Pull requests, Issues, Actions and Workflows: write** on the app | `release-1-sync` then uses a narrowed app token: needed whenever main changes `.github/workflows/**` (GITHUB_TOKEN cannot push workflow files; without the app the job opens an issue instead) and it makes the PR's checks start by themselves |
 | Branch protection / ruleset on `release-1` | require a pull request; **required checks** (always report): `release-1-parity / parity (what main and develop have, the monolith has)` and `release-1-parity / delivery (workflows, charts, Argo CD, secrets renderer)`; and, now that the workflows always start, `core / verify (checkstyle, unit, ArchUnit, integration, route diff)`, `core / helm (lint, template, kubeconform, cutover and budget tests)`, `core / image (build)`, `core / security (gitleaks, trivy fs)`, `afrotransact-go / verify (lint, vet, unit, integration)`, `afrotransact-go / helm (lint, template, kubeconform, cutover and budget tests)`, `afrotransact-go / image (build)`, `afrotransact-go / security (gitleaks, trivy fs, govulncheck)` (copy the exact names from the first run; the `image` name changes on a push); **not** `release-1-guard` (red by design on the sync PR); the GitOps app is a bypass actor only for the pin commits | merge only green; the part after the slash is the job's `name:` |
 | Branch protection on `main` and `develop` | keep as is; the sync never pushes there | |
-| Environments `dev`, `uat`, `trial`, `prod` | `prod` keeps required reviewers; variables `CLOUD=ovh`, `REGISTRY_URL=ghcr.io/<owner>/<repo>`; `GITOPS_APP_*` secrets allowed on all four; deployment branch rule of `prod` and `trial`: **`release-1`** | promote and `_web-app` prod deploys come from release-1 only |
+| Environments `dev`, `uat`, `prod` | `prod` keeps required reviewers; variables `CLOUD=ovh`, `REGISTRY_URL=ghcr.io/<owner>/<repo>`; `GITOPS_APP_*` secrets allowed on all three; deployment branch rule of `prod` and `trial`: **`release-1`** | promote and `_web-app` prod deploys come from release-1 only |
 | Packages | link `afrotransact-core` and `afrotransact-go` to the repository (Write) after the first push | `GITHUB_TOKEN` pushes the images |
 
 ## 11. Known gaps (honest list)
@@ -342,8 +320,6 @@ Delivery files that main also edits and where a merge can conflict: the **genera
 - Fixed 2026-11-16: `infra/ovh-vps/secrets.sh` split a multi-line value (`SIGNING_KEY_PEM`) into one junk key per line (identity's Secret and `afrotransact-core-secrets`), and put every value in
   kubectl's argv. Records are now NUL-terminated and values go through 0600 files (`--from-file`); `tools/ovh/test/secrets-multiline.test.sh` proves it with a throwaway PEM and a stub kubectl.
   **A Secret already applied from the old script has junk keys: re-render and re-apply it before the first prod sync.**
-- Open item for the orders batch: `uat` runs orders with the profile `uat,temporal-cloud`; a deployable cannot switch a profile for one module. Its `TEMPORAL_*` values are copied into the core chart; check that
-  the settings of `application-temporal-cloud.yml` reach core in uat before orders moves there (`parity.yaml` `config.env_skip.SPRING_PROFILES_ACTIVE`).
 - The non-secret settings of every module (peer URLs, zones, TTLs) were missing from both deployable charts until 2026-11-16 (core would have used the localhost defaults of each `application.yml`): they are generated
   into the charts now (`tools/release/chart_env_sync.py`) and `parity.py config` keeps them current.
 - `generate_rules.py --check` used to report `r2-backup.yaml` as a missing generated file on this branch: the PrometheusRule CR is committed now (`make observability-check` is green).

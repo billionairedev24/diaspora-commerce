@@ -463,6 +463,10 @@ func (u *Upstreams) sellerServiceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/orgs/{id}/billing/invoices/{invoice}/retry", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, invoice("paid"))
 	})
+	mux.HandleFunc("POST /v1/orgs/{id}/billing/invoices/{invoice}/confirm-payment", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]any{"invoiceId": r.PathValue("invoice"), "paymentIntentId": "pi_3ds_1",
+			"clientSecret": "pi_3ds_1_secret_test", "paymentMethodId": "pm_3ds_1", "status": "REQUIRES_ACTION"})
+	})
 	mux.HandleFunc("GET /v1/orgs/{id}/billing/invoices/{invoice}/document", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html;charset=UTF-8")
 		_, _ = w.Write([]byte("<!doctype html><html><body><h1>AfroTransact invoice AT-INV-2026-1003</h1></body></html>"))
@@ -1395,6 +1399,28 @@ func (u *Upstreams) ordersRoutes(mux *http.ServeMux) {
 		defer u.mu.Unlock()
 		u.seller.tracking = b.TrackingNumber
 		writeJSON(w, 200, u.orderJSON())
+	})
+	mux.HandleFunc("GET /v1/seller/self-shipping", func(w http.ResponseWriter, _ *http.Request) {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		writeJSON(w, 200, map[string]any{"sellerOrgId": "org_seller", "currency": "USD", "available": u.opts.SellerSelfShipping,
+			"enabled": u.opts.SellerSelfShipping && u.selfShipEnabled, "chargeMinor": u.selfShipCharge, "version": 1})
+	})
+	mux.HandleFunc("PUT /v1/seller/self-shipping", func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			Enabled     bool  `json:"enabled"`
+			ChargeMinor int64 `json:"chargeMinor"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		if !u.opts.SellerSelfShipping {
+			problem(w, 409, "orders.self-shipping-disabled", "Sellers cannot ship orders themselves yet", nil)
+			return
+		}
+		u.selfShipEnabled, u.selfShipCharge = b.Enabled, b.ChargeMinor
+		writeJSON(w, 200, map[string]any{"sellerOrgId": "org_seller", "currency": "USD", "available": true, "enabled": b.Enabled,
+			"chargeMinor": b.ChargeMinor, "version": 2})
 	})
 	mux.HandleFunc("GET /v1/orders/{number}/payment-split", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, map[string]any{"orderId": "o1", "chargeMinor": 8189, "currency": "USD", "recipients": []map[string]any{

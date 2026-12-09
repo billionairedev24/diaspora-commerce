@@ -30,13 +30,13 @@ describe('staff console loading and redirect loops', () => {
 
   it('the slow note counts from the first loader of the streak', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
-    const first = renderWithProviders(<ConsoleLoading label="Loading the staff console…" onRetry={() => undefined} />);
+    const first = renderWithProviders(<ConsoleLoading label="Loading the admin console…" onRetry={() => undefined} />);
     await act(async () => {
       vi.advanceTimersByTime(7_000);
     });
     expect(screen.queryByText('This is taking longer than usual')).not.toBeInTheDocument();
     first.unmount();
-    renderWithProviders(<ConsoleLoading label="Loading the staff console…" onRetry={() => undefined} />);
+    renderWithProviders(<ConsoleLoading label="Loading the admin console…" onRetry={() => undefined} />);
     await act(async () => {
       vi.advanceTimersByTime(3_500);
     });
@@ -55,7 +55,7 @@ describe('staff console loading and redirect loops', () => {
         <p>x</p>
       </ConsoleShell>
     );
-    const heading = await screen.findByRole('heading', { name: 'The staff console keeps redirecting' });
+    const heading = await screen.findByRole('heading', { name: 'The admin console keeps redirecting' });
     expect(assign).not.toHaveBeenCalled();
     const panel = heading.closest('[role="alert"]');
     if (!(panel instanceof HTMLElement)) throw new Error('panel');

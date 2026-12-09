@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -30,16 +31,21 @@ import com.afrotransact.catalog.application.CandidateMatchService.Choice;
 import com.afrotransact.catalog.application.CandidateMatchService.DecisionCommand;
 import com.afrotransact.catalog.application.CandidateMatchService.DecisionResult;
 import com.afrotransact.catalog.application.CandidateMatchService.RowKind;
+import com.afrotransact.catalog.application.CandidateMatchService.SizeRequestCommand;
+import com.afrotransact.catalog.application.CandidateMatchService.SizeRequestOutcome;
+import com.afrotransact.catalog.application.CandidateMatchService.SizeRequestResult;
 import com.afrotransact.catalog.application.CandidateMatchService.RowMatch;
 import com.afrotransact.catalog.application.OfferEligibilityService.Eligibility;
 import com.afrotransact.catalog.domain.Atin;
 import com.afrotransact.catalog.domain.CatalogPolicy;
 import com.afrotransact.catalog.domain.CategoryLevel;
 import com.afrotransact.catalog.domain.CategoryNode;
+import com.afrotransact.catalog.domain.ChangeRequestType;
 import com.afrotransact.catalog.domain.ItemCondition;
 import com.afrotransact.catalog.domain.ListingOwner;
 import com.afrotransact.catalog.domain.ListingOwnerKind;
 import com.afrotransact.catalog.domain.Product;
+import com.afrotransact.catalog.domain.ProductChangeRequest;
 import com.afrotransact.catalog.domain.ProductImage;
 import com.afrotransact.catalog.domain.ProductStatus;
 import com.afrotransact.catalog.domain.Variant;
@@ -47,14 +53,19 @@ import com.afrotransact.catalog.domain.matching.CandidateRanker.Kind;
 import com.afrotransact.catalog.domain.matching.MatchThresholds;
 import com.afrotransact.catalog.port.CandidateRecall;
 import com.afrotransact.catalog.port.CandidateRecall.RecallUnavailable;
+import com.afrotransact.catalog.port.ChangeRequestRepository;
 import com.afrotransact.catalog.port.CategoryRepository;
 import com.afrotransact.catalog.port.MatchDecisionRepository;
 import com.afrotransact.catalog.port.MatchDecisionRepository.Decision;
+import com.afrotransact.catalog.port.MatchMetrics;
 import com.afrotransact.catalog.port.ProductRepository;
 import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.security.ActorResolver;
 import com.afrotransact.platform.security.PrincipalType;
 import com.afrotransact.platform.web.error.BusinessRuleException;
+import com.afrotransact.catalog.domain.pictures.PictureOverrides;
+import com.afrotransact.catalog.domain.pictures.PictureProfile;
+import com.afrotransact.catalog.domain.pictures.PictureRules;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -74,15 +85,22 @@ class CandidateMatchServiceImplTest {
     private final CatalogSettingsService settings = mock(CatalogSettingsService.class);
     private final MatchDecisionRepository decisions = mock(MatchDecisionRepository.class);
     private final ActorResolver actors = mock(ActorResolver.class);
+    private final MatchMetrics metrics = mock(MatchMetrics.class);
+    private final ChangeRequestRepository requests = mock(ChangeRequestRepository.class);
+    private final ChangeRequestEvents requestEvents = mock(ChangeRequestEvents.class);
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final SearchRateLimiter limiter = new SearchRateLimiterImpl(clock);
     private final MatchThresholds thresholds = new MatchThresholds(45, 75, 6, 30, 3, 5, 2);
     private CandidateMatchServiceImpl service;
+    private PictureRules rules = PictureRules.strict();
     private int counter = 1000;
 
     @BeforeEach
     void setUp() {
         when(settings.current()).thenReturn(POLICY);
+        when(requests.findByProduct(any(), anyString())).thenReturn(List.of());
+        when(requests.search(any())).thenReturn(new ChangeRequestRepository.Page(List.of(), 0, 0, 1));
+        when(requests.insert(any())).thenAnswer(i -> i.getArgument(0));
         when(actors.current()).thenReturn(new Actor("user_b", PrincipalType.SELLER_MEMBER, Optional.of("org_b"), Set.of(),
                 Set.of(CatalogPermissions.WRITE)));
         when(categories.findById(RICE)).thenReturn(Optional.of(node(RICE, "Grocery › Pantry › Rice")));
@@ -93,7 +111,7 @@ class CandidateMatchServiceImplTest {
             return new Eligibility(v.atin().value(), p.atin().value(), true, List.of(), List.of(ItemCondition.NEW), "org_a");
         });
         service = new CandidateMatchServiceImpl(recall, products, categories, eligibility, settings, decisions, limiter,
-                thresholds, actors, clock);
+                thresholds, actors, metrics, requests, requestEvents, clock, () -> rules);
     }
 
     private static CategoryNode node(UUID id, String path) {
@@ -163,6 +181,36 @@ class CandidateMatchServiceImplTest {
     }
 
     @Test
+    void pagesWithoutARealPhotoAreOfferedOnlyWhereTheRulesDoNotRequireOne() {
+        Product noPhoto = page("Tilda Basmati Rice 5kg", "Tilda", RICE, ProductStatus.LIVE, null);
+        Product placeholder = page("Tilda Basmati Rice 5kg", "Tilda", RICE, ProductStatus.LIVE,
+                "https://cdn.example.com/placeholder.png");
+        Product svg = page("Tilda Basmati Rice 5kg", "Tilda", RICE, ProductStatus.LIVE, "https://cdn.example.com/a.svg");
+        Product good = live("Tilda Basmati Rice 5kg", "Tilda", RICE);
+        index(noPhoto, placeholder, svg, good);
+
+        for (PictureProfile strictOrStartup : List.of(PictureProfile.STRICT, PictureProfile.STARTUP)) {
+            rules = PictureRules.defaults(strictOrStartup);
+            assertThat(search("Tilda basmati rice 5kg", RICE).candidates()).extracting(Candidate::parentAtin)
+                    .as(strictOrStartup.wire()).containsExactly(good.atin().value());
+        }
+        rules = PictureRules.defaults(PictureProfile.TESTING);
+        assertThat(search("Tilda basmati rice 5kg", RICE).candidates()).extracting(Candidate::parentAtin)
+                .as("testing").contains(noPhoto.atin().value(), placeholder.atin().value(), good.atin().value());
+    }
+
+    @Test
+    void anOverrideThatTurnsThePhotoRequirementOffIsHonouredUnderStartup() {
+        Product noPhoto = page("Tilda Basmati Rice 5kg", "Tilda", RICE, ProductStatus.LIVE, null);
+        index(noPhoto);
+        rules = PictureRules.resolve(PictureProfile.STARTUP, new PictureOverrides(null, null, null, null, null, null, null,
+                null, false, null));
+
+        assertThat(search("Tilda basmati rice 5kg", RICE).candidates()).extracting(Candidate::parentAtin)
+                .containsExactly(noPhoto.atin().value());
+    }
+
+    @Test
     void showsAtMostSixPages() {
         List<Product> pages = new ArrayList<>();
         for (int i = 0; i < 9; i++) {
@@ -194,13 +242,66 @@ class CandidateMatchServiceImplTest {
     }
 
     @Test
-    void whenTheSearchIndexIsDownTheAnswerIsNoSuggestionsNotAGuess() {
+    void whenTheSearchIndexIsDownTheDatabaseAnswersAndTheSellerIsNotBlocked() {
+        Product egusi = live("Ground Egusi (Melon Seeds) 12oz", "Kuli Kuli", RICE);
+        when(recall.recall(anyString(), anyInt())).thenThrow(new RecallUnavailable("down", new IllegalStateException("x")));
+        when(products.findLiveByNameWords(eq(List.of("ground", "egusi")), anyInt())).thenReturn(List.of(egusi));
+
+        CandidateResult result = search("ground egusi", RICE);
+
+        assertThat(result.searchUnavailable()).isFalse();
+        assertThat(result.candidates()).extracting(Candidate::parentAtin).containsExactly(egusi.atin().value());
+        verify(metrics).candidatesFallback("search_error");
+    }
+
+    @Test
+    void whenTheSearchIndexIsEmptyTheDatabaseAnswers() {
+        Product egusi = live("Ground Egusi (Melon Seeds)", "Kuli Kuli", RICE);
+        when(recall.recall(anyString(), anyInt())).thenReturn(List.of());
+        when(products.findLiveByNameWords(eq(List.of("ground", "egusi")), anyInt())).thenReturn(List.of(egusi));
+
+        CandidateResult result = search("ground egusi", null);
+
+        assertThat(result.searchUnavailable()).isFalse();
+        assertThat(result.candidates()).extracting(Candidate::title).containsExactly("Ground Egusi (Melon Seeds)");
+        verify(metrics).candidatesFallback("search_empty");
+    }
+
+    @Test
+    void theFallbackNeverShowsWhatTheIndexPathWouldHide() {
+        Product draft = page("Ground Egusi", "Kuli Kuli", RICE, ProductStatus.IN_REVIEW, "https://cdn.example.com/a.jpg");
+        Product noPhoto = page("Ground Egusi", "Kuli Kuli", RICE, ProductStatus.LIVE, null);
         when(recall.recall(anyString(), anyInt())).thenThrow(new RecallUnavailable("down", null));
+        when(products.findLiveByNameWords(any(), anyInt())).thenReturn(List.of(draft, noPhoto));
+
+        CandidateResult result = search("ground egusi", null);
+
+        assertThat(result.candidates()).isEmpty();
+        assertThat(result.searchUnavailable()).isFalse();
+    }
+
+    @Test
+    void searchUnavailableOnlyWhenTheIndexAndTheDatabaseBothFail() {
+        when(recall.recall(anyString(), anyInt())).thenThrow(new RecallUnavailable("down", null));
+        when(products.findLiveByNameWords(any(), anyInt())).thenThrow(new IllegalStateException("db down"));
 
         CandidateResult result = search("tilda basmati rice", RICE);
 
         assertThat(result.searchUnavailable()).isTrue();
         assertThat(result.candidates()).isEmpty();
+        verify(metrics).candidatesFallback("both_failed");
+    }
+
+    @Test
+    void whenTheIndexAnswersTheDatabaseIsNotAsked() {
+        index(live("Tilda Basmati Rice 5kg", "Tilda", RICE));
+
+        CandidateResult result = search("tilda basmati rice 5kg", RICE);
+
+        assertThat(result.searchUnavailable()).isFalse();
+        assertThat(result.candidates()).hasSize(1);
+        verify(products, never()).findLiveByNameWords(any(), anyInt());
+        verify(metrics, never()).candidatesFallback(anyString());
     }
 
     @Test
@@ -351,5 +452,123 @@ class CandidateMatchServiceImplTest {
         index(live("Leather Oxford Shoes", "Clarks", SHOES));
 
         assertThat(service.matchRow("org_b", "Tilda Basmati Rice 5kg", "Tilda", RICE).kind()).isEqualTo(RowKind.NONE);
+    }
+
+    private SizeRequestResult askSize(Product page, String size) {
+        return service.requestSize(new SizeRequestCommand("tilda basmati rice 5kg", RICE,
+                page.variants().getFirst().atin().value(), size, null, null));
+    }
+
+    @Test
+    void aSellerWhoSellsADifferentSizeFilesAVariantRequestInsteadOfBeingBlocked() {
+        Product exact = live("Tilda Basmati Rice 5kg", "Tilda", RICE);
+        index(exact);
+
+        SizeRequestResult result = askSize(exact, "1kg");
+
+        assertThat(result.outcome()).isEqualTo(SizeRequestOutcome.REQUESTED);
+        assertThat(result.size()).isEqualTo("1 kg");
+        ArgumentCaptor<ProductChangeRequest> filed = ArgumentCaptor.forClass(ProductChangeRequest.class);
+        verify(requests).insert(filed.capture());
+        ProductChangeRequest r = filed.getValue();
+        assertThat(r.type()).isEqualTo(ChangeRequestType.NEW_VARIANT);
+        assertThat(r.requestedByOrg()).isEqualTo("org_b");
+        assertThat(r.payload()).containsEntry("source", "SELLER_SIZE").containsEntry("options", Map.of("Size", "1 kg"))
+                .containsEntry("existingOptions", Map.of("Size", "5 kg"));
+        verify(requestEvents).created(eq(r), eq(exact), any());
+    }
+
+    @Test
+    void aSizeThePageAlreadyHasIsSoldNotRequested() {
+        Product exact = live("Tilda Basmati Rice 5kg", "Tilda", RICE);
+        index(exact);
+
+        SizeRequestResult result = askSize(exact, "5000 g");
+
+        assertThat(result.outcome()).isEqualTo(SizeRequestOutcome.ALREADY_ON_PAGE);
+        assertThat(result.existingAtin()).isEqualTo(exact.variants().getFirst().atin().value());
+        assertThat(result.canOffer()).isTrue();
+        verify(requests, never()).insert(any());
+    }
+
+    @Test
+    void theSameSizeAskedTwiceIsOneRequest() {
+        Product exact = live("Tilda Basmati Rice 5kg", "Tilda", RICE);
+        index(exact);
+        ProductChangeRequest waiting = ProductChangeRequest.filed(exact.id(), exact.atin().value(), null, null,
+                ChangeRequestType.NEW_VARIANT, "MASS:100000:1", Map.of("options", Map.of("Size", "1 kg")), null, "org_b",
+                "user_b", NOW, NOW.plusSeconds(3600));
+        when(requests.findByProduct(exact.id(), "org_b")).thenReturn(List.of(waiting));
+
+        SizeRequestResult result = askSize(exact, "1 kg");
+
+        assertThat(result.outcome()).isEqualTo(SizeRequestOutcome.ALREADY_REQUESTED);
+        assertThat(result.requestId()).isEqualTo(waiting.id());
+        verify(requests, never()).insert(any());
+    }
+
+    @Test
+    void aTextThatIsNotASizeIsRefusedInPlainWords() {
+        Product exact = live("Tilda Basmati Rice 5kg", "Tilda", RICE);
+        index(exact);
+
+        assertThatThrownBy(() -> askSize(exact, "a big bag")).isInstanceOf(BusinessRuleException.class)
+                .extracting("code").isEqualTo("catalog.variant-size-invalid");
+    }
+
+    @Test
+    void aPageThatWasNotInTheListTakesNoSizeRequest() {
+        index(live("Tilda Basmati Rice 5kg", "Tilda", RICE));
+        Product hidden = live("Leather Oxford Shoes", "Clarks", SHOES);
+
+        assertThatThrownBy(() -> askSize(hidden, "1 kg")).isInstanceOf(BusinessRuleException.class)
+                .extracting("code").isEqualTo("catalog.match-choice-not-shown");
+    }
+
+    @Test
+    void anOrganisationThatCannotSellOnThePageCannotAskForASizeOnIt() {
+        Product exact = live("Tilda Basmati Rice 5kg", "Tilda", RICE);
+        index(exact);
+        doReturn(new Eligibility(exact.variants().getFirst().atin().value(), exact.atin().value(), false,
+                List.of(new Blocker("offers.selling-approval-required", "Approval needed")), List.of(ItemCondition.NEW),
+                "org_a")).when(eligibility).evaluate(any(), any(), any());
+
+        assertThatThrownBy(() -> askSize(exact, "1 kg")).isInstanceOf(BusinessRuleException.class)
+                .extracting("code").isEqualTo("catalog.variant-request-blocked");
+    }
+
+    @Test
+    void tooManyWaitingSizeRequestsAreLimitedButNeverForever() {
+        Product exact = live("Tilda Basmati Rice 5kg", "Tilda", RICE);
+        index(exact);
+        when(requests.search(any())).thenReturn(new ChangeRequestRepository.Page(List.of(), 20, 0, 1));
+
+        assertThatThrownBy(() -> askSize(exact, "1 kg")).isInstanceOf(BusinessRuleException.class)
+                .extracting("code").isEqualTo("catalog.match-rate-limited");
+    }
+
+    @Test
+    void aPageThatVariesByColourSendsTheSellerToAddItAsNew() {
+        Variant red = new Variant(UUID.randomUUID(), new Atin("AT00009001"), "SKU-9", null, true, Map.of("Color", "Red"), 899,
+                "USD", 5);
+        Product page = new Product(UUID.randomUUID(), new Atin("AT00009000"), new ListingOwner(ListingOwnerKind.SELLER, "org_a"),
+                RICE, null, "grocery", "Tilda Basmati Rice 5kg", Map.of("brand", "Tilda"),
+                List.of(new ProductImage("https://cdn.example.com/9.jpg", 1200, 1200, 1000, "image/jpeg", "")), "Color",
+                List.of(red), ProductStatus.LIVE, null, NOW, NOW, 0);
+        index(page);
+
+        assertThatThrownBy(() -> askSize(page, "1 kg")).isInstanceOf(BusinessRuleException.class)
+                .extracting("code").isEqualTo("catalog.variant-theme-unsupported");
+    }
+
+    @Test
+    void theCandidateCarriesWhatConditionsItsCategoryAllows() {
+        Product rice = live("Tilda Basmati Rice 5kg", "Tilda", RICE);
+        index(rice);
+        doReturn(new Eligibility(rice.variants().getFirst().atin().value(), rice.atin().value(), true, List.of(),
+                List.of(ItemCondition.NEW, ItemCondition.USED_GOOD), "org_a")).when(eligibility).evaluate(any(), any(), any());
+
+        assertThat(search("tilda basmati rice 5kg", RICE).candidates().getFirst().allowedConditions())
+                .containsExactly(ItemCondition.NEW, ItemCondition.USED_GOOD);
     }
 }
