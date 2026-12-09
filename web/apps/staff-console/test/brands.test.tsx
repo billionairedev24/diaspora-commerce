@@ -23,6 +23,13 @@ const brandNamed = async (name: string) => {
 };
 const sheet = () => screen.findByTestId('brand-sheet');
 
+/** The tree starts collapsed; these tests need its branches. */
+async function openTree() {
+  const tree = await screen.findByRole('tree');
+  await userEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+  return tree;
+}
+
 describe('brand model', () => {
   it('offers only the decisions the status allows', () => {
     expect(brandActions('PENDING')).toEqual(['approve', 'reject', 'merge', 'edit']);
@@ -62,9 +69,20 @@ describe('the brand queue', () => {
     expect(within(row).getByText('Lagos Threads')).toBeInTheDocument();
     expect(within(row).getByText('2 products')).toBeInTheDocument();
     expect(within(row).getByText('Fashion')).toBeInTheDocument();
-    expect(screen.queryByText('Nike')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nike', { selector: 'strong' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Waiting for review (4)' })).toHaveAttribute('aria-pressed', 'true');
     expect(document.body.textContent).not.toMatch(/brand-cotedivoire/);
+  });
+
+  it('flags a possible duplicate in the queue and in the sheet, so staff can merge it instead of approving a second Nike', async () => {
+    const user = userEvent.setup();
+    await renderScreen(<BrandsView />);
+    const row = (await screen.findByText('Nikee')).closest('tr')!;
+    expect(within(row).getByText('Nike')).toBeInTheDocument();
+    expect(screen.getByText('Possible duplicate of')).toBeInTheDocument();
+    expect(within(screen.getByText('Cotedivoire').closest('tr')!).queryByText('Nike')).not.toBeInTheDocument();
+    await user.click(screen.getByText('Nikee'));
+    expect(within(await sheet()).getByText('Possible duplicate of')).toBeInTheDocument();
   });
 
   it('shows the other statuses on request and searches by name', async () => {
@@ -205,7 +223,7 @@ describe('the BRAND attribute in the seller form preview', () => {
     asRoles(null);
     nav.set('/moderation?tab=categories');
     await renderScreen(<CategoriesView />);
-    await screen.findByRole('tree');
+    await openTree();
     const books = screen.getAllByRole('button', { name: /^Open Books to see and change it/ });
     await user.click(books[books.length - 1]!);
     await user.click(within(await screen.findByTestId('node-sheet')).getByRole('button', { name: 'Edit its details' }));

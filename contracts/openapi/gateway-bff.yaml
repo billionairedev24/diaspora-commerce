@@ -152,6 +152,14 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/MaintenanceStatus'}
+  /v1/picture-rules:
+    get:
+      tags: [Site]
+      operationId: getPictureRules
+      summary: The picture rules in force (for the mobile apps picker and Seller Center)
+      description: The picture rules in force (profile, knobs, accepted formats and the rule in plain words), read from catalog with a 30 second cache. Seller Center words its photo messages from it, so they state the active rule rather than a fixed one. Public data.
+      responses:
+        '200': {description: The rules, content: {application/json: {schema: {$ref: '#/components/schemas/PictureRules'}}}}
   /v1/site-config:
     get:
       tags: [Site]
@@ -4210,6 +4218,31 @@ components:
       headers:
         Location: {schema: {type: string}}
   schemas:
+    PictureKnobs:
+      type: object
+      required: [minImages, minLongSidePx, minShortSidePx, maxMegabytes, checkBackground, checkAspect, checkTextOverlay, requireRealPhotoForStorefront, requirePhotoForMatching, allowPlaceholders]
+      properties:
+        minImages: {type: integer, minimum: 0, maximum: 10, description: 'Pictures a listing needs before it can be published (0: none needed)'}
+        minLongSidePx: {type: integer, minimum: 1, maximum: 10000, description: 'The longest side of the main picture, in pixels (the zoom rule)'}
+        minShortSidePx: {type: integer, minimum: 1, maximum: 10000, description: 'The shortest side of every picture, in pixels'}
+        maxMegabytes: {type: integer, minimum: 1, maximum: 20, description: 'One file''s size cap (the platform ceiling of 20 MB always applies)'}
+        checkBackground: {type: boolean, description: 'Ask for a plain white background and a product that fills the frame (main picture)'}
+        checkAspect: {type: boolean, description: 'Warn about very wide or very tall pictures'}
+        checkTextOverlay: {type: boolean, description: 'Hold pictures that carry text, logos or watermarks for review'}
+        requireRealPhotoForStorefront: {type: boolean, description: 'Home, rails and search show only products with a real photo'}
+        requirePhotoForMatching: {type: boolean, description: 'A page without a real photo is not offered as a match to sellers'}
+        allowPlaceholders: {type: boolean, description: 'A stand-in image counts as a real photo'}
+    PictureRules:
+      type: object
+      required: [profile, knobs, overridden, formats, version]
+      properties:
+        profile: {type: string, enum: [strict, startup, testing]}
+        knobs: {$ref: '#/components/schemas/PictureKnobs'}
+        overridden: {type: array, items: {type: string}, description: 'Names of the knobs staff changed on top of the profile'}
+        formats: {type: array, items: {type: string, enum: [image/jpeg, image/png, image/webp, image/avif]}, description: 'Accepted image types under every profile; SVG, HTML and executables are never accepted'}
+        version: {type: integer, format: int64, description: 'The stored version; 0 while the environment default is in force'}
+        summary: {type: string, description: 'The rule in plain words, for messages ("at least 1 photo, at least 500 px on the longest side, ...")'}
+        relaxed: {type: boolean, description: 'Any rule is looser than the strict standard'}
     NativeApp:
       type: string
       enum: [customer, driver]
@@ -5079,9 +5112,9 @@ components:
       properties:
         key:
           type: string
-          enum: [carrier, afrotransact_delivery, pickup, quote_required]
+          enum: [carrier, afrotransact_delivery, pickup, seller_ships, quote_required]
           description: |
-            Launch shipping (listing rules section 3): `afrotransact_delivery` (plain "Delivery": one flat fee set by staff), `pickup` ($0), `quote_required` (the address
+            Launch shipping (listing rules section 3): `afrotransact_delivery` ("Delivered by AfroTransact": AfroTransact collects from the seller and delivers; one flat fee set by staff, free for a member whose plan waives it), `pickup` ("Pick up", $0), `seller_ships` ("Shipped by the seller": only while the staff switch is on, off by default, and only for a seller that set its own flat per-order charge; the seller keeps it, no plan waives it), `quote_required` (the address
             is outside every delivery zone: "Too far for standard delivery. Ask us for a quote"; disabled for payment,
             the order cannot be placed with it) and `carrier` (retired with seller self-shipping: never offered, whatever
             the old staff switch says). There is no express. No label ever names a carrier.
@@ -5907,10 +5940,10 @@ components:
         state: {type: string, pattern: '^[A-Z]{2}$'}
         zip: {type: string, pattern: '^\d{5}(-\d{4})?$'}
         isDefault: {type: boolean}
-        acceptUnverified: {type: boolean, description: Keep the address as entered when it can't be USPS-verified}
+        placeId: {type: string, description: The address suggestion the person picked (from autocomplete); Google Maps then treats the address as found without a second lookup}
     Address:
       type: object
-      required: [id, name, phone, line1, line2, city, state, zip, isDefault, verified]
+      required: [id, name, phone, line1, line2, city, state, zip, isDefault]
       properties:
         id: {type: string}
         name: {type: string}
@@ -5921,7 +5954,7 @@ components:
         state: {type: string}
         zip: {type: string}
         isDefault: {type: boolean}
-        verified: {type: boolean}
+        notice: {type: string, description: "Only on the response to a save, when Google Maps could not find the address (plain words, with how to correct it). The address is saved anyway: a notice never blocks."}
     AddressPage:
       type: object
       required: [items, nextCursor]
@@ -6061,6 +6094,10 @@ components:
                   noFulfilment:
                     type: boolean
                     description: The seller offers neither Seller pickup (for this address) nor Fulfilled by AfroTransact for this package, so it cannot be bought (the summary has canPlaceOrder false). Sellers do not ship themselves. Never true while the pickup facts are unknown (no address yet, lookup failed).
+                  deliveryUnavailableReason:
+                    type: string
+                    enum: [SELLER_PICKUP_ONLY, ADDRESS]
+                    description: Why the package cannot be delivered; absent when it can. SELLER_PICKUP_ONLY is a seller's own "Pick up" offer (it has no delivery option); ADDRESS means delivery cannot reach the chosen address (outside every delivery zone, beyond the store's range, or the store cannot be served). Machine-readable; clients word it, and pickup is never chosen for the shopper because of it.
         addresses: {type: array, items: {$ref: '#/components/schemas/Address'}}
         paymentMethods: {type: array, items: {$ref: '#/components/schemas/PaymentMethod'}}
         subtotalMinor: {type: integer}
@@ -6347,7 +6384,7 @@ components:
             required: [packageId, option]
             properties:
               packageId: {type: string}
-              option: {type: string, enum: [carrier, afrotransact_delivery, pickup], description: 'quote_required is refused (422 deliverySelections); carrier only while the staff switch is on'}
+              option: {type: string, enum: [carrier, afrotransact_delivery, pickup, seller_ships], description: 'quote_required is refused (422 deliverySelections); carrier is retired; seller_ships only while the staff switch is on (off by default) and the seller set a charge, else 422 SELF_SHIPPING_UNAVAILABLE on deliverySelections'}
               pickupPointId: {type: string}
               quoteId:
                 type: string
@@ -6901,8 +6938,8 @@ components:
               statusLabel: {type: string}
               items: {type: string}
               sellerName: {type: string}
-              deliveryMethod: {type: string, enum: [carrier, express, legacy_seller_shipped, afrotransact_delivery, pickup], description: 'An order the seller shipped themselves before self-shipping was retired is legacy_seller_shipped (history only, never produced for a new order)'}
-              fulfilmentMode: {type: string, enum: [legacy_seller_shipped, afrotransact_delivery, fulfilled_by_afrotransact, pickup, preorder_run], description: 'Who moves it. Two modes exist: Seller pickup and Fulfilled by AfroTransact (afrotransact_delivery from the seller''s location, fulfilled_by_afrotransact from AfroTransact stock); legacy_seller_shipped is history. The app says AfroTransact delivers, and shows delivery proof, only for afrotransact_delivery, fulfilled_by_afrotransact and preorder_run'}
+              deliveryMethod: {type: string, enum: [carrier, express, seller_ships, legacy_seller_shipped, afrotransact_delivery, pickup], description: 'An order the seller shipped themselves before self-shipping was retired is legacy_seller_shipped (history only, never produced for a new order)'}
+              fulfilmentMode: {type: string, enum: [seller_ships, legacy_seller_shipped, afrotransact_delivery, fulfilled_by_afrotransact, pickup, preorder_run], description: 'Who moves it. Two modes exist: Seller pickup and Fulfilled by AfroTransact (afrotransact_delivery from the seller''s location, fulfilled_by_afrotransact from AfroTransact stock); legacy_seller_shipped is history. The app says AfroTransact delivers, and shows delivery proof, only for afrotransact_delivery, fulfilled_by_afrotransact and preorder_run'}
               cancellable: {type: boolean, description: 'Cancel is offered: before the parcel is packed and inside the cancellation window'}
               cancellableUntil: {type: [string, 'null'], format: date-time, description: 'When Cancel stops being offered (the window''s end); null when it is not offered now'}
               carrier: {type: [string, 'null']}
@@ -6961,8 +6998,8 @@ components:
               label: {type: string}
               status: {type: string}
               eta: {type: [string, 'null']}
-              method: {type: string, enum: [carrier, express, legacy_seller_shipped, afrotransact_delivery, pickup]}
-              fulfilmentMode: {type: string, enum: [legacy_seller_shipped, afrotransact_delivery, fulfilled_by_afrotransact, pickup, preorder_run], description: 'Who moves it. Two modes exist: Seller pickup and Fulfilled by AfroTransact (afrotransact_delivery from the seller''s location, fulfilled_by_afrotransact from AfroTransact stock); legacy_seller_shipped is history. The app names AfroTransact as the deliverer, and shows proof, only for afrotransact_delivery, fulfilled_by_afrotransact and preorder_run'}
+              method: {type: string, enum: [carrier, express, seller_ships, legacy_seller_shipped, afrotransact_delivery, pickup]}
+              fulfilmentMode: {type: string, enum: [seller_ships, legacy_seller_shipped, afrotransact_delivery, fulfilled_by_afrotransact, pickup, preorder_run], description: 'Who moves it. Two modes exist: Seller pickup and Fulfilled by AfroTransact (afrotransact_delivery from the seller''s location, fulfilled_by_afrotransact from AfroTransact stock); legacy_seller_shipped is history. The app names AfroTransact as the deliverer, and shows proof, only for afrotransact_delivery, fulfilled_by_afrotransact and preorder_run'}
               proof: {$ref: '#/components/schemas/DeliveryProof'}
               handover: {type: [string, 'null'], enum: [hand, door, desk, null]}
               perishable: {type: boolean}
@@ -7459,8 +7496,8 @@ components:
           type: object
           required: [showEmail, phone, hours]
           properties:
-            showEmail: {type: boolean}
-            phone: {type: string, maxLength: 24}
+            showEmail: {type: boolean, deprecated: true, description: 'Deprecated and ignored: always false. The login email is never shown; customers write to the seller through AfroTransact messages'}
+            phone: {type: string, maxLength: 24, description: 'Stored for the seller only. Never on the public page, in search or in structured data; a customer sees it on their order for Pick up and FBA coordination'}
             hours: {type: string, maxLength: 200}
         pickup:
           type: object
@@ -7474,7 +7511,7 @@ components:
             type: object
             required: [network, url]
             properties:
-              network: {type: string, enum: [instagram, facebook, tiktok, x, youtube, whatsapp, website]}
+              network: {type: string, enum: [instagram, facebook, tiktok, x, youtube, whatsapp, website], description: 'website cannot be chosen any more: a stored one may stay or be removed, and is hidden on the public page until the store has earned it'}
               url: {type: string, maxLength: 2048}
     StorefrontCategory:
       type: object
@@ -7600,7 +7637,7 @@ components:
         indexable: {type: boolean, description: 'Approved, published and at least one live product; the storefront adds the environment rules'}
         verified: {type: boolean, description: True only for an approved organisation}
         sellingSinceYear: {type: [integer, 'null'], description: 'Year the organisation joined AfroTransact'}
-        contactEmail: {type: [string, 'null'], description: Only when the seller chose to show it}
+        contactEmail: {type: [string, 'null'], deprecated: true, description: 'Always null: a login email is never public'}
         pickup:
           type: [object, 'null']
           description: Only when the seller shows it AND pickup is on in Settings > Pickup

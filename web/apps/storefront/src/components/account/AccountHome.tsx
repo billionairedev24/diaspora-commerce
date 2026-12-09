@@ -11,6 +11,7 @@ import { type ReactNode } from 'react';
 import { type MessageKey, useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
 import { accountQueries, membershipQueries, shopperQueries } from '@/lib/api/queries';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
 
 interface Entry {
   id: string;
@@ -31,6 +32,7 @@ interface Group {
  * is one, a live fact in small text (credit balance, membership, default address, default card). Flat, no tiles.
  */
 export function AccountHome() {
+  const { services, deliveryQuotes } = useFeatures();
   const t = useT();
   const at = useAccountT();
   const fmt = useFormatters();
@@ -52,8 +54,8 @@ export function AccountHome() {
       title: 'acct.group.orders',
       entries: [
         { id: 'orders', href: '/orders', title: 'hub.orders', sub: 'hub.ordersSub' },
-        { id: 'deliveryQuotes', href: '/account/delivery-quotes', title: 'hub.deliveryQuotes', sub: 'hub.deliveryQuotesSub' },
-        { id: 'bookings', href: '/account/bookings', title: 'hub.bookings', sub: 'hub.bookingsSub' }
+        ...(deliveryQuotes ? [{ id: 'deliveryQuotes', href: '/account/delivery-quotes', title: 'hub.deliveryQuotes', sub: 'hub.deliveryQuotesSub' } satisfies Entry] : []),
+        ...(services ? [{ id: 'bookings', href: '/account/bookings', title: 'hub.bookings', sub: 'hub.bookingsSub' } satisfies Entry] : [])
       ]
     },
     {

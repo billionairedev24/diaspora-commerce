@@ -137,6 +137,9 @@ public final class ListingRuleChecker {
         }
         String digits = Gtin.digits(v.barcode());
         if (rule == IdentifierRule.ISBN) {
+            if (digits.isEmpty() && status == FieldStatus.OPTIONAL) {
+                return;
+            }
             if (!Gtin.isValid(digits) || digits.length() != 13 || !(digits.startsWith("978") || digits.startsWith("979"))) {
                 errors.put(p + "gtin", "ISBN-13 required (978/979 prefix, valid check digit)");
             }

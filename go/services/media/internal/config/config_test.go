@@ -69,7 +69,8 @@ func TestDeployedLinksForwardedTokensAndModeration(t *testing.T) {
 			t.Errorf("%s: forwarded audiences %v", env, c.Auth.ForwardedAudiences)
 		}
 		ai := c.Moderation.AI
-		if !ai.Enabled || ai.BaseURL == "" || ai.ClientID != "media-service" || ai.TokenURL == "" || c.FailOpen() != failOpen {
+		// Owner decision: images are never sent to an AI model in any environment.
+		if ai.Enabled || ai.BaseURL == "" || ai.ClientID != "media-service" || ai.TokenURL == "" || c.FailOpen() != failOpen {
 			t.Errorf("%s: AI moderation %+v (fail open %v)", env, ai, c.FailOpen())
 		}
 	}

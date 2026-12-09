@@ -430,6 +430,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tax/providers/{provider}/connection-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the connection to a tax provider (tax:configure)
+         * @description Asks the provider whether the configured credentials work (Avalara AvaTax Ping). Calculates nothing and records nothing. Reports authenticated yes/no, the account name and the environment, never the license key. A provider without a check answers configured=false with a message.
+         */
+        post: operations["testTaxProviderConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tax/settings": {
         parameters: {
             query?: never;
@@ -1265,7 +1285,32 @@ export interface components {
             /** @description Order or cart id. SHADOW mode compares only quotes that carry one (real orders). */
             orderId?: string;
         };
+        TaxProviderConnection: {
+            provider?: components["schemas"]["TaxProvider"];
+            /** @description The credentials are set (false: nothing was asked) */
+            configured?: boolean;
+            /** @description The provider accepted the credentials */
+            authenticated?: boolean;
+            /** @description Account or user name the provider reported */
+            accountName?: string | null;
+            /** @description sandbox or production */
+            environment?: string | null;
+            /** @description Plain words: what worked or what to fix */
+            message?: string;
+        };
+        /** @description Where a line ships from: the seller's ship-from location or the AfroTransact fulfilment centre that holds the stock. Providers that price by origin (Avalara) need it; a line without one is not sent to them (the shadow report says so), and the rules engine ignores it. */
+        TaxShipFrom: {
+            line1?: string;
+            city?: string;
+            state: string;
+            postalCode: string;
+            country?: string;
+            /** @enum {string} */
+            source?: "SELLER_LOCATION" | "FULFILMENT_CENTRE";
+        };
         TaxShipTo: {
+            /** @description Street line of the delivery address, when the caller has it. Sent to a provider that prices by address (Avalara); never required and never made up. The shadow report records the precision (ADDRESS, CITY or ZIP) of what was sent. */
+            line1?: string;
             country?: string;
             state: string;
             postalCode: string;
@@ -1994,6 +2039,11 @@ export interface components {
              * @enum {string|null}
              */
             failure?: "NOT_CONFIGURED" | "TIMEOUT" | "ERROR" | null;
+            /**
+             * @description How exactly the ship-to was known when the provider was asked. ZIP or CITY means the provider priced a place, not a street address (the report says "estimated from ZIP"); null on rows from before it was kept.
+             * @enum {string|null}
+             */
+            addressPrecision?: "ADDRESS" | "CITY" | "ZIP" | null;
             inHouse?: components["schemas"]["ShadowQuoteSide"];
             provider?: components["schemas"]["ShadowQuoteSide"];
             /** Format: int64 */
@@ -2698,6 +2748,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["StateTaxRule"];
+                };
+            };
+        };
+    };
+    testTaxProviderConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["schemas"]["TaxProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TaxProviderConnection"];
                 };
             };
         };

@@ -33,7 +33,7 @@ func NewVerifier(issuer, audience string, clients, forwardedAudiences []string, 
 	for _, id := range clients {
 		verifiers = append(verifiers, auth.NewJWKSVerifier(issuer, id, client))
 	}
-	v := newVerifier(auth.NewJWKSVerifier(issuer, audience, client), clients, verifiers)
+	v := newVerifier(auth.NewModuleVerifier(issuer, audience, client), clients, verifiers)
 	for _, aud := range forwardedAudiences {
 		v.forwarded = append(v.forwarded, auth.NewJWKSVerifier(issuer, aud, client))
 	}

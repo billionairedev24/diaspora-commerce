@@ -98,7 +98,8 @@ func TestApplicationDecisionsAreIdempotentAndAlreadyDoneIsInformation(t *testing
 		t.Fatalf("final approve = %d %s", rec.Code, rec.Body.String())
 	}
 	approved := jsonOf(t, rec)
-	if approved["status"] != "APPROVED" || actionOf(t, approved, "final-approve")["allowed"] != false {
+	// A decided application offers no more decisions: the sheet shows only what can be done now.
+	if approved["status"] != "APPROVED" || len(approved["actions"].([]any)) != 0 {
 		t.Fatalf("approved sheet = %v", approved)
 	}
 	if got := rev.decisions[0]; got["action"] != "FINAL_APPROVE" || got["actorName"] != "Ifeoma Okafor" || got["reasonCode"] != "DOCUMENTS_VERIFIED" {
@@ -138,10 +139,13 @@ func TestApplicationDecisionsAreIdempotentAndAlreadyDoneIsInformation(t *testing
 	// Seller's state machine: step 1 only while pending review; step 2 while awaiting final approval or flagged.
 	rev.set("FLAGGED", nil)
 	flagged := jsonOf(t, do("admin", "GET", path, nil))
-	if actionOf(t, flagged, "review-approve")["allowed"] != false || actionOf(t, flagged, "review-request-info")["allowed"] != true {
-		t.Fatalf("step 1 on a flagged application: approve is closed but Return to applicant is open: %v", flagged["actions"])
+	// A flagged application is with the final approver: only step 2's decisions show (one Return to applicant).
+	for _, a := range flagged["actions"].([]any) {
+		if k := a.(map[string]any)["key"]; k == "review-approve" || k == "review-request-info" {
+			t.Fatalf("step 1 action %s on a flagged application: %v", k, flagged["actions"])
+		}
 	}
-	for _, key := range []string{"final-approve", "send-back", "reject"} {
+	for _, key := range []string{"final-approve", "final-request-info", "send-back", "reject"} {
 		if actionOf(t, flagged, key)["allowed"] != true {
 			t.Fatalf("%s on a flagged application: %v", key, actionOf(t, flagged, key))
 		}

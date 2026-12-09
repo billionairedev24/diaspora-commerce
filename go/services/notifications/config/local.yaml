@@ -59,6 +59,7 @@ attachments:
 links:
   storefront: http://localhost:3000
   sellerCenter: http://localhost:3010
+  staffConsole: http://localhost:3002
 auth:
   enabled: false
   issuer: http://localhost:8100

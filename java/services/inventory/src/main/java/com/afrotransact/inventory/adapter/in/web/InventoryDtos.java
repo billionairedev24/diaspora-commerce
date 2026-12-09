@@ -168,11 +168,25 @@ final class InventoryDtos {
                           @Schema(description = "Inbound shipment the units arrived on (FBA plan number or retail "
                                   + "shipment reference): its expected units are consumed and the received "
                                   + "quantities recorded against it (S226, S257)") @Size(max = 120) String inboundRef,
-                          @NotEmpty @Size(max = 500) List<@Valid ReceiptLine> lines) {
+                          @NotEmpty @Size(max = 500) List<@Valid ReceiptLine> lines,
+                          @Schema(description = "Where the units came from; omit when not recorded") @Valid
+                          ReceiptSourceDto source) {
 
         ReceiveCommand toCommand() {
             return new ReceiveCommand(receiptRef, nodeId, ownerOrg, inboundRef,
-                    lines.stream().map(ReceiptLine::toDomain).toList());
+                    lines.stream().map(ReceiptLine::toDomain).toList(), source == null ? null : source.toDomain());
+        }
+    }
+
+    @Schema(name = "ReceiptSource", description = "Where the units of a receipt came from")
+    record ReceiptSourceDto(@Schema(description = "LOCAL_PURCHASE, ON_HAND, IMPORT or OTHER") @NotNull
+                            ReceiveCommand.SourceKind kind,
+                            @Schema(description = "Supplier, as free text") @Size(max = 120) String supplierName,
+                            @Schema(description = "ISO 3166-1 alpha-2 country of origin; required for IMPORT")
+                            @Size(min = 2, max = 2) String originCountry) {
+
+        ReceiveCommand.Source toDomain() {
+            return new ReceiveCommand.Source(kind, supplierName, originCountry);
         }
     }
 

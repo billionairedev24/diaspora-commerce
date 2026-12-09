@@ -1,0 +1,12 @@
+# Runs v1 (afrot/refined) beside the v2 stack on one machine: v1 keeps its own ports except the three v2 (or another local
+# project) already uses. Used by tools/migrate/v1-local.sh; v1's services still reach each other on their Docker network.
+services:
+  redis:
+    ports: !reset []            # v2 Valkey owns 6379
+  elasticsearch:
+    ports: !override
+      - "19200:9200"            # 9200 is v2's Elasticsearch (SEARCH_PROVIDER=elasticsearch)
+  review:
+    ports: !override
+      - "18090:8090"            # 8090 is v2's Kafka UI
+      - "5679:5678"

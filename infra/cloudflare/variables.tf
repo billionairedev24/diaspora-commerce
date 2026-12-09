@@ -1,19 +1,23 @@
 variable "environment" {
   description = <<-EOT
-    dev | uat | trial | prod. Every host comes from the map infra/cloudflare/hosts.json (see main.tf): prod is <zone> and <role>.<zone>,
+    dev | uat | prod. Every host comes from the map infra/cloudflare/hosts.json (see main.tf): prod is <zone> and <role>.<zone>,
     any other env is <suffix>.<zone> and <role>-<suffix>.<zone> (Cloudflare's free certificate covers the apex and one label only).
-    trial is the 8-day OVH run of the prod profile (docs/runbooks/ovh-production.md, "Trial"); its suffix is test.
   EOT
   type        = string
   validation {
-    condition     = contains(["dev", "uat", "trial", "prod"], var.environment)
-    error_message = "environment must be dev, uat, trial or prod."
+    condition     = contains(["dev", "uat", "prod"], var.environment)
+    error_message = "environment must be dev, uat or prod."
   }
 }
 
 variable "account_id" {
-  description = "Cloudflare account id."
+  description = "Cloudflare account id (32 hex). The tfvars carry a placeholder: pass the real id with -var account_id=... or TF_VAR_account_id plus no account_id in the tfvars."
   type        = string
+  validation {
+    # A wrong id makes tofu plan to delete and recreate every account-level resource (tunnel, R2 buckets, Turnstile, Access).
+    condition     = can(regex("^[0-9a-f]{32}$", var.account_id))
+    error_message = "account_id must be the real 32-character Cloudflare account id, not the REPLACE_WITH_CLOUDFLARE_ACCOUNT_ID placeholder: add -var account_id=<id> after -var-file."
+  }
 }
 
 variable "zone_name" {
@@ -30,7 +34,7 @@ variable "manage_zone" {
 
 variable "origin_mode" {
   description = <<-EOT
-    How the api and auth hosts reach the cluster (trial: always tunnel, there is no load balancer):
+    How the api and auth hosts reach the cluster (OVH uat/prod: always tunnel, there is no load balancer):
       ingress - proxied DNS record to the cluster ingress load balancer (origin_target), Authenticated Origin Pulls
       tunnel  - Cloudflare Tunnel (cloudflared in-cluster); no public load balancer at all
   EOT
@@ -46,6 +50,25 @@ variable "origin_target" {
   description = "origin_mode = ingress: load balancer hostname (CNAME) or IPv4 (A) of the cluster ingress."
   type        = string
   default     = ""
+}
+
+variable "argocd_enabled" {
+  description = "Expose Argo CD at argocd-<env>.<zone> through the tunnel, behind Cloudflare Access (argocd.tf)."
+  type        = bool
+  default     = false
+}
+
+variable "argocd_service" {
+  description = "In-cluster URL of argocd-server (plain http: run it with server.insecure=true)."
+  type        = string
+  default     = "http://argocd-server.argocd.svc.cluster.local:80"
+}
+
+variable "argocd_access_emails" {
+  description = "Who Cloudflare Access lets through to Argo CD. Pass it outside git: TF_VAR_argocd_access_emails='[\"you@example.com\"]'."
+  type        = list(string)
+  default     = []
+  sensitive   = true
 }
 
 variable "tunnel_service" {
@@ -99,7 +122,7 @@ variable "hsts_max_age" {
 }
 
 variable "hsts_preload" {
-  description = "Add the preload token to HSTS. Keep false until the apex is submitted at hstspreload.org (docs/runbooks/production-readiness.md); the list is hard to leave."
+  description = "Add the preload token to HSTS. Keep false until the apex is submitted at hstspreload.org (docs/runbooks/release-1-go-live.md); the list is hard to leave."
   type        = bool
   default     = false
 }
@@ -107,10 +130,10 @@ variable "hsts_preload" {
 variable "edge_response_header_environments" {
   description = "Environments whose hosts get the edge baseline Referrer-Policy (when the origin sends none). One zone-wide ruleset, owned by the manage_zone run; remove an environment to switch it off there."
   type        = list(string)
-  default     = ["dev", "uat", "trial", "prod"]
+  default     = ["dev", "uat", "prod"]
   validation {
-    condition     = alltrue([for e in var.edge_response_header_environments : contains(["dev", "uat", "trial", "prod"], e)])
-    error_message = "edge_response_header_environments may only contain dev, uat, trial, prod."
+    condition     = alltrue([for e in var.edge_response_header_environments : contains(["dev", "uat", "prod"], e)])
+    error_message = "edge_response_header_environments may only contain dev, uat, prod."
   }
 }
 
@@ -121,7 +144,7 @@ variable "pages_projects_owner" {
 }
 
 variable "developers_enabled" {
-  description = "Attach developers.<host> (the docs portal on Cloudflare Pages) to this environment. false for the trial."
+  description = "Attach developers.<host> (the docs portal on Cloudflare Pages) to this environment."
   type        = bool
   default     = true
 }
@@ -138,4 +161,10 @@ variable "google_site_verification" {
     condition     = can(regex("^[A-Za-z0-9_-]{0,100}$", var.google_site_verification))
     error_message = "google_site_verification is the bare token (letters, digits, - and _), without the google-site-verification= prefix."
   }
+}
+
+variable "dns_record_tags" {
+  description = "Tag the DNS records (env, managed-by). Needs a paid zone plan: on the Free plan Cloudflare refuses records with tags (error 9300, quota 0)."
+  type        = bool
+  default     = false
 }

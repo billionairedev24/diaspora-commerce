@@ -140,7 +140,7 @@ function seed(kind: SettingsMockConfig['kind']): SettingsState {
       passkeys: [{ credentialId: 'cred-macbook', label: 'MacBook Pro · Touch ID', createdAt: ago(40 * DAY), lastUsedAt: ago(2 * DAY) }],
       trustedBrowsers: [{ id: 'tb-1', label: 'Chrome on macOS', createdAt: ago(3 * DAY), expiresAt: iso(new Date(Date.now() + 27 * DAY)) }],
       sessions: [
-        { id: 'sess-web', clientName: staff ? 'Staff console · this browser' : kind === 'seller' ? 'Seller Center · this browser' : 'AfroTransact web · this browser', signedInAt: ago(HOUR), lastActiveAt: iso(new Date()), current: true },
+        { id: 'sess-web', clientName: staff ? 'Admin console · this browser' : kind === 'seller' ? 'Seller Center · this browser' : 'AfroTransact web · this browser', signedInAt: ago(HOUR), lastActiveAt: iso(new Date()), current: true },
         { id: 'sess-app', clientName: kind === 'customer' ? 'AfroTransact app · iPhone' : 'AfroTransact web · Safari on iOS', signedInAt: ago(9 * DAY), lastActiveAt: ago(DAY), current: false }
       ],
       devices: kind === 'customer' ? [{ id: 'dev-1', platform: 'ios', deviceName: 'iPhone 15', lastSeenAt: ago(DAY) }] : [],

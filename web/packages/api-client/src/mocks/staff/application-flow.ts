@@ -88,14 +88,14 @@ const touch = (r: MockRecord, ctx: ActionCtx, text: string) => r.activity.unshif
 
 /** Claim, assign, release and escalate, as seller's flags allow them for the mock caller (a reviewer, approver and supervisor). */
 export const ASSIGNMENT_ACTIONS: MockAction[] = [
-  { key: 'claim', label: 'Claim', tone: 'primary', permission: 'applications:review', when: (r) => (r.fields.assigneeId === null ? flag(r, 'REVIEW', 'APPROVAL') : 'It is with someone. A supervisor can reassign it.'),
+  { key: 'claim', label: 'Claim', tone: 'neutral', more: true, permission: 'applications:review', when: (r) => (r.fields.assigneeId === null ? flag(r, 'REVIEW', 'APPROVAL') : 'It is with someone. A supervisor can reassign it.'),
     apply: (r, _v, ctx) => { r.fields.assigneeId = ctx.actorId; r.fields.assigneeName = ctx.actor; r.fields.with = ctx.actor; touch(r, ctx, `Assigned: Claimed by ${ctx.actor}`); } },
-  { key: 'assign', label: 'Assign…', tone: 'neutral', permission: 'applications:assign', when: (r) => flag(r, 'REVIEW', 'APPROVAL'),
+  { key: 'assign', label: 'Assign…', tone: 'neutral', more: true, permission: 'applications:assign', when: (r) => flag(r, 'REVIEW', 'APPROVAL'),
     form: () => ({ title: 'Assign or take over', submitLabel: 'Assign', intro: 'Gives the case to one person. The person is told, and the change is recorded with their name.', fields: [field('assigneeId', 'Assign to', 'select', true, { options: [{ value: 'stf-3', label: 'Amina Bello' }, { value: 'stf-4', label: 'Rita Okoro' }] }), field('note', 'Note (internal)', 'textarea', false, { maxLength: 500 })] }),
     apply: (r, v, ctx) => { const name = v.assigneeId === 'stf-3' ? 'Amina Bello' : 'Rita Okoro'; r.fields.assigneeId = str(v.assigneeId); r.fields.assigneeName = name; r.fields.with = name; touch(r, ctx, `Assigned: Assigned to ${name}`); } },
-  { key: 'release', label: 'Release to the pool', tone: 'neutral', permission: 'applications:review', when: (r) => (r.fields.assigneeId === null ? 'Nobody holds this case.' : null), form: noteForm('Release to the pool', 'Release', 'note', false),
+  { key: 'release', label: 'Release to the pool', tone: 'neutral', more: true, permission: 'applications:review', when: (r) => (r.fields.assigneeId === null ? 'Nobody holds this case.' : null), form: noteForm('Release to the pool', 'Release', 'note', false),
     apply: (r, _v, ctx) => { r.fields.assigneeId = null; r.fields.assigneeName = null; r.fields.with = `Any ${str(r.fields.stage) === 'REVIEW' ? 'reviewer' : 'approver'}`; touch(r, ctx, 'Released: back to the pool'); } },
-  { key: 'escalate', label: 'Escalate now', tone: 'danger', permission: 'applications:review', when: (r) => (num(r.fields.escalationLevel) >= 2 ? 'It is already at the highest level.' : flag(r, 'REVIEW', 'APPROVAL')), form: noteForm('Escalate now', 'Escalate', 'reason', true),
+  { key: 'escalate', label: 'Escalate now', tone: 'neutral', more: true, permission: 'applications:review', when: (r) => (num(r.fields.escalationLevel) >= 2 ? 'It is already at the highest level.' : flag(r, 'REVIEW', 'APPROVAL')), form: noteForm('Escalate now', 'Escalate', 'reason', true),
     apply: (r, v, ctx) => { const level = num(r.fields.escalationLevel) + 1; r.fields.escalationLevel = level; r.fields.escalation = `Level ${level}`; touch(r, ctx, `Escalated: Escalated to level ${level}: ${str(v.reason)}`); } }
 ];
 

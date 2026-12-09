@@ -31,7 +31,7 @@ describe('membership tiers in Settings (S323)', () => {
     expect(within(tiers).getByText('$9.99')).toBeInTheDocument();
     expect(within(tiers).getByText(/Free AfroTransact delivery, Free carrier shipping, Cashback as credit, Priority support/)).toBeInTheDocument();
     expect(await screen.findByRole('table', { name: 'Membership billing rules' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Members, churn, the cost of the benefits/ })).toHaveAttribute('href', '/payouts?tab=memberships');
+    expect(screen.getByRole('link', { name: /Members, churn, the cost of the benefits/ })).toHaveAttribute('href', '/customers?tab=memberships');
   });
 
   it('opens a tier in a sheet that lists its benefits and who changed it and why', async () => {
@@ -131,7 +131,7 @@ describe('members, churn and cost of the benefits (S323)', () => {
 
   it('lists members by name and tier, finds them by tier name and refunds a fee with a reason', async () => {
     const user = userEvent.setup();
-    nav.set('/payouts?tab=memberships');
+    nav.set('/customers?tab=memberships');
     await renderScreen(<ResourceTable resource="memberships" />);
     const table = await screen.findByRole('table', { name: 'Members' });
     expect(within(table).getByText('Amara Nwosu')).toBeInTheDocument();

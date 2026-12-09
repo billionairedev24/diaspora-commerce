@@ -492,20 +492,23 @@ type Address struct {
 	State     string `json:"state"`
 	ZIP       string `json:"zip"`
 	IsDefault bool   `json:"isDefault"`
-	Verified  bool   `json:"verified"`
+	// Notice is set on the response to a save when Google Maps could not find the address (plain words, with a way to
+	// correct it). The address is saved anyway; the notice never blocks.
+	Notice string `json:"notice,omitempty"`
 }
 
 // AddressInput creates or edits an address.
 type AddressInput struct {
-	Name             string `json:"name"`
-	Phone            string `json:"phone"`
-	Line1            string `json:"line1"`
-	Line2            string `json:"line2"`
-	City             string `json:"city"`
-	State            string `json:"state"`
-	ZIP              string `json:"zip"`
-	IsDefault        bool   `json:"isDefault"`
-	AcceptUnverified bool   `json:"acceptUnverified"`
+	Name      string `json:"name"`
+	Phone     string `json:"phone"`
+	Line1     string `json:"line1"`
+	Line2     string `json:"line2"`
+	City      string `json:"city"`
+	State     string `json:"state"`
+	ZIP       string `json:"zip"`
+	IsDefault bool   `json:"isDefault"`
+	// PlaceID is the address suggestion the person picked (from /v1/places autocomplete), when they picked one.
+	PlaceID string `json:"placeId"`
 }
 
 // PaymentMethod is a saved Stripe payment method (display data only).
@@ -612,7 +615,20 @@ type CheckoutPackage struct {
 	// package, so it cannot be bought. Sellers do not ship themselves; the app says what the shopper can do (remove it, choose
 	// another address). Never set while the pickup facts are unknown (no address yet, lookup failed).
 	NoFulfilment bool `json:"noFulfilment"`
+	// DeliveryUnavailableReason is why the package cannot be delivered (DeliveryWhy*); empty when it can. It is what lets the
+	// page say "this seller offers pick up only" or "delivery isn't available to this address" instead of showing pickup as if
+	// it had been chosen. Machine-readable: the app words it.
+	DeliveryUnavailableReason string `json:"deliveryUnavailableReason,omitempty"`
 }
+
+// Reasons a package has no delivery at checkout (CheckoutPackage.DeliveryUnavailableReason).
+const (
+	// DeliveryWhySellerPickupOnly: the offer is "Pick up" (the seller's own fulfilment, which has no delivery option).
+	DeliveryWhySellerPickupOnly = "SELLER_PICKUP_ONLY"
+	// DeliveryWhyAddress: AfroTransact delivery can't reach the chosen address (outside every zone, beyond the store's range,
+	// or the store can't be served).
+	DeliveryWhyAddress = "ADDRESS"
+)
 
 // Reasons a package has no pickup option at checkout (CheckoutPackage.PickupUnavailableReason).
 const (

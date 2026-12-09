@@ -65,7 +65,7 @@ locals {
   # The cluster must sit next to the external database server (latency, and cross-region traffic is billed). Layerbase
   # Dedicated runs in US East (Virginia) and US West (Oregon) only.
   # OVH: the OVH US entity (endpoint ovh-us, a separate account from the EU/CA entities) has Vint Hill, Virginia as
-  # US-EAST-VA-1, the same metro as Layerbase Virginia (infra/ovh-vps/terraform/locations.json). It replaces the earlier
+  # US-EAST-VA-1, the same metro as Layerbase Virginia. It replaces the earlier
   # BHS5 (Quebec) mapping, which put the cluster tens of milliseconds away from the database.
   layerbase_regions = {
     virginia = { aws = "us-east-1", gcp = "us-east4", azure = "eastus", ovh = "US-EAST-VA-1" }
@@ -153,7 +153,7 @@ resource "terraform_data" "database_location" {
   lifecycle {
     precondition {
       condition     = local.size.managed_data || var.region == local.layerbase_regions[var.layerbase_region][var.cloud]
-      error_message = "With external data (Layerbase) the region must match layerbase_region (${var.layerbase_region}): that is ${local.layerbase_regions[var.layerbase_region][var.cloud] == "" ? "not available on " : local.layerbase_regions[var.layerbase_region][var.cloud] + " on "}${var.cloud}, but region is ${var.region}."
+      error_message = "With external data (Layerbase) the region must match layerbase_region (${var.layerbase_region}): that is ${local.layerbase_regions[var.layerbase_region][var.cloud] == "" ? "not available on " : "${local.layerbase_regions[var.layerbase_region][var.cloud]} on "}${var.cloud}, but region is ${var.region}."
     }
   }
 }
@@ -714,7 +714,7 @@ module "confluent" {
   services        = local.service_names
 }
 
-# Temporal Cloud namespace afrotransact-<env> (orders-service checkout saga; docs/runbooks/first-environment.md).
+# Temporal Cloud namespace afrotransact-<env> (orders-service checkout saga; not used on OVH, where Temporal is self-hosted).
 module "temporal" {
   source             = "../../modules/shared/temporal"
   for_each           = local.on.temporal
