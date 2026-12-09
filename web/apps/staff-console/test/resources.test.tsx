@@ -115,18 +115,11 @@ describe('names instead of ids', () => {
     expect(table).not.toHaveTextContent('rte-1000');
   });
 
-  it('keeps the ids in the sheet as copyable ID fields under Technical details', async () => {
-    const user = userEvent.setup();
+  it('does not show a Technical details section in the sheet', async () => {
     nav.set('/dispatch?open=sos-1');
     await renderScreen(<ResourceTable resource="sos-alerts" />);
-    const ids = await screen.findByRole('region', { name: 'Technical details' });
-    expect(within(ids).getByText('Driver ID')).toBeInTheDocument();
-    expect(within(ids).getByText('drv-1')).toBeInTheDocument();
-    // Nothing outside the Technical details section shows the raw id.
-    const sheet = ids.closest('[role="dialog"]') ?? document.body;
-    expect(within(sheet as HTMLElement).getAllByText('drv-1')).toHaveLength(1);
-    await user.click(within(ids).getByRole('button', { name: 'Copy Driver ID' }));
-    expect(await navigator.clipboard.readText()).toBe('drv-1');
-    expect(within(ids).getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('region', { name: 'Technical details' })).toBeNull();
+    expect(within(dialog).queryByText('drv-1')).toBeNull();
   });
 });
