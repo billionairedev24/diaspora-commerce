@@ -93,7 +93,7 @@ describe('settings forms survive typing', () => {
         <ShippingView />
       </Guarded>
     );
-    const katy = within((await screen.findAllByTestId('shipping-location'))[1] as HTMLElement).getByRole('form', { name: 'Fulfilled by AfroTransact' });
+    const katy = within((await screen.findAllByTestId('shipping-location'))[1] as HTMLElement).getByRole('form', { name: 'AfroTransact delivers' });
     await user.click(within(katy).getByRole('switch', { name: /AfroTransact collects from here/ }));
     await user.click(within(katy).getByRole('switch', { name: 'Monday' }));
     await user.selectOptions(within(katy).getByLabelText('From, Monday'), '08:30');

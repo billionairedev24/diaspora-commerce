@@ -12,7 +12,6 @@ import { type MessageKey, useT } from '../../i18n/t';
 import { useSellerApi } from '../../lib/api';
 import { money, time } from '../../lib/format';
 import { usePictureRules } from '../../lib/picture-rules';
-import { useSellingStatus } from '../../lib/selling-status';
 import { useSeller } from '../../lib/session';
 import { SizeChartEditor } from '../size-charts/SizeChartEditor';
 import { SizeChartsManager } from '../size-charts/SizeChartsManager';
@@ -32,11 +31,11 @@ import { ImagesField } from './form/ImagesField';
 import { ImprovePrompt } from './form/ImprovePrompt';
 import { LabelPhotoField } from './form/LabelPhotoField';
 import { ListingPreview } from './form/ListingPreview';
+import { MoreDetails } from './form/MoreDetails';
 import { PackageInputs } from './form/PackageFields';
 import { goToField, labelOf, ReadinessPanel } from './form/ReadinessPanel';
 import { RuleAttributeField } from './form/RuleFields';
 import { SectionNav } from './form/SectionNav';
-import { SellingStatusChip } from './form/SellingStatusChip';
 import { SizeGuideSection } from './form/SizeGuideSection';
 import { TaxReadiness } from './form/TaxReadiness';
 import { VariantsSection } from './form/VariantsSection';
@@ -125,7 +124,6 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
   const rulesQ = useQuery(sellerQueries.listingRules(api, rulesCode));
   const generalQ = useQuery({ ...sellerQueries.listingRules(api, GENERAL_RULES_CODE), enabled: rulesQ.isError && rulesCode !== GENERAL_RULES_CODE });
   const rules = rulesQ.data ?? (rulesQ.isError ? generalQ.data : undefined);
-  const selling = useSellingStatus(rulesCode, s.attrs.brand ?? '');
   // Sized product types (fashion) link one of the seller's size charts; the chosen chart is read to check its rows against the sizes sold.
   const sized = Boolean(type?.traits.sizing);
   const chartsQ = useQuery({ ...sellerQueries.sizeCharts(api, orgId, { productType: typeCode, size: 100 }), enabled: sized });
@@ -159,6 +157,7 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
   /* ── Change tracking, touched fields and server errors ── */
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [serverProblems, setServerProblems] = useState<Problems>({});
   const dirty = useRef(false);
   const [changes, setChanges] = useState(0);
@@ -354,7 +353,15 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
       case 'compliance': return t('sc.pf.s.compliance');
     }
   };
-  const navItems = sections.map((key) => ({ key, label: sectionTitle(key), status: status[key] }));
+  const PRIMARY: SectionKey[] = ['basics', 'images', 'offer'];
+  const secondary = sections.filter((k) => !PRIMARY.includes(k));
+  const firstMore = secondary[0];
+  const moreMissing = secondary.reduce((n, k) => n + status[k].missing, 0);
+  const moreOpenNow = moreOpen || moreMissing > 0;
+  const navItems = [
+    ...sections.filter((k) => PRIMARY.includes(k)).map((key) => ({ key, label: sectionTitle(key), status: status[key] })),
+    ...(firstMore ? [{ key: firstMore, label: t('sc.pf.nav.more'), status: { missing: moreMissing, state: moreMissing === 0 ? ('complete' as const) : ('incomplete' as const) } }] : [])
+  ];
   const brandDef = brandOf(type, rules);
   const attrInput = (a: AttributeDef) => (
     <AttributeField key={a.key} def={a} value={s.attrs[a.key] ?? ''} unit={s.units[a.key] ?? ''} error={err(fieldId.attr(a.key))}
@@ -417,7 +424,7 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
           {t('sc.pf.restoreBody')}
         </Notice>
       ) : null}
-      <SectionNav items={navItems} />
+      <SectionNav items={navItems} beforeGo={(k) => { if (!PRIMARY.includes(k)) setMoreOpen(true); }} />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-6">
         <p className="m-0 text-xs text-muted" data-testid="required-legend"><span aria-hidden className="font-bold text-danger">*</span> <span>{t('sc.pf.required.legend')}</span></p>
@@ -425,7 +432,6 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
           <FormSection {...section('basics')} hint={editing ? undefined : t('sc.pf.s.basicsHint')}>
             <CategoryPicker tree={tree.data} s={s} locked={live} error={err(fieldId.category)}
               onChoose={(leaf: CategoryLeaf | null, request) => update((prev) => withCategory(prev, leaf, request ?? null))} />
-            {rules ? <SellingStatusChip status={selling.status} reason={selling.reason} /> : null}
             <TextField id={fieldId.title} label={t('sc.pf.field.title')} required help={t(brandDef ? 'sc.pf.titleHelp' : 'sc.pf.titleHelpPlain', { count: s.title.trim().length })} value={s.title} error={err(fieldId.title)} maxLength={200}
               onChange={(e) => patch({ title: e.target.value })} />
             {brandDef ? (
@@ -478,7 +484,7 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
                 )}
               </div>
               {perVariant ? <p className="m-0 text-sm text-muted">{t('sc.pf.offer.perVariant')}</p> : null}
-              {showBarcode && idStatus !== 'required' ? (
+              {showBarcode && idStatus !== 'required' && idStatus !== 'optional' ? (
                 <Checkbox label={type.identifierRule === 'isbn' ? t('sc.pf.noIsbn') : t('sc.pf.noGtin')} description={<span className="block text-xs text-muted">{t('sc.pf.noGtinHint')}</span>} checked={s.noGtin}
                   disabled={type.identifierRule === 'isbn'} onChange={(e) => patch({ noGtin: e.target.checked })} />
               ) : null}
@@ -492,6 +498,8 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
             </FormSection>
           ) : null}
 
+          {secondary.length ? (
+            <MoreDetails open={moreOpenNow} onOpenChange={setMoreOpen} missing={moreMissing}>
           {sections.includes('details') ? (
             <FormSection {...section('details')}>
               {detailFields.length ? (
@@ -638,6 +646,8 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
                 </div>
               ) : null}
             </FormSection>
+          ) : null}
+            </MoreDetails>
           ) : null}
           <button type="submit" className="at-visually-hidden" tabIndex={-1}>{primaryLabel}</button>
         </form>

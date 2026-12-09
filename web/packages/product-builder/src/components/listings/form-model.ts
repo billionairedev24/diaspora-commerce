@@ -404,8 +404,25 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export function packageOf(pkg: PackageInput, units: PackageUnits): { lengthIn: number; widthIn: number; heightIn: number; weightLb: number } | null {
   const [l, w, h, wt] = [pkg.length, pkg.width, pkg.height, pkg.weight].map(positive);
   if (l == null || w == null || h == null || wt == null) return null;
-  const inch = (n: number) => round2(units.size === 'cm' ? n / 2.54 : n);
-  return { lengthIn: inch(l), widthIn: inch(w), heightIn: inch(h), weightLb: round2(units.weight === 'kg' ? wt * 2.2046226 : wt) };
+  const inch = (n: number) => round2(units.size === 'cm' ? n / CM_PER_IN : n);
+  return { lengthIn: inch(l), widthIn: inch(w), heightIn: inch(h), weightLb: round2(units.weight === 'kg' ? wt * LB_PER_KG : wt) };
+}
+
+/** One conversion for every screen: shown to people with at most one decimal (whole numbers drop the ".0"). */
+export const CM_PER_IN = 2.54;
+export const LB_PER_KG = 2.2046226;
+export function showNumber(n: number): string {
+  const r = Math.round(n * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+}
+/** "= 27.6 in" / "= 55.1 lb": what the typed value is in the other unit, or '' when it is not a positive number. */
+export function otherUnit(value: string, unit: 'in' | 'cm' | 'lb' | 'kg'): string {
+  const n = positive(value);
+  if (n == null) return '';
+  if (unit === 'cm') return `${showNumber(n / CM_PER_IN)} in`;
+  if (unit === 'in') return `${showNumber(n * CM_PER_IN)} cm`;
+  if (unit === 'kg') return `${showNumber(n * LB_PER_KG)} lb`;
+  return `${showNumber(n / LB_PER_KG)} kg`;
 }
 
 export const packageFilled = (pkg: PackageInput) => Object.values(pkg).some((v) => v.trim() !== '');
@@ -739,7 +756,7 @@ export function qualityItems(s: FormState, type: ProductTypeSchema | undefined, 
       req(fieldId.theme, 'variants', 'sc.pf.field.theme', !bad);
     } else {
       req(fieldId.sku, 'offer', 'sc.pf.field.sku');
-      if (!s.noGtin && !isHidden(rules, 'product_id')) req(fieldId.gtin, 'offer', type.identifierRule === 'isbn' ? 'sc.pf.field.isbn' : 'sc.pf.field.gtin');
+      if (!s.noGtin && !isHidden(rules, 'product_id') && statusOf(rules, 'product_id') !== 'optional') req(fieldId.gtin, 'offer', type.identifierRule === 'isbn' ? 'sc.pf.field.isbn' : 'sc.pf.field.gtin');
       req(fieldId.price, 'offer', 'sc.pf.field.price');
       if (!isHidden(rules, 'quantity')) req(fieldId.qty, 'offer', 'sc.pf.field.qty');
     }
@@ -838,7 +855,7 @@ export function toProductDraft(s: FormState, type: ProductTypeSchema | undefined
     const compare = r.compareAt.trim() ? priceMinor(r.compareAt) : null;
     const pkg = physical || packageFilled(r.pkg) ? packageOf(packageFilled(r.pkg) ? r.pkg : first, s.pkgUnits) : null;
     // A hidden product id sends no barcode; a required one has no exemption.
-    const barcode = idStatus === 'hidden' ? { gtinExempt: true } : s.noGtin && idStatus !== 'required' ? { gtinExempt: true } : { gtin: r.gtin.trim(), gtinExempt: false };
+    const barcode = idStatus === 'hidden' || (s.noGtin && idStatus !== 'required') || (idStatus === 'optional' && !r.gtin.trim()) ? { gtinExempt: true } : { gtin: r.gtin.trim(), gtinExempt: false };
     return {
       options,
       ...(r.sku.trim() ? { sellerSku: r.sku.trim().toUpperCase() } : {}),

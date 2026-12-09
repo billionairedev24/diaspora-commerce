@@ -84,11 +84,16 @@ export const ChatPanelStory: Story = {
   name: 'Chat panel',
   render: () => <ChatPanelDemo />,
   play: async ({ canvas, userEvent, step }) => {
+    // The story opens with the panel showing (for the screenshots), so nothing had focus before it: close it, then open it from the launcher the way a person does.
+    await screen.findByRole('dialog', { name: 'Lola' });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(canvas.getByRole('button', { name: 'Chat with Lola' }));
     const panel = await screen.findByRole('dialog', { name: 'Lola' });
     await step('Esc closes it and focus goes back to the launcher', async () => {
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      await expect(canvas.getByRole('button', { name: 'Chat with Lola' })).toHaveFocus();
+      await waitFor(() => expect(canvas.getByRole('button', { name: 'Chat with Lola' })).toHaveFocus());
     });
     await step('reopens; focus stays inside', async () => {
       await userEvent.click(canvas.getByRole('button', { name: 'Chat with Lola' }));

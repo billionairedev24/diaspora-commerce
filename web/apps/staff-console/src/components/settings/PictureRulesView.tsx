@@ -7,12 +7,12 @@ import {
   PICTURE_KNOB_ORDER,
   PICTURE_REASON_MAX,
   PICTURE_REASON_MIN,
-  PictureRulesShapeError,
   type PictureKnobName,
   type PictureKnobs,
   type PictureOverrides,
   type PictureProfile,
   type PictureRules,
+  PictureRulesShapeError,
   type PictureRulesView as View,
   staffPictureRulesKeys,
   staffPictureRulesQueries
