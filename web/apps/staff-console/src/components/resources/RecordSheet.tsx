@@ -63,12 +63,12 @@ export function Details({ record }: { record: RecordDetail }) {
           <p className="m-0 mt-1">{record.banner.text}</p>
         </div>
       ) : null}
-      {record.sections.map((s) => (
+      {record.sections.filter((s) => !s.collapsed && s.title !== 'Technical details').map((s) => (
         <section key={s.title} aria-label={s.title} className="flex flex-col gap-2">
           {s.collapsed ? null : <h3 className="m-0 text-sm font-bold">{s.title}</h3>}
           {s.collapsed ? (
             <details className="text-sm" data-testid="technical-details">
-              <summary className="cursor-pointer font-bold">{s.title === 'Technical details' ? t('st.sheet.technicalDetails') : s.title}</summary>
+              <summary className="cursor-pointer font-bold">{s.title}</summary>
               <dl className="m-0 mt-2 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5">
                 {s.fields.map((f) => (
                   <div key={f.label} className="contents">
