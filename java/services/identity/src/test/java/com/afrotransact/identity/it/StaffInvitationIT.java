@@ -30,7 +30,8 @@ import tools.jackson.databind.JsonNode;
     "at.events.relay-enabled=false",
     "at.consumers.enabled=false",
     "spring.kafka.bootstrap-servers=localhost:1",
-    "at.identity.verification.sender=outbox"})
+    "at.identity.verification.sender=outbox",
+    "at.identity.staff-invitations.domain-required=true"})
 @ActiveProfiles("local")
 @Testcontainers
 class StaffInvitationIT {
@@ -41,7 +42,7 @@ class StaffInvitationIT {
 
     private static final String STAFF_CONSOLE = "driver-app";
     private static final String STAFF_REDIRECT = "http://localhost:8082/auth/callback";
-    private static final String ADMIN_EMAIL = "admin@afrotransact.com";
+    private static final String ADMIN_EMAIL = "local.admin@afrotransact.com";
     private static final String ADMIN_PASSWORD = "LocalAdmin2026!";
     private static final String PASSWORD = "Plantain-Jollof-2026";
     private static final String REASON = "Joins customer support in the Lagos office";
@@ -243,7 +244,7 @@ class StaffInvitationIT {
         assertThat(s.api("GET", "/v1/admin/staff-invitations", null, null).statusCode()).isEqualTo(401);
         assertThat(s.api("POST", "/v1/staff-invitations/preview", null, "{}").statusCode()).isEqualTo(400);
 
-        // a foreign email domain is refused for staff
+        // with the company-domain rule switched on, a foreign email domain is refused for staff
         HttpResponse<String> foreign = invite(s, admin, "someone@gmail.com");
         assertThat(foreign.statusCode()).isEqualTo(422);
 

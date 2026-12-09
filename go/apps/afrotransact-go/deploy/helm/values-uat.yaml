@@ -7,10 +7,23 @@ autoscaling:
 rollout:
   enabled: false
 monitoring:
-  serviceMonitor: false     # no in-cluster Prometheus on the lean footprint: Alloy scrapes the pod annotations
+  serviceMonitor: false # no in-cluster Prometheus on the lean footprint: Alloy scrapes the pod annotations
 telemetry:
   otlpEndpoint: otel-collector.observability:4318
   sampling: "0.25"
 extraEnv:
+  # Release 1 does not run delivery-runs (pre-orders, delivery runs) or retail (AfroTransact's own buying): the BFF makes no
+  # calls to them, answers their storefront reads empty and the rest 404 MODULE_DISABLED (a 503 stays for real outages).
+  DELIVERY_RUNS_DISABLED: "true"
+  RETAIL_DISABLED: "true"
+  # Identity issues each token for the client that asked (aud = client id): a shopper's token is for gateway-bff, orders'
+  # service token for orders-service. Every Go module accepts its own name and these first-party clients (never mcp-client);
+  # permissions and scopes still decide what each may do (go/pkg/auth NewModuleVerifier).
+  # uat-seeder: the temporary demo-data client (tools/seed SEED_TARGET=uat), disabled in identity between runs. Never in prod.
+  AUTH_TRUSTED_AUDIENCES: "customer-app,driver-app,gateway-bff,seller-service,orders-service,cart-service,tax-returns-service,bookings-service,fulfilment-service,payments-service,notifications-service,trust-ops-service,search-service,delivery-runs-service,media-service,indexer-service,offers-service,catalog-service,retail-service,inventory-service,uat-seeder"
   # UAT searches with the in-cluster Meilisearch (infra/k8s/platform/lean/data/meilisearch.yaml), like prod: no Elasticsearch on the lean platform.
   SEARCH_PROVIDER: "meilisearch"
+image:
+  tag: efa7455039448b6444fb42f64f7afff224e42c17
+  digest: sha256:035d9cb2874f1b30f9888cf01662e181b6a395ea872c60d444a5ba75c508e188
+  unverified: true

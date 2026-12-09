@@ -42,6 +42,8 @@ spring:
 server:
   port: ${PORT:8080}
   shutdown: graceful
+  # Identity (moved in) builds absolute https URLs from the proxy's X-Forwarded-* headers, as the standalone service did.
+  forward-headers-strategy: framework
 
 management:
   endpoints:

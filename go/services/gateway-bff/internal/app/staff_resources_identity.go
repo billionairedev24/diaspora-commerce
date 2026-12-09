@@ -226,7 +226,7 @@ func oauthClientsResource() *staffResource {
 					case !boolean(o, "enabled"):
 						return "Already disabled."
 					case boolean(o, "platformClient"):
-						return "The platform signs in with this client; disabling it would lock every staff member out."
+						return "The platform signs in with this client; disabling it would lock every admin out."
 					}
 					return ""
 				},
@@ -479,7 +479,7 @@ func authSettingsResource() *staffResource {
 			return []domain.DetailSection{{Title: "In force", Fields: fields},
 				{Title: "How it applies", Fields: []domain.DetailField{
 					fieldOf("Passwords", "Checked on the next sign-up, password change or reset.", "text"),
-					fieldOf("Second factor", "Staff always need one. For the other portals it applies to people who have a factor set up or a phone on file.", "text"),
+					fieldOf("Second factor", "Admins always need one. For the other portals it applies to people who have a factor set up or a phone on file.", "text"),
 					fieldOf("Session timeouts", "Apply to the sign-in (single sign-on) session at its next request.", "text"),
 					fieldOf("Token ceilings", "Cap every client's own lifetime; they apply to tokens issued from now on.", "text")}}}
 		},

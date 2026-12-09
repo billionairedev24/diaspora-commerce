@@ -1,6 +1,8 @@
-import { createSessionApi, createSettingsApiClient, createStaffApiClient, type SessionApi, type SettingsApiClient, type StaffApiClient } from '@afrotransact/api-client';
+import { createSellerApiClient, createSessionApi, createSettingsApiClient, createStaffApiClient, type SellerApiClient, type SessionApi, type SettingsApiClient, type StaffApiClient } from '@afrotransact/api-client';
 import { MOCK_STAFF_ROLE_COOKIE } from '@afrotransact/api-client/mocks/staff';
 import { handleStaffMockRequest } from '@afrotransact/api-client/mocks/staff-runtime';
+
+import { toRetailBuilder } from '@/lib/api';
 
 let roles: string | null = null;
 let intercept: ((req: Request, next: (r: Request) => Promise<Response>) => Promise<Response>) | null = null;
@@ -37,4 +39,9 @@ export function mockSettingsApi(): SettingsApiClient {
     headers: roles ? { cookie: `${MOCK_STAFF_ROLE_COOKIE}=${roles}` } : {},
     fetch: (req) => handleStaffMockRequest(req)
   });
+}
+
+/** The product builder's client (New product), through the staff BFF's builder routes in the same mocks. */
+export function mockRetailBuilderApi(): SellerApiClient {
+  return createSellerApiClient({ baseUrl: 'http://staff.test/api/bff', fetch: toRetailBuilder(send) });
 }

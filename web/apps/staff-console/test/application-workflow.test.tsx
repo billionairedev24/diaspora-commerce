@@ -73,12 +73,15 @@ describe('Application review workflow', () => {
     const user = userEvent.setup();
     nav.set('/applications?status=ALL&open=app-201');
     await renderScreen(<ResourceTable resource="applications" statusFilter defaultStatus="MY" />);
-    await user.click(await screen.findByRole('button', { name: 'Claim' }));
+    // Claiming and releasing are housekeeping: under the sheet's More menu, not decision buttons.
+    await user.click(await screen.findByRole('button', { name: 'More' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Claim' }));
     const confirm = (await screen.findAllByRole('button', { name: 'Claim' })).at(-1) as HTMLElement;
     await user.click(confirm);
-    await waitFor(() => expect(screen.getByRole('dialog').textContent).toMatch(/with Ifeoma Okafor/));
-    expect(screen.queryByRole('button', { name: 'Claim' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Release to the pool' }));
+    await waitFor(() => expect(screen.getAllByRole('dialog')[0]!.textContent).toMatch(/with Ifeoma Okafor/));
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.queryByRole('menuitem', { name: 'Claim' })).toBeNull();
+    await user.click(await screen.findByRole('menuitem', { name: 'Release to the pool' }));
     const form = await screen.findByRole('dialog', { name: 'Release to the pool' });
     await user.click(within(form).getByRole('button', { name: 'Release' }));
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent(/any reviewer/));
@@ -88,7 +91,8 @@ describe('Application review workflow', () => {
     const user = userEvent.setup();
     nav.set('/applications?status=ALL&open=app-201');
     await renderScreen(<ResourceTable resource="applications" statusFilter defaultStatus="MY" />);
-    await user.click(await screen.findByRole('button', { name: 'Escalate now' }));
+    await user.click(await screen.findByRole('button', { name: 'More' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Escalate now' }));
     const form = await screen.findByRole('dialog', { name: 'Escalate now' });
     await user.click(within(form).getByRole('button', { name: 'Escalate' }));
     expect((await within(form).findAllByText(/required|fill|reason/i)).length).toBeGreaterThan(0);

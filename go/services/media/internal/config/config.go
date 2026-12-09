@@ -104,7 +104,10 @@ type Config struct {
 	// it is APIBaseURL + "/media"; APIBaseURL is the shared API_BASE_URL (docs/engineering/environments.md).
 	PublicBaseURL string `yaml:"publicBaseUrl" env:"PUBLIC_BASE_URL"`
 	APIBaseURL    string `yaml:"apiBaseUrl" env:"API_BASE_URL"`
-	UploadThing   struct {
+	// RetailOrgID is AfroTransact Retail's organisation: staff with catalog:retail upload product photos as it (staff
+	// console › Inventory › New product). Empty: staff uploads stay their own.
+	RetailOrgID string `yaml:"retailOrgId" env:"RETAIL_ORG_ID"`
+	UploadThing struct {
 		APIKey string `env:"UPLOADTHING_API_KEY"`
 		AppID  string `yaml:"appId" env:"UPLOADTHING_APP_ID"`
 		// Token is the dashboard's UPLOADTHING_TOKEN (base64 JSON with apiKey and appId); it fills APIKey / AppID
@@ -165,7 +168,14 @@ type Config struct {
 	Scan ScanConfig `yaml:"scan"`
 	// Images are the thresholds of the slot-aware image checks (S388); defaults come from domain.DefaultImageRules
 	// (see Default) and staff may override the starred ones at run time (PUT /v1/image-rules).
-	Images    domain.ImageRules `yaml:"images"`
+	Images domain.ImageRules `yaml:"images"`
+	// PictureRules reads the platform picture-rules setting (profile strict, startup or testing plus knobs; owned by catalog,
+	// Settings > Picture rules in the staff console) from catalog's public endpoint with a 30 second cache. Profile is only the
+	// FALLBACK used until catalog has answered once: local and dev testing, uat and prod startup (docs/engineering/picture-rules.md).
+	PictureRules struct {
+		CatalogURL string `yaml:"catalogUrl" env:"CATALOG_URL"`
+		Profile    string `yaml:"profile" env:"PICTURE_RULES_PROFILE"`
+	} `yaml:"pictureRules"`
 	Telemetry struct {
 		OTLPEndpoint string  `yaml:"otlpEndpoint" env:"OTEL_EXPORTER_OTLP_ENDPOINT_HOST"`
 		SampleRatio  float64 `yaml:"sampleRatio" env:"TRACE_SAMPLING"`

@@ -14,7 +14,8 @@ import { type ReactNode } from 'react';
 import { SignInPending } from '@/components/shell/SignInPending';
 import { messagesFor } from '@/i18n/catalogs';
 import { getLocale, getT } from '@/i18n/server';
-import { docsPortalUrl, storefrontUrl } from '@/lib/config';
+import { docsPortalUrl, sellerCenterUrl, storefrontUrl } from '@/lib/config';
+import { features } from '@/lib/features';
 import { Providers } from '@/lib/query/Providers';
 import { RuntimeConfigProvider } from '@/lib/runtime-config';
 
@@ -23,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: t('st.meta.title'), template: `%s · AfroTransact ${t('st.meta.title')}` },
     description: t('st.meta.description'),
-    applicationName: 'AfroTransact Staff console',
+    applicationName: 'AfroTransact Admin console',
     icons: { icon: '/logo-mark.svg' },
     robots: { index: false, follow: false }
   };
@@ -47,7 +48,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <I18nProvider locale={locale} messages={messagesFor(locale)}>
           <SignInPending />
           <WebVitalsReporter />
-          <RuntimeConfigProvider value={{ storefrontUrl: storefrontUrl(), docsUrl: docsPortalUrl() }}>
+          <RuntimeConfigProvider value={{ storefrontUrl: storefrontUrl(), docsUrl: docsPortalUrl(), sellerCenterUrl: sellerCenterUrl(), features: features() }}>
             <Providers>{children}</Providers>
           </RuntimeConfigProvider>
         </I18nProvider>

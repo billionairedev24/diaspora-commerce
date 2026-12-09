@@ -35,7 +35,12 @@ final class ModuleMigration {
                 ? List.of("classpath:db/platform", "classpath:modules/" + module.name() + "/db/migration")
                 : properties.flyway().locations();
         try {
+            // A refused or reset connection at start (a provider's new-connection rate limit, a database still waking up) is retried with
+            // a growing pause (1 s, 2 s, 4 s ... up to the interval) instead of failing the whole deployable and crash-looping into the
+            // same limit again. AT_FLYWAY_CONNECT_RETRIES=0 restores fail-fast.
             FluentConfiguration configuration = Flyway.configure(classLoader).dataSource(dataSource)
+                    .connectRetries(envInt("AT_FLYWAY_CONNECT_RETRIES", 10))
+                    .connectRetriesInterval(envInt("AT_FLYWAY_CONNECT_RETRIES_INTERVAL", 30))
                     .locations(new ArrayList<>(locations).toArray(String[]::new));
             if (schema != null) {
                 // The module's own schema holds its tables and its own flyway_schema_history; the role cannot create schemas.
@@ -51,6 +56,19 @@ final class ModuleMigration {
         } catch (FlywayException ex) {
             throw new ModuleStartupException(module.name(), "failed to migrate database '" + database + "' at "
                     + locations, ex);
+        }
+    }
+
+    static int envInt(String name, int fallback) {
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(value.trim()));
+        } catch (NumberFormatException ex) {
+            LOG.warn(name + "='" + value + "' is not a number; using " + fallback);
+            return fallback;
         }
     }
 }

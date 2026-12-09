@@ -18,7 +18,8 @@ from . import dataset as D
 from . import listing as L
 from .auth import TokenProvider
 from .http import ApiError, Http
-from .images.library import ImageLibrary
+from . import picture_rules
+from .images.library import ImageLibrary, set_size_rules
 from .images.review import ImageReview
 from .images.model import ImageFile, sniff
 from .images.sources import PexelsSource, UnsplashSource, WikimediaSource
@@ -28,7 +29,7 @@ from .ops import OpsSeeder
 from .state import State
 from .users import SignedIn, TestUsers
 
-MAIN_MIN_EDGE = 1000  # catalog: the main product image must be at least 1000 x 1000
+MAIN_MIN_EDGE = 1000  # the strict standard's main image size; the picture rules profile in force replaces it (self.main_min_edge)
 FOOD_TYPES = {"grocery", "perishable"}
 FC_NODES = ("HOU-FC", "ATL-FC", "EWR-FC", "LAX-FC")
 PREORDER_TIME_ZONE = "America/Chicago"
@@ -99,7 +100,10 @@ def service_endpoints(env: dict[str, str]) -> dict[str, tuple[str, str]]:
         else:
             url = legacy
         if mono and name in JAVA_MODULES and not explicit:
-            health = f"{core_url(env)}/actuator/health/{name}"
+            # uat/prod-shaped deployments serve actuator on core's management port (9090), not the entry port:
+            # CORE_MANAGEMENT_URL points there (a port-forward); locally it is the entry port.
+            mgmt = (env.get("CORE_MANAGEMENT_URL") or core_url(env)).rstrip("/")
+            health = f"{mgmt}/actuator/health/{name}"
         out[name] = (url.rstrip("/"), health)
     return out
 
@@ -122,6 +126,7 @@ RETAIL_OFFER_WAIT_FIRST = 120.0
 RETAIL_OFFER_WAIT_NEXT = 20.0
 RETAIL_OFFER_ERROR = ("offers did not create the Retail offer from catalog.product.created: check .local/logs/offers.log, "
                       "Kafka (docker ps | grep kafka) and run make seed again (it picks up where it stopped)")
+SEARCH_INDEX_WAIT = 30.0  # the indexer consumes catalog events (Kafka) a moment after the products went live
 TAX_REVIEW_WAIT = 60.0  # tax-returns classifies a variant from catalog.tax.facts.changed (Kafka), a moment after creation
 TAX_REVIEW_REASON = "Demo data approved by the seeder"
 
@@ -288,11 +293,13 @@ class Seeder:
             sources.append(WikimediaSource())
         self.library = ImageLibrary(state_dir / "images", sources, env.get("SEED_IMAGES_DIR") or None, log=log,
                                     offline=env.get("SEED_OFFLINE") == "1")
+        self.pictures = picture_rules.STRICT
+        self.main_min_edge = MAIN_MIN_EDGE
         self.uploader = MediaUploader(self.svc["media"], self.state, log)
         self.up: dict[str, bool] = {}
         self._rules: dict[str, L.Rules | None] = {}  # listing rules by category code
         self.products: dict[str, dict[str, Any]] = {}  # dataset key -> catalog product
-        self.locations: dict[str, dict[str, Any] | None] = {}  # seller key -> its Fulfilled by AfroTransact location (None: none)
+        self.locations: dict[str, tuple[dict[str, Any] | None, bool]] = {}  # seller key -> (its location, AfroTransact collects there) (None: none)
         self._zones_ready = False
         self.charts: dict[str, dict[str, Any]] = {}  # dataset size chart key -> catalog size chart
         self.tax_atins: dict[str, str] = {}  # variant ATIN -> product title, every variant of this run's products
@@ -300,6 +307,7 @@ class Seeder:
         self.clock: Callable[[], float] = time.time
         self.retail_wait = float(env.get("SEED_RETAIL_OFFER_WAIT") or RETAIL_OFFER_WAIT_FIRST)
         self.tax_wait = float(env.get("SEED_TAX_REVIEW_WAIT") or TAX_REVIEW_WAIT)
+        self.search_wait = float(env.get("SEED_SEARCH_INDEX_WAIT") or SEARCH_INDEX_WAIT)
         self.retail_event_seen = False  # offers answered for one product: the Kafka path works
         self._tax_blocked: set[str] = set()  # ATINs reported as not approvable (once each)
         self.retail_event_lost = False  # a long wait timed out: do not spend it again on every other product
@@ -315,6 +323,7 @@ class Seeder:
             self.log(f"✗ required services are down: {', '.join(missing)} (make up / tools/dev/local.sh status)")
             return 2
         self._image_sources_banner()
+        self._read_picture_rules()
         try:
             for step in steps:
                 self._log_urls(step)
@@ -371,6 +380,13 @@ class Seeder:
         down = [n for n, ok in self.up.items() if not ok]
         self.log(f"services up: {', '.join(up)}" + (f" · down: {', '.join(down)}" if down else ""))
         self.token()  # logs how the seeder authenticates
+
+    def _read_picture_rules(self) -> None:
+        """Picks photos by the picture rules in force (profile strict, startup or testing), not by a fixed rule."""
+        self.pictures = picture_rules.fetch(self.svc["catalog"].get, self.log)
+        # The main photo must meet the profile's longest side; catalog's own check is on the same numbers.
+        self.main_min_edge = max(self.pictures.min_short, 1)
+        set_size_rules(self.pictures.min_short, self.pictures.min_long)
 
     def _image_sources_banner(self) -> None:
         order = []
@@ -450,13 +466,13 @@ class Seeder:
     def step_locations(self) -> None:
         self.log("== seller locations: Fulfilled by AfroTransact (pickup hours, located address, delivery zone) and Seller pickup")
         if not self.up.get("seller"):
-            self.log("  ! seller-service is down: no locations; their products are offered from AfroTransact stock instead")
+            self.log("  ! seller-service is down: no locations, so marketplace sellers have no offers (nothing is held at AfroTransact)")
             self.report.add("locations", "skipped", len(D.LOCATIONS))
             return
         for loc in D.LOCATIONS:
-            address = self._ensure_location(loc)
+            address, _ = self._ensure_location(loc)
             modes = " + ".join({"fba": "Fulfilled by AfroTransact", "pickup": "Seller pickup"}[m] for m in loc.modes)
-            if address is not None or "fba" not in loc.modes:
+            if address is not None:
                 self.log(f"  ✓ {D.SELLER_BY_KEY[loc.seller].name} · {loc.line1}, {loc.city}: {modes}")
 
     def _ensure_zones(self) -> None:
@@ -472,11 +488,12 @@ class Seeder:
         except ApiError as e:
             self._problem(f"delivery zones (geo): {e}")
 
-    def _location(self, seller_key: str) -> dict[str, Any] | None:
-        """The seller's location that is Fulfilled by AfroTransact, or None (the seller has none, or it could not be set up)."""
+    def _location(self, seller_key: str) -> tuple[dict[str, Any] | None, bool]:
+        """The seller's location and whether AfroTransact collects there: (None, False) when the seller has none or it could not
+        be set up. Nothing is held at AfroTransact (ADR 0013), so every marketplace offer comes from a location."""
         loc = D.LOCATION_BY_SELLER.get(seller_key)
-        if loc is None or "fba" not in loc.modes or not self.up.get("seller"):
-            return None
+        if loc is None or not self.up.get("seller"):
+            return None, False
         if seller_key not in self.locations:
             self.locations[seller_key] = self._ensure_location(loc)
         return self.locations[seller_key]
@@ -484,7 +501,8 @@ class Seeder:
     def _ensure_location(self, loc: D.Location) -> dict[str, Any] | None:
         """Creates the location with pickup hours (the seller service then turns Fulfilled by AfroTransact on by default when the
         address is located at street level inside a delivery zone), makes sure it is on, and gives Seller pickup places a
-        carrier-gateway pickup point. Returns the address when it is Fulfilled by AfroTransact, else None. Never invents a mode."""
+        carrier-gateway pickup point. Returns (address, whether AfroTransact collects there); (None, False) when it could not be set up.
+        Never invents a mode."""
         seller = D.SELLER_BY_KEY[loc.seller]
         sel = self.svc["seller"]
         fba = "fba" in loc.modes
@@ -516,12 +534,14 @@ class Seeder:
                 address = sel.put(f"/v1/orgs/{seller.org_id}/ship-from-addresses/{address['id']}/afrotransact-pickup", put) or address
             if "pickup" in loc.modes:
                 self._customer_pickup(seller, loc, address, hours)
-            if fba and not (address.get("afrotransactPickup") or {}).get("enabled"):
-                raise ValueError("Fulfilled by AfroTransact is not on after enabling it")
-            return address if fba else None
+            collects = bool((address.get("afrotransactPickup") or {}).get("enabled"))
+            if fba and not collects:
+                self._problem(f"location of {seller.name} ({loc.line1}): Fulfilled by AfroTransact is not on after enabling it; "
+                              "its products are offered as Pick up")
+            return address, collects
         except (ApiError, ValueError, KeyError) as e:
-            self._problem(f"location of {seller.name} ({loc.line1}): {e}; its products are offered from AfroTransact stock")
-            return None
+            self._problem(f"location of {seller.name} ({loc.line1}): {e}; its products have no offer until it has a location")
+            return None, False
 
     def _customer_pickup(self, seller: D.Seller, loc: D.Location, address: dict[str, Any], hours: list[dict[str, str]]) -> None:
         """Seller pickup: the location is an active SELLER pickup point customers can collect from (carrier-gateway)."""
@@ -625,6 +645,34 @@ class Seeder:
             self.log(f"  ✓ {healed} existing product(s) had images gone from the object store: uploaded again")
         self._review_tax()
         self.library.save()
+        self._check_search_index()
+
+    def _check_search_index(self) -> None:
+        """The shop's search (and the seller's "is it already on AfroTransact?" step) reads the search index, which the indexer
+        fills from catalog events. Wait a bounded time for one seeded product to be searchable; when it is not, say how to build
+        the index (the seller step still answers from the catalogue database meanwhile). Never an error: the seed itself is done."""
+        if not D.PRODUCTS:
+            return
+        if not self.up.get("search"):
+            self.log("  ! search is not running: the shop search and the index stay empty. Start it, then: make reindex-search")
+            return
+        probe = D.PRODUCTS[0].title
+        deadline = self.clock() + self.search_wait
+        while True:
+            try:
+                page = self.svc["search"].get("/v1/search", params={"q": probe, "market": "us", "size": 1, "track": "false"})
+            except ApiError:
+                page = None
+            if (page or {}).get("hits"):
+                self.log(f"  ✓ search index has the seeded products (\"{probe}\" is found)")
+                self.report.add("search index", "ready")
+                return
+            if self.clock() > deadline:
+                self.report.add("search index", "empty")
+                self.log(f"  ! the search index does not have \"{probe}\" yet: run  make reindex-search  (idempotent). Until then "
+                         "shop search is empty; the seller product match uses the catalogue database")
+                return
+            self.sleep(2)
 
     def _product(self, p: D.Product, cats: dict[str, Any], types: dict[str, Any]) -> None:
         cat = cats.get(p.path)
@@ -645,16 +693,20 @@ class Seeder:
             line = f"  · {p.title} (exists, {product['atin']})"
             product = self._link_existing_chart(product, p, cats) or product
             product = self._heal_images(product, p) or product
-            kept = self._images(p.key, D.image_queries(p), p.images, orientation="square", main_min_edge=MAIN_MIN_EDGE,
+            kept = self._images(p.key, D.image_queries(p), p.images, orientation="square", main_min_edge=self.main_min_edge,
                                 network=False, require=p.queries)
             self.report.review.add(p.key, p.title, kept, self.library.rejected.get(p.key), "already in the catalog")
         else:
             imgs, assets = self._upload_images(p)
-            if not imgs:
+            if not imgs and not self.pictures.photo_optional:
                 self.report.add("products", "skipped: no image")
-                self._problem(f"{p.title}: no usable image (needs a main image of at least {MAIN_MIN_EDGE}px that media "
-                              "accepts; set SEED_IMAGES_DIR or allow downloads)")
+                self._problem(f"{p.title}: no usable image (needs a main image of at least {self.main_min_edge}px that media "
+                              f"accepts, picture rules profile {self.pictures.profile}; set SEED_IMAGES_DIR or allow downloads)")
                 return
+            if not imgs:
+                # Profile testing: a product with no photo is published and shown on purpose, and the run says so.
+                self.report.add("products", "created without a photo (picture rules profile testing)")
+                self.log(f"  ! {p.title}: no usable photo; created without one because the picture rules profile is {self.pictures.profile}")
             rules = self._rules_for(cat, cats)
             label = None
             if rules and rules.expects("label_photo"):
@@ -687,7 +739,7 @@ class Seeder:
         media refuses (422 on complete) is banned and another candidate is looked up, up to UPLOAD_ATTEMPTS times."""
         imgs: list[ImageFile] = []
         for attempt in range(self.UPLOAD_ATTEMPTS):
-            imgs = self._images(p.key, D.image_queries(p), p.images, orientation="square", main_min_edge=MAIN_MIN_EDGE,
+            imgs = self._images(p.key, D.image_queries(p), p.images, orientation="square", main_min_edge=self.main_min_edge,
                                 require=p.queries)
             if attempt == 0:
                 self.report.review.add(p.key, p.title, imgs, self.library.rejected.get(p.key))
@@ -893,7 +945,7 @@ class Seeder:
             stored = full.get("images") or []
             if not stored or all(self.uploader.head(i.get("url") or "") is not False for i in stored):
                 return None
-            imgs = self._images(p.key, D.image_queries(p), p.images, orientation="square", main_min_edge=MAIN_MIN_EDGE,
+            imgs = self._images(p.key, D.image_queries(p), p.images, orientation="square", main_min_edge=self.main_min_edge,
                                 require=p.queries)
             if not imgs:
                 self._problem(f"{p.title}: its images no longer serve and no replacement image was found")
@@ -957,7 +1009,9 @@ class Seeder:
             self.sleep(1)
 
     def _offers(self, p: D.Product, product: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
-        """Creates the sellers' offers; returns {seller key: [offer per variant]} of the offers that need FBA stock."""
+        """Creates the sellers' offers; returns {seller key: [offer per variant]} of the offers that need stock received at AfroTransact:
+        only AfroTransact Retail's. A marketplace seller's offer comes from its own location (Fulfilled by AfroTransact when AfroTransact
+        collects there, else Pick up) and its stock is counted on the offer; nothing is held at AfroTransact (ADR 0013)."""
         main = D.SELLER_BY_KEY[p.seller]
         sellers = [(main, 1.0)] + [(D.SELLER_BY_KEY[k], f) for k, f in p.also]
         retail_wanted = any(s.org_id == D.RETAIL_ORG for s, _ in sellers)
@@ -981,12 +1035,15 @@ class Seeder:
                     stocked[seller.key].append(retail)
                     self.report.add("offers", "ready")
                     continue
-                site = self._location(seller.key) if p.key in D.LOCATION_FBA else None
-                fulfilment = "AFROTRANSACT_DELIVERY" if site else "AFROTRANSACT"
+                site, collects = self._location(seller.key)
+                if site is None:
+                    self._problem(f"{seller.name} has no usable location: no offer for {v['atin']} (nothing is held at AfroTransact)")
+                    continue
+                fulfilment = "AFROTRANSACT_DELIVERY" if collects else "SELLER"
                 existing = self._list_offers(seller.org_id, v["atin"])
-                legacy = [o for o in existing if o.get("fulfilment") in ("SELLER", "CARRIER") or (
-                    site and o.get("fulfilment") == "AFROTRANSACT")]
-                for o in legacy:  # an offer from before self-shipping was retired: withdrawn, replaced below
+                legacy = [o for o in existing if o.get("fulfilment") in ("CARRIER", "AFROTRANSACT")
+                          or (o.get("fulfilment") in ("SELLER", "AFROTRANSACT_DELIVERY") and o.get("fulfilment") != fulfilment)]
+                for o in legacy:  # an offer from before the FBA redefinition (stock held, carrier) or in the wrong mode: withdrawn, replaced below
                     self.svc["offers"].post(f"/v1/offers/{o['id']}/withdraw")
                     self.report.add("offers", f"{o.get('fulfilment', '?').lower()} offer withdrawn")
                 existing = [o for o in existing if o not in legacy]
@@ -1005,18 +1062,14 @@ class Seeder:
                         "atin": v["atin"], "sellerOrgId": seller.org_id, "sellerSku": v["sellerSku"] if seller is main
                         else sku_for(seller.key, p.key, v.get("options") or {}), "inventorySku": v["atin"],
                         "condition": "NEW", "priceMinor": price_minor, "currency": "USD", "fulfilment": fulfilment,
-                        "shippingMinor": 0, "quantity": 0, "handlingDays": 1}
+                        "shippingMinor": 0, "quantity": p.stock if seller is main else max(6, p.stock // 3), "handlingDays": 1}
                     if listp:
                         body["listPriceMinor"] = listp
-                    if site:  # Fulfilled by AfroTransact from the seller's own location: the stock is counted on the offer
-                        body["quantity"] = p.stock
-                        body["shipFrom"] = {"city": loc_city(site, seller), "region": site.get("state") or seller.region,
-                                            "country": "US", "postalCode": site.get("postalCode") or seller.zip,
-                                            "locationId": site["id"]}
+                    body["shipFrom"] = {"city": loc_city(site, seller), "region": site.get("state") or seller.region,
+                                        "country": "US", "postalCode": site.get("postalCode") or seller.zip,
+                                        "locationId": site["id"]}
                     offer = self.svc["offers"].post("/v1/offers", body)
                     self.report.add("offers", "created")
-                if fulfilment == "AFROTRANSACT":
-                    stocked[seller.key].append(offer)
             if retail is not None and not retail_wanted and retail.get("status") == "ACTIVE":
                 self.svc["offers"].post(f"/v1/offers/{retail['id']}/withdraw")
                 self.report.add("offers", "retail auto-offer withdrawn")

@@ -95,7 +95,7 @@ describe('staff console: sign-out timer', () => {
     const ended = await screen.findByRole('alertdialog', { name: 'You’ve been signed out' }, { timeout: 8000 });
     expect(ended).toHaveTextContent('You were inactive for a while');
     expect(screen.queryByText('staff page body')).not.toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Staff console' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Admin console' })).not.toBeInTheDocument();
     expect(client.getQueryCache().getAll()).toEqual([]);
     // The server is told, with the page to come back to; then the button leads to identity's end-session URL
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());

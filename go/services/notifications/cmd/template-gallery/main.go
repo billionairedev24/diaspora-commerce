@@ -134,7 +134,7 @@ func environmentLinks(env string) (app.Links, domain.Brand, error) {
 		return app.Links{}, domain.Brand{}, fmt.Errorf("load %s config: %w", env, err)
 	}
 	cfg.Resolve()
-	return app.Links{Storefront: cfg.Links.Storefront, SellerCenter: cfg.Links.SellerCenter, ProviderHub: cfg.Links.ProviderHub},
+	return app.Links{Storefront: cfg.Links.Storefront, SellerCenter: cfg.Links.SellerCenter, ProviderHub: cfg.Links.ProviderHub, StaffConsole: cfg.Links.StaffConsole},
 		cfg.EmailBrand(), nil
 }
 

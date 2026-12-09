@@ -66,7 +66,7 @@ public record IdentityProperties(
         firstParty = firstParty == null ? new FirstParty(null, null) : firstParty;
         signInProtection = signInProtection == null ? new SignInProtection(null, null) : signInProtection;
         invitations = invitations == null ? new Invitations(null) : invitations;
-        staffInvitations = staffInvitations == null ? new StaffInvitations(null, null, false) : staffInvitations;
+        staffInvitations = staffInvitations == null ? new StaffInvitations(null, null, false, false) : staffInvitations;
         dataProtection = dataProtection == null ? new DataProtection(null, null, null, null, null) : dataProtection;
         pages = pages == null ? new Pages(null, null, null, null, null, null, null, null) : pages;
         auth = auth == null ? new Auth(null, null, null, null, null, null) : auth;
@@ -210,7 +210,11 @@ public record IdentityProperties(
      * @param ttl                 how long an invitation and each resend stays valid (default 72 hours)
      * @param tempPasswordEnabled keep {@code POST /v1/admin/users} (account with a temporary password) working; off by default
      */
-    public record StaffInvitations(String acceptUrl, Duration ttl, boolean tempPasswordEnabled) {
+    /**
+     * @param domainRequired staff can only be invited with an address on {@code staff-email-domains}; off until every
+     *                       staff member has a company address, then switched on to enforce it
+     */
+    public record StaffInvitations(String acceptUrl, Duration ttl, boolean tempPasswordEnabled, boolean domainRequired) {
     }
 
     /** @param acceptUrl Seller Center page that accepts an invitation ({@code ?token=} is appended) */

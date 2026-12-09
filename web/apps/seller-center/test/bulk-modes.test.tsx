@@ -23,7 +23,7 @@ globalThis.FormData = NodeFormData;
 globalThis.File = NodeFile as unknown as typeof File;
 
 const downloads = vi.hoisted(() => ({ calls: [] as { name: string; text: string }[] }));
-vi.mock('@/lib/export/table', () => ({
+vi.mock('@afrotransact/product-builder/lib/export/table', () => ({
   download: (blob: Blob, name: string) => {
     void blob.text().then((text) => downloads.calls.push({ name, text }));
   }

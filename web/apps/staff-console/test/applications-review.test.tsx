@@ -51,7 +51,7 @@ describe('Application review decisions (one request per decision)', () => {
 
     // In flight: the submit button and every action of the sheet are disabled; a second click sends nothing.
     expect(approve).toBeDisabled();
-    for (const name of ['Final approval', 'Send back', 'Reject']) {
+    for (const name of ['Final approval', 'Send back to reviewer', 'Reject']) {
       expect(screen.getByRole('button', { name, hidden: true })).toBeDisabled();
     }
     await user.click(approve);
@@ -62,7 +62,8 @@ describe('Application review decisions (one request per decision)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Give final approval' })).not.toBeInTheDocument());
     expect(screen.getAllByText('Approved').length).toBeGreaterThan(0);
     expect(keys).toHaveLength(1);
-    expect(screen.getByRole('button', { name: /Final approval/ })).toBeDisabled();
+    // Decided: the sheet offers no more decisions.
+    expect(screen.queryByRole('button', { name: /Final approval/ })).toBeNull();
   });
 
   it('never retries a failed decision; trying again replays the same Idempotency-Key', async () => {

@@ -15,8 +15,9 @@ import (
 type Upstream struct {
 	URL     string        `yaml:"url"`
 	Timeout time.Duration `yaml:"timeout"`
-	// Disabled marks an optional upstream that is not deployed (<NAME>_DISABLED=true). Only promise is optional: with
-	// it disabled the BFF makes no promise calls and shows its own delivery estimates.
+	// Disabled marks an optional upstream that is not deployed (<NAME>_DISABLED=true; see optionalUpstreams). Promise
+	// disabled: the BFF shows its own delivery estimates. delivery_runs / retail disabled: no calls; their storefront
+	// reads answer empty and everything else answers 404 MODULE_DISABLED (never a 503, which stays for real outages).
 	Disabled bool `yaml:"disabled"`
 	// SlowTimeout bounds calls that wait for a downstream saga or call chain (orders: POST /v1/checkout and its
 	// confirm, above orders' checkout-response-timeout; deliveryRuns: late pre-order adds, above its 15s orders
@@ -27,6 +28,12 @@ type Upstream struct {
 		Failures int           `yaml:"failures"` // consecutive failures that open the breaker
 		Cooldown time.Duration `yaml:"cooldown"` // open → half-open after this long
 	} `yaml:"breaker"`
+}
+
+// PictureRulesConfig is where the platform picture rules start: Profile is only the FALLBACK used until catalog has answered once
+// (local and dev testing, uat and prod startup; docs/engineering/picture-rules.md). The setting itself is owned by catalog.
+type PictureRulesConfig struct {
+	Profile string `yaml:"profile" env:"PICTURE_RULES_PROFILE"`
 }
 
 // Upstreams lists every service the BFF composes. URLs are overridden with <NAME>_URL env vars.
@@ -140,6 +147,8 @@ type Config struct {
 	} `yaml:"oidc"`
 
 	Upstreams Upstreams `yaml:"upstreams"`
+	// PictureRules: the fallback profile until catalog has answered (see PictureRulesConfig).
+	PictureRules PictureRulesConfig `yaml:"pictureRules"`
 
 	RateLimit struct {
 		AuthPerMinute   int `yaml:"authPerMinute" env:"RATE_LIMIT_AUTH_PER_MINUTE"`
@@ -319,6 +328,10 @@ func (c *Config) MediaRewrite() (string, string) {
 // store TTL would end those sessions before the policy does.
 const MinSessionTTL = 90 * 24 * time.Hour
 
+// optionalUpstreams may be switched off (<NAME>_DISABLED=true): promise (the BFF shows its own estimates), delivery_runs
+// (pre-orders and delivery runs) and retail (AfroTransact's own buying), which release 1 does not run in uat and prod.
+var optionalUpstreams = map[string]bool{"promise": true, "delivery_runs": true, "retail": true}
+
 // Validate checks the settings the BFF cannot run without.
 func (c *Config) Validate(env string) error {
 	if env != "local" {
@@ -328,8 +341,8 @@ func (c *Config) Validate(env string) error {
 		return fmt.Errorf("config: CHECKOUT_SHIPPING_ALLOCATION must be PROPORTIONAL or FIRST_LINE, not %q", c.Checkout.ShippingAllocation)
 	}
 	for name, u := range c.Upstreams.Named() {
-		if u.Disabled && name != "promise" {
-			return fmt.Errorf("config: upstream %s cannot be disabled; only promise is optional", name)
+		if u.Disabled && !optionalUpstreams[name] {
+			return fmt.Errorf("config: upstream %s cannot be disabled; only promise, delivery_runs and retail are optional", name)
 		}
 	}
 	if c.RedisURL == "" {

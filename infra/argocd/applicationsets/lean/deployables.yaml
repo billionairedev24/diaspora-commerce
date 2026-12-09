@@ -24,8 +24,8 @@ spec:
                 - path: infra/argocd/envs/ENV/platform-values.yaml     # patched per env
           - list:
               elements:
-                - {deployable: afrotransact-core, runtime: java, path: java/apps/core/deploy/helm}
-                - {deployable: afrotransact-go, runtime: go, path: go/apps/afrotransact-go/deploy/helm}
+                - {deployable: afrotransact-core, runtime: java, chartPath: java/apps/core/deploy/helm}
+                - {deployable: afrotransact-go, runtime: go, chartPath: go/apps/afrotransact-go/deploy/helm}
   template:
     metadata:
       name: '{{ .deployable }}-{{ .argocd.env }}'
@@ -45,7 +45,7 @@ spec:
       sources:
         - repoURL: https://github.com/billionairedev24/diaspora-commerce.git
           targetRevision: '{{ .argocd.targetRevision }}'
-          path: '{{ .path }}'
+          path: '{{ .chartPath }}'   # not .path: the git files generator also sets .path (a map) and wins in the matrix
           helm:
             releaseName: '{{ .deployable }}'
             parameters:

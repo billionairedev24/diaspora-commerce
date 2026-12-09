@@ -17,7 +17,7 @@ import { navGuard, useShellRedirect } from '@/lib/nav-guard';
 import { type ApplyRole, applyRoleOf, entryDecision, kindOf } from '@/lib/onboarding-entry';
 import { redirectFor } from '@/lib/onboarding-wizard';
 import { hrefOf, moduleOf } from '@/lib/routes';
-import { useStorefrontUrl } from '@/lib/runtime-config';
+import { useFeatures, useStorefrontUrl } from '@/lib/runtime-config';
 import { SellerSessionProvider } from '@/lib/session';
 import { sessionApi } from '@/lib/session-api';
 import { sessionLabels } from '@/lib/session-labels';
@@ -165,9 +165,12 @@ function PortalShellContent({ children }: { children: ReactNode }) {
   // application is in progress (only onboarding is open then).
   const accountPage = accountSectionOf(pathname) !== null;
   // Read once on arrival (no useSearchParams: the shell renders on every page, statically).
-  const [applyRole, setApplyRole] = useState<ApplyRole | null>(() =>
-    typeof window === 'undefined' || moduleOf(pathname) !== 'onboarding' ? null : applyRoleOf(window.location.search)
-  );
+  // "Offer your services" (?role=provider) is ignored while services are not launched (FEATURE_SERVICES off).
+  const { services } = useFeatures();
+  const [applyRole, setApplyRole] = useState<ApplyRole | null>(() => {
+    const role = typeof window === 'undefined' || moduleOf(pathname) !== 'onboarding' ? null : applyRoleOf(window.location.search);
+    return role === 'provider' && !services ? null : role;
+  });
   const entry = useOnboardingEntry(q.data, applyRole, () => setApplyRole(null));
   const entering = applyRole !== null || entry.phase === 'working';
 

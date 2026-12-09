@@ -19,19 +19,33 @@
 </head>
 <body>
 
-<aside th:fragment="aside" class="aside" th:attr="aria-label=${brand.tag}">
-  <div class="photo" aria-hidden="true"><div class="fade"></div></div>
+<aside th:fragment="aside" class="aside" th:attr="aria-label=${brand.tag}"
+       th:with="heroVideo=${@environment.getProperty('at.identity.hero.video')},heroPoster=${@environment.getProperty('at.identity.hero.poster')}">
+  <!-- Media layer: an optional self-hosted shopping video (at.identity.hero.video, e.g. /assets/hero/shop.mp4; CSP media-src 'self')
+       over the brand ground; without one the ground alone is shown. Reduced motion shows the poster only. -->
+  <div class="media" aria-hidden="true">
+    <img th:if="${heroPoster != null and !heroPoster.isBlank()}" class="media-still" th:src="${heroPoster}" alt="">
+    <video th:if="${heroVideo != null and !heroVideo.isBlank()}" class="media-video" autoplay muted loop playsinline preload="metadata"
+           th:attr="poster=${heroPoster}"><source th:src="${heroVideo}" type="video/mp4"></video>
+    <div class="media-scrim"></div>
+  </div>
+  <a class="logo aside-logo" th:href="${links.home}" th:attr="aria-label=#{auth.home}">
+    <img th:src="@{/assets/logo-mark.svg}" width="34" height="34" alt="">
+    <span class="wordmark">afrotransact</span>
+    <span th:if="${brand.badge != null}" class="app-tag" th:text="${brand.badge}">Staff console</span>
+  </a>
   <div class="ad">
     <span class="tag" th:text="${brand.tag}">Welcome back</span>
     <p class="ad-head" th:text="${brand.head}">The flavours of home, a click away.</p>
     <p class="ad-sub" th:text="${brand.sub}"></p>
     <ul class="points">
       <li class="point" th:each="p : ${brand.points}">
-        <th:block th:replace="~{icons :: icon(${p.icon})}"></th:block>
-        <span><strong th:text="${p.title}"></strong><br><span class="point-sub" th:text="${p.text}"></span></span>
+        <span class="point-icon"><th:block th:replace="~{icons :: icon(${p.icon})}"></th:block></span>
+        <span><strong th:text="${p.title}"></strong><span class="point-sub" th:text="${p.text}"></span></span>
       </li>
     </ul>
   </div>
+  <p class="aside-foot"><th:block th:replace="~{icons :: icon('check')}"></th:block><span th:text="#{auth.diaspora}">Built for the African diaspora</span></p>
 </aside>
 
 <a th:fragment="logo" class="logo" th:href="${links.home}" th:attr="aria-label=#{auth.home}">

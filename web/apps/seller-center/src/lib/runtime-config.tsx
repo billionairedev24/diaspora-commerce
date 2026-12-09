@@ -3,10 +3,13 @@
 import { createContext, type ReactNode, useContext } from 'react';
 
 import { DEFAULT_STOREFRONT_URL } from './config';
+import { ALL_FEATURES, type Features } from './features';
 
 /** Per-environment values the server resolves at request time (src/lib/config.ts) for client components. */
 export interface RuntimeConfig {
   storefrontUrl: string;
+  /** Launch flags (FEATURE_SERVICES / FEATURE_PREORDERS, lib/features.ts). */
+  features?: Features;
 }
 
 const RuntimeConfigContext = createContext<RuntimeConfig>({ storefrontUrl: DEFAULT_STOREFRONT_URL });
@@ -19,4 +22,9 @@ export function RuntimeConfigProvider({ value, children }: { value: RuntimeConfi
 /** Storefront origin of this environment (PUBLIC_WEB_URL; http://localhost:3000 locally). */
 export function useStorefrontUrl(): string {
   return useContext(RuntimeConfigContext).storefrontUrl;
+}
+
+/** This deployment's launch flags: a feature not launched shows no entry point. */
+export function useFeatures(): Features {
+  return useContext(RuntimeConfigContext).features ?? ALL_FEATURES;
 }

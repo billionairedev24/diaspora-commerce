@@ -3,7 +3,7 @@
 Before: each service had an ingress-only NetworkPolicy (whole namespace, `ingress`, `observability`) and no egress policy, so a
 compromised pod could reach the internet, the node's metadata service and any other pod. Now the at-service library chart
 (`infra/helm/library/at-service/templates/_netpol.tpl`) can add default-deny **egress** with explicit allowances. It is opt-in per
-environment (`networkPolicy.egress.enabled` in `infra/argocd/envs/<env>/platform-values.yaml`): **on in uat, off in dev, trial and prod** until uat has soaked.
+environment (`networkPolicy.egress.enabled` in `infra/argocd/envs/<env>/platform-values.yaml`): **on in uat, off in dev and prod** until uat has soaked.
 
 ## What a service may reach (egress)
 
@@ -31,7 +31,7 @@ Per-service overrides: `networkPolicy.egress.{services,datastores,postgres,https
 
 A vanilla NetworkPolicy cannot match host names, so all services with `https: true` may reach any public 443. The names they need:
 the public OIDC issuer `auth.<domain>` (every service: JWKS), api.stripe.com (payments, seller), Resend (notifications), openrouter.ai
-(ai-gateway), Google Places/Maps and Smarty and nominatim.openstreetmap.org (geo), USPS, UPS, FedEx, DHL (carrier-gateway), AvaTax
+(ai-gateway), Google Places/Maps and nominatim.openstreetmap.org (geo), USPS, UPS, FedEx, DHL (carrier-gateway), AvaTax
 (tax-returns), GS1 and world.openfoodfacts.org (catalog), Google/Apple/Facebook sign-in (identity), Cloudflare R2
 `<account>.r2.cloudflarestorage.com` (media), Layerbase (Postgres 5432). Tightening, in order of value:
 1. Set `egress.https: false` on every service that talks to no third party except the issuer, and point JWKS at the in-cluster identity (needs a config change, not done).

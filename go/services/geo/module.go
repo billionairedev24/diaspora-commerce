@@ -22,7 +22,6 @@ import (
 	"github.com/billionairedev24/diaspora-commerce/go/services/geo/internal/adapter/postgis"
 	"github.com/billionairedev24/diaspora-commerce/go/services/geo/internal/adapter/roadrouter"
 	"github.com/billionairedev24/diaspora-commerce/go/services/geo/internal/adapter/routecache"
-	"github.com/billionairedev24/diaspora-commerce/go/services/geo/internal/adapter/smarty"
 	"github.com/billionairedev24/diaspora-commerce/go/services/geo/internal/adapter/zipindex"
 	"github.com/billionairedev24/diaspora-commerce/go/services/geo/internal/app"
 	"github.com/billionairedev24/diaspora-commerce/go/services/geo/internal/config"
@@ -63,9 +62,12 @@ func build(deps Deps, ctx context.Context, closers *module.Closers) (Module, err
 	if err := pkgconfig.RequireAuthOutsideLocal(loader.Env(), cfg.Auth.Enabled); err != nil {
 		return Module{}, err
 	}
+	if err := cfg.Validate(loader.Env()); err != nil {
+		return Module{}, fmt.Errorf("config: %w", err)
+	}
 	log := deps.Log(Name, loader.Env())
 
-	// Explicit, small connection budget: ~15 services share one managed Postgres server (docs/runbooks/ovh-production.md,
+	// Explicit, small connection budget: ~15 services share one managed Postgres server (docs/runbooks/release-1-go-live.md,
 	// connection budget). pgx would otherwise default to max(4, NumCPU). A lower pool_max_conns in DB_URL is respected.
 	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 	if err != nil {
@@ -115,21 +117,23 @@ func build(deps Deps, ctx context.Context, closers *module.Closers) (Module, err
 			return Module{}, fmt.Errorf("unknown reverse geocoding provider %q", name)
 		}
 	}
+	// Google is the only validator. Without a key (local and offline development only; config.Validate refuses that in
+	// uat and prod) every address is accepted.
 	var validator port.Validator
-	if cfg.Smarty.AuthID != "" {
-		validator = smarty.New(cfg.Smarty.AuthID, cfg.Smarty.AuthToken, "", httpClient)
+	if googleKey != "" {
+		validator = places.NewValidator(googleKey, "", httpClient)
 	}
 	zipIndex, err := zipindex.New()
 	if err != nil {
 		return Module{}, fmt.Errorf("zip index: %w", err)
 	}
-	addresses := app.WithZipIndex(app.NewAddressService(providers, validator, smarty.NewRules(), log), zipIndex)
+	addresses := app.WithZipIndex(app.NewAddressService(providers, validator, log), zipIndex)
 	store := postgis.New(pool)
 	zones := app.NewZoneService(store)
 
 	var verifier auth.Verifier
 	if cfg.Auth.Enabled {
-		verifier = auth.NewJWKSVerifier(cfg.Auth.Issuer, cfg.Auth.Audience, httpClient)
+		verifier = auth.NewModuleVerifier(cfg.Auth.Issuer, cfg.Auth.Audience, httpClient)
 	}
 	if err := auth.RequireVerifier(loader.Env(), verifier); err != nil {
 		return Module{}, fmt.Errorf("auth: %w", err)

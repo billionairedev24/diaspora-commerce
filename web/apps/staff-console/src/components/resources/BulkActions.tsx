@@ -17,6 +17,8 @@ interface BulkAction {
   /** The form field the action needs (reasonForm → reason, noteForm → note). */
   field?: { key: 'reason' | 'note'; label: string; required: boolean };
   done: string;
+  /** Offered because the rows themselves list it (the server's answer): it runs only on rows that do. */
+  perRow?: boolean;
 }
 
 const reason = (label = 'Reason') => ({ key: 'reason' as const, label, required: true });
@@ -75,7 +77,12 @@ interface Outcome {
 
 /** The selection bar's actions: confirm (with the reason or note the action needs), run per row, report the result. */
 export function BulkActions({ resource, rows, onDone }: { resource: ResourceKey; rows: ResourceRow[]; onDone: () => void }) {
-  const actions = BULK_ACTIONS[resource] ?? [];
+  // Delete is not a fixed list: it is offered whenever the selected rows say they can be deleted (state and permission already checked).
+  const deletable = rows.find((r) => r.actions?.some((x) => x.key === 'delete'))?.actions?.find((x) => x.key === 'delete');
+  const actions: BulkAction[] = [
+    ...(BULK_ACTIONS[resource] ?? []),
+    ...(deletable ? [{ key: 'delete', label: deletable.label, tone: 'danger' as const, done: 'deleted', perRow: true }] : [])
+  ];
   const api = staffApi();
   const qc = useQueryClient();
   const toast = useToast();
@@ -87,9 +94,10 @@ export function BulkActions({ resource, rows, onDone }: { resource: ResourceKey;
   const t = useT();
   if (!actions.length) return null;
 
-  const gated = ROW_ELIGIBLE.has(resource);
+  const gatedFor = (a: BulkAction) => ROW_ELIGIBLE.has(resource) || a.perRow === true;
   /** Who the action can run on, who it cannot (with their status as the reason), and the "2 already live" summary. */
   const split = (a: BulkAction) => {
+    const gated = gatedFor(a);
     const eligible = gated ? rows.filter((r) => r.actions?.some((x) => x.key === a.key)) : rows;
     const skipped = gated ? rows.filter((r) => !eligible.includes(r)) : [];
     const counts = new Map<string, number>();
@@ -107,6 +115,7 @@ export function BulkActions({ resource, rows, onDone }: { resource: ResourceKey;
   };
 
   const run = async (a: BulkAction) => {
+    const gated = gatedFor(a);
     const { eligible, skipped } = split(a);
     const values: Record<string, FieldValue> = a.field ? { [a.field.key]: text.trim() } : {};
     const done: Outcome[] = [];
@@ -141,6 +150,7 @@ export function BulkActions({ resource, rows, onDone }: { resource: ResourceKey;
   return (
     <>
       {actions.map((a) => {
+        const gated = gatedFor(a);
         const { eligible, list } = split(a);
         const none = gated && eligible.length === 0;
         const label = gated && !none && eligible.length < rows.length ? t('st.bulk.someOf', { label: a.label, n: eligible.length, m: rows.length }) : a.label;
@@ -150,7 +160,7 @@ export function BulkActions({ resource, rows, onDone }: { resource: ResourceKey;
           </Button>
         );
       })}
-      <Dialog open={pending !== null} onOpenChange={(o) => (!o && !progress ? close() : undefined)} title={pending && open ? (gated && open.eligible.length < rows.length ? t('st.bulk.someOf', { label: pending.label, n: open.eligible.length, m: rows.length }) : t('st.bulk.selected', { label: pending.label, n: rows.length })) : ''} width={440}>
+      <Dialog open={pending !== null} onOpenChange={(o) => (!o && !progress ? close() : undefined)} title={pending && open ? (gatedFor(pending) && open.eligible.length < rows.length ? t('st.bulk.someOf', { label: pending.label, n: open.eligible.length, m: rows.length }) : t('st.bulk.selected', { label: pending.label, n: rows.length })) : ''} width={440}>
         {pending && open && result ? (
           <div className="flex flex-col gap-3" data-testid="bulk-result">
             {(
@@ -187,7 +197,7 @@ export function BulkActions({ resource, rows, onDone }: { resource: ResourceKey;
             }}
           >
             <p className="m-0 text-sm text-muted">
-              {gated && open.skipped.length
+              {gatedFor(pending) && open.skipped.length
                 ? t('st.bulk.runsOnEligible', { n: open.eligible.length, m: rows.length, list: open.list })
                 : t('st.bulk.runsOnAll')}
             </p>

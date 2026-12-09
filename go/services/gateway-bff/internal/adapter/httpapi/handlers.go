@@ -15,8 +15,11 @@ import (
 
 // Services are the use cases the handlers call.
 type Services struct {
-	Sessions app.SessionService
-	Auth     app.AuthService
+	// RetailBuilder serves the staff console's product builder (Inventory › New product) as AfroTransact Retail: the
+	// seller builder routes, mounted under /v1/staff/own/seller/ (retailBuilderRoute). Nil: not mounted.
+	RetailBuilder *Services
+	Sessions      app.SessionService
+	Auth          app.AuthService
 	// Native signs the customer and driver apps in with email and password (in-app form, no hosted page); routes are
 	// registered when set.
 	Native   app.NativeAuthService
@@ -78,8 +81,6 @@ type Services struct {
 	SellerReviews app.SellerReviewsService
 	// SellerTax is the monthly statement of the sales tax collected on the seller's behalf; its routes are registered when set.
 	SellerTax app.SellerTaxService
-	// SellerFba is Seller Center's Send to AfroTransact (S281); its routes are registered when set.
-	SellerFba app.SellerFbaService
 	// SellerExports exports Seller Center tables; SellerExportFiles serves the files the BFF keeps itself (nil when
 	// exports live in media). Routes are registered when SellerExports is set.
 	SellerExports     app.SellerExportsService
@@ -136,6 +137,7 @@ func (h *handlersImpl) Register(mux *http.ServeMux) {
 	route("GET /v1/maintenance", h.maintenance)
 	// Site & content
 	route("GET /v1/site-config", h.siteConfig)
+	route("GET /v1/picture-rules", h.pictureRules)
 	route("GET /v1/home", h.home)
 	route("GET /v1/home/recently-viewed", h.recentlyViewed)
 	route("POST /v1/home/ad-events", h.adEvent)
@@ -226,6 +228,7 @@ func (h *handlersImpl) Register(mux *http.ServeMux) {
 	h.registerShopper(route)
 	// Staff console
 	h.registerStaff(route, auth)
+	h.registerRetailBuilder(route)
 }
 
 // finish issues, rotates or clears the session cookie and echoes an issued guest cart id to app callers.
