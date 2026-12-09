@@ -500,6 +500,9 @@ func applicationImages(o jobj) []domain.DetailSection {
 			Kind:  "image",
 		})
 	}
+	if logo := jstr(o, "business.branding.logoUrl"); strings.HasPrefix(logo, "https://") {
+		fields = append(fields, domain.DetailField{Label: "Store logo", Value: logo, Kind: "image"})
+	}
 	if len(fields) == 0 {
 		return nil
 	}

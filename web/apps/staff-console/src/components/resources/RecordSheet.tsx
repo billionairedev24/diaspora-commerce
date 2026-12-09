@@ -89,6 +89,7 @@ export function Details({ record }: { record: RecordDetail }) {
                       src={f.value}
                       alt={f.label}
                       loading="lazy"
+                      onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement?.append(f.label); }}
                       className={s.fields.length === 1 ? 'max-h-80 max-w-full rounded-sm border border-border object-contain' : 'size-24 rounded-sm border border-border object-cover'}
                     />
                   </a>
