@@ -1622,7 +1622,7 @@
   "sc.pf.exempt.toggle": "I can’t provide this",
   "sc.pf.exempt.reason": "Why does it not apply?",
   "sc.pf.exempt.reasonHelp": "For example handmade, no model number.",
-  "sc.pf.dangerous.hint": "Aerosols, flammables, batteries, candles and cleaners cannot go by every carrier. A yes keeps the item out of Fulfilled by AfroTransact until we review it.",
+  "sc.pf.dangerous.hint": "Aerosols, flammables, batteries, candles and cleaners cannot go by every carrier. A yes keeps the item out of AfroTransact delivers until we review it.",
   "sc.pf.dangerous.yes": "Yes",
   "sc.pf.dangerous.no": "No",
   "sc.pf.pkg.hint": "The box as shipped. At most 108 in on each side and 150 lb.",

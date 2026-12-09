@@ -12,7 +12,6 @@ import { type MessageKey, useT } from '../../i18n/t';
 import { useSellerApi } from '../../lib/api';
 import { money, time } from '../../lib/format';
 import { usePictureRules } from '../../lib/picture-rules';
-import { useSellingStatus } from '../../lib/selling-status';
 import { useSeller } from '../../lib/session';
 import { SizeChartEditor } from '../size-charts/SizeChartEditor';
 import { SizeChartsManager } from '../size-charts/SizeChartsManager';
@@ -37,7 +36,6 @@ import { PackageInputs } from './form/PackageFields';
 import { goToField, labelOf, ReadinessPanel } from './form/ReadinessPanel';
 import { RuleAttributeField } from './form/RuleFields';
 import { SectionNav } from './form/SectionNav';
-import { SellingStatusChip } from './form/SellingStatusChip';
 import { SizeGuideSection } from './form/SizeGuideSection';
 import { TaxReadiness } from './form/TaxReadiness';
 import { VariantsSection } from './form/VariantsSection';
@@ -126,7 +124,6 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
   const rulesQ = useQuery(sellerQueries.listingRules(api, rulesCode));
   const generalQ = useQuery({ ...sellerQueries.listingRules(api, GENERAL_RULES_CODE), enabled: rulesQ.isError && rulesCode !== GENERAL_RULES_CODE });
   const rules = rulesQ.data ?? (rulesQ.isError ? generalQ.data : undefined);
-  const selling = useSellingStatus(rulesCode, s.attrs.brand ?? '');
   // Sized product types (fashion) link one of the seller's size charts; the chosen chart is read to check its rows against the sizes sold.
   const sized = Boolean(type?.traits.sizing);
   const chartsQ = useQuery({ ...sellerQueries.sizeCharts(api, orgId, { productType: typeCode, size: 100 }), enabled: sized });
@@ -435,7 +432,6 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
           <FormSection {...section('basics')} hint={editing ? undefined : t('sc.pf.s.basicsHint')}>
             <CategoryPicker tree={tree.data} s={s} locked={live} error={err(fieldId.category)}
               onChoose={(leaf: CategoryLeaf | null, request) => update((prev) => withCategory(prev, leaf, request ?? null))} />
-            {rules ? <SellingStatusChip status={selling.status} reason={selling.reason} /> : null}
             <TextField id={fieldId.title} label={t('sc.pf.field.title')} required help={t(brandDef ? 'sc.pf.titleHelp' : 'sc.pf.titleHelpPlain', { count: s.title.trim().length })} value={s.title} error={err(fieldId.title)} maxLength={200}
               onChange={(e) => patch({ title: e.target.value })} />
             {brandDef ? (
