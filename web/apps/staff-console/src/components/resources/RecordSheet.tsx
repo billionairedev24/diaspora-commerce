@@ -70,7 +70,7 @@ export function Details({ record }: { record: RecordDetail }) {
             <details className="text-sm" data-testid="technical-details">
               <summary className="cursor-pointer font-bold">{s.title}</summary>
               <dl className="m-0 mt-2 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5">
-                {s.fields.map((f) => (
+                {s.fields.filter((f) => !/^image credits?$/i.test(f.label)).map((f) => (
                   <div key={f.label} className="contents">
                     <dt className="text-muted">{f.label}</dt>
                     <dd className="m-0 [overflow-wrap:anywhere]">
@@ -83,7 +83,7 @@ export function Details({ record }: { record: RecordDetail }) {
             </details>
           ) : s.fields.length > 0 && s.fields.every((f) => f.kind === 'image') ? (
             <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-              {s.fields.map((f) => (
+              {s.fields.filter((f) => !/^image credits?$/i.test(f.label)).map((f) => (
                 <li key={f.label}>
                   <a href={f.value} target="_blank" rel="noreferrer" aria-label={f.label}>
                     <img
@@ -98,7 +98,7 @@ export function Details({ record }: { record: RecordDetail }) {
             </ul>
           ) : (
           <dl className="m-0 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5 text-sm">
-            {s.fields.map((f) => (
+            {s.fields.filter((f) => !/^image credits?$/i.test(f.label)).map((f) => (
               <div key={f.label} className="contents">
                 <dt className="text-muted">{f.label}</dt>
                 <dd className="m-0 [overflow-wrap:anywhere]">
@@ -387,6 +387,7 @@ export function RecordSheet({
           ) : null}
           <Details record={record} />
           {extra}
+          {record.activity.length ? (
           <section aria-label="Activity" className="flex flex-col gap-2">
             <h3 className="m-0 text-sm font-bold">Activity</h3>
             {record.activity.length ? (
@@ -400,10 +401,10 @@ export function RecordSheet({
                   </li>
                 ))}
               </ol>
-            ) : (
-              <p className="m-0 text-sm text-muted">No activity recorded yet.</p>
-            )}
+            ) : null}
           </section>
+          ) : null}
+          {record.notesEnabled || record.notes.length ? (
           <section aria-label="Notes" className="flex flex-col gap-2">
             <h3 className="m-0 text-sm font-bold">Notes</h3>
             {record.notes.map((n) => (
@@ -427,12 +428,9 @@ export function RecordSheet({
                   Add note
                 </Button>
               </form>
-            ) : (
-              <Notice tone="info" title="Internal notes aren’t available yet.">
-                No service stores notes on records yet; use the activity history and the audit log.
-              </Notice>
-            )}
+            ) : null}
           </section>
+          ) : null}
         </div>
       ) : null}
       <Dialog
