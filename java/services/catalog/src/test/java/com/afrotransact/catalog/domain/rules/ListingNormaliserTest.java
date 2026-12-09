@@ -149,7 +149,7 @@ class ListingNormaliserTest {
 
         ListingDetails kept = apply("prepared-meals", Map.of(), List.of(IMAGE), List.of(variant()), d).details();
 
-        assertThat(kept.documents()).containsExactly(permit);
+        assertThat(kept.documents()).isEmpty();
         assertThat(kept.exemptions()).isEmpty();
         assertThat(apply("furniture-small-appliances", Map.of(), List.of(IMAGE), List.of(variant()), d).details().exemptions())
                 .containsOnlyKeys("material", "model_number");

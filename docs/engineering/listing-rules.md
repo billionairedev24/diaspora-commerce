@@ -215,7 +215,7 @@ Kinds: `PKG` Packaged food and drink, `PER` Perishable food, `SFD` Food service 
 | **Identity** | | | | | | | | | | | | | | | | |
 | Title | R | R | R | R | R | R | R | R | R | R | R | R | R | R | R | R |
 | Brand | o | o | - | R | R* | R | R* | R* | R | R* | R | o | - | o | R | - |
-| Product ID (barcode or ISBN) | R* | o | - | R* | R* | R | R* | R* | R | R* | R* | R* | R | - | - | - |
+| Product ID (barcode or ISBN) | o | o | - | o | o | o | o | o | o | o | o | o | o | - | - | - |
 | **Content** | | | | | | | | | | | | | | | | |
 | Description | R | R | R | R | R | R | R | R | R | R | R | R | R | R | R | R |
 | Search keywords | o | o | o | o | o | o | o | o | o | o | o | o | o | o | o | o |
@@ -243,11 +243,11 @@ Kinds: `PKG` Packaged food and drink, `PER` Perishable food, `SFD` Food service 
 | Age grade and safety standard | - | - | - | R* | - | - | R* | - | - | - | R | - | - | - | - | - |
 | Sizes and size chart | - | - | - | - | - | - | R | R* | - | - | - | - | - | - | - | - |
 | **Documents (reviewed at approval)** | | | | | | | | | | | | | | | | |
-| Permit or licence | - | R* | DOC | - | - | DOC | - | - | - | - | - | - | - | - | - | R* |
-| Brand authorization | R* | R* | - | R* | R* | R* | R* | R* | R* | R* | R* | R* | R* | - | - | - |
-| Safety or lab certificate | - | - | - | DOC | - | R* | R* | - | R* | - | DOC | - | - | - | - | - |
-| Liability insurance | - | R* | DOC | - | - | DOC | - | - | - | - | R* | - | - | - | - | R* |
-| Authenticity or purchase invoice | - | - | - | - | R* | - | R* | DOC | R* | - | - | - | - | - | - | - |
+| Permit or licence | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| Brand authorization | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| Safety or lab certificate | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| Liability insurance | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| Authenticity or purchase invoice | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
 
 Legend: R required, R* required or an exemption with a reason, DOC document upload, o optional, - hidden. Per-field notes are in rules.json.
 
