@@ -251,10 +251,10 @@ func applicationAssignmentActions() []staffAction {
 			Fields: []domain.FormField{withMax(ff("reason", "Why are you escalating?", "textarea", true), 500)}}
 	}
 	return []staffAction{
-		{key: "claim", label: "Claim", tone: "primary", permission: "applications:review", also: []string{"applications:approve"}, when: flagReason("Claim", "You can't take this case: it is with someone, or you may not hold it."), run: assignmentRun("CLAIM")},
-		{key: "assign", label: "Assign…", tone: "neutral", permission: "applications:assign", also: []string{"applications:approve", "applications:review"}, form: assignForm, when: flagReason("Assign", "Only a supervisor, or the person an escalation went to, can assign."), run: assignmentRun("ASSIGN")},
-		{key: "release", label: "Release to the pool", tone: "neutral", permission: "applications:review", also: []string{"applications:approve", "applications:assign"}, form: noteForm("Release to the pool", "Release", "Anyone who can hold this case will be able to claim it."), when: flagReason("Release", "Nobody holds this case, or it is not yours to release."), run: assignmentRun("RELEASE")},
-		{key: "escalate", label: "Escalate now", tone: "danger", permission: "applications:review", also: []string{"applications:approve", "applications:assign"}, form: escalateForm, when: flagReason("Escalate", "Only the person who has the case or a supervisor can escalate, and it is not at the top level yet."), run: assignmentRun("ESCALATE")},
+		{key: "claim", more: true, label: "Claim", tone: "neutral", permission: "applications:review", also: []string{"applications:approve"}, when: flagReason("Claim", "You can't take this case: it is with someone, or you may not hold it."), run: assignmentRun("CLAIM")},
+		{key: "assign", more: true, label: "Assign…", tone: "neutral", permission: "applications:assign", also: []string{"applications:approve", "applications:review"}, form: assignForm, when: flagReason("Assign", "Only a supervisor, or the person an escalation went to, can assign."), run: assignmentRun("ASSIGN")},
+		{key: "release", more: true, label: "Release to the pool", tone: "neutral", permission: "applications:review", also: []string{"applications:approve", "applications:assign"}, form: noteForm("Release to the pool", "Release", "Anyone who can hold this case will be able to claim it."), when: flagReason("Release", "Nobody holds this case, or it is not yours to release."), run: assignmentRun("RELEASE")},
+		{key: "escalate", more: true, label: "Escalate now", tone: "neutral", permission: "applications:review", also: []string{"applications:approve", "applications:assign"}, form: escalateForm, when: flagReason("Escalate", "Only the person who has the case or a supervisor can escalate, and it is not at the top level yet."), run: assignmentRun("ESCALATE")},
 	}
 }
 

@@ -1,6 +1,6 @@
 # Listing rules, approval gating and launch shipping (APPROVED SPEC)
 
-**Status:** approved by the owner as recommended (all of D1 to D22). Agents must follow this strictly. Source of the field and category rules: `tools/listing-rules/rules.json` (generated from the reviewed matrix; edit that file and this document together). Reference: Amazon Seller Central practice, with the owner-supplied "Categories and products that require approval" page.
+**Status:** approved by the owner as recommended (all of D1 to D22; D23 added 18 Nov 2026 after owner feedback, in review). Agents must follow this strictly. Source of the field and category rules: `tools/listing-rules/rules.json` (generated from the reviewed matrix; edit that file and this document together). Reference: Amazon Seller Central practice, with the owner-supplied "Categories and products that require approval" page.
 
 Related: `docs/engineering/category-tax-design.md` (tax), `docs/engineering/shipping-and-tax-data.md` (shipping today), `docs/runbooks/application-review-workflow.md` (review workflow), `docs/engineering/service-areas.md`.
 
@@ -59,6 +59,14 @@ Related: `docs/engineering/category-tax-design.md` (tax), `docs/engineering/ship
 - **Decision:** Hide Condition and fix it to New for food, beverage, beauty, health, baby feeding, pet food, car seats, clothing, jewelry, digital and gift cards. Show New, Renewed and Used for electronics, books, general goods and toys. Used clothing can be a later pre-owned programme with approval.
 - **Amazon standard:** Amazon allows used items in some categories (books, electronics, many home goods) and not in others such as grocery, beauty and health. Clothing used is restricted. This is my reading of public guidance.
 - **Why:** Removes a meaningless question from most listings, and keeps unsafe used goods out.
+- **Refined 17 Nov 2026 (owner feedback: "a grocery cannot be New, we do not need that"):** Condition is asked only where a used,
+  renewed or refurbished item is a real thing to sell, and it is **never required** (New is the answer when it is left alone; toys
+  went from "required or reason" to optional). It is shown for exactly 11 categories: computers and laptops, gaming, phones, TVs and
+  audio, printed books, magazines, toys and games, furniture and small appliances, kitchenware and cookware, sports goods, school and
+  office supplies. It is hidden, and the server stores New whatever is sent, for everything else, including the general-goods
+  categories that are consumables or hygiene items (hair accessories, wigs, cleaning and paper products, candles and decor, diapers and
+  wipes, bedding, pet grooming, handmade). The same data decides every place: the product form, the bulk template, the offer form for an
+  existing page (`allowedConditions` on the match answers) and offers' `offers.condition-not-allowed`. No UI file lists categories.
 
 ### D10. What replaces typed ingredients and allergens for groceries?
 
@@ -148,6 +156,29 @@ Related: `docs/engineering/category-tax-design.md` (tax), `docs/engineering/ship
 - **Amazon standard:** Amazon pre-orders charge at ship time and show a release date.
 - **Why:** A pre-order must never be blocked or double-charged by the shipping change.
 
+### D23. Is the brand always required? (owner feedback 18 Nov 2026: "groceries need no brand")
+
+- **Decision:** No. The brand is decided per category in the same matrix as every other field, never in code or in the UI. Four
+  outcomes: **required** (name the brand; there is no "No brand" choice), **brand or reason** (a brand, or "No brand" or "Handmade";
+  the matrix cell is `R*`), **optional** (leave it empty or choose "No brand") and **hidden** (no question). The audit of all 73
+  categories is in section 7. The product form, the API, the bulk upload and the offer paths read the same cell: where the rule says
+  optional the server never asks for a brand and the form shows no "required" mark.
+- **Where it matters:** the brand is required where it identifies the responsible manufacturer for safety or recalls (baby formula
+  and bottles, supplements, OTC medicines, medical devices, first aid, medicated skincare, car seats), where authenticity is
+  the risk (electronics, fragrance, gift cards) and where the brand is the whole product (gift cards). It is brand or reason where
+  branded goods are also made by a tailor, a maker or a cook (clothing, bags, toys, jewelry, skin and hair care, household goods). It is
+  optional where loose, local, store-brand, bulk or handmade goods are normal (groceries, drinks, pet food, hair accessories, wigs,
+  bedding, candles, school supplies, sports goods, digital products). It is hidden where the seller is the maker or there is no
+  product (food service, services, books and magazines: books ask for author and publisher instead, in the product type).
+- **A brand that is not in the list:** the seller types it and chooses "Add “…” as a new brand". It is stored as a seller-proposed
+  brand (status `PENDING`), usable at once by that seller, attached to the listing, queued for staff to approve, merge into an
+  existing brand or reject. The seller is never held up by that review. See section 7.
+- **Amazon standard:** Amazon requires a brand or "Generic" for most categories and lets sellers request a missing brand; it
+  exempts some categories. We replace "Generic" with an honest "No brand" reason.
+- **Why:** A mandatory brand for rice, produce or spices produces made-up brands ("Generic", "N/A") that pollute search facets and the
+  brand registry, and blocks honest sellers of loose goods. Where the brand is required, the picker always lets the seller add a
+  missing one, so nobody is stuck.
+
 ## 2. Approval model
 
 Three states shown in the product form after category and brand are chosen: `SELL` (no approval, live after validation), `APPLY` (seller applies once; after approval every listing in that scope goes live), `NOT_AVAILABLE` (prohibited or disqualified, reason shown, not appealable; staff set a reapply date).
@@ -183,7 +214,7 @@ Kinds: `PKG` Packaged food and drink, `PER` Perishable food, `SFD` Food service 
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | **Identity** | | | | | | | | | | | | | | | | |
 | Title | R | R | R | R | R | R | R | R | R | R | R | R | R | R | R | R |
-| Brand | R | R | - | R | R | R | R | R | R | R | R | R | - | R | R | - |
+| Brand | o | o | - | R | R* | R | R* | R* | R | R* | R | o | - | o | R | - |
 | Product ID (barcode or ISBN) | R* | o | - | R* | R* | R | R* | R* | R | R* | R* | R* | R | - | - | - |
 | **Content** | | | | | | | | | | | | | | | | |
 | Description | R | R | R | R | R | R | R | R | R | R | R | R | R | R | R | R |
@@ -191,7 +222,7 @@ Kinds: `PKG` Packaged food and drink, `PER` Perishable food, `SFD` Food service 
 | At least one image | R | R | R | R | R | R | R | R | R | R | R | R | R | R | R | R |
 | Label photo | o | o | o | R | R | R | - | - | - | - | - | R | - | - | - | - |
 | **Offer** | | | | | | | | | | | | | | | | |
-| Condition | - | - | - | - | - | - | - | - | o | o | R* | - | o | - | - | - |
+| Condition | - | - | - | - | - | - | - | - | o | o | o | - | o | - | - | - |
 | Price | R | R | R | R | R | R | R | R | R | R | R | R | R | R | R | R |
 | Quantity | R | R | R | R | R | R | R | R | R | R | R | R | R | - | - | - |
 | Handling time (days) | R | R | R | R | R | R | R | R | R | R | R | R | R | - | - | - |
@@ -334,7 +365,13 @@ Clarifications this implementation made:
 - `fabrics-textiles` is in `rules.json` with `provisional: true` (kind FSH, open). It is not one of the 73 approved categories;
   consumers must skip provisional entries when they count.
 - A category can override a field of its kind (`overrides`). Car seats are `KID` with Condition hidden, so they are New only
-  while toys choose.
+  while toys choose. The audit of 17 Nov 2026 added these overrides (category: field becomes status), each a question that meant
+  nothing for the category: Condition hidden for hair accessories, wigs and extensions, cleaning and paper products, decor and
+  candles, diapers and wipes, pet grooming, handmade products and bedding; Model number hidden for those and for school and office
+  supplies, optional for sports goods and kitchenware; Material hidden for cleaning and paper products and diapers and wipes,
+  optional for school and office supplies, sports goods and pet grooming; Age grade hidden for adult clothing and footwear, bags
+  and purses and fabrics; Sizes optional for bags and purses; Servings hidden for medical devices, medicated skincare and first aid;
+  Net weight and Shelf life optional for medical devices. The kind-level matrix above is unchanged except Condition for toys.
 - Package length, width, height and weight are stored per variant (`product_variant.package_*`, migration V2, back-filled from the
   listing package where it was valid). `listing.packaging` stays as the default for variants without their own and is set to the
   first variant's package for readers that only know the listing. The event payload carries `packaging` per variant (falling back
@@ -345,3 +382,94 @@ Clarifications this implementation made:
 - The label photo is an image with `role: LABEL`, kept last in `images` so the first picture stays the main image.
 - Description is required for every kind (it was optional before).
 
+## 7. Brand rules, the brand picker and brand gating
+
+### 7.1 The brand cell per category (D23)
+
+The kind-level cells are in the matrix of section 4 (Brand row). A category overrides its kind in `rules.json` (`overrides.brand`):
+perfumes and fragrances are `required` (kind BEA is brand or reason); hair accessories, wigs, bedding, decor and candles, pet
+grooming, handmade products, school and office supplies, sports goods and gift baskets are `optional` (kind HOM is brand or reason,
+kind GFT is required); toys and games are brand or reason (kind KID is required; owner decision 18 Nov 2026: toys are relaxed, because handmade and local toys are common; every toy safety gate stays, see D23); fabrics (provisional) are optional. `BrandRulesPerCategoryTest` and the seller center test
+`product form: the brand rule is decided per category` write the decision of every category out, so a change to the source cannot
+slip through.
+
+| Brand | Categories (count) | Why |
+|---|---|---|
+| Required, no way out (14) | Baby food & formula, Baby bottles, Dietary supplements, OTC medicines, Medical devices, First aid & wound care, Medicated skincare, Car seats, Perfumes & fragrances, Computers & laptops, Gaming, Phones, TVs & audio, Gift cards | Safety or recall traceability (the brand is the responsible manufacturer, and the safety certificate or FDA listing is filed against it), or counterfeit risk (electronics, fragrance), or the brand is the product (gift cards). If the brand is not in the list the seller adds it. |
+| Brand or reason, `R*` (13) | Adult clothing & footwear, Children's clothing, Toys & games, Bags & purses, Jewelry & accessories, Skincare & cosmetics, Haircare, Feminine hygiene, Personal hygiene, Cleaning & paper products, Furniture & small appliances, Kitchenware & cookware, Diapers & wipes | Branded goods that are also made by a tailor, a maker or a small producer. "No brand" or "Handmade" is accepted with no further reason. Hygiene, cleaning and appliance categories keep the question because shoppers and recalls depend on it. |
+| Optional (34) | All 15 groceries and food categories (pantry, candy, oils, flours, nuts, snacks, pasta, rice, spices, dairy, produce, frozen meals, meat and fish), all 6 beverage categories, Pet food, Hair accessories, Wigs, Bedding, Decor & candles, Pet grooming, Handmade, School & office supplies, Sports goods, Gift baskets, all 5 digital product categories | Loose, local, store-brand, bulk, handmade and digital goods are normal. The seller may leave it empty or choose "No brand" (listed first). A brand, when given, still feeds search facets and the registry. Pet food keeps its label photo and species rules. |
+| Hidden (12) | Bakery products, Prepared meals, Printed books, Magazines and the 8 service categories (Event tickets, Fitness classes, Hair & beauty appointments, Laundry & dry cleaning, Photography & media, Repairs, Residential cleaning, Tutoring & consulting) | The seller is the maker (food service) or there is no goods brand (services, events, tickets). Books and magazines ask for author and publisher through the product type. |
+
+### 7.2 The picker
+
+One combobox (`BrandField`, backed by `GET /v1/seller/catalog/brands`, `.../brands/similar` and `POST .../brands`):
+
+- Searches the brands of the chosen category's department (never another department's), the organisation's most used first.
+- Always offers **Add “<typed text>” as a new brand** for any typed name. A name that differs from a listed brand only in case,
+  accents or punctuation ("LEVIS", "Levi’s") is not added: the listed brand is returned and used, so no duplicate is created.
+- **Did you mean:** while the seller types, the picker asks `GET /v1/brands/similar`. A close name (one or two typing mistakes, or
+  the same name with a few letters more; "Nikee" for "Nike") is shown as "Did you mean this brand?" beside the Add row. The
+  seller may still add the new name; the review queue then shows "Possible duplicate of Nike" so staff can merge it.
+- Optional categories list **No brand** first. Brand-or-reason categories list "No brand" and "Handmade (no brand)" after the brands.
+  Required categories list neither, and the tooltip says why a brand is needed.
+- A new brand is `PENDING`, visible only to its organisation, attached to the listing, and recorded in the taxonomy audit trail
+  as `BRAND_PROPOSED` (actor: the seller organisation). It appears in Staff console, Catalog, Brands, "Waiting for review", naming the
+  seller (never an id), the products that hold it, where it applies and the possible duplicates. Staff approve it, merge it into an
+  existing brand (the listings follow) or reject it (the listing must pick another brand when next edited). A seller is never
+  blocked while it waits.
+- **Limits:** names are 2 to 120 characters; letters, digits and `& ' ’ . , - + ( ) ! / ® ™` only, starting with a letter or digit,
+  with at least one letter; no web addresses, no e-mail addresses, no profanity (whole words, English, French and Spanish seed list;
+  staff catch the rest), no runs of five identical characters, and "Generic", "N/A", "No brand" are read as the "No brand" reason,
+  never a brand. At most **10 new brands per organisation per rolling 24 hours** (`at.catalog.brands.max-new-per-org-per-day`) and
+  100 awaiting review. A name that matches an existing brand is never refused by a limit. Pending brands are tenant-isolated
+  (`Brand.offeredTo`); "did you mean" shows only approved brands and the organisation's own.
+- **No squatting:** a typed name that matches an approved brand in the category always resolves to that brand, never a copy. The
+  same name in an unrelated department ("Apple" produce and "Apple" phones) is a separate brand, scoped to its department.
+
+### 7.3 Brand gating, hygiene gating and the barcode path
+
+- Gating (D2) is by brand **name**, through the selling rules (`BRAND` and `BRAND_IN_CATEGORY` scopes, names compared without
+  case, accents, spaces and punctuation: section 7.5), and is independent of the registry status. In a `brand_gated` category (clothing, bags,
+  electronics, perfume) a listing needs the seller's approval only when its brand name is a gated brand. A listing with an
+  unbranded reason, or a new brand whose name is not gated, goes live like an open category. A pending brand never blocks a listing.
+  A `PENDING` brand whose name equals a gated brand still triggers the gate, because the gate reads the name, not the status, so
+  a seller cannot dodge approval by adding a gated brand as "new".
+- A required brand category (electronics, perfume) refuses "No brand" with: "This category needs a brand. If it is not listed,
+  type it and add it as a new brand." Nothing waits on staff; the new brand is usable at once.
+- Hygiene (D9): condition is hidden; the brand stays asked (brand or reason) for hygiene, feminine hygiene and diapers so recalls
+  and shopper trust work.
+- Barcode (D14): in a brand-gated category a listing without a barcode needs staff to accept the exemption (reason
+  `BRAND_GATED_CATEGORY`), except an item the seller declared without a brand (No brand or Handmade with its reason, no brand
+  named or chosen): see section 7.6. Outside gated categories a no-barcode listing is checked against the "known GS1
+  brand" rule using the brand's id (a brand with enough pages that carry barcodes). A new pending brand has none, so it is not
+  flagged; once staff merge it into a known brand its listings are.
+- Merge: the products of the merged brand are repointed to the target and republished (search facets follow).
+
+### 7.4 Things this change does not do
+
+- Nothing outstanding about brand names: the gate key folds accents since 7.5.
+
+### 7.5 Gated brand names fold accents like the registry (S631)
+
+- `SellingScope.normaliseBrand` (seller) is the same normalisation as the catalog `BrandNames.normalise` and the Postgres
+  `brand_key`: lower case, accents folded, only letters and digits kept. "Hermès", "HERMES" and "Hermes" are one gated brand, in
+  `BRAND` scopes and in the brand half of `BRAND_IN_CATEGORY` (`hermes|bags`). The category half is untouched.
+- Seller migration `V93__fold_brand_selling_keys.sql` folds the keys stored in `selling_rule`, `selling_approval` and
+  `selling_application`. Nothing is lost: every changed key and every merged row is written, with the full old row, to
+  `selling_scope_key_fold_log` (read-only history). Two rules that fold to one key merge into the active, stricter one (their audit
+  history, approvals and applications follow it; a `MERGE` row in `selling_rule_audit` keeps the other's old content). Two approvals
+  of one organisation merge the same way (never across organisations). Two open applications of one organisation for one brand keep
+  the first and close the second as a duplicate with an application event. Running it again changes nothing.
+- Catalog migration `V11__fold_brand_selling_hold_keys.sql` folds `product_selling_hold` keys, and the live-listing lookup for a brand
+  scope compares `brand_key(brand)`, so accented listing brands are found when a rule or approval changes.
+- Verified: the SQL on PostgreSQL 16 (collision, second organisation untouched, second run), and the domain tests. Not verified: the
+  Flyway run inside the services and a Testcontainers IT (no Docker).
+
+### 7.6 Brand-gated category, no barcode, no brand (S631)
+
+- `GtinExemptionServiceImpl.requirement`: the `brand_gated` approval level alone no longer sends a no-barcode listing to staff when
+  the seller declared it without a brand (`brand_reason` UNBRANDED or HANDMADE, and no brand name or id). A named brand, including a
+  seller-proposed pending one, follows the gate as before.
+- Unchanged on purpose: staff's own gated list (`exemptionGatedCategoryCodes`, for example perfume), the known GS1 brand rule, and every
+  safety, hygiene or regulated gate (selling approvals or the category's own approval level, not this barcode rule).
+- Tests: `GtinExemptionServiceImplTest`.

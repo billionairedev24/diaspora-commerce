@@ -41,6 +41,8 @@ func (h *handlersImpl) registerSeller(route func(pattern string, fn http.Handler
 	route("GET /v1/seller/orders", h.sellerOrders)
 	route("GET /v1/seller/orders/{orderNumber}", h.sellerOrder)
 	route("POST /v1/seller/orders/{orderNumber}/shipments/{shipmentId}/status", h.shipmentStatus)
+	route("GET /v1/seller/self-shipping", h.sellerSelfShipping)
+	route("PUT /v1/seller/self-shipping", h.setSellerSelfShipping)
 	route("POST /v1/seller/orders/{orderNumber}/shipments/{shipmentId}/rates", h.shippingRates)
 	route("POST /v1/seller/orders/{orderNumber}/shipments/{shipmentId}/labels", h.buyLabel)
 	route("GET /v1/seller/orders/{orderNumber}/shipments/{shipmentId}/label", h.downloadLabel)
@@ -96,11 +98,6 @@ func (h *handlersImpl) registerSeller(route func(pattern string, fn http.Handler
 		route("POST /v1/seller/coupons/{couponId}/status", h.sellerCouponStatus)
 		route("DELETE /v1/seller/coupons/{couponId}", h.sellerDeleteCoupon)
 	}
-	if h.s.SellerFba != nil {
-		for _, m := range []string{http.MethodGet, http.MethodPost, http.MethodPut} {
-			route(m+" /v1/seller/fba/{rest...}", h.sellerFba)
-		}
-	}
 	// Listings, builder, stock
 	route("GET /v1/seller/listings", h.listings)
 	route("POST /v1/seller/listings/{productId}/status", h.listingStatus)
@@ -130,6 +127,7 @@ func (h *handlersImpl) registerSeller(route func(pattern string, fn http.Handler
 		route("POST /v1/seller/image-library/attach", h.attachLibraryImages)
 		route("GET /v1/seller/catalog/brands", h.brands)
 		route("POST /v1/seller/catalog/brands", h.createBrand)
+		route("GET /v1/seller/catalog/brands/similar", h.suggestBrands)
 	}
 	if h.s.SellerStockImports != nil {
 		route("GET /v1/seller/stock/imports/template", h.stockImportTemplate)
@@ -169,6 +167,7 @@ func (h *handlersImpl) registerSeller(route func(pattern string, fn http.Handler
 	route("GET /v1/seller/catalog/categories", h.categoryTree)
 	route("GET /v1/seller/catalog/product-types/{code}", h.productType)
 	route("GET /v1/seller/catalog/listing-rules", h.listingRules)
+	route("GET /v1/seller/picture-rules", h.pictureRules)
 	route("GET /v1/seller/catalog/gtin/{code}", h.checkGTIN)
 	route("GET /v1/seller/category-requests", h.categoryRequests)
 	route("POST /v1/seller/category-requests", h.requestCategory)
@@ -387,13 +386,34 @@ func (h *handlersImpl) shipmentStatus(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Status       string `json:"status"`
 		HandoverCode string `json:"handoverCode"`
+		// How a seller who ships it themselves sent it (Mark shipped): a tracking number, an optional courier name, or details.
+		// Only for the seller's own shipping, which exists only behind the staff switch (off by default).
+		ShipNote        string `json:"shipNote"`
+		TrackingNumber  string `json:"trackingNumber"`
+		TrackingCarrier string `json:"trackingCarrier"`
 	}
 	if err := decode(r, &b, false); err != nil {
 		h.reply(w, r, 0, nil, err)
 		return
 	}
 	v, err := h.s.SellerOrders.UpdateStatus(r.Context(), callerFrom(r.Context()), r.Header.Get("Idempotency-Key"),
-		r.PathValue("orderNumber"), r.PathValue("shipmentId"), b.Status, b.HandoverCode)
+		r.PathValue("orderNumber"), r.PathValue("shipmentId"), b.Status, b.HandoverCode,
+		domain.ShipDetails{Note: b.ShipNote, TrackingNumber: b.TrackingNumber, TrackingCarrier: b.TrackingCarrier})
+	h.reply(w, r, http.StatusOK, v, err)
+}
+
+func (h *handlersImpl) sellerSelfShipping(w http.ResponseWriter, r *http.Request) {
+	v, err := h.s.SellerOrders.SelfShipping(r.Context(), callerFrom(r.Context()))
+	h.reply(w, r, http.StatusOK, v, err)
+}
+
+func (h *handlersImpl) setSellerSelfShipping(w http.ResponseWriter, r *http.Request) {
+	var b domain.SellerSelfShippingInput
+	if err := decode(r, &b, false); err != nil {
+		h.reply(w, r, 0, nil, err)
+		return
+	}
+	v, err := h.s.SellerOrders.SetSelfShipping(r.Context(), callerFrom(r.Context()), b)
 	h.reply(w, r, http.StatusOK, v, err)
 }
 
@@ -1063,4 +1083,11 @@ func (h *handlersImpl) sellerTaxStatementExport(w http.ResponseWriter, r *http.R
 		return
 	}
 	sendFile(w, f)
+}
+
+// pictureRules answers the picture rules in force (profile, knobs, formats and the rule in plain words) so Seller Center words
+// its messages from the active rule. Public data: it is the rule sellers are held to.
+func (h *handlersImpl) pictureRules(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=15")
+	h.reply(w, r, http.StatusOK, app.PictureRulesView(app.CurrentPictureRules(r.Context())), nil)
 }

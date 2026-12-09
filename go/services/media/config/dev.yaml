@@ -59,7 +59,9 @@ moderation:
   maxPixels: 40000000
   duplicateDistance: 6
   ai:
-    enabled: true
+    # OFF by owner decision (2026-11-30): images are never sent to an AI model. Public images are checked by the purpose
+    # rules, EXIF/XMP stripping, the malware scan and perceptual-hash duplicates only.
+    enabled: false
     baseUrl: http://ai-gateway:8080
     failMode: open
     timeout: 10s
@@ -112,3 +114,10 @@ scan:
   timeout: 30s
   documents: best-effort
   images: best-effort
+# Platform picture rules (profile strict | startup | testing; staff change them in Settings > Picture rules, owned by catalog,
+# docs/engineering/picture-rules.md). `profile` is only the FALLBACK until catalog has answered; dev starts on testing.
+pictureRules:
+  catalogUrl: http://catalog
+  profile: testing
+# AfroTransact Retail: staff with catalog:retail upload product photos as it (staff console › New product).
+retailOrgId: org_afrotransact_retail

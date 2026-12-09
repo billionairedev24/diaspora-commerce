@@ -1,5 +1,12 @@
 # Delivery and fulfilment modes (Delivery desk)
 
+> **Correction (ADR 0013, 2026-11-17).** Fulfilled by AfroTransact (FBA) means AfroTransact **collects the product from the seller's location and
+> delivers it**; it keeps no seller stock and charges the seller **nothing** (no per-unit FBA fee, no seller delivery fee: retired, never applied to a new
+> payment). Wherever this page speaks of stock in a fulfilment centre, per-unit FBA fees or a seller pickup-delivery fee, read it as history or as AfroTransact
+> Retail's own stock. Seller self-shipping is back only behind a staff switch that is off by default (section "Seller self-shipping" below). Customers see
+> "Pick up" and "Delivered by AfroTransact".
+
+
 Plain answer to "who delivers this order, who can mark it delivered, and where is the proof?". The AfroTransact **driver app is dormant**
 for now: AfroTransact-delivered orders are handled end to end by staff, from the **Delivery** module and from the **order sheet** of the
 staff console (Orders & shipments), which offer the same steps.
@@ -125,6 +132,33 @@ Rules enforced by the state machine (`DefaultShipmentTransitionPolicy`):
 - Honest wording: the storefront, customer app and emails say AfroTransact delivers only when it truly does, and never name a carrier. The seller
   package heading is "Sold by {seller}".
 
+## Seller self-shipping (built, switched off)
+
+(From the former `seller-self-shipping-options.md`.) Only the switch and the minimum rule (one flat fee per seller per order, "option A") are
+built, and the switch is **OFF** in dev, uat and prod. It must stay off at launch (`release-1-go-live.md` section 18).
+
+- Staff switch `sellerSelfShippingEnabled` in orders' shipping settings (Staff console > Fees > Flat delivery fee). Default **off**, off in dev,
+  uat and prod (column default false, orders `V15`). Version, who and why are logged like every change to that record.
+- With the switch **on**: a seller sets **one flat shipping charge per order package** in Settings > Shipping (never per product). Checkout shows
+  "Shipped by the seller" at that charge for that seller's package; the seller moves the order (shipped with tracking or details, delivered).
+- With the switch **off**: no screen shows the field or the option, the BFF answers `SELF_SHIPPING_DISABLED` (409) to a change, checkout answers
+  `SELF_SHIPPING_UNAVAILABLE` (422) to the option, orders refuses both, and a product never carries a shipping charge of its own
+  (`offers.invalid`: field `shippingMinor`).
+- Money: the charge is the **seller's revenue**. Payments books it to the seller (`Fulfilment.SELF`), AfroTransact takes **no commission** on shipping
+  (commission is on items only, existing rule, pinned by `FulfilledByAfroTransactMoneyTest`), no membership plan waives it. The card processing fee is
+  still shared by gross as for every line (existing rule, unchanged). Tax on the charge follows the existing shipping-tax rules.
+- Existing `SELLER_SHIPS` and `CARRIER` shipments stay read-only history (`legacy_seller_shipped`); new ones use `SELLER_SELF_SHIPS` so the two are never confused.
+
+**Switching it off (or keeping it off).** `select seller_self_shipping_enabled from shipping_settings;` on orders must return `false`. Staff change it
+only in Staff console > Fees > Flat delivery fee, with a reason (logged); no deploy. Turning it off again hides the field and the checkout option at once;
+existing seller-shipped shipments stay readable.
+
+**Why it is off, and what the owner still decides.** A cart can hold several items from one seller, each with a different shipping fee; adding them up
+charges a price nobody chose, and any per-product fee invites hidden margin. Options weighed: A one flat fee per seller per order (built), B shipping
+profiles by weight or price band, C free over a threshold and flat below, D highest item fee plus an add-on (not recommended: brings back a per-product fee),
+E carrier-calculated rates. Recommendation: A now, then C when sellers ask. Owner decisions: (1) A, C or something else; (2) a ceiling on the seller
+charge (today $100); (3) when to turn the switch on in uat and prod; (4) whether a lost seller-shipped order is covered by buyer protection.
+
 ## Money (Fulfilled by AfroTransact)
 
 - The **delivery fee is paid by the customer** (shown at checkout as "Delivery fee (paid by you)": the flat staff fee, free above the optional
@@ -140,6 +174,21 @@ Rules enforced by the state machine (`DefaultShipmentTransitionPolicy`):
 - Seller pickup: no delivery fee for anyone.
 - Pinned by payments splitter tests: `FulfilledByAfroTransactMoneyTest` (FBA: fee customer-paid to platform revenue, seller payable unaffected, no pickup fee;
   staff-set fees apply only when configured; pickup: no fee; commission identical in every mode) and `FulfilmentModeSplitTest`.
+
+## The location of a listing (Add a product, root cause fixed, S622)
+
+The seller's listing form names where the product is collected from with one id, `shipFromLocationId` (offers: `shipFrom.locationId`).
+
+- **Pick up** is the wire value `SELLER`. The location must be the seller's own, with an address; offers takes the city, region, country and ZIP from it.
+  The gateway also needs customer pickup switched on with opening hours at that location (carrier-gateway pickup location, the same facts checkout reads).
+- **Fulfilled by AfroTransact** is the wire value `AFROTRANSACT_DELIVERY`. The location must be the seller's own with AfroTransact pickup on (hours, delivery area).
+- The form shows the default (or only) location selected and sends it. It never sends an empty "default" stand-in.
+- A refusal is always about the location field, with the exact missing thing and a link to where it is fixed: `PICKUP_NOT_ON`, `PICKUP_HOURS_MISSING`
+  (Pickup settings), `FBA_LOCATION_NOT_ON`, `OFFER_LOCATION_UNKNOWN` (Locations). offers' own `shipFrom` / `shipFrom.locationId` refusals are renamed to the same field.
+  Nothing about a place is ever shown on the price.
+
+Why it broke: after the rework the form's Pick up value was `SELLER`, whose rule still read the old "ships from the seller" way (it wanted a country and never looked up the
+location id), and the form's field-name map sent any name it did not know to the price.
 
 ## Delivery module (staff console)
 

@@ -20,6 +20,8 @@ export interface ProgramsInput {
   me: Me | undefined;
   /** A pre-order window is open (or the shopper is inside a pre-order campaign): the Pre-order entry shows only then. */
   preorder: boolean;
+  /** Launch flags (FEATURE_SERVICES / FEATURE_PREORDERS): a feature not launched has no entry. */
+  features?: { services: boolean; preorders: boolean };
 }
 
 /**
@@ -27,9 +29,9 @@ export interface ProgramsInput {
  * Services, Gift cards, then Sell on AfroTransact / Offer your services (or Seller Center / Provider Hub for someone who has them).
  * Every entry follows the same live signals as the header's department bar, so the two cannot disagree.
  */
-export function programRows({ navigation, me, preorder }: ProgramsInput): ProgramRow[] {
+export function programRows({ navigation, me, preorder, features = { services: true, preorders: true } }: ProgramsInput): ProgramRow[] {
   const rows: ProgramRow[] = [];
-  if (preorder)
+  if (preorder && features.preorders)
     rows.push({
       id: 'preorder',
       label: 'nav.preorder',
@@ -48,7 +50,7 @@ export function programRows({ navigation, me, preorder }: ProgramsInput): Progra
       label: 'nav.brand',
       href: searchHref({ sellerKind: 'PLATFORM' })
     });
-  if (navigation.services.available)
+  if (features.services && navigation.services.available)
     rows.push({
       id: 'services',
       label: 'nav.services',
@@ -57,6 +59,6 @@ export function programRows({ navigation, me, preorder }: ProgramsInput): Progra
   rows.push({ id: 'gift-cards', label: 'nav.giftCards', href: '/gift-cards' });
   const backOffices = me?.authenticated && me.user ? me.user.backOffices : [];
   // The staff console is not a shopping program: staff reach it from the account menu.
-  for (const e of backOfficeEntries(backOffices).filter((x) => x.id !== 'staff-console')) rows.push({ id: e.id, label: e.label, href: e.href, external: e.external });
+  for (const e of backOfficeEntries(backOffices, features.services).filter((x) => x.id !== 'staff-console')) rows.push({ id: e.id, label: e.label, href: e.href, external: e.external });
   return rows;
 }

@@ -14,16 +14,44 @@ import com.afrotransact.inventory.domain.CostComponents;
  * @param inboundRef the inbound shipment the units arrived on (FBA plan number or retail shipment reference): its
  *                   expected units are consumed and the received quantities recorded against the plan (S226, S257);
  *                   null or unknown = units are taken off the position's inbound as before
+ * @param source     where the units came from (bought locally, already on hand, imported) and from whom; null = not
+ *                   recorded (retail-service and FC receipts)
  */
-public record ReceiveCommand(String receiptRef, String nodeId, String ownerOrg, String inboundRef, List<Line> lines) {
+public record ReceiveCommand(String receiptRef, String nodeId, String ownerOrg, String inboundRef, List<Line> lines,
+                             Source source) {
 
     public ReceiveCommand {
         lines = lines == null ? List.of() : List.copyOf(lines);
     }
 
+    /** A receipt without a recorded source. */
+    public ReceiveCommand(String receiptRef, String nodeId, String ownerOrg, String inboundRef, List<Line> lines) {
+        this(receiptRef, nodeId, ownerOrg, inboundRef, lines, null);
+    }
+
     /** A receipt without inbound shipment. */
     public ReceiveCommand(String receiptRef, String nodeId, String ownerOrg, List<Line> lines) {
         this(receiptRef, nodeId, ownerOrg, null, lines);
+    }
+
+    /** How the stock reached AfroTransact. */
+    public enum SourceKind {
+        /** Bought from a supplier in the market where it is sold. */
+        LOCAL_PURCHASE,
+        /** Stock AfroTransact already held (opening stock). */
+        ON_HAND,
+        /** Shipped in from another country. */
+        IMPORT,
+        OTHER
+    }
+
+    /**
+     * Where the units of a receipt came from.
+     *
+     * @param supplierName   who supplied them, as free text until suppliers are set up (may be null)
+     * @param originCountry  ISO 3166-1 alpha-2 country the goods came from (may be null)
+     */
+    public record Source(SourceKind kind, String supplierName, String originCountry) {
     }
 
     /**

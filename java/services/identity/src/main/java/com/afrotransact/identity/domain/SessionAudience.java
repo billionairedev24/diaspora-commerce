@@ -10,7 +10,7 @@ public enum SessionAudience {
     CUSTOMER_WEB("customer-web", "Customers on the web"),
     CUSTOMER_APP("customer-app", "Customer mobile app"),
     SELLER("seller", "Seller Center (sellers and providers)"),
-    STAFF("staff", "Staff console"),
+    STAFF("staff", "Admin console"),
     DRIVER("driver", "Driver app");
 
     private final String key;

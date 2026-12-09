@@ -55,6 +55,7 @@ POST /v1/category-requests/{id}/approve | STAFF_ONLY | catalog:taxonomy [princip
 POST /v1/category-requests/{id}/reject | STAFF_ONLY | catalog:taxonomy [principal-guard] | -
 GET /v1/brands | ORG_SCOPED_LIST | BrandCatalogServiceImpl.options: own pending brands via owners.ownerFor(actor).orgId | CatalogTenantIsolationTest
 POST /v1/brands | ORG_OWNED | BrandCatalogServiceImpl.create: org = owners.ownerFor(actor) | CatalogTenantIsolationTest
+GET /v1/brands/similar | ORG_SCOPED_LIST | BrandCatalogServiceImpl.suggest: exact and near matches limited to approved brands and the own pending ones via BrandResolverImpl.similar(owners.ownerFor(actor).orgId) | BrandResolverImplTest
 @BrandAdminController | STAFF_ONLY | BrandAdminServiceImpl: catalog:taxonomy [principal-guard] | -
 @TaxonomyController | STAFF_ONLY | TaxonomyAdminServiceImpl: catalog:taxonomy [principal-guard] | -
 @TaxonomyImportController | STAFF_ONLY | TaxonomyImportServiceImpl: catalog:taxonomy [principal-guard] | -
@@ -98,6 +99,7 @@ DELETE /v1/size-charts/{id} | ORG_OWNED | SizeChartServiceImpl.retire: owned(own
 POST /v1/catalog/matches | ORG_OWNED | CatalogMatchServiceImpl.match: org = actor.orgId unless staff/service; body sellerOrgId ignored | CatalogTenantIsolationTest
 POST /v1/catalog/matches/candidates | ORG_OWNED | CandidateMatchServiceImpl.organisation: org = actor.orgId unless staff/service; shows live pages only | CatalogTenantIsolationTest
 POST /v1/catalog/matches/decisions | ORG_OWNED | CandidateMatchServiceImpl.organisation: decision stored for actor org | CatalogTenantIsolationTest
+POST /v1/catalog/matches/size-requests | ORG_OWNED | CandidateMatchServiceImpl.organisation: request filed for actor org (service callers name the org) | CatalogTenantIsolationTest
 POST /v1/catalog/offer-eligibility | ORG_OWNED | OfferEligibilityServiceImpl.eligibility: org = actor.orgId unless staff/service | CatalogTenantIsolationTest
 GET /v1/identifiers/gtin/{code} | ORG_OWNED | IdentifierServiceImpl.check: check digit and prefix validation; the matching ATIN is returned only when GtinPageVisibility allows it (live page, own org, staff/service) | GtinPageVisibilityTest
 GET /v1/identifiers/gtin/{code}/prefill | ORG_OWNED | GtinPrefillServiceImpl.prefill: an existing page ATIN is returned only when GtinPageVisibility allows it (live page, the caller's own org, or staff/service); another seller's non-live page is treated as no match | GtinPageVisibilityTest
@@ -106,6 +108,9 @@ GET /v1/identifiers/gtin/{code}/prefill | ORG_OWNED | GtinPrefillServiceImpl.pre
 GET /v1/seller/catalog-scope | ORG_SCOPED_LIST | SellerCatalogScopeServiceImpl.mine: scope of the actor's own organisation | CatalogTenantIsolationTest
 GET /v1/listing-rules | PUBLIC | marketplace listing rules, no tenant data | -
 @CatalogSettingsController | STAFF_ONLY | CatalogSettingsServiceImpl: catalog:moderate [principal-guard] | -
+GET /v1/public/picture-rules | PUBLIC | the picture rules every seller is held to (profile and knobs), no tenant data | -
+GET /v1/catalog/picture-rules | STAFF_ONLY | PictureRulesServiceImpl.view: catalog:moderate or catalog:picture-rules.manage [principal-guard] | -
+PUT /v1/catalog/picture-rules | STAFF_ONLY | PictureRulesServiceImpl.update: catalog:picture-rules.manage [principal-guard] | -
 @BakeryClaimController | SERVICE_ONLY | BakeryClaimServiceImpl: service-read permission | -
 GET /v1/public/products/{atin}/rating | PUBLIC | aggregate rating of a live product | -
 GET /v1/public/sellers/{orgId}/rating | PUBLIC | aggregate rating over a seller's published reviews (no per-person data) | -

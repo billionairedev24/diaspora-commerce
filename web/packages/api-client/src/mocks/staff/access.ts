@@ -139,7 +139,7 @@ export function addMockPermission(db: object, now: Date, p: { key: string; modul
 }
 
 const ChangeBody = z.object({ reason: z.string().default('') });
-const InviteBody = z.object({ firstName: z.string().default(''), lastName: z.string().default(''), email: z.string().default(''), roleKey: z.string().default(''), reason: z.string().default('') });
+const InviteBody = z.object({ firstName: z.string().default(''), lastName: z.string().default(''), email: z.string().default(''), roleKey: z.string().default(''), roleKeys: z.array(z.string()).default([]), reason: z.string().default('') });
 const TokenBody = z.object({ token: z.string().default('') });
 const AcceptBody = z.object({ token: z.string().default(''), password: z.string().default(''), confirmPassword: z.string().default('') });
 const statusOf = (i: MockInvitation, now: Date): 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED' => (i.state === 'PENDING' && new Date(i.expiresAt).getTime() <= now.getTime() ? 'EXPIRED' : i.state);
@@ -280,9 +280,11 @@ export function accessHandlers(W: string, deps: PreorderHandlerDeps) {
         if (!b.firstName.trim()) errors.firstName = 'Enter a name of up to 80 characters';
         if (!b.lastName.trim()) errors.lastName = 'Enter a name of up to 80 characters';
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email.trim())) errors.email = 'Enter a valid work email address';
-        else if (!b.email.trim().toLowerCase().endsWith('@afrotransact.com')) errors.email = 'Staff are invited with a company email address';
         const role = s.roles[b.roleKey];
         if (!role || role.portal !== 'platform') errors.roleKey = 'Choose a staff role';
+        // Like identity: more staff roles may come with the main one (any email domain while the company-domain rule is off).
+        const extras = [...new Set(b.roleKeys.filter((k) => k && k !== b.roleKey))].map((k) => s.roles[k]);
+        if (extras.some((r) => !r || r.portal !== 'platform')) errors.roleKeys = 'Choose staff roles only';
         if (b.reason.trim().length < 3 || b.reason.trim().length > 300) errors.reason = 'Give a reason of 3 to 300 characters';
         if (Object.keys(errors).length) throw problem(422, 'VALIDATION_FAILED', 'Validation failed', 'One or more fields are invalid.', errors);
         const email = b.email.trim().toLowerCase();
@@ -292,7 +294,7 @@ export function accessHandlers(W: string, deps: PreorderHandlerDeps) {
         const now = ctx.now.toISOString();
         const inv: MockInvitation = {
           id: `0b0b0b0b-0000-4000-8000-${String(s.seq).padStart(12, '0')}`, name: `${b.firstName.trim()} ${b.lastName.trim()}`, firstName: b.firstName.trim(), lastName: b.lastName.trim(), email,
-          roleKey: b.roleKey, roleName: role?.name ?? b.roleKey, reason: b.reason.trim(), invitedByName: ctx.action.actor, createdAt: now, lastSentAt: now,
+          roleKey: b.roleKey, roleName: [role?.name ?? b.roleKey, ...extras.map((r) => r?.name ?? '')].filter(Boolean).join(', '), reason: b.reason.trim(), invitedByName: ctx.action.actor, createdAt: now, lastSentAt: now,
           expiresAt: new Date(ctx.now.getTime() + INVITATION_TTL_MS).toISOString(), sendCount: 1, token: `mock-token-new-${s.seq}`, state: 'PENDING'
         };
         s.invitations.push(inv);

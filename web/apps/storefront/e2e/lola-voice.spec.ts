@@ -36,7 +36,6 @@ for (const [width, height] of [[1280, 900], [390, 844]] as const) {
     await mic.click();
     await expect(mic).toHaveAttribute('aria-pressed', 'true');
     await expect(panel.getByTestId('mic-status')).toHaveText('Listening…');
-    await expect(panel.getByTestId('mic-notice')).toContainText('AfroTransact keeps no audio.');
     await page.evaluate(() => {
       const w = window as unknown as { __rec: { onresult: (e: unknown) => void } };
       w.__rec.onresult({ resultIndex: 0, results: [{ isFinal: false, length: 1, 0: { transcript: 'jollof for 20' } }] });

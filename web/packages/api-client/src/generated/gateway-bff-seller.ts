@@ -444,6 +444,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/self-shipping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your own shipping charge (only while AfroTransact lets sellers ship themselves)
+         * @description orders `GET /v1/seller/self-shipping` (Orders view). `available` is a staff switch that is off by default; while it is false
+         *     the app shows nothing about shipping yourself. The charge is one flat amount per order package, not per product.
+         */
+        get: operations["getSelfShipping"];
+        /**
+         * Set your own flat shipping charge per order
+         * @description orders `PUT /v1/seller/self-shipping` (Orders edit). 409 `SELF_SHIPPING_DISABLED` while the staff switch is off (the default),
+         *     so the server refuses it even if a client shows the field. 422 for a charge outside $0.00 to $100.00. You keep the whole
+         *     charge; you are responsible for it being the right amount.
+         */
+        put: operations["setSelfShipping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/orders/{orderNumber}/shipments/{shipmentId}/rates": {
         parameters: {
             query?: never;
@@ -621,7 +648,7 @@ export interface paths {
         };
         /**
          * The storefront built from the DRAFT, for the live preview
-         * @description Same shape as the public `GET /v1/storefronts/{slug}`, but from the draft and for the signed-in organisation only (works before publishing). Not cached.
+         * @description Same shape as the public `GET /v1/storefronts/{slug}`, but from the draft and for the signed-in organisation only (works before publishing and before the page address exists, when `slug` is empty; nothing is looked up by address, so another store is never reachable here). Not cached. 404 only when the organisation itself is not found.
          */
         get: operations["previewStorePage"];
         put?: never;
@@ -903,7 +930,10 @@ export interface paths {
          *     `PAGE_CONTENT_LOCKED` ("That detail belongs to the product page. Suggest a change instead.") and `errors` names
          *     each field. The offer is `ACTIVE`, or `TAX_HELD` ("We are checking the tax details for this item.") until the
          *     seller's own tax decision is resolved. 409 `OFFER_EXISTS`; 422 `SELLING_APPROVAL_REQUIRED`, `BRAND_UNAVAILABLE`,
-         *     `LISTING_LIMIT_REACHED`.
+         *     `LISTING_LIMIT_REACHED`. A refusal about the chosen location is 422 on `shipFromLocationId` (never on the price):
+         *     `OFFER_LOCATION_UNKNOWN` (not one of the seller's locations), `PICKUP_NOT_ON` and `PICKUP_HOURS_MISSING` (Pick up
+         *     needs customer pickup switched on with opening hours at that location), `FBA_LOCATION_NOT_ON` (Fulfilled by
+         *     AfroTransact needs AfroTransact to collect there). A location that has what the mode needs always passes.
          */
         post: operations["createOfferOnPage"];
         delete?: never;
@@ -1849,6 +1879,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/picture-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The picture rules in force (how many photos, how large, which checks)
+         * @description The picture rules in force (profile, knobs, accepted formats and the rule in plain words), read from catalog with a 30 second cache. Seller Center words its photo messages from it, so they state the active rule rather than a fixed one. Public data.
+         */
+        get: operations["getSellerPictureRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/catalog/listing-rules": {
         parameters: {
             query?: never;
@@ -1932,7 +1982,7 @@ export interface paths {
          *     seller types ("basmati rice 5kg"); name, brand and size are read from it and the category is the optional chip
          *     (`categoryId`). Up to six live pages with a real photo, best first, each with its photo, brand, size and the number of
          *     sellers (`sellerCount`, null when offers cannot be read). `kind` is `SAME_NAME` or `SIMILAR`; both always need the
-         *     seller's click. Nothing about any seller is returned. `searchUnavailable` means no suggestions, never a guess.
+         *     seller's click. Nothing about any seller is returned. `searchUnavailable` means neither the search index nor catalog's database match could answer: no suggestions, never a guess.
          *     429 `RATE_LIMITED` when the organisation searched too often.
          */
         post: operations["matchCandidates"];
@@ -1955,11 +2005,40 @@ export interface paths {
          * "This is my product" or "Not here, add it as new"
          * @description catalog `POST /v1/catalog/matches/decisions` (Listings: EDIT). `SELL_EXISTING` names a page that was in the list and
          *     carries the one-tap size answer (`sizeConfirmed`, 422 `SIZE_UNCONFIRMED` when the page states a size and it is not
-         *     true; 422 `CHOICE_NOT_SHOWN` for a page that was not in the list); the answer says whether the seller may sell it
+         *     true; the seller whose size is different uses `POST /v1/seller/catalog/candidates/size-requests` instead of being stopped; 422 `CHOICE_NOT_SHOWN` for a page that was not in the list); the answer says whether the seller may sell it
          *     and the next step is the price, quantity and condition form. `NONE_OF_THESE` is recorded so staff can review likely
          *     duplicates and never blocks adding the product.
          */
         post: operations["matchDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/catalog/candidates/size-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sell a different size, weight or pack of a page that exists
+         * @description catalog `POST /v1/catalog/matches/size-requests` (Listings: EDIT). For the seller who says "No, a different size" on
+         *     a candidate: their size (`size`, nothing but the size, "1 kg", "500 ml", "6 pack") is asked for as one more variant of
+         *     the page, which catalogue staff check like any new variant; nobody is stopped by a size and nobody creates a duplicate
+         *     page. Send the same `query` and `categoryId` the list was searched with. `outcome` is `REQUESTED` (filed, answer
+         *     within `reviewDueAt`), `ALREADY_REQUESTED` (the same size is already waiting) or `ALREADY_ON_PAGE` (the page already
+         *     has that size: sell `existingAtin`, which is never shown). When staff apply it, the request in
+         *     `GET /v1/seller/change-requests` carries `resultAtin` and the seller adds price and stock with `POST /v1/seller/offers`.
+         *     422 `SIZE_INVALID` (not a size with a unit), `SIZE_PAGE_UNKNOWN` (the page states no size), `SIZE_NOT_ADDABLE` (the page
+         *     varies by something else, add the product as new), `SIZE_REQUEST_BLOCKED` (the seller may not sell on the page yet),
+         *     `CHOICE_NOT_SHOWN`; 429 `RATE_LIMITED` when too many sizes are waiting.
+         */
+        post: operations["matchSizeRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2422,9 +2501,29 @@ export interface paths {
         put?: never;
         /**
          * Add a brand the seller typed (reviewed by AfroTransact, usable at once)
-         * @description catalog `POST /v1/brands`. Returns the existing brand with `created` false when the registry already has this name in the category (case, accents and punctuation ignored); otherwise creates a PENDING brand scoped to the category's department, visible only to this organisation until staff approve it.
+         * @description catalog `POST /v1/brands`. Returns the existing brand with `created` false when the registry already has this name in the category (case, accents and punctuation ignored); otherwise creates a PENDING brand scoped to the category's department, visible only to this organisation until staff approve it. The proposal is audited and appears in the staff review queue (approve, merge into an existing brand, or reject); the seller is never held up by it. 422 with `fieldErrors` on `attributes.brand` when the name is not allowed (a web address, an e-mail address, profanity, odd characters, no letters) or a limit is reached (new brands per organisation per day, brands awaiting review). A name that matches an existing brand is never refused by a limit.
          */
         post: operations["createBrand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/catalog/brands/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Did you mean: the brand a typed name is, or close names
+         * @description catalog `GET /v1/brands/similar`. For the brand combobox while the seller types a name that is not listed. `exact` is the brand the name already is in this category (case, accents and punctuation ignored), `similar` lists up to three close names (one or two typing mistakes, or the same name with a few letters more). Only approved brands and the organisation's own pending ones are considered, never another seller's. 422 when the name could not be added (a web address, an e-mail address, profanity, odd characters) or when neither `category` nor `productType` is sent.
+         */
+        get: operations["suggestBrands"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2676,6 +2775,29 @@ export interface paths {
          *     chose that, then the default card or bank account. Answers with the invoice as it stands afterwards.
          */
         post: operations["retryInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/billing/invoices/{invoiceId}/confirm-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a plan charge your bank asks you to approve (3-D Secure) — owner and finance only
+         * @description seller `POST /v1/orgs/{orgId}/billing/invoices/{invoiceId}/confirm-payment`. For an invoice with actionRequired:
+         *     the PaymentIntent's client secret and payment method; Seller Center calls stripe.confirmCardPayment and the bank
+         *     shows its check. The invoice settles when Stripe's event reaches seller (through the platform webhook). 409 when no
+         *     payment waits.
+         */
+        post: operations["confirmPlanPayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3198,238 +3320,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/seller/fba/nodes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * inventory `GET /v1/nodes`
-         * @description Mirrors inventory `GET /v1/nodes` with the member's token for the active organisation (Inventory module VIEW).
-         */
-        get: operations["getSellerFbaNodes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/seller/fba/inventory": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * inventory `GET /v1/fba/inventory`
-         * @description Mirrors inventory `GET /v1/fba/inventory` with the member's token for the active organisation (Inventory module VIEW). Filtered to the active organisation (ownerOrg is set by the BFF).
-         */
-        get: operations["getSellerFbaInventory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/seller/fba/inbound": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * inventory `GET /v1/inbound/shipments`
-         * @description Mirrors inventory `GET /v1/inbound/shipments` with the member's token for the active organisation (Inventory module VIEW). Filtered to the active organisation (ownerOrg is set by the BFF). The body is inventory's `InboundShipmentPage` (contracts/openapi/inventory.yaml).
-         */
-        get: operations["getSellerFbaInbound"];
-        put?: never;
-        /**
-         * inventory `POST /v1/inbound/shipments`
-         * @description Mirrors inventory `POST /v1/inbound/shipments` with the member's token for the active organisation (Inventory module EDIT). ownerOrg in the body is ignored. The body is inventory's `InboundShipment` (contracts/openapi/inventory.yaml).
-         */
-        post: operations["postSellerFbaInbound"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/seller/fba/inbound/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * inventory `GET /v1/inbound/shipments/{id}`
-         * @description Mirrors inventory `GET /v1/inbound/shipments/{id}` with the member's token for the active organisation (Inventory module VIEW). The body is inventory's `InboundShipment` (contracts/openapi/inventory.yaml).
-         */
-        get: operations["getSellerFbaInboundById"];
-        /**
-         * inventory `PUT /v1/inbound/shipments/{id}`
-         * @description Mirrors inventory `PUT /v1/inbound/shipments/{id}` with the member's token for the active organisation (Inventory module EDIT). ownerOrg in the body is ignored. The body is inventory's `InboundShipment` (contracts/openapi/inventory.yaml).
-         */
-        put: operations["putSellerFbaInboundById"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/seller/fba/inbound/{id}/tracking": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * inventory `PUT /v1/inbound/shipments/{id}/tracking`
-         * @description Mirrors inventory `PUT /v1/inbound/shipments/{id}/tracking` with the member's token for the active organisation (Inventory module EDIT). ownerOrg in the body is ignored. The body is inventory's `InboundTrackingResult` (contracts/openapi/inventory.yaml).
-         */
-        put: operations["putSellerFbaInboundTracking"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/seller/fba/inbound/{id}/ship": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * inventory `POST /v1/inbound/shipments/{id}/ship`
-         * @description Mirrors inventory `POST /v1/inbound/shipments/{id}/ship` with the member's token for the active organisation (Inventory module EDIT). ownerOrg in the body is ignored. The body is inventory's `InboundShipment` (contracts/openapi/inventory.yaml).
-         */
-        post: operations["postSellerFbaInboundShip"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/seller/fba/inbound/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * inventory `POST /v1/inbound/shipments/{id}/cancel`
-         * @description Mirrors inventory `POST /v1/inbound/shipments/{id}/cancel` with the member's token for the active organisation (Inventory module EDIT). ownerOrg in the body is ignored. The body is inventory's `InboundShipment` (contracts/openapi/inventory.yaml).
-         */
-        post: operations["postSellerFbaInboundCancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/seller/fba/inbound/{id}/labels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * inventory `GET /v1/inbound/shipments/{id}/labels`
-         * @description Mirrors inventory `GET /v1/inbound/shipments/{id}/labels` with the member's token for the active organisation (Inventory module VIEW).
-         */
-        get: operations["getSellerFbaInboundLabels"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/seller/fba/lots": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * inventory `GET /v1/lots`
-         * @description Mirrors inventory `GET /v1/lots` with the member's token for the active organisation (Inventory module VIEW). Filtered to the active organisation (ownerOrg is set by the BFF). The body is inventory's `LotPage` (contracts/openapi/inventory.yaml).
-         */
-        get: operations["getSellerFbaLots"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/seller/fba/lots/markdown": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * inventory `GET /v1/lots/markdown`
-         * @description Mirrors inventory `GET /v1/lots/markdown` with the member's token for the active organisation (Inventory module VIEW). Filtered to the active organisation (ownerOrg is set by the BFF).
-         */
-        get: operations["getSellerFbaLotsMarkdown"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/seller/fba/lots/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * inventory `GET /v1/lots/{id}`
-         * @description Mirrors inventory `GET /v1/lots/{id}` with the member's token for the active organisation (Inventory module VIEW). The body is inventory's `Lot` (contracts/openapi/inventory.yaml).
-         */
-        get: operations["getSellerFbaLotsById"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PictureKnobs: {
+            /** @description Pictures a listing needs before it can be published (0: none needed) */
+            minImages: number;
+            /** @description The longest side of the main picture, in pixels (the zoom rule) */
+            minLongSidePx: number;
+            /** @description The shortest side of every picture, in pixels */
+            minShortSidePx: number;
+            /** @description One file's size cap (the platform ceiling of 20 MB always applies) */
+            maxMegabytes: number;
+            /** @description Ask for a plain white background and a product that fills the frame (main picture) */
+            checkBackground: boolean;
+            /** @description Warn about very wide or very tall pictures */
+            checkAspect: boolean;
+            /** @description Hold pictures that carry text, logos or watermarks for review */
+            checkTextOverlay: boolean;
+            /** @description Home, rails and search show only products with a real photo */
+            requireRealPhotoForStorefront: boolean;
+            /** @description A page without a real photo is not offered as a match to sellers */
+            requirePhotoForMatching: boolean;
+            /** @description A stand-in image counts as a real photo */
+            allowPlaceholders: boolean;
+        };
+        PictureRules: {
+            /** @enum {string} */
+            profile: "strict" | "startup" | "testing";
+            knobs: components["schemas"]["PictureKnobs"];
+            /** @description Names of the knobs staff changed on top of the profile */
+            overridden: string[];
+            /** @description Accepted image types under every profile; SVG, HTML and executables are never accepted */
+            formats: ("image/jpeg" | "image/png" | "image/webp" | "image/avif")[];
+            /**
+             * Format: int64
+             * @description The stored version; 0 while the environment default is in force
+             */
+            version: number;
+            /** @description The rule in plain words, for messages ("at least 1 photo, at least 500 px on the longest side, ...") */
+            summary?: string;
+            /** @description Any rule is looser than the strict standard */
+            relaxed?: boolean;
+        };
         SellerRunPickupList: {
             items: components["schemas"]["SellerRunPickup"][];
         };
@@ -4196,7 +4130,12 @@ export interface components {
                 returns: string;
             };
             contact: {
+                /**
+                 * @deprecated
+                 * @description Deprecated and ignored: always false. The login email is never shown; customers write to the seller through AfroTransact messages
+                 */
                 showEmail: boolean;
+                /** @description Stored for the seller only. Never on the public page, in search or in structured data; a customer sees it on their order for Pick up and FBA coordination */
                 phone: string;
                 hours: string;
             };
@@ -4205,7 +4144,10 @@ export interface components {
                 show: boolean;
             };
             social: {
-                /** @enum {string} */
+                /**
+                 * @description website cannot be chosen any more: a stored one may stay or be removed, and is hidden on the public page until the store has earned it
+                 * @enum {string}
+                 */
                 network: "instagram" | "facebook" | "tiktok" | "x" | "youtube" | "whatsapp" | "website";
                 url: string;
             }[];
@@ -4362,7 +4304,10 @@ export interface components {
             verified: boolean;
             /** @description Year the organisation joined AfroTransact */
             sellingSinceYear: number | null;
-            /** @description Only when the seller chose to show it */
+            /**
+             * @deprecated
+             * @description Always null: a login email is never public
+             */
             contactEmail: string | null;
             /** @description Only when the seller shows it AND pickup is on in Settings > Pickup */
             pickup: {
@@ -4856,11 +4801,13 @@ export interface components {
             status: components["schemas"]["ShipmentStatus"];
             statusLabel: string;
             fulfilment: components["schemas"]["Fulfilment"];
+            /** @description The next step is Mark shipped and you ship it yourself, so say how it left (tracking number or details). Only ever true while sellers may ship themselves (a staff switch, off by default) */
+            needsShipDetails?: boolean;
             /**
-             * @description Two modes exist. afrotransact_delivery: Fulfilled by AfroTransact from your location (AfroTransact collects and delivers; the customer pays the delivery fee, you pay nothing for it). fulfilled_by_afrotransact: AfroTransact fulfils and delivers it. pickup: Seller pickup. legacy_seller_shipped: an old order you shipped yourself before self-shipping was retired; history, you have no steps on it.
+             * @description seller_ships: you ship it yourself at your own shipping charge (only while the staff switch is on, off by default). Two modes exist otherwise. afrotransact_delivery: Fulfilled by AfroTransact from your location (AfroTransact collects and delivers; the customer pays the delivery fee, you pay nothing for it). fulfilled_by_afrotransact: AfroTransact fulfils and delivers it. pickup: Seller pickup. legacy_seller_shipped: an old order you shipped yourself before self-shipping was retired; history, you have no steps on it.
              * @enum {string}
              */
-            fulfilmentMode: "legacy_seller_shipped" | "afrotransact_delivery" | "fulfilled_by_afrotransact" | "pickup" | "preorder_run";
+            fulfilmentMode: "seller_ships" | "legacy_seller_shipped" | "afrotransact_delivery" | "fulfilled_by_afrotransact" | "pickup" | "preorder_run";
             perishable: boolean;
             lines: {
                 title: string;
@@ -4908,6 +4855,27 @@ export interface components {
             status: components["schemas"]["SellerStatusAction"];
             /** @description The buyer's 4-digit code; required when status is DELIVERED (handing a pickup order over), ignored otherwise */
             handoverCode?: string;
+            /** @description How you sent it (who took it, when). With PICKED_UP, only for an order you ship yourself (a staff switch, off by default) */
+            shipNote?: string;
+            /** @description Tracking number, no spaces. With PICKED_UP, only for an order you ship yourself */
+            trackingNumber?: string;
+            /** @description Optional name of whoever carried it; customers only see the tracking number */
+            trackingCarrier?: string;
+        };
+        SellerSelfShipping: {
+            /** @description AfroTransact lets sellers ship themselves (a staff switch, off by default). While false nothing about it is shown and every change is refused with 409 SELF_SHIPPING_DISABLED */
+            available: boolean;
+            /** @description You ship your own orders and charge the flat shipping below (false while not available) */
+            enabled: boolean;
+            /** @description One flat shipping charge for each order package of yours, never per product. It is your charge and your responsibility; you keep all of it and AfroTransact takes no commission on it */
+            chargeMinor: number;
+            /** @example USD */
+            currency: string;
+            version: number;
+        };
+        SellerSelfShippingRequest: {
+            enabled: boolean;
+            chargeMinor: number;
         };
         Parcel: {
             weightLb: number;
@@ -6175,6 +6143,12 @@ export interface components {
             /** @description False when the brand already existed and is returned as the match */
             created: boolean;
         };
+        BrandSuggestions: {
+            /** @description The brand the typed name already is in this category, or null */
+            exact: components["schemas"]["Brand"] | null;
+            /** @description Close names the seller probably meant, at most three; empty when there is an exact match */
+            similar: components["schemas"]["Brand"][];
+        };
         ProductImportRowPage: {
             items: components["schemas"]["ProductImportRow"][];
             total: number;
@@ -6312,6 +6286,8 @@ export interface components {
             sellerCount?: number | null;
             canOffer: boolean;
             blockers: components["schemas"]["Blocker"][];
+            /** @description What the page category allows (listing rules D9). NEW alone where the condition is not asked (groceries, food, beauty, health, baby, pets, clothing, jewelry, consumables); more only where used or renewed items are real (electronics, books, toys, furniture, kitchenware, sports and office goods). The offer form shows the condition field only when more than NEW is listed. */
+            allowedConditions?: components["schemas"]["OfferCondition"][];
         };
         CandidateList: {
             candidates: components["schemas"]["MatchCandidate"][];
@@ -6319,7 +6295,7 @@ export interface components {
             category?: components["schemas"]["MatchCategory"] | null;
             /** @description The name is too short to search yet */
             tooShort: boolean;
-            /** @description The search did not answer; the seller may still add the product as new */
+            /** @description Neither the search index nor the catalogue database answered; the seller may still add the product as new */
             searchUnavailable: boolean;
         };
         DecisionRequest: {
@@ -6342,6 +6318,34 @@ export interface components {
             canOffer: boolean;
             blockers: components["schemas"]["Blocker"][];
             possibleDuplicateQueued: boolean;
+        };
+        SizeRequestInput: {
+            query: string;
+            /** Format: uuid */
+            categoryId?: string;
+            /** @description The page or one of its variants, as shown */
+            atin: string;
+            /**
+             * @description Nothing but the size: 1 kg, 500 ml, 6 pack
+             * @example 1 kg
+             */
+            size: string;
+            /** @description Optional words for the reviewer */
+            note?: string;
+        };
+        SizeRequestResult: {
+            /** @enum {string} */
+            outcome: "REQUESTED" | "ALREADY_REQUESTED" | "ALREADY_ON_PAGE";
+            /** @description The size as catalog spells it, for example 1 kg */
+            size?: string | null;
+            /** Format: uuid */
+            requestId?: string | null;
+            /** @description ALREADY_ON_PAGE: the variant that has the size (never shown) */
+            existingAtin?: string | null;
+            /** Format: date-time */
+            reviewDueAt?: string | null;
+            canOffer: boolean;
+            blockers: components["schemas"]["Blocker"][];
         };
         CatalogMatch: {
             result: components["schemas"]["MatchResultKind"];
@@ -6372,6 +6376,8 @@ export interface components {
             suggestion?: string | null;
             /** @description Plain words for INVALID and RESTRICTED */
             message?: string | null;
+            /** @description What the page category allows (listing rules D9). NEW alone where the condition is not asked (groceries, food, beauty, health, baby, pets, clothing, jewelry, consumables); more only where used or renewed items are real (electronics, books, toys, furniture, kitchenware, sports and office goods). The offer form shows the condition field only when more than NEW is listed. */
+            allowedConditions?: components["schemas"]["OfferCondition"][];
         };
         /** @enum {string} */
         OfferCondition: "NEW" | "RENEWED" | "USED_LIKE_NEW" | "USED_VERY_GOOD" | "USED_GOOD" | "USED_ACCEPTABLE";
@@ -6379,7 +6385,7 @@ export interface components {
         OfferOnlyInput: {
             /** @description The matched variant */
             atin: string;
-            /** @description Generated when blank */
+            /** @description Optional and not sent by Seller Center for a page that exists: the catalogue item (its ATIN) already identifies it. Generated when blank. */
             sellerSku?: string;
             condition?: components["schemas"]["OfferCondition"];
             /** @description Required for any condition other than NEW */
@@ -6458,6 +6464,8 @@ export interface components {
             /** @description Staff reason, shown to the seller */
             reason?: string | null;
             resolution?: string | null;
+            /** @description NEW_VARIANT that staff applied: the variant that now exists on the page; the seller adds price and stock to it (never shown) */
+            resultAtin?: string | null;
         };
         ChangeRequestPage: {
             items: components["schemas"]["ChangeRequest"][];
@@ -6787,6 +6795,10 @@ export interface components {
             waivedMinor: number;
             /** @description The seller can fix the payment method and retry */
             canRetry: boolean;
+            /** @description Your bank asks you to confirm a charge (3-D Secure): show Confirm payment */
+            actionRequired?: boolean;
+            /** @description A bank debit (up to 4 business days) or card charge is in progress; lastError says which */
+            paymentInProgress?: boolean;
         };
         /**
          * @description EARNINGS_FIRST: "Pay your plan from your sales" — each invoice is taken from pending earnings and the card pays only what they don't cover. CARD: "Charge my card" — plan fees stay a separate card expense.
@@ -6991,6 +7003,17 @@ export interface components {
             bankName?: string;
             accountType?: string;
             makeDefault?: boolean;
+            /** @description The confirmed SetupIntent (seti_…): seller reads whether a US bank account is verified (Financial Connections) or waits for microdeposits, and its ACH mandate */
+            setupIntentId?: string;
+        };
+        PlanPaymentConfirmation: {
+            invoiceId: string;
+            /** @description For stripe.confirmCardPayment; null when the payment already succeeded */
+            clientSecret: string | null;
+            paymentMethodId: string | null;
+            publishableKey: string;
+            /** @enum {string} */
+            status: "SUCCEEDED" | "PROCESSING" | "REQUIRES_ACTION" | "FAILED";
         };
         BillingView: {
             /** @description How the plan is paid (S298); null when it can't be read */
@@ -7511,123 +7534,6 @@ export interface components {
             negotiated: components["schemas"]["SellerNegotiatedRate"][];
             /** @description Connection fees on service bookings (Provider Hub); null when payments cannot say */
             connectionFees: components["schemas"]["SellerRateCard"] | null;
-        };
-        /** @description An upstream list answer wrapped as {items}. */
-        MirroredList: {
-            items: {
-                [key: string]: unknown;
-            }[];
-        };
-        /** @description A page of an upstream list. */
-        MirroredPage: {
-            items?: {
-                [key: string]: unknown;
-            }[];
-            /** Format: int64 */
-            total?: number;
-            page?: number;
-            size?: number;
-        } & {
-            [key: string]: unknown;
-        };
-        /** @description The upstream request body (see the operation's description). */
-        MirroredBody: {
-            [key: string]: unknown;
-        };
-        InboundShipmentLine: {
-            lineNo?: number;
-            sku?: string;
-            atin?: string | null;
-            /** @description AT-FN unit label code */
-            unitLabel?: string | null;
-            expectedQty?: number;
-            receivedGood?: number;
-            receivedDamaged?: number;
-            shortQty?: number;
-            overQty?: number;
-            /** @description Units per case */
-            casePack?: number | null;
-            cases?: number;
-            /** @description Batch on the packing list (GS1 AI 10) */
-            lotNo?: string | null;
-            /** Format: date */
-            mfgDate?: string | null;
-            /** Format: date */
-            expDate?: string | null;
-        } & {
-            [key: string]: unknown;
-        };
-        /** @description An FBA inbound plan or a retail ASN (inventory `InboundShipment`) */
-        InboundShipment: {
-            /** Format: uuid */
-            id: string;
-            number: string;
-            /** @enum {string} */
-            source?: "FBA" | "RETAIL_ASN";
-            ownerOrg?: string | null;
-            nodeId?: string;
-            /** @enum {string} */
-            status: "WORKING" | "SHIPPED" | "RECEIVING" | "CLOSED" | "CANCELLED";
-            carrier?: string | null;
-            trackingNumber?: string | null;
-            /** Format: date */
-            expectedArrival?: string | null;
-            expectedUnits?: number;
-            receivedUnits?: number;
-            lines: components["schemas"]["InboundShipmentLine"][];
-            boxes?: {
-                [key: string]: unknown;
-            }[];
-            /** Format: int64 */
-            version?: number;
-        } & {
-            [key: string]: unknown;
-        };
-        InboundShipmentPage: {
-            items: components["schemas"]["InboundShipment"][];
-            /** Format: int64 */
-            total: number;
-            page?: number;
-            size?: number;
-        };
-        InboundTrackingResult: {
-            shipment?: components["schemas"]["InboundShipment"];
-            trackingRegistered?: boolean;
-        } & {
-            [key: string]: unknown;
-        };
-        /** @description A batch of one SKU at one node (inventory `Lot`) */
-        InventoryLot: {
-            /** Format: uuid */
-            id: string;
-            sku: string;
-            lotNo: string;
-            nodeId: string;
-            ownerOrg?: string | null;
-            bin?: string | null;
-            qtyOnHand?: number;
-            qtyReserved?: number;
-            qtyAvailable?: number;
-            /** Format: date */
-            mfgDate?: string | null;
-            /** Format: date */
-            expDate?: string | null;
-            /** @enum {string} */
-            status: "SELLABLE" | "QUARANTINE" | "EXPIRED" | "WRITTEN_OFF" | "DAMAGED";
-            /** @enum {string} */
-            markdownFlag?: "NONE" | "WITHIN_60" | "WITHIN_30";
-            receiptRef?: string | null;
-            /** Format: int64 */
-            version?: number;
-        } & {
-            [key: string]: unknown;
-        };
-        InventoryLotPage: {
-            items: components["schemas"]["InventoryLot"][];
-            /** Format: int64 */
-            total: number;
-            page?: number;
-            size?: number;
         };
     };
     responses: {
@@ -8268,6 +8174,60 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getSelfShipping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your setting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerSelfShipping"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    setSelfShipping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SellerSelfShippingRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerSelfShipping"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["ValidationProblem"];
             502: components["responses"]["Problem"];
@@ -10519,6 +10479,26 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    getSellerPictureRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureRules"];
+                };
+            };
+        };
+    };
     getListingRules: {
         parameters: {
             query: {
@@ -10652,6 +10632,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MatchDecision"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    matchSizeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SizeRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SizeRequestResult"];
                 };
             };
             401: components["responses"]["Problem"];
@@ -11491,6 +11501,36 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    suggestBrands: {
+        parameters: {
+            query: {
+                name: string;
+                /** @description Category node id or code */
+                category?: string;
+                productType?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exact match and the close names */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandSuggestions"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     getInventory: {
         parameters: {
             query?: {
@@ -11872,6 +11912,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    confirmPlanPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What Stripe.js needs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPaymentConfirmation"];
                 };
             };
             401: components["responses"]["Problem"];
@@ -12715,432 +12783,6 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             422: components["responses"]["ValidationProblem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    getSellerFbaNodes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MirroredList"];
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    getSellerFbaInventory: {
-        parameters: {
-            query?: {
-                nodeId?: string;
-                sku?: string;
-                stranded?: boolean;
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MirroredPage"];
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    getSellerFbaInbound: {
-        parameters: {
-            query?: {
-                nodeId?: string;
-                status?: string;
-                sku?: string;
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InboundShipmentPage"];
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    postSellerFbaInbound: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The version from the ETag (optimistic locking). */
-                "If-Match"?: components["parameters"]["IfMatch"];
-                /** @description Makes retries safe (same key = same result). */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        /** @description The inventory request body, relayed as is. */
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["MirroredBody"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InboundShipment"];
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["ValidationProblem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    getSellerFbaInboundById: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InboundShipment"];
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    putSellerFbaInboundById: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The version from the ETag (optimistic locking). */
-                "If-Match"?: components["parameters"]["IfMatch"];
-                /** @description Makes retries safe (same key = same result). */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        /** @description The inventory request body, relayed as is. */
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["MirroredBody"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InboundShipment"];
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["ValidationProblem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    putSellerFbaInboundTracking: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The version from the ETag (optimistic locking). */
-                "If-Match"?: components["parameters"]["IfMatch"];
-                /** @description Makes retries safe (same key = same result). */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        /** @description The inventory request body, relayed as is. */
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["MirroredBody"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InboundTrackingResult"];
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["ValidationProblem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    postSellerFbaInboundShip: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The version from the ETag (optimistic locking). */
-                "If-Match"?: components["parameters"]["IfMatch"];
-                /** @description Makes retries safe (same key = same result). */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        /** @description The inventory request body, relayed as is. */
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["MirroredBody"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InboundShipment"];
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["ValidationProblem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    postSellerFbaInboundCancel: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The version from the ETag (optimistic locking). */
-                "If-Match"?: components["parameters"]["IfMatch"];
-                /** @description Makes retries safe (same key = same result). */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        /** @description The inventory request body, relayed as is. */
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["MirroredBody"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InboundShipment"];
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            422: components["responses"]["ValidationProblem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    getSellerFbaInboundLabels: {
-        parameters: {
-            query?: {
-                kind?: string;
-                format?: string;
-                lineNo?: number;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The document (PDF, ZPL as text/plain, or EDI X12) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                    "text/plain": string;
-                    "application/octet-stream": string;
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    getSellerFbaLots: {
-        parameters: {
-            query?: {
-                sku?: string;
-                nodeId?: string;
-                status?: string;
-                lotNo?: string;
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InventoryLotPage"];
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    getSellerFbaLotsMarkdown: {
-        parameters: {
-            query?: {
-                within?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MirroredList"];
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            502: components["responses"]["Problem"];
-            503: components["responses"]["Problem"];
-        };
-    };
-    getSellerFbaLotsById: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InventoryLot"];
-                };
-            };
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

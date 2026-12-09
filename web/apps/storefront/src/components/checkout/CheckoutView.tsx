@@ -29,6 +29,7 @@ import { useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
 import { shopperQueries } from '@/lib/api/queries';
 import { useCart } from '@/lib/cart/useCart';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
 import { type ConfirmResult, confirmWithSavedMethod, stripePaymentMethodTypes } from '@/lib/payments/stripe';
 import { readAttribution } from '@/lib/preorder/attribution';
 
@@ -38,7 +39,8 @@ import styles from './Checkout.module.css';
 import { CheckoutOrderPanel } from './CheckoutOrderPanel';
 import { CheckoutState } from './CheckoutState';
 import { CheckoutStep, type StepState } from './CheckoutStep';
-import { type Choice, feeOf, initialChoice, lineIssue, PackageCard, placeable, promiseOf } from './PackageCard';
+import { fulfilmentOf } from './fulfilment';
+import { type Choice, feeOf, initialChoice, lineIssue, needsPickupConfirm, PackageCard, placeable, promiseOf } from './PackageCard';
 import { PaymentStep } from './PaymentStep';
 import { PromoCode } from './PromoCode';
 
@@ -68,6 +70,7 @@ const addressLine = (a: Address) => `${a.line1}${a.line2 ? ` ${a.line2}` : ''}, 
  */
 export function CheckoutView() {
   const t = useT();
+  const launched = useFeatures();
   const api = browserApi();
   const qc = useQueryClient();
   const toast = useToast();
@@ -124,8 +127,17 @@ export function CheckoutView() {
       const next = { ...c };
       for (const p of s.packages) {
         const cur = next[p.packageId];
-        if (!cur || !p.deliveryOptions.some((o) => o.key === cur.option)) next[p.packageId] = initialChoice(p);
-        else if (cur.option === 'pickup' && !p.pickupPoints?.some((x) => x.id === cur.pickupPointId)) next[p.packageId] = { ...cur, pickupPointId: p.pickupPoints?.[0]?.id };
+        const f = fulfilmentOf(p);
+        // A choice that no longer fits what the address allows starts over from the default (delivery when it is possible).
+        const stale =
+          !cur ||
+          !p.deliveryOptions.some((o) => o.key === cur.option) ||
+          // Pick up that was only assumed or only confirmed because nothing else existed: dropped as soon as delivery is possible.
+          (cur.option === 'pickup' && f.delivery.length > 0 && cur.pickupConfirm !== 'chosen') ||
+          // A delivery choice the address can no longer take, while pick up is available: back to the (unconfirmed) pick up default.
+          (cur.option !== 'pickup' && f.delivery.length === 0 && f.pickup);
+        if (stale) next[p.packageId] = initialChoice(p);
+        else if (cur.option === 'pickup' && !p.pickupPoints?.some((x) => x.id === cur.pickupPointId)) next[p.packageId] = { ...cur, pickupPointId: p.pickupPoints?.[0]?.id, pickupConfirm: 'unconfirmed' };
       }
       return next;
     });
@@ -217,8 +229,12 @@ export function CheckoutView() {
   const feeUnknown = chosenOptions.some((o) => o?.feeUnknown);
   // An item out of stock, or wanted in a larger quantity than is left, is said on the item itself and stops the order.
   const stockIssue = (s?.packages ?? []).some((p) => p.lines.some((l) => ['out', 'short'].includes(lineIssue(l, blockedLines)?.kind ?? '')));
-  const deliveryReason = quoteBlocked ? t('co.quote.blocked') : feeUnknown ? t('co.fee.unknownBlocked') : stockIssue ? t('co.line.placeHint') : null;
-  const blocked = undeliverable || preLocked || taxBlocked || quoteBlocked || feeUnknown || stockIssue;
+  // Pick up is the only way for a package and the shopper has not confirmed the location: the order waits for them (never silent).
+  const pickupUnconfirmed = (s?.packages ?? []).some((p) => needsPickupConfirm(choices[p.packageId] ?? initialChoice(p)));
+  // A package with no way to reach the shopper at all (no delivery, no pick up near) can't be bought as it is.
+  const noWay = (s?.packages ?? []).some((p) => !p.preorder && fulfilmentOf(p).mode === 'none');
+  const deliveryReason = quoteBlocked ? t('co.quote.blocked') : feeUnknown ? t('co.fee.unknownBlocked') : stockIssue ? t('co.line.placeHint') : pickupUnconfirmed ? t('co.pickupOnly.placeNote') : null;
+  const blocked = undeliverable || preLocked || taxBlocked || quoteBlocked || feeUnknown || stockIssue || pickupUnconfirmed || noWay;
   const [removing, setRemoving] = useState<string | null>(null);
   const [removingLine, setRemovingLine] = useState<string | null>(null);
   /** Takes the line out of this order (it stays in the cart, as for an undeliverable package). */
@@ -468,16 +484,17 @@ export function CheckoutView() {
     setOpenStep(n);
     if (n === 1) setAddressOpen(true);
   };
+  const placeDisabled = !paymentChosen || !address || addressList || blocked || summary.isFetching || !!totalChange;
   const needReason = !address ? t('co.needAddress') : addressList ? t('co.confirmAddress') : !paymentChosen && !cardDown ? (payWith === 'new' ? t('co.needCard') : t('co.needPayment')) : null;
   const firstPromise = s.packages.length === 1 ? promiseOf(s.packages[0] as CheckoutPackage, choices[s.packages[0]?.packageId ?? ''] ?? initialChoice(s.packages[0] as CheckoutPackage)) : null;
-  const itemsSummary = [t('co.items', { n: itemCount }), t('co.sellers', { n: s.sellerCount }), firstPromise?.text ? (firstPromise.pickup ? t('co.pickupReady', { ready: firstPromise.text }) : t('cart.arrives', { eta: firstPromise.text })) : ''].filter(Boolean).join(' · ');
+  const itemsSummary = [t('co.items', { n: itemCount }), t('co.sellers', { n: s.sellerCount }), firstPromise?.text && !pickupUnconfirmed ? (firstPromise.pickup ? t('co.pickupReady', { ready: firstPromise.text }) : t('cart.arrives', { eta: firstPromise.text })) : ''].filter(Boolean).join(' · ');
   const paymentSummary = creditPaysAll ? t('co.credit.payingAll') : payWith === 'saved' && pm ? `${pm.label}${pm.expires ? ` · ${t('pay.expires', { date: pm.expires })}` : ''}` : t('co.needPayment');
 
   return (
     <div className={styles.layout}>
       <div className={styles.mainCol}>
         <AppliedQuoteNotice applied={applied} />
-        {address && !applied.usable && s.packages.some((p) => p.deliveryOptions.some((o) => (o.key as string) === 'quote_required')) && (
+        {launched.deliveryQuotes && address && !applied.usable && s.packages.some((p) => p.deliveryOptions.some((o) => (o.key as string) === 'quote_required')) && (
           <AskForQuote addressId={address.id} place={`${address.city}, ${address.state} ${address.zip}`} />
         )}
 
@@ -532,7 +549,23 @@ export function CheckoutView() {
           </div>
         </CheckoutStep>
 
-        <CheckoutStep n={2} id="co-payment-title" title={t('co.step.payment')} state={stateOf(2)} onChange={open(2)} keepMounted summary={savedPaymentOk ? <p className={styles.plain}>{paymentSummary}</p> : null}>
+        <CheckoutStep n={2} id="co-payment-title" title={t('co.step.payment')} state={stateOf(2)} onChange={open(2)} keepMounted summary={savedPaymentOk ? <p className={styles.plain}>{paymentSummary}</p> : null} extra={
+          <PromoCode
+            coupon={s.coupon}
+            draft={couponDraft}
+            setDraft={setCouponDraft}
+            busy={busy}
+            onApply={() => {
+              setError(null);
+              setAppliedCoupon(couponDraft.trim().toUpperCase());
+            }}
+            onRemove={() => {
+              setError(null);
+              setAppliedCoupon('');
+              setCouponDraft('');
+            }}
+          />
+          }>
           <PaymentStep
             s={s}
             total={total}
@@ -561,24 +594,9 @@ export function CheckoutView() {
               <Button onClick={() => setOpenStep(null)}>{t('co.usePayment')}</Button>
             </div>
           )}
-          <PromoCode
-            coupon={s.coupon}
-            draft={couponDraft}
-            setDraft={setCouponDraft}
-            busy={busy}
-            onApply={() => {
-              setError(null);
-              setAppliedCoupon(couponDraft.trim().toUpperCase());
-            }}
-            onRemove={() => {
-              setError(null);
-              setAppliedCoupon('');
-              setCouponDraft('');
-            }}
-          />
         </CheckoutStep>
 
-        <CheckoutStep n={3} id="co-delivery" title={t('co.review')} state={stateOf(3)} onChange={open(3)} alwaysSummary summary={<p className={styles.plain}>{itemsSummary}</p>}>
+        <CheckoutStep n={3} id="co-delivery" title={t('co.review')} state={stateOf(3)} changeHref="/cart" changeLabel={t('co.changeItemsAria')} alwaysSummary summary={<p className={styles.plain}>{itemsSummary}</p>}>
           <div className={styles.packages}>
             {s.packages.map((p, i) => (
               <PackageCard
@@ -606,11 +624,9 @@ export function CheckoutView() {
         shippingMinor={selectedShipping}
         total={total}
         itemCount={itemCount}
-        paymentChosen={paymentChosen}
         needReason={needReason}
         creditMinor={split.appliedMinor}
         addressOk={!!address}
-        blocked={blocked}
         preLocked={preLocked}
         preLockedText={preCopy?.copy.lockedText}
         preRun={preBlock?.kind === 'RUN' ? preBlock : null}
@@ -618,13 +634,12 @@ export function CheckoutView() {
         taxBlocked={taxBlocked}
         deliveryReason={deliveryReason}
         paymentReason={paymentReason}
-        addressList={addressList}
         busy={busy}
         placing={placing}
         error={error}
         errorCartLink={error !== null && error === t('co.cartChanged')}
         onPlace={placeNow}
-        taxPending={summary.isFetching}
+        placeDisabled={placeDisabled}
         onRetryTax={() => void summary.refetch()}
         retryingTax={summary.isFetching}
         onEditAddress={() => address && setAddrDialog({ open: true, address })}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Migration console</title>
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Migration console</h1>
+    <p>AfroTransact v1 to v2, one step at a time. Runs on this computer only.</p>
+  </div>
+  <label class="envpick">Environment
+    <select id="env">
+      <option value="">Choose…</option>
+      <option value="local">Local</option>
+      <option value="uat">UAT</option>
+      <option value="prod">Production</option>
+    </select>
+  </label>
+</header>
+<div id="envbar" class="envbar" hidden></div>
+
+<nav class="stepper" id="stepper" aria-label="Steps"></nav>
+
+<main id="screen"></main>
+
+<details class="log" id="logbox">
+  <summary>Activity <span id="busy" class="busy" hidden>working…</span></summary>
+  <pre id="log"></pre>
+</details>
+
+<dialog id="confirm">
+  <form method="dialog" id="confirmForm">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmText"></p>
+    <label>Type <code id="confirmWord"></code> to go ahead
+      <input id="confirmInput" autocomplete="off" spellcheck="false">
+    </label>
+    <div class="row end">
+      <button value="cancel" type="button" id="confirmCancel">Cancel</button>
+      <button value="ok" class="primary" id="confirmOk" disabled></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="sqlview" class="wide">
+  <h2 id="sqlTitle"></h2>
+  <p class="muted">Exactly what will run, one transaction per v2 database. It is also saved in <code id="sqlPath"></code>.</p>
+  <pre id="sqlText"></pre>
+  <div class="row end"><button id="sqlClose" class="primary">Close</button></div>
+</dialog>
+
+<script src="/assets/app.js"></script>
+</body>
+</html>

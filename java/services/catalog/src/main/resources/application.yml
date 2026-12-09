@@ -137,6 +137,11 @@ at:
     media:
       base-url: ${MEDIA_URL:http://localhost:8207}
       timeout: ${MEDIA_TIMEOUT:30s}
+    # Picture rules (docs/engineering/picture-rules.md): the INITIAL profile only, used until staff save Settings > Picture rules
+    # (then the saved profile and knobs win). strict = the documented standard, startup = relaxed launch, testing = pictures optional.
+    # One line per environment: application-<env>.yml (local, dev: testing; uat, prod: startup). Unset here means strict.
+    picture-rules:
+      profile: ${PICTURE_RULES_PROFILE:strict}
     # S390 / S392 main-image rules. The thresholds live in media-service (config images.*, staff override); this is how
     # catalog applies its verdicts. mode: off (media is not asked), shadow (asked and counted, nothing refused) or
     # enforce (a main image that is rejected, held or unknown is refused on the form, the API, bulk and library attach).
@@ -163,6 +168,14 @@ at:
       base-url: ${SELLER_URL:http://localhost:8106}
       timeout: ${SELLER_TIMEOUT:3s}
       selling-ttl: ${SELLER_SELLING_TTL:10s}
+    # "Is your product already on AfroTransact?": the public search-service query (GET /v1/search) recalls pages by name. The URL
+    # is SEARCH_URL like every other module's: the old fixed localhost:8201 was wrong in the monolith (search is
+    # afrotransact-go's /modules/search) and in every cluster, so sellers saw "We can't search right now". When the index cannot
+    # be asked or is empty, catalog matches on its own tables (catalog_candidates_fallback_total{reason}).
+    search:
+      base-url: ${SEARCH_URL:http://localhost:8201}
+      timeout: ${SEARCH_TIMEOUT:3s}
+      market: ${CATALOG_SEARCH_MARKET:us}
     # S385: only a seller with an open offer on a page may suggest an edit to it (offers-service GET /v1/offers/presence).
     offers:
       base-url: ${OFFERS_URL:http://localhost:8102}
@@ -173,6 +186,8 @@ at:
     # (auto-publish) when its tax details are ready; only flagged listings are reviewed. Off: the old review queue.
     selling-gate:
       enabled: ${SELLING_GATE_ENABLED:true}
+      # false (the default): sellers are never asked for approval to sell; only categories flagged for review wait for staff (listing rules).
+      require-approval: ${SELLING_REQUIRE_APPROVAL:false}
       page-size: 200
     listing:
       auto-publish: ${LISTING_AUTO_PUBLISH:true}

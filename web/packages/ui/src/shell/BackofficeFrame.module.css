@@ -1,5 +1,5 @@
 /* Back-office frame (Seller Center, staff console): the sticky header sits above this grid.
-   Phones (<768px): one column; the navigation is a disclosure under the header ("Menu"), expanded inline, no overlay.
+   Phones (<768px): one column; "Menu" slides the navigation in from the side as a drawer over a dimmed page.
    Tablets (768–1023px): a 72px icon rail that expands to the full navigation in place.
    Desktops (≥1024px): the full 264px sidebar, fixed while the page scrolls. */
 .frame {
@@ -10,10 +10,42 @@
 
 .aside {
   background: var(--at-color-surface);
-  border-bottom: 1px solid var(--at-color-border);
 }
 
-.aside[data-open='false'] { display: none; }
+/* Phones: a drawer from the inline-start edge, under the sticky header, scrolling on its own. */
+@media (max-width: 767.98px) {
+  .aside {
+    position: fixed;
+    inset-block: var(--at-sticky-header-h, 0px) 0;
+    inset-inline-start: 0;
+    z-index: 40;
+    width: min(320px, 86vw);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-inline-end: 1px solid var(--at-color-border);
+    box-shadow: var(--at-shadow-lg, 0 12px 32px rgb(0 0 0 / 0.24));
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 200ms ease, visibility 0s linear 200ms;
+  }
+  [dir='rtl'] .aside { transform: translateX(100%); }
+  .aside[data-open='true'] { transform: none; visibility: visible; transition: transform 200ms ease; }
+  .backdrop {
+    position: fixed;
+    inset: var(--at-sticky-header-h, 0px) 0 0 0;
+    z-index: 39;
+    border: 0;
+    padding: 0;
+    background: rgb(0 0 0 / 0.45);
+    cursor: pointer;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aside, .aside[data-open='true'] { transition: none; }
+}
+@media (min-width: 768px) {
+  .backdrop { display: none; }
+}
 .full { display: flex; flex: 1; flex-direction: column; }
 .rail { display: none; }
 .railToggle { display: none; }

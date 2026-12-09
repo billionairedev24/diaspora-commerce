@@ -1,0 +1,48 @@
+/* One rounded box: the message grows with what is typed, and the microphone and the send button sit inside it. */
+.box {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--at-space-1);
+  padding: var(--at-space-1) var(--at-space-1) var(--at-space-1) var(--at-space-4);
+  border: 1px solid var(--at-color-border-strong);
+  border-radius: 26px;
+  background: var(--at-color-surface);
+}
+.box:focus-within { outline: 2px solid var(--at-color-text); outline-offset: 2px; }
+.field {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  max-height: 9rem;
+  margin: 0;
+  padding: var(--at-space-2) 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--at-color-text);
+  font: inherit;
+  line-height: 1.4;
+  field-sizing: content;
+}
+.field::placeholder { color: var(--at-color-text-muted); }
+.actions { flex: none; display: flex; align-items: center; gap: var(--at-space-1); }
+.send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--at-radius-pill);
+  background: var(--at-color-action-primary);
+  color: var(--at-color-action-primary-text);
+  font-size: var(--at-text-lg);
+  cursor: pointer;
+}
+.send:disabled { background: var(--at-color-surface-muted); color: var(--at-color-text-subtle); cursor: not-allowed; }
+@media (hover: hover) {
+  .send:not(:disabled):hover { background: var(--at-color-action-primary-hover, var(--at-color-action-primary)); filter: brightness(0.95); }
+}
+.send:focus-visible { outline: 2px solid var(--at-color-text); outline-offset: 2px; }

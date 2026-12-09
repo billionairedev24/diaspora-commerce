@@ -12,6 +12,7 @@ import com.afrotransact.catalog.domain.tax.TaxNotReady;
 import com.afrotransact.catalog.domain.tax.TaxReadiness;
 import com.afrotransact.catalog.port.CategoryRepository;
 import com.afrotransact.catalog.port.ProductRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Primary;
@@ -36,6 +37,13 @@ class SellingGatedProductWriter implements ProductWriter {
     private final ProductLiveGate liveGate;
     private final Clock clock;
     private final boolean autoPublish;
+    /** Set by Spring; absent in tests that build the writer directly, where nothing is flagged for review. */
+    private ListingRulesService rules;
+
+    @Autowired(required = false)
+    void setRules(ListingRulesService rules) {
+        this.rules = rules;
+    }
 
     SellingGatedProductWriter(@Qualifier("productWriterImpl") ProductWriter delegate, SellingPublishGate gate,
                               ProductRepository products, CategoryRepository categories, ProductEvents events,
@@ -79,12 +87,28 @@ class SellingGatedProductWriter implements ProductWriter {
         return current.status() == ProductStatus.REJECTED ? publishIfClear(saved) : saved;
     }
 
+    /** A category the listing rules flag for review keeps its new listings for staff: no seller application, only a person's look. */
+    private boolean flaggedForReview(CategoryNode node) {
+        if (rules == null || node == null) {
+            return false;
+        }
+        try {
+            String level = rules.forNode(node).approval();
+            return "approval".equals(level) || "conditional_approval".equals(level);
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
     /** A listing waiting only for review goes live when its tax details are ready; otherwise it waits as before. */
     private Product publishIfClear(Product p) {
         if (!autoPublish || p.status() != ProductStatus.IN_REVIEW || p.categoryId() == null) {
             return p;
         }
         CategoryNode node = categories.findById(p.categoryId()).orElse(null);
+        if (flaggedForReview(node)) {
+            return p;
+        }
         TaxReadiness readiness = TaxReadiness.of(p, node == null ? null : node.taxProfileId(),
                 node == null ? null : node.taxStatus());
         if (!readiness.ready()) {

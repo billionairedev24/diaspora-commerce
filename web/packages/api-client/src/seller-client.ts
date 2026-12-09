@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { type AddressSearchOptions } from './address-lookup';
 import { type ApiClientOptions, createDownloader, createRequester, type DownloadedFile } from './http';
-import { createSellerFbaApi } from './inventory-hub';
+import { createPictureRulesReader } from './picture-rules';
 import { type ExportDataset, type ExportFormat, type ExportJob, type ExportJobList, ExportJobListSchema, ExportJobSchema, type TableExportQuery } from './schemas/exports';
 import { type AddressSuggestions, AddressSuggestionsSchema, type PostalAddress, PostalAddressSchema } from './schemas/location';
 import { type ReviewReportInput, type ReviewReportResult, ReviewReportResultSchema, type SellerReview, type SellerReviewPage, SellerReviewPageSchema, SellerReviewSchema } from './schemas/reviews';
@@ -35,7 +35,9 @@ import {
   type BookingCard,
   BookingCardSchema,
   type BrandList,
+  type BrandSuggestions,
   BrandListSchema,
+  BrandSuggestionsSchema,
   type BrandScope,
   type BusinessPageSettings,
   type BusinessPageSettingsInput,
@@ -79,6 +81,8 @@ import {
   InvitationPreviewSchema,
   type Invoice,
   InvoiceSchema,
+  type PlanPaymentConfirmation,
+  PlanPaymentConfirmationSchema,
   type LabelPurchase,
   LabelPurchaseSchema,
   type ListingContext,
@@ -161,6 +165,9 @@ import {
   SellerOfferSchema,
   type SellerOrderDetail,
   SellerOrderDetailSchema,
+  type SellerSelfShipping,
+  type SellerSelfShippingRequest,
+  SellerSelfShippingSchema,
   type SellerOrderPage,
   SellerOrderPageSchema,
   type SellerProductDetail,
@@ -353,12 +360,17 @@ export function createSellerApiClient(options: ApiClientOptions) {
      * One step forward (confirm, pack, ready); `handoverCode` is the buyer's 4-digit code, needed to hand a pickup order over
      * (DELIVERED). Sellers do not ship or deliver orders themselves: AfroTransact does (Fulfilled by AfroTransact).
      */
-    updateShipmentStatus: (orderNumber: string, shipmentId: string, status: SellerStatusAction, key?: string, handoverCode?: string): Promise<SellerOrderDetail> =>
+    updateShipmentStatus: (orderNumber: string, shipmentId: string, status: SellerStatusAction, key?: string, handoverCode?: string, ship?: { shipNote?: string; trackingNumber?: string }): Promise<SellerOrderDetail> =>
       request(`${shipment(orderNumber, shipmentId)}/status`, SellerOrderDetailSchema, {
         method: 'POST',
-        body: { status, ...(handoverCode ? { handoverCode } : {}) },
+        body: { status, ...(handoverCode ? { handoverCode } : {}), ...(ship?.shipNote ? { shipNote: ship.shipNote } : {}), ...(ship?.trackingNumber ? { trackingNumber: ship.trackingNumber } : {}) },
         headers: idem(key)
       }),
+    /** Your own shipping setting. `available` is the staff switch (off by default): while false nothing about it is shown. */
+    getSelfShipping: (signal?: AbortSignal): Promise<SellerSelfShipping> => request('/v1/seller/self-shipping', SellerSelfShippingSchema, { signal }),
+    /** Sets your flat shipping charge per order. 409 SELF_SHIPPING_DISABLED while the staff switch is off. */
+    setSelfShipping: (body: SellerSelfShippingRequest): Promise<SellerSelfShipping> =>
+      request('/v1/seller/self-shipping', SellerSelfShippingSchema, { method: 'PUT', body }),
     quoteRates: (orderNumber: string, shipmentId: string, parcel: Parcel, shipFrom: SellerAddress, carrier?: string): Promise<RateQuotes> =>
       request(`${shipment(orderNumber, shipmentId)}/rates`, RateQuotesSchema, { method: 'POST', body: { parcel, shipFrom, ...(carrier ? { carrier } : {}) } }),
     buyLabel: (orderNumber: string, shipmentId: string, body: { carrier: string; service: string; parcel: Parcel; shipFrom: SellerAddress }, key: string): Promise<LabelPurchase> =>
@@ -591,6 +603,9 @@ export function createSellerApiClient(options: ApiClientOptions) {
     /** Adds a brand the seller typed: the existing match, or a pending brand reviewed by AfroTransact. */
     createBrand: (name: string, scope: BrandScope): Promise<CreatedBrand> =>
       request('/v1/seller/catalog/brands', CreatedBrandSchema, { method: 'POST', body: { name, category: scope.category, productType: scope.productType } }),
+    /** "Did you mean": the brand a typed name already is in the category, or up to three close names. 422 when the name cannot be added. */
+    suggestBrands: (name: string, scope: BrandScope, signal?: AbortSignal): Promise<BrandSuggestions> =>
+      request('/v1/seller/catalog/brands/similar', BrandSuggestionsSchema, { query: { name, category: scope.category || undefined, productType: scope.productType || undefined }, signal }),
     getCategoryTree: (signal?: AbortSignal): Promise<CategoryNode[]> => request('/v1/seller/catalog/categories', z.array(CategoryNodeSchema), { signal }),
     getProductType: (code: string, signal?: AbortSignal): Promise<ProductTypeSchema> =>
       request(`/v1/seller/catalog/product-types/${enc(code)}`, ProductTypeSchemaSchema, { signal }),
@@ -619,6 +634,8 @@ export function createSellerApiClient(options: ApiClientOptions) {
     /** Ask staff to let the organisation sell in another department. */
     requestDepartment: (input: SellerDepartmentRequestInput): Promise<SellerDepartmentRequest> =>
       request('/v1/seller/department-requests', SellerDepartmentRequestSchema, { method: 'POST', body: input }),
+    /** The picture rule in force (profile and knobs): the form words its messages from it. */
+    pictureRules: createPictureRulesReader(request, '/v1/seller/picture-rules'),
     requestUpload: (input: UploadRequest): Promise<UploadTicket> => request('/v1/seller/uploads', UploadTicketSchema, { method: 'POST', body: input }),
     completeUpload: (assetId: string): Promise<Asset> => request(`/v1/seller/uploads/${enc(assetId)}/complete`, AssetSchema, { method: 'POST' }),
     getInventory: (lowStock: boolean, signal?: AbortSignal): Promise<InventoryView> =>
@@ -657,6 +674,9 @@ export function createSellerApiClient(options: ApiClientOptions) {
     /** Collect an unpaid invoice again after fixing the payment method (owner / finance). */
     retryInvoice: (invoiceId: string): Promise<Invoice> =>
       request(`/v1/seller/billing/invoices/${enc(invoiceId)}/retry`, InvoiceSchema, { method: 'POST' }),
+    /** Owner / finance: what stripe.confirmCardPayment needs for a plan charge your bank asks you to confirm (3-D Secure). */
+    confirmPlanPayment: (invoiceId: string): Promise<PlanPaymentConfirmation> =>
+      request(`/v1/seller/billing/invoices/${enc(invoiceId)}/confirm-payment`, PlanPaymentConfirmationSchema, { method: 'POST' }),
     /** A printable invoice (HTML; Print › Save as PDF makes the PDF). */
     downloadInvoice: (invoiceId: string): Promise<DownloadedFile> =>
       download(`/v1/seller/billing/invoices/${enc(invoiceId)}/document`, {}, 'invoice.html'),
@@ -702,9 +722,6 @@ export function createSellerApiClient(options: ApiClientOptions) {
       request('/v1/seller/provider/cancellation-policy', CancellationPolicySchema, { method: 'PUT', body: input }),
     getEarnings: (from: string | undefined, to: string | undefined, signal?: AbortSignal): Promise<Earnings> =>
       request('/v1/seller/provider/earnings', EarningsSchema, { query: { from, to }, signal }),
-
-    /* Send to AfroTransact (S281): inbound plans, labels, lots and expiry for the active organisation */
-    fba: createSellerFbaApi(request, options),
 
     /* Add a product starts with the barcode (S382): lookup, offer-only offers, change requests, Improve your image tasks (S391) */
     matching: createSellerMatchingApi(request)

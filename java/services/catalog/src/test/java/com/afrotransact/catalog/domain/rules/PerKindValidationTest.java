@@ -43,10 +43,10 @@ class PerKindValidationTest {
     /** kind, a category of that kind, the keys an otherwise valid but empty listing is refused for. */
     static List<Arguments> kinds() {
         return List.of(
-                Arguments.of("PKG", "beans-pantry-sauces", Set.of("description", "attributes.brand",
+                Arguments.of("PKG", "beans-pantry-sauces", Set.of("description",
                         "attributes.net_weight", "attributes.servings", "attributes.shelf",
                         "variants[0].gtin", "variants[0].packaging")),
-                Arguments.of("PER", "dairy-eggs", Set.of("description", "attributes.brand",
+                Arguments.of("PER", "dairy-eggs", Set.of("description",
                         "attributes.net_weight", "attributes.shelf", "attributes.storage",
                         "variants[0].packaging")),
                 Arguments.of("SFD", "prepared-meals", Set.of("description", "attributes.net_weight",
@@ -61,24 +61,24 @@ class PerKindValidationTest {
                 Arguments.of("HLT", "dietary-supplements", Set.of("description", "labelPhoto", "dangerousGoods",
                         "attributes.brand", "attributes.net_weight", "attributes.servings",
                         "attributes.shelf", "variants[0].gtin", "variants[0].packaging")),
-                Arguments.of("FSH", "adult-clothing-footwear", Set.of("description", "attributes.brand",
+                Arguments.of("FSH", "childrens-clothing", Set.of("description", "attributes.brand",
                         "attributes.material", "attributes.age_grade", "variants[0].gtin",
                         "variants[0].packaging")),
                 Arguments.of("JWL", "jewelry-accessories", Set.of("description", "attributes.brand",
                         "attributes.material", "variants[0].gtin", "variants[0].packaging")),
                 Arguments.of("ELC", "phones", Set.of("description", "dangerousGoods", "attributes.brand",
                         "attributes.model", "variants[0].gtin", "variants[0].packaging")),
-                Arguments.of("HOM", "bedding-linens", Set.of("description", "dangerousGoods", "attributes.brand",
+                Arguments.of("HOM", "furniture-small-appliances", Set.of("description", "dangerousGoods", "attributes.brand",
                         "attributes.material", "attributes.model", "variants[0].gtin",
                         "variants[0].packaging")),
                 Arguments.of("KID", "toys-games", Set.of("description", "dangerousGoods", "attributes.brand",
                         "attributes.age_grade", "variants[0].gtin", "variants[0].packaging")),
-                Arguments.of("PET", "pet-food", Set.of("description", "labelPhoto", "attributes.brand",
+                Arguments.of("PET", "pet-food", Set.of("description", "labelPhoto",
                         "attributes.net_weight", "attributes.shelf", "variants[0].gtin",
                         "variants[0].packaging")),
                 Arguments.of("BOK", "printed-books", Set.of("description", "variants[0].gtin",
                         "variants[0].packaging")),
-                Arguments.of("DIG", "downloadable-ebooks", Set.of("description", "attributes.brand")),
+                Arguments.of("DIG", "downloadable-ebooks", Set.of("description")),
                 Arguments.of("GFT", "gift-cards", Set.of("description", "attributes.brand")),
                 Arguments.of("SRV", "repairs", Set.of("description")));
     }
@@ -120,7 +120,7 @@ class PerKindValidationTest {
 
     @Test
     void aRequiredOrExemptionFieldAcceptsAReasonInsteadOfAnAnswer() {
-        CategoryRules rules = RulesFixtures.book().forCategory("bedding-linens").orElseThrow();
+        CategoryRules rules = RulesFixtures.book().forCategory("furniture-small-appliances").orElseThrow();
         ProductDraft draft = complete(rules);
         Map<String, String> attrs = new HashMap<>(draft.attributes());
         attrs.remove("material");
@@ -138,7 +138,7 @@ class PerKindValidationTest {
     @Test
     void aRequiredBarcodeCannotBeExemptedButARequiredOrExemptionOneCan() {
         CategoryRules electronics = RulesFixtures.book().forCategory("phones").orElseThrow();
-        CategoryRules general = RulesFixtures.book().forCategory("bedding-linens").orElseThrow();
+        CategoryRules general = RulesFixtures.book().forCategory("furniture-small-appliances").orElseThrow();
 
         assertThat(errors(electronics, withBarcode(complete(electronics), null, true)))
                 .containsEntry("variants[0].gtin", "A barcode is required for this kind of product");

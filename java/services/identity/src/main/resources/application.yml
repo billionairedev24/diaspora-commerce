@@ -115,6 +115,8 @@ at:
       ttl: ${STAFF_INVITATION_TTL:PT72H}
       # POST /v1/admin/users (an account with a temporary password) is off: invitations replace it. Dev tooling only.
       temp-password-enabled: ${STAFF_TEMP_PASSWORD_ENABLED:false}
+      # Only staff-email-domains addresses can be invited. Off until every staff member has a company address.
+      domain-required: ${IDENTITY_STAFF_INVITE_DOMAIN_REQUIRED:false}
     # Email domains reserved for staff (comma-separated; cannot self-register).
     staff-email-domains: ${IDENTITY_STAFF_EMAIL_DOMAINS:afrotransact.com}
     signing:
@@ -141,6 +143,11 @@ at:
       key: ${IDENTITY_DATA_KEY:}
       previous-keys: ${IDENTITY_DATA_KEYS_PREVIOUS:}
       seal-on-startup: true
+    # Sign-in brand panel media (hosted pages): a self-hosted MP4 (muted loop) and its poster under static/assets/hero/,
+    # e.g. /assets/hero/shop.mp4 and /assets/hero/shop.jpg. Blank = the brand ground only. CSP allows media from 'self' only.
+    hero:
+      video: ${AUTH_HERO_VIDEO:}
+      poster: ${AUTH_HERO_POSTER:}
     social:
       google:
         client-id: ${GOOGLE_CLIENT_ID:}

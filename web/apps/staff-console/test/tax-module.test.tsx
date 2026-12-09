@@ -20,7 +20,7 @@ const queueTitles = (table: HTMLElement) =>
     .map((r) => within(r).queryAllByRole('cell')[0]?.textContent ?? '');
 
 const sidebarHrefs = async () => {
-  const sidebar = (await screen.findAllByRole('navigation', { name: 'Staff console' }))[0];
+  const sidebar = (await screen.findAllByRole('navigation', { name: 'Admin console' }))[0];
   if (!sidebar) throw new Error('sidebar');
   return [...sidebar.querySelectorAll('a')].map((a) => a.getAttribute('href'));
 };

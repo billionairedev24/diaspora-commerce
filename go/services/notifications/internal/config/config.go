@@ -4,6 +4,7 @@ package config
 
 import (
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -34,6 +35,13 @@ type Config struct {
 		// bookings, content, inventory, payments, trustOps, retail, deliveryRuns) to addresses; missing names default to the
 		// AsyncAPI channel addresses.
 		Topics map[string]string `yaml:"topics"`
+		// Retry bounds how long one failing event may hold the consumer (zero values take app.RetryPolicy defaults).
+		Retry struct {
+			Attempts   int           `yaml:"attempts" env:"KAFKA_RETRY_ATTEMPTS"`
+			Backoff    time.Duration `yaml:"backoff" env:"KAFKA_RETRY_BACKOFF"`
+			MaxBackoff time.Duration `yaml:"maxBackoff" env:"KAFKA_RETRY_MAX_BACKOFF"`
+			MaxRounds  int           `yaml:"maxRounds" env:"KAFKA_RETRY_MAX_ROUNDS"`
+		} `yaml:"retry"`
 	} `yaml:"kafka"`
 	// Identity resolves recipients by user id / org id for events that carry no contact details.
 	Identity struct {
@@ -67,6 +75,8 @@ type Config struct {
 		Storefront   string `yaml:"storefront" env:"PUBLIC_WEB_URL"`
 		SellerCenter string `yaml:"sellerCenter" env:"SELLER_CENTER_URL"`
 		ProviderHub  string `yaml:"providerHub" env:"PROVIDER_HUB_URL"`
+		// StaffConsole is where internal staff emails (application assignments, escalations) link to.
+		StaffConsole string `yaml:"staffConsole" env:"STAFF_CONSOLE_URL"`
 	} `yaml:"links"`
 	// Attachments are email attachments fetched from signed media links at send time (S243). Only hosts in the
 	// allow-list (the media base URL's host plus allowedHosts, e.g. the object-storage host that signs the links)
@@ -348,6 +358,13 @@ type Providers struct {
 
 // Resolve fills the settings derived from the shared platform URLs; call it after Load. Explicit values win.
 func (c *Config) Resolve() {
+	// The platform names the brokers KAFKA_BOOTSTRAP (every other Go module and the deployables); notifications reads
+	// KAFKA_BROKERS. Without this the uat/prod default "kafka:9092" (no such host) kept the consumer from ever joining.
+	if os.Getenv("KAFKA_BROKERS") == "" {
+		if v := strings.TrimSpace(os.Getenv("KAFKA_BOOTSTRAP")); v != "" {
+			c.Kafka.Brokers = strings.Split(v, ",")
+		}
+	}
 	c.PublicBaseURL = pkgconfig.FirstNonEmpty(c.PublicBaseURL, pkgconfig.JoinURL(c.APIBaseURL, "/notifications"))
 	c.Links.ProviderHub = pkgconfig.FirstNonEmpty(c.Links.ProviderHub, c.Links.SellerCenter)
 	c.Brand.AssetBaseURL = pkgconfig.FirstNonEmpty(c.Brand.AssetBaseURL, pkgconfig.JoinURL(c.Links.Storefront, "/email"))

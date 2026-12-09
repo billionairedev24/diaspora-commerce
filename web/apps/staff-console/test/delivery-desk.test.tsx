@@ -51,7 +51,8 @@ describe('Delivery module', () => {
     expect(screen.getByText('Ngozi Eze')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(screen.getAllByTestId('delivery-row')).toHaveLength(5));
-    await user.type(screen.getByLabelText('Customer city'), 'pearl');
+    // The city is found by the search box (there is no separate city filter).
+    await user.type(screen.getByPlaceholderText(/city or courier/), 'pearl');
     await waitFor(() => expect(screen.getAllByTestId('delivery-row')).toHaveLength(1));
   }, 30_000);
 

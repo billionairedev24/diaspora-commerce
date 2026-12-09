@@ -25,7 +25,8 @@ export const AddressInputSchema = z.object({
   state: z.string().regex(/^[A-Z]{2}$/, 'Choose a state'),
   zip: z.string().regex(/^\d{5}(-\d{4})?$/, 'Enter a valid ZIP code'),
   isDefault: z.boolean().optional(),
-  acceptUnverified: z.boolean().optional()
+  /** The address suggestion the person picked; Google Maps then treats the address as found. */
+  placeId: z.string().optional()
 });
 export type AddressInput = z.infer<typeof AddressInputSchema>;
 
@@ -40,10 +41,10 @@ export type PaymentSheetKeys = z.infer<typeof PaymentSheetKeysSchema>;
 /* ── Orders ────────────────────────────────────────────────────── */
 
 /** How a placed order's shipment reached the shopper (history keeps 'express' of any order placed before launch shipping). */
-export const DeliveryMethodSchema = z.enum(['carrier', 'express', 'legacy_seller_shipped', 'afrotransact_delivery', 'pickup']);
+export const DeliveryMethodSchema = z.enum(['carrier', 'express', 'seller_ships', 'legacy_seller_shipped', 'afrotransact_delivery', 'pickup']);
 
 /** Who moves a shipment. The apps say AfroTransact delivers, and show delivery proof, only for the AfroTransact modes. */
-export const FulfilmentModeSchema = z.enum(['legacy_seller_shipped', 'afrotransact_delivery', 'fulfilled_by_afrotransact', 'pickup', 'preorder_run']);
+export const FulfilmentModeSchema = z.enum(['seller_ships', 'legacy_seller_shipped', 'afrotransact_delivery', 'fulfilled_by_afrotransact', 'pickup', 'preorder_run']);
 export type FulfilmentMode = z.infer<typeof FulfilmentModeSchema>;
 
 /** True when AfroTransact itself delivers (or hands over) this mode: the only modes that may show a proof of delivery. */
@@ -51,11 +52,11 @@ export const deliveredByAfroTransact = (mode: FulfilmentMode): boolean => mode =
 export type DeliveryMethod = z.infer<typeof DeliveryMethodSchema>;
 
 /** A delivery option the checkout page can show a package (launch shipping: no express, quote_required outside the zones). */
-export const DeliveryOptionKeySchema = z.enum(['carrier', 'afrotransact_delivery', 'pickup', 'quote_required']);
+export const DeliveryOptionKeySchema = z.enum(['carrier', 'afrotransact_delivery', 'pickup', 'seller_ships', 'quote_required']);
 export type DeliveryOptionKey = z.infer<typeof DeliveryOptionKeySchema>;
 
 /** An option an order can be placed with: quote_required is never payable. */
-export const PlaceableOptionSchema = z.enum(['carrier', 'afrotransact_delivery', 'pickup']);
+export const PlaceableOptionSchema = z.enum(['carrier', 'afrotransact_delivery', 'pickup', 'seller_ships']);
 export type PlaceableOption = z.infer<typeof PlaceableOptionSchema>;
 
 export const TimelineEventSchema = z.object({ status: z.string(), label: z.string(), at: z.string() });
@@ -243,6 +244,8 @@ export const CheckoutPackageSchema = CartPackageSchema.extend({
   pickupUnavailableReason: z.enum(['NEEDS_ADDRESS', 'SELLER_NOT_ENABLED', 'TOO_FAR', 'OTHER_AREA', 'NO_PLATFORM_POINT', 'LOOKUP_FAILED']).optional(),
   /** The seller offers neither Seller pickup (for this address) nor Fulfilled by AfroTransact for this package: it can't be bought (never true while the pickup facts are unknown). */
   noFulfilment: z.boolean().optional(),
+  /** Why the package can't be delivered (absent when it can): a seller's own Pick up offer, or an address delivery can't reach. */
+  deliveryUnavailableReason: z.enum(['SELLER_PICKUP_ONLY', 'ADDRESS']).optional(),
   localDelivery: CheckoutLocalDeliverySchema.optional(),
   /** The part of this package's delivery fee the shopper's membership waives (S323); 0 or absent for none. */
   membershipWaivedMinor: MinorSchema.optional()

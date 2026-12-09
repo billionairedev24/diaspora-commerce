@@ -129,7 +129,7 @@ class BillingController {
     PaymentMethodResponse addPaymentMethod(@PathVariable String orgId, @Valid @RequestBody AddPaymentMethodRequest b) {
         return PaymentMethodResponse.of(billing.addPaymentMethod(orgId, new AddPaymentMethodCommand(
                 b.stripePaymentMethodId(), Inputs.paymentMethodKind(b.kind()), b.brand(), b.last4(), b.expMonth(),
-                b.expYear(), b.bankName(), b.accountType(), Boolean.TRUE.equals(b.makeDefault()))));
+                b.expYear(), b.bankName(), b.accountType(), Boolean.TRUE.equals(b.makeDefault()), b.setupIntentId())));
     }
 
     @Operation(summary = "Make a payment method the default (owner)")

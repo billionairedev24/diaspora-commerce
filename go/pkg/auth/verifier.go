@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -30,8 +31,10 @@ type jwksVerifier struct {
 	issuer   string
 	jwksURL  string
 	audience string
-	client   *http.Client
-	ttl      time.Duration
+	// trusted are further audiences accepted besides audience (NewModuleVerifier): the platform's own OAuth clients.
+	trusted []string
+	client  *http.Client
+	ttl     time.Duration
 
 	mu      sync.RWMutex
 	keys    map[string]any
@@ -50,10 +53,42 @@ var _ Verifier = (*jwksVerifier)(nil)
 // cached key: the issuer replaced the key under the same key id, as a restarted local identity with its ephemeral key
 // does).
 func NewJWKSVerifier(issuer, audience string, client *http.Client) Verifier {
+	return newJWKSVerifier(issuer, audience, nil, client)
+}
+
+// TrustedAudiencesEnv lists (comma-separated) the OAuth clients whose access tokens every Go module accepts besides
+// its own audience. Identity issues each token with the requesting client as its audience (a shopper's token is for
+// gateway-bff, orders' service token for orders-service), so a module that accepted only its own name would refuse
+// every real caller. Accepting a token says only who signed it and for which platform client; what the caller may do
+// is still decided by its principal type, permissions and scopes, exactly as the Java modules decide.
+const TrustedAudiencesEnv = "AUTH_TRUSTED_AUDIENCES"
+
+// TrustedAudiences reads TrustedAudiencesEnv (blank entries dropped).
+func TrustedAudiences() []string {
+	var out []string
+	for _, a := range strings.Split(os.Getenv(TrustedAudiencesEnv), ",") {
+		if a = strings.TrimSpace(a); a != "" {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// NewModuleVerifier is the verifier of a module's own HTTP API: tokens for audience (the module's name) or for any
+// client in AUTH_TRUSTED_AUDIENCES. With audience empty no audience is checked, as before.
+func NewModuleVerifier(issuer, audience string, client *http.Client) Verifier {
+	if audience == "" {
+		return newJWKSVerifier(issuer, "", nil, client)
+	}
+	return newJWKSVerifier(issuer, audience, TrustedAudiences(), client)
+}
+
+func newJWKSVerifier(issuer, audience string, trusted []string, client *http.Client) Verifier {
 	return &jwksVerifier{
 		issuer:   strings.TrimSuffix(issuer, "/"),
 		jwksURL:  strings.TrimSuffix(issuer, "/") + "/oauth2/jwks",
 		audience: audience,
+		trusted:  trusted,
 		client:   client,
 		ttl:      10 * time.Minute,
 		keys:     map[string]any{},
@@ -66,13 +101,14 @@ type claims struct {
 	Org           string   `json:"org"`
 	Roles         []string `json:"roles"`
 	Perms         []string `json:"perms"`
-	Scope         string   `json:"scope"`
+	// Spring Authorization Server writes scope as a JSON array; the OAuth form is one space-separated string. Both are accepted.
+	Scope jwt.ClaimStrings `json:"scope"`
 }
 
 func (v *jwksVerifier) Verify(ctx context.Context, raw string) (Actor, error) {
 	var c claims
 	opts := []jwt.ParserOption{jwt.WithIssuer(v.issuer), jwt.WithValidMethods([]string{"RS256", "ES256"}), jwt.WithLeeway(30 * time.Second)}
-	if v.audience != "" {
+	if v.audience != "" && len(v.trusted) == 0 {
 		opts = append(opts, jwt.WithAudience(v.audience))
 	}
 	keyFunc := func(t *jwt.Token) (any, error) {
@@ -94,15 +130,32 @@ func (v *jwksVerifier) Verify(ctx context.Context, raw string) (Actor, error) {
 		}
 		return Actor{}, fmt.Errorf("%w: %w", ErrUnauthenticated, err)
 	}
+	if v.audience != "" && len(v.trusted) > 0 && !v.audienceAllowed(c.Audience) {
+		return Actor{}, fmt.Errorf("%w: token audience %v is neither %s nor a trusted client", ErrUnauthenticated, []string(c.Audience), v.audience)
+	}
 	perms := append([]string{}, c.Perms...)
-	if c.Scope != "" {
-		perms = append(perms, strings.Fields(c.Scope)...)
+	for _, sc := range c.Scope {
+		perms = append(perms, strings.Fields(sc)...)
 	}
 	pt := c.PrincipalType
 	if pt == "" {
 		pt = "CUSTOMER"
 	}
 	return Actor{Subject: c.Subject, Type: strings.ToUpper(pt), OrgID: c.Org, Roles: c.Roles, Permissions: perms}, nil
+}
+
+func (v *jwksVerifier) audienceAllowed(aud jwt.ClaimStrings) bool {
+	for _, a := range aud {
+		if a == v.audience {
+			return true
+		}
+		for _, t := range v.trusted {
+			if a == t {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // mayRefetch reports (and records) whether a signature failure may refetch the JWKS now.

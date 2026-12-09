@@ -80,8 +80,10 @@ class AccessAdminController {
     UserPageResponse users(@RequestParam(required = false) String q,
                            @RequestParam(required = false) @Schema(description = "Only people who hold this role key",
                                    example = "platform.customer_support") String role,
+                           @RequestParam(required = false) @Schema(description = "staff (holds a platform role) or "
+                                   + "customers (holds none); omit for everyone", example = "staff") String audience,
                            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
-        PageView<UserAccessView> p = admin.users(q, role, page, size);
+        PageView<UserAccessView> p = admin.users(q, role, audience, page, size);
         return new UserPageResponse(p.items().stream().map(UserAccessResponse::of).toList(), p.page(), p.size(),
                 p.total());
     }
