@@ -22,6 +22,13 @@ vulnerabilities:
       nonroot digest equals our pin). Fix: bump the digest in java/Dockerfile as soon as gcr.io publishes a rebuild,
       then delete this entry. Owner: platform.
     expired_at: 2026-12-12
+  - id: CVE-2026-136270
+    statement: >-
+      libc6 2.36-9+deb12u14 in the pinned distroless cc-debian12:nonroot runtime base of afrotransact-core (fixed in Debian
+      2.36-9+deb12u15). Upstream distroless has not been rebuilt (the nonroot digest equals our pin on 2026-12-09); the
+      JVM runs as non-root with no shell or package manager in the image. Fix: bump the digest in java/Dockerfile as soon
+      as gcr.io publishes a rebuild, then delete this entry. Owner: platform.
+    expired_at: 2026-12-16
 misconfigurations:
   - id: AZU-0057
     # Paths are relative to the scan root: the repository (`trivy fs .`) or infra/ (`trivy config infra`).
