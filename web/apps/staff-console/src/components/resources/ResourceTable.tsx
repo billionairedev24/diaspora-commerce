@@ -31,7 +31,20 @@ import { RevealDialog } from './RevealDialog';
  * several resource tables (tabs) give each a URL prefix. `statusFilter` adds one chip per status the BFF names (the
  * review queue of referrals is one tap away); it is off for tables that do not need it.
  */
-export function ResourceTable({ resource, urlPrefix, statusFilter = false, defaultStatus = '' }: { resource: ResourceKey; urlPrefix?: string; statusFilter?: boolean; defaultStatus?: string }) {
+export function ResourceTable({
+  resource,
+  urlPrefix,
+  statusFilter = false,
+  defaultStatus = '',
+  fixedStatus
+}: {
+  resource: ResourceKey;
+  urlPrefix?: string;
+  statusFilter?: boolean;
+  defaultStatus?: string;
+  /** A status always sent and never shown as chips (the same table filtered for one page, like Customers). */
+  fixedStatus?: string;
+}) {
   const t = useT();
   const api = staffApi();
   const qc = useQueryClient();
@@ -49,7 +62,7 @@ export function ResourceTable({ resource, urlPrefix, statusFilter = false, defau
   const [reveal, setReveal] = useState<{ recordId: string; secret: OneTimeSecret } | null>(null);
 
   const statusParam = urlPrefix ? `${urlPrefix}.status` : 'status';
-  const status = statusFilter ? (params.get(statusParam) ?? defaultStatus) : '';
+  const status = fixedStatus ?? (statusFilter ? (params.get(statusParam) ?? defaultStatus) : '');
   const setStatus = (value: string) => {
     const next = new URLSearchParams(params.toString());
     // A table with a default tab keeps an explicit choice in the URL ("All" must not fall back to the default).
@@ -156,7 +169,7 @@ export function ResourceTable({ resource, urlPrefix, statusFilter = false, defau
         toolbar={
           <>
             {statusFilter && data && data.facets.length > 0 ? (
-              <div role="group" aria-label={t('st.resourceTable.status')} className="flex flex-wrap gap-1">
+              <div role="group" aria-label={t('st.resourceTable.status')} className="flex max-w-full gap-1 overflow-x-auto max-[479px]:flex-nowrap max-[479px]:pb-1 min-[480px]:flex-wrap [&>button]:shrink-0">
                 {(data.facets.some((f) => f.value === 'ALL') ? data.facets : [{ value: '', label: t('st.resourceTable.allStatuses') }, ...data.facets]).map((f) => (
                   <Button key={f.value} size="sm" variant={status === f.value ? 'secondary' : 'neutral'} aria-pressed={status === f.value} onClick={() => setStatus(f.value)}>
                     {f.label}

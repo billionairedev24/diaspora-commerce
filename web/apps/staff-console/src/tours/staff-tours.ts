@@ -116,7 +116,7 @@ export const STAFF_TOURS = [
     steps: [
       ['page', 'page-catalog'],
       ['queue', 'table-staff.moderation', { placement: 'top' }],
-      ['reviews', 'table-staff.product-reviews', { route: '/moderation?tab=product-reviews', placement: 'top' }],
+      ['reviews', 'table-staff.product-reviews', { route: '/disputes?tab=product-reviews', placement: 'top' }],
       ['products', 'table-staff.products', { route: '/moderation?tab=products', placement: 'top' }],
       ['tabs']
     ]
@@ -177,8 +177,7 @@ export const STAFF_TOURS = [
       ['page', 'page-payouts'],
       ['requests', 'table-staff.payouts', { placement: 'top' }],
       ['reconciliation', 'table-staff.reconciliation', { route: '/payouts?tab=reconciliation', placement: 'top' }],
-      ['giftcards', 'table-staff.gift-cards', { route: '/payouts?tab=gift-cards', placement: 'top' }],
-      ['members', 'table-staff.memberships', { route: '/payouts?tab=memberships', placement: 'top' }]
+      ['giftcards', 'table-staff.gift-cards', { route: '/payouts?tab=gift-cards', placement: 'top' }]
     ]
   }),
   defineChapter({

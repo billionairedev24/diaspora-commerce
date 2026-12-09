@@ -12,6 +12,10 @@
   font-size: var(--at-text-xl);
   cursor: pointer;
 }
+.bare { width: 40px; height: 40px; border-color: transparent; background: transparent; color: var(--at-color-text-muted); }
+@media (hover: hover) {
+  .bare:not(.listening):not(.unavailable):hover { background: var(--at-color-surface-hover); color: var(--at-color-text); }
+}
 .listening { background: var(--at-color-danger); border-color: var(--at-color-danger); color: var(--at-color-surface); }
 .unavailable { opacity: 0.5; cursor: not-allowed; }
 @media (prefers-reduced-motion: no-preference) {

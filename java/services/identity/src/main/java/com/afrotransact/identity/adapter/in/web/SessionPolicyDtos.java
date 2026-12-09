@@ -44,7 +44,7 @@ final class SessionPolicyDtos {
 
     @Schema(name = "SessionPolicyEntry")
     record Entry(@Schema(description = AUDIENCES) String audience,
-                 @Schema(description = "What staff see: 'Staff console'") String label, Values effective,
+                 @Schema(description = "What admins see: 'Admin console'") String label, Values effective,
                  Overrides overrides, Values defaults) {
 
         static Entry of(SessionPolicyEntry e) {

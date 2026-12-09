@@ -26,4 +26,12 @@ public interface UserAccountRepository {
     List<UserAccount> search(String query, String roleKey, int limit, int offset);
 
     long count(String query, String roleKey);
+
+    /**
+     * Search narrowed by role and by audience: {@code staff} (holds a platform role other than driver), {@code customers}
+     * (holds none), null or blank: everyone.
+     */
+    List<UserAccount> search(String query, String roleKey, String audience, int limit, int offset);
+
+    long count(String query, String roleKey, String audience);
 }

@@ -91,13 +91,13 @@ func personRef(idKey, label string) nameRef {
 }
 
 // staffRef names a staff member who decided something (approved, rejected, moved a category). One identity can no longer
-// name is somebody who left: "Former staff member", never "Unknown user".
+// name is somebody who left: "Former admin", never "Unknown user".
 func staffRef(idKey, label string) nameRef {
 	return newRef(nameUser, idKey, label, formerStaff)
 }
 
 // formerStaff is shown for a staff member identity cannot name any more (their account was removed or disabled).
-const formerStaff = "Former staff member"
+const formerStaff = "Former admin"
 
 func routeRef(idKey string) nameRef { return newRef(nameRoute, idKey, "Route", "Unknown route") }
 

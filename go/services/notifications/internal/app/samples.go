@@ -331,7 +331,7 @@ func TemplateArea(key string) string {
 		return AreaPayouts
 	case has("claim", "listing", "seller.suspended", "seller.reinstated"):
 		return AreaTrust
-	case has("seller", "catalog"):
+	case has("seller", "catalog", "staff.application"):
 		return AreaSeller
 	case has("booking"):
 		return AreaBookings

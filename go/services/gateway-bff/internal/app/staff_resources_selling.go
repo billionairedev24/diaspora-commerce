@@ -183,7 +183,7 @@ func sellingCasesResource() *staffResource {
 		{key: "escalate", label: "Escalate now", tone: "danger", permission: "applications:review", also: []string{"applications:approve", "applications:assign"}, form: escalateForm, when: flagReason("Escalate", "Only the person who has the case or a supervisor can escalate, and it is not at the top level yet."), run: assignRun("ESCALATE")},
 	}
 	return &staffResource{
-		key: "selling-approvals", module: "apps", title: "Selling approvals", statusKey: "status", exportable: true,
+		key: "selling-approvals", module: "apps", title: "Selling approvals", statusKey: "status", exportable: true, noRowMenu: true,
 		columns: []domain.Column{col("reference", "Reference", "mono", 11), col("scopeLabel", "Approval for", "strong", 18), col("orgName", "Seller", "text", 16), col("kindWords", "Type", "text", 9),
 			col("with", "With", "text", 12), col("waiting", "Waiting", "duration", 8), col("sla", "SLA", "text", 8), col("escalation", "Escalation", "text", 9),
 			col("submittedAt", "Submitted", "date", 10), col("status", "Status", "status", 12)},
@@ -422,7 +422,7 @@ func sellerApprovalsResource() *staffResource {
 					if b, _ := o["paused"].(bool); b {
 						return ""
 					}
-					return "The listings were not paused by staff."
+					return "The listings were not paused by an admin."
 				}, form: reasonedForm("Restore the listings", "Restore", "The seller's paused listings in this scope go live again.", false), run: act("restore")},
 			{key: "revoke", label: "Withdraw (cannot apply)", tone: "danger", permission: "applications:approve", level: domain.LevelApprove,
 				form: reasonedForm("Withdraw the approval", "Withdraw", "The seller loses this approval, their listings in the scope are paused, and they cannot apply again before the date you set. This cannot be appealed.", true), run: act("revoke")},

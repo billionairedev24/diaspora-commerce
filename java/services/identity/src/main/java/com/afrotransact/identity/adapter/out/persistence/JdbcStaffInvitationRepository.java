@@ -23,6 +23,23 @@ class JdbcStaffInvitationRepository implements StaffInvitationRepository {
     }
 
     @Override
+    public void saveExtraRoles(UUID invitationId, List<String> roleKeys) {
+        int position = 0;
+        for (String key : roleKeys) {
+            jdbc.sql("""
+                    insert into staff_invitation_role (invitation_id, role_key, position) values (:id, :role, :pos)
+                    on conflict (invitation_id, role_key) do nothing
+                    """).param("id", invitationId).param("role", key).param("pos", position++).update();
+        }
+    }
+
+    @Override
+    public List<String> extraRoles(UUID invitationId) {
+        return jdbc.sql("select role_key from staff_invitation_role where invitation_id = :id order by position")
+                .param("id", invitationId).query(String.class).list();
+    }
+
+    @Override
     public void insert(StaffInvitation i) {
         jdbc.sql("""
                 insert into staff_invitation (id, email, first_name, last_name, role_key, reason, token_hash, status,

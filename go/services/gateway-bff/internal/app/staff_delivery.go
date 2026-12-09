@@ -235,7 +235,7 @@ func (s *staffDeliveryImpl) Couriers(ctx context.Context, c *domain.Caller) ([]d
 	}
 	out := []domain.DeliveryCourier{}
 	for _, p := range up {
-		out = append(out, domain.DeliveryCourier{ID: jstr(p, "id"), Name: firstNonEmpty(jstr(p, "name"), "Staff member"), Me: jstr(p, "id") == sc.me.ID})
+		out = append(out, domain.DeliveryCourier{ID: jstr(p, "id"), Name: firstNonEmpty(jstr(p, "name"), "Admin"), Me: jstr(p, "id") == sc.me.ID})
 	}
 	return out, nil
 }
@@ -274,7 +274,7 @@ func (s *staffDeliveryImpl) detail(ctx context.Context, sc staffCtx, up jobj) do
 	if p := objOf(up, "proof"); len(p) > 0 {
 		ids := strs(p, "photoAssetIds")
 		pv := &domain.DeliveryProofView{PhotoAssetIDs: ids, PhotoURLs: make([]string, len(ids)), RecipientName: strPtr(jstr(p, "recipientName")), Note: strPtr(jstr(p, "note")),
-			DeliveredAt: jstr(p, "deliveredAt"), RecordedByName: firstNonEmpty(jstr(p, "recordedByName"), "Staff member"),
+			DeliveredAt: jstr(p, "deliveredAt"), RecordedByName: firstNonEmpty(jstr(p, "recordedByName"), "Admin"),
 			CorrectedAt: strPtr(jstr(p, "correctedAt")), CorrectedByName: strPtr(jstr(p, "correctedByName")), Corrections: int(num(p, "corrections")),
 			Version: int64(num(p, "version")), Latitude: optNum(p, "latitude"), Longitude: optNum(p, "longitude")}
 		if sc.up.Proof != nil && len(ids) > 0 {
@@ -288,7 +288,7 @@ func (s *staffDeliveryImpl) detail(ctx context.Context, sc staffCtx, up jobj) do
 	for _, a := range objs(up, "audit") {
 		note := firstNonEmpty(jstr(a, "detail.reason"), jstr(a, "detail.note"), jstr(a, "detail.assignee"))
 		d.Audit = append(d.Audit, domain.DeliveryAuditLine{Action: jstr(a, "action"), FromStatus: strings.ToLower(jstr(a, "fromStatus")),
-			ToStatus: strings.ToLower(jstr(a, "toStatus")), ActorName: firstNonEmpty(jstr(a, "actorName"), "Staff member"), Note: note, At: jstr(a, "at")})
+			ToStatus: strings.ToLower(jstr(a, "toStatus")), ActorName: firstNonEmpty(jstr(a, "actorName"), "Admin"), Note: note, At: jstr(a, "at")})
 	}
 	return d
 }

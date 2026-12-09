@@ -27,7 +27,7 @@ export interface AccountMenuModel {
 }
 
 /** Guest vs signed-in avatar menu, exactly as in the design. */
-export function accountMenuModel(me: Me | undefined, returnTo = '/'): AccountMenuModel {
+export function accountMenuModel(me: Me | undefined, returnTo = '/', services = true): AccountMenuModel {
   const user = me?.authenticated ? me.user : null;
   if (!user) {
     return {
@@ -58,7 +58,7 @@ export function accountMenuModel(me: Me | undefined, returnTo = '/'): AccountMen
       { id: 'payments', label: 'account.payments', icon: 'card', href: '/account/payments', count: c?.paymentMethods },
       { id: 'credit', label: 'account.credit', icon: 'gift', href: '/account/credit' },
       { id: 'security', label: 'account.security', icon: 'shield', href: '/account/security' },
-      ...backOfficeEntries(user.backOffices)
+      ...backOfficeEntries(user.backOffices, services)
     ]
   };
 }
@@ -68,7 +68,7 @@ export function accountMenuModel(me: Me | undefined, returnTo = '/'): AccountMen
  * "Continue your seller application" while it is in progress (else "Sell on AfroTransact"), the same for Provider Hub
  * (else "Offer your services"), and "Staff console" for staff. Each opens the app's configured URL (/back-office).
  */
-export function backOfficeEntries(backOffices: readonly BackOffice[] = []): AccountMenuEntry[] {
+export function backOfficeEntries(backOffices: readonly BackOffice[] = [], services = true): AccountMenuEntry[] {
   const of = (app: BackOffice['app']) => backOffices.find((b) => b.app === app);
   const seller = of('seller-center');
   const provider = of('provider-hub');
@@ -81,6 +81,8 @@ export function backOfficeEntries(backOffices: readonly BackOffice[] = []): Acco
       ? { id: 'provider-hub', label: provider.state === 'active' ? 'account.providerHub' : 'account.providerApplication', icon: 'calendar', href: backOfficeHref(provider), external: true }
       : { id: 'provide', label: 'account.provide', icon: 'calendar', href: '/provide', external: true }
   ];
+  // Services not launched (FEATURE_SERVICES off): no Provider Hub or "Offer your services" entry.
+  if (!services) out.splice(1, 1);
   if (staff) out.push({ id: 'staff-console', label: 'account.staffConsole', icon: 'desktop', href: backOfficeHref(staff), external: true });
   return out;
 }

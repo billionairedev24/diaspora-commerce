@@ -190,7 +190,7 @@ class SignUpMfaFlowIT {
         int before = jdbc.sql("select count(*) from platform_outbox where type = 'identity.verification.requested'")
                 .query(Integer.class).single();
 
-        HttpResponse<String> step = api.api("POST", "/v1/auth/password", bff, signIn("admin@afrotransact.com",
+        HttpResponse<String> step = api.api("POST", "/v1/auth/password", bff, signIn("local.admin@afrotransact.com",
                 "LocalAdmin2026!"));
         assertThat(step.statusCode()).as(step.body()).isEqualTo(200);
         JsonNode body = BrowserSession.json(step.body());
@@ -222,7 +222,7 @@ class SignUpMfaFlowIT {
         assertThat(completed.get("step").get("loginTicket").asString()).isNotBlank();
 
         // from now on the admin answers the authenticator
-        HttpResponse<String> next = api.api("POST", "/v1/auth/password", bff, signIn("admin@afrotransact.com",
+        HttpResponse<String> next = api.api("POST", "/v1/auth/password", bff, signIn("local.admin@afrotransact.com",
                 "LocalAdmin2026!"));
         assertThat(BrowserSession.json(next.body()).get("status").asString()).isEqualTo("MFA_REQUIRED");
     }

@@ -19,7 +19,7 @@ stores:
     accountIdEnv: R2_ACCOUNT_ID
     region: auto
     bucket: afrotransact-prod-media
-    bucketEnv: R2_PUBLIC_BUCKET          # trial overlay: afrotransact-trial-media (docs/runbooks/r2-buckets.md); unset in prod
+    bucketEnv: R2_PUBLIC_BUCKET          # optional override of the bucket name (docs/runbooks/r2-buckets.md); unset in prod
     publicBaseUrl: https://media.afrotransact.com
     publicBaseUrlEnv: MEDIA_PUBLIC_URL   # shared media CDN URL from the Helm library wins when set
     accessKeyEnv: R2_ACCESS_KEY_ID
@@ -32,7 +32,7 @@ stores:
     accountIdEnv: R2_ACCOUNT_ID
     region: auto
     bucket: afrotransact-prod-kyc-evidence   # no publicBaseUrl: never served publicly
-    bucketEnv: R2_PRIVATE_BUCKET             # trial overlay: afrotransact-trial-kyc-evidence; unset in prod
+    bucketEnv: R2_PRIVATE_BUCKET             # optional override of the bucket name; unset in prod
     accessKeyEnv: R2_PRIVATE_ACCESS_KEY_ID
     secretKeyEnv: R2_PRIVATE_SECRET_ACCESS_KEY
 # Unreleased public images (quarantine/...) are uploaded to the PRIVATE bucket and copied into the public bucket only
@@ -71,7 +71,9 @@ moderation:
   maxPixels: 40000000
   duplicateDistance: 6
   ai:
-    enabled: true
+    # OFF by owner decision (2026-11-30): images are never sent to an AI model. Public images are checked by the purpose
+    # rules, EXIF/XMP stripping, the malware scan and perceptual-hash duplicates only.
+    enabled: false
     baseUrl: http://ai-gateway:8080
     failMode: closed
     timeout: 10s
@@ -126,3 +128,10 @@ scan:
   timeout: 30s
   documents: required
   images: best-effort
+# Platform picture rules (profile strict | startup | testing; staff change them in Settings > Picture rules, owned by catalog,
+# docs/engineering/picture-rules.md). `profile` is only the FALLBACK until catalog has answered; prod starts on startup.
+pictureRules:
+  catalogUrl: http://catalog
+  profile: startup
+# AfroTransact Retail: staff with catalog:retail upload product photos as it (staff console › New product).
+retailOrgId: org_afrotransact_retail

@@ -73,7 +73,7 @@ class AccountServiceImpl implements AccountService {
                 c.phone(), c.phoneRegion(), c.password(), c.confirmPassword(), c.termsAccepted()));
         if (landing.isStaffEmail(v.email())) {
             throw new IdentityRuleViolation("identity.staff-email",
-                    "Staff accounts are created by an access administrator",
+                    "Admin accounts are created by an access administrator",
                     Map.of("email", "Use your personal email, or ask your manager for staff access"));
         }
         if (c.smsConsent() && v.phoneE164() == null) {

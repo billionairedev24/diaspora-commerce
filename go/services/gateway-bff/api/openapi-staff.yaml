@@ -60,6 +60,8 @@ tags:
     description: 'Developer tools for the identity service (identity:admin): the token inspector and the published OIDC documents. Its tables (oauth-clients, identity-sessions, signing-keys, auth-settings, session-policy) are Resources. The identity-sessions table has a Device column (the User-Agent identity records at sign-in, parsed to a label such as `Chrome on macOS`; empty when none was recorded) and its sheet also shows the raw user agent. Step-up: the forms of the most dangerous actions (rotate the signing key, sign a user or a client out, disable a client, change the settings) end with a `stepUpPassword` field (type password, not required). The BFF checks it at identity (`POST /v1/admin/identity/step-up`) and relays the proof as `X-Step-Up`; a blank value is accepted when the person signed in within five minutes, otherwise the action answers 422 on `stepUpPassword`. A wrong password counts towards the account lockout. The password is never stored, cached or logged.'
   - name: Access
     description: 'Settings > Roles and permissions (access:read to look, access:admin to change). The permission catalogue, the roles of each portal with their permissions, who holds a role, a person''s direct grants and effective permissions, and the access change log. Identity owns the data and checks access:read / access:admin on every call with the staff member''s own token; the BFF also needs View (reads) or Edit (changes) on the Users & roles module and a reason of 3 to 300 characters on every change. A change reaches a person''s sign-in on their next access token (within about 5 minutes).'
+  - name: Picture rules
+    description: The ONE picture-rules setting (profile strict, startup or testing plus knobs), audited
   - name: AI spend
     description: 'Settings > AI and MCP spend cap: today''s AI spend (UTC day) against the daily cap, by feature, read from ai-gateway''s usage ledger with the staff member''s own token (ai:manage), and the cap itself. Cost is estimated by ai-gateway from provider usage after each call. A day with no model call is zero with `hasData: false`: nothing is estimated or invented here. The cap is a runtime setting kept by ai-gateway: `AI_GLOBAL_DAILY_COST_USD` is only its initial default and `AI_GLOBAL_DAILY_COST_MAX_USD` its hard ceiling (docs/runbooks/ai-spend-and-mcp-access.md). Staff with ai:manage or ai:cap.manage read it; only ai:cap.manage changes it, with a reason, against the version they loaded. The BFF relays with the staff member''s own token and decides nothing: ai-gateway is the judge.'
   - name: Staff invitations
@@ -165,6 +167,8 @@ tags:
       amount (reason required, within the bounds) or declines (reason required); no second person is needed. Module
       `deliveryQuotes` is derived from the permissions `delivery-quotes:view`, `delivery-quotes:agree` and
       `delivery-quotes:assign` (identity migration V41).
+  - name: AfroTransact products
+    description: AfroTransact sells its own stock without Retail (1P) purchasing - catalog reads, AfroTransact Retail offers (no commission) and stock receipts, all forced to AfroTransact Retail.
   - name: Inventory hub
     description: |
       Inventory hub (S281): mirrors inventory-service 1:1 with the staff member's token — inbound shipments (ASNs with
@@ -1172,6 +1176,24 @@ paths:
         '422': {$ref: '#/components/responses/ValidationProblem'}
         '502': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/billing/disputes:
+    get:
+      tags: [Plans & billing]
+      operationId: listStaffPlanFeeDisputes
+      security: [{sessionCookie: []}]
+      summary: "Plan-fee disputes (chargebacks, ACH unauthorised returns), newest first"
+      description: |
+        Needs VIEW on Plans & billing. outcome OPEN (the work queue), WON or LOST; empty for all. A LOST dispute reopened the
+        invoice and restarted dunning; a WON one changed nothing.
+      parameters:
+        - {name: outcome, in: query, required: false, schema: {type: string, enum: [OPEN, WON, LOST]}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/StaffPlanFeeDispute'}}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
   /v1/staff/billing/reason-codes:
     get:
       tags: [Plans & billing]
@@ -1365,6 +1387,51 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/StaffWaiveRequest'}}}
       responses:
         '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/StaffBillingGrant'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/billing/orgs/{orgId}/invoices/{invoiceId}/refunds:
+    post:
+      tags: [Plans & billing]
+      operationId: refundStaffPlanFee
+      security: [{sessionCookie: []}]
+      summary: "Refund a plan fee, full or partial, with a reason (billing:adjust)"
+      description: |
+        Needs EDIT on Plans & billing and `billing:adjust`. seller `POST /v1/orgs/{orgId}/billing/invoices/{invoiceId}/refunds`
+        refunds through Stripe (the Idempotency-Key makes a retry return the first refund), records a credit on the invoice
+        and audits the staff member, reason code and note. 422 when the amount is more than what is left of the payment.
+      parameters:
+        - {$ref: '#/components/parameters/BillingOrgId'}
+        - {$ref: '#/components/parameters/BillingInvoiceId'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/StaffPlanFeeRefundRequest'}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/StaffPlanFeeRefund'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/billing/orgs/{orgId}/invoices/{invoiceId}/adjustments:
+    get:
+      tags: [Plans & billing]
+      operationId: getStaffInvoiceAdjustments
+      security: [{sessionCookie: []}]
+      summary: "Refunds (credits) and disputes of one plan invoice"
+      description: Needs VIEW on Plans & billing. The seller service validates and authorises again.
+      parameters:
+        - {$ref: '#/components/parameters/BillingOrgId'}
+        - {$ref: '#/components/parameters/BillingInvoiceId'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/StaffInvoiceAdjustments'}}}}
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
@@ -2508,6 +2575,39 @@ paths:
         '428': {$ref: '#/components/responses/Problem'}
         '502': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/picture-rules:
+    get:
+      tags: [Picture rules]
+      operationId: getPictureRules
+      security: [{sessionCookie: []}]
+      summary: The picture rules in force, who changed them last, the profiles to compare and the audit trail
+      description: catalog `GET /v1/catalog/picture-rules`. Needs catalog:moderate or catalog:picture-rules.manage. People are named, never shown as ids. The ETag is the version to send as If-Match when changing. Not cached.
+      responses:
+        '200': {description: The rules, headers: {ETag: {description: 'The rules'' version ("<version>")', schema: {type: string}}}, content: {application/json: {schema: {$ref: '#/components/schemas/PictureRulesView'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [Picture rules]
+      operationId: setPictureRules
+      security: [{sessionCookie: []}]
+      summary: Change the picture rules profile and knobs
+      description: catalog `PUT /v1/catalog/picture-rules`. Needs the catalog:picture-rules.manage permission (403 otherwise). `profile` is strict (the documented standard), startup (relaxed launch) or testing (pictures optional); `overrides` change single knobs on top of it (an empty object returns every knob to the profile). `reason` is 3 to 300 characters and is logged with who and when. `If-Match` is the version loaded (428 `VERSION_REQUIRED` without it, 409 when someone else saved first). Reaches media, search, the storefront and Seller Center within 30 seconds. The answer is the new state, like the GET.
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PictureRulesUpdate'}}}
+      responses:
+        '200': {description: Saved, headers: {ETag: {description: 'The new version ("<version>")', schema: {type: string}}}, content: {application/json: {schema: {$ref: '#/components/schemas/PictureRulesView'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+        '428': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
   /v1/staff/access/log:
     get:
       tags: [Access]
@@ -2874,15 +2974,15 @@ paths:
         '403': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/ValidationProblem'}
         '503': {$ref: '#/components/responses/Problem'}
-  /v1/staff/preorders/address-verify:
+  /v1/staff/preorders/address-check:
     post:
       tags: [Pre-orders]
-      operationId: verifyStaffPreorderAddress
+      operationId: checkStaffPreorderAddress
       security: [{sessionCookie: []}]
-      summary: Verify a new late-add address (geo, Google Places with Nominatim fallback)
+      summary: Check that Google Maps finds a new late-add address (geo)
       description: |
-        geo `POST /v1/addresses/validate`. `verified` for VALID or CORRECTED; `placeId` is geo's place id, else a stable
-        reference of the standardised address (delivery-runs re-verifies it). Needs the late-add ability.
+        geo `POST /v1/addresses/validate`. `found` when Google Maps validates the address; `placeId` is geo's place id,
+        else a stable reference of the standardised address (delivery-runs checks it again). Needs the late-add ability.
       requestBody:
         required: true
         content:
@@ -2898,14 +2998,14 @@ paths:
                 country: {type: string, maxLength: 2}
       responses:
         '200':
-          description: Verification
+          description: Result
           content:
             application/json:
               schema:
                 type: object
-                required: [verified, placeId, formatted]
+                required: [found, placeId, formatted]
                 properties:
-                  verified: {type: boolean}
+                  found: {type: boolean}
                   placeId: {type: [string, 'null']}
                   formatted: {type: [string, 'null']}
         '401': {$ref: '#/components/responses/Problem'}
@@ -4862,6 +4962,222 @@ paths:
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/products:
+    get:
+      tags: [AfroTransact products]
+      operationId: getStaffOwnProducts
+      security: [{sessionCookie: []}]
+      summary: catalog `GET /v1/products`
+      description: 'Catalog product search, to pick a product AfroTransact sells (module `inventory` at VIEW or above).'
+      parameters:
+        - {name: q, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string}}
+        - {name: orgId, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredPage'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/products/atin/{atin}:
+    get:
+      tags: [AfroTransact products]
+      operationId: getStaffOwnProductByAtin
+      security: [{sessionCookie: []}]
+      summary: catalog `GET /v1/products/atin/{atin}`
+      description: 'One catalog product by its ATIN, with its variants (module `inventory` at VIEW or above).'
+      parameters:
+        - {name: atin, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/products/{id}:
+    get:
+      tags: [AfroTransact products]
+      operationId: getStaffOwnProduct
+      security: [{sessionCookie: []}]
+      summary: catalog `GET /v1/products/{id}`
+      description: 'One catalog product with its variants (module `inventory` at VIEW or above).'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/offers:
+    get:
+      tags: [AfroTransact products]
+      operationId: getStaffOwnOffers
+      security: [{sessionCookie: []}]
+      summary: offers `GET /v1/offers` of AfroTransact Retail
+      description: 'AfroTransact Retail''s offers only (sellerOrgId is forced) (module `inventory` at VIEW or above).'
+      parameters:
+        - {name: atin, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredPage'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [AfroTransact products]
+      operationId: postStaffOwnOffer
+      security: [{sessionCookie: []}]
+      summary: A new AfroTransact Retail offer
+      description: 'Sells a catalog variant as AfroTransact Retail (module `inventory` at EDIT or above). Only atin, priceMinor, listPriceMinor and currency are taken; the seller (AfroTransact Retail, no commission), Fulfilled by AfroTransact, condition NEW, inventory SKU = ATIN and zero declared quantity are forced: stock comes from receipts.'
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/MirroredBody'}}}
+      responses:
+        '201': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/offers/{id}:
+    patch:
+      tags: [AfroTransact products]
+      operationId: patchStaffOwnOffer
+      security: [{sessionCookie: []}]
+      summary: Reprice an AfroTransact Retail offer
+      description: 'Changes the price of one of AfroTransact Retail''s offers (module `inventory` at EDIT or above). The BFF reads the offer first: another seller''s offer is a 404. Only priceMinor, listPriceMinor and version are relayed.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/MirroredBody'}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/offers/{id}/pause:
+    post:
+      tags: [AfroTransact products]
+      operationId: postStaffOwnOfferPause
+      security: [{sessionCookie: []}]
+      summary: Pause an AfroTransact Retail offer
+      description: 'Pauses one of AfroTransact Retail''s offers (module `inventory` at EDIT or above); another seller''s offer is a 404.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/offers/{id}/resume:
+    post:
+      tags: [AfroTransact products]
+      operationId: postStaffOwnOfferResume
+      security: [{sessionCookie: []}]
+      summary: Resume an AfroTransact Retail offer
+      description: 'Resumes one of AfroTransact Retail''s offers (module `inventory` at EDIT or above); another seller''s offer is a 404.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/offers/{id}/withdraw:
+    post:
+      tags: [AfroTransact products]
+      operationId: postStaffOwnOfferWithdraw
+      security: [{sessionCookie: []}]
+      summary: Withdraw an AfroTransact Retail offer
+      description: 'Withdraws one of AfroTransact Retail''s offers (module `inventory` at EDIT or above); another seller''s offer is a 404.'
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/nodes:
+    get:
+      tags: [AfroTransact products]
+      operationId: getStaffOwnNodes
+      security: [{sessionCookie: []}]
+      summary: inventory `GET /v1/nodes`
+      description: 'The fulfilment centres stock can be received at (module `inventory` at VIEW or above).'
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredList'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/stock:
+    get:
+      tags: [AfroTransact products]
+      operationId: getStaffOwnStock
+      security: [{sessionCookie: []}]
+      summary: inventory `GET /v1/positions` of AfroTransact Retail
+      description: 'Stock positions of AfroTransact-owned stock only (ownerOrg is forced) (module `inventory` at VIEW or above).'
+      parameters:
+        - {name: sku, in: query, schema: {type: string}}
+        - {name: nodeId, in: query, schema: {type: string}}
+        - {name: lowStock, in: query, schema: {type: string}}
+        - {name: page, in: query, schema: {type: integer, minimum: 0}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredPage'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/own/receipts:
+    post:
+      tags: [AfroTransact products]
+      operationId: postStaffOwnReceipt
+      security: [{sessionCookie: []}]
+      summary: Receive AfroTransact stock (inventory `POST /v1/receipts`)
+      description: 'A goods receipt of AfroTransact-owned stock straight onto the shelf, without a purchase order (module `inventory` at EDIT or above). Idempotency-Key is required (a retry never receives twice); ownerOrg and inboundRef are dropped. Lines: sku (the variant ATIN), lotNo, qtyGood, qtyDamaged, mfgDate / expDate / shelfLifeDays where the product needs them, unitLandedCostMinor and currency.'
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/MirroredBody'}}}
+      responses:
+        '201': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MirroredObject'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
         '502': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
   /v1/staff/inventory/nodes:
@@ -7708,6 +8024,7 @@ components:
         products: {type: integer, format: int64, description: 'Listings that hold the brand'}
         sellers: {type: integer, format: int64, description: 'Distinct sellers behind them'}
         scope: {type: array, items: {$ref: '#/components/schemas/StaffBrandScope'}}
+        similarNames: {type: array, items: {type: string}, description: 'For a pending brand a seller typed in: close names it may duplicate (possible duplicate of ...); empty otherwise'}
     StaffBrandList:
       type: object
       required: [brands, total, counts, canEdit]
@@ -8187,6 +8504,77 @@ components:
         byFeature:
           type: array
           items: {$ref: '#/components/schemas/AiSpendFeature'}
+    PictureKnobs:
+      type: object
+      required: [minImages, minLongSidePx, minShortSidePx, maxMegabytes, checkBackground, checkAspect, checkTextOverlay, requireRealPhotoForStorefront, requirePhotoForMatching, allowPlaceholders]
+      properties:
+        minImages: {type: integer, minimum: 0, maximum: 10, description: 'Pictures a listing needs before it can be published (0: none needed)'}
+        minLongSidePx: {type: integer, minimum: 1, maximum: 10000, description: 'The longest side of the main picture, in pixels (the zoom rule)'}
+        minShortSidePx: {type: integer, minimum: 1, maximum: 10000, description: 'The shortest side of every picture, in pixels'}
+        maxMegabytes: {type: integer, minimum: 1, maximum: 20, description: 'One file''s size cap (the platform ceiling of 20 MB always applies)'}
+        checkBackground: {type: boolean, description: 'Ask for a plain white background and a product that fills the frame (main picture)'}
+        checkAspect: {type: boolean, description: 'Warn about very wide or very tall pictures'}
+        checkTextOverlay: {type: boolean, description: 'Hold pictures that carry text, logos or watermarks for review'}
+        requireRealPhotoForStorefront: {type: boolean, description: 'Home, rails and search show only products with a real photo'}
+        requirePhotoForMatching: {type: boolean, description: 'A page without a real photo is not offered as a match to sellers'}
+        allowPlaceholders: {type: boolean, description: 'A stand-in image counts as a real photo'}
+    PictureOverrides:
+      type: object
+      description: 'Knobs changed on top of the profile; an absent key keeps the profile''s value'
+      additionalProperties: false
+      properties:
+        minImages: {type: integer, minimum: 0, maximum: 10}
+        minLongSidePx: {type: integer, minimum: 1, maximum: 10000}
+        minShortSidePx: {type: integer, minimum: 1, maximum: 10000}
+        maxMegabytes: {type: integer, minimum: 1, maximum: 20}
+        checkBackground: {type: boolean}
+        checkAspect: {type: boolean}
+        checkTextOverlay: {type: boolean}
+        requireRealPhotoForStorefront: {type: boolean}
+        requirePhotoForMatching: {type: boolean}
+        allowPlaceholders: {type: boolean}
+    PictureRules:
+      type: object
+      required: [profile, knobs, overridden, formats, version]
+      properties:
+        profile: {type: string, enum: [strict, startup, testing]}
+        knobs: {$ref: '#/components/schemas/PictureKnobs'}
+        overridden: {type: array, items: {type: string}, description: 'Names of the knobs staff changed on top of the profile'}
+        formats: {type: array, items: {type: string, enum: [image/jpeg, image/png, image/webp, image/avif]}, description: 'Accepted image types under every profile; SVG, HTML and executables are never accepted'}
+        version: {type: integer, format: int64, description: 'The stored version; 0 while the environment default is in force'}
+        summary: {type: string, description: 'The rule in plain words, for messages ("at least 1 photo, at least 500 px on the longest side, ...")'}
+        relaxed: {type: boolean, description: 'Any rule is looser than the strict standard'}
+    PictureRulesChange:
+      type: object
+      required: [version, profile, overridden, changedBy, changedAt, reason]
+      properties:
+        version: {type: integer, format: int64}
+        previousProfile: {type: string, nullable: true, enum: [strict, startup, testing]}
+        profile: {type: string, enum: [strict, startup, testing]}
+        overridden: {type: array, items: {type: string}}
+        changedBy: {type: string, description: 'Who saved it, by name'}
+        changedAt: {type: string, format: date-time}
+        reason: {type: string}
+    PictureRulesView:
+      type: object
+      required: [rules, overrides, canChange, environmentDefault, relaxed, profiles, history]
+      properties:
+        rules: {$ref: '#/components/schemas/PictureRules'}
+        overrides: {$ref: '#/components/schemas/PictureOverrides'}
+        updatedBy: {type: string, nullable: true, description: 'Who saved the rules in force, by name; absent while the environment default is in force'}
+        updatedAt: {type: string, format: date-time, nullable: true}
+        canChange: {type: boolean, description: 'The caller holds catalog:picture-rules.manage'}
+        environmentDefault: {type: string, enum: [strict, startup, testing], description: 'The profile this environment starts on (local and dev testing, uat and prod startup)'}
+        relaxed: {type: boolean, description: 'Any rule is looser than the strict standard: the console shows a warning'}
+        profiles: {type: array, description: 'The default knobs of every profile, for the comparison table', items: {$ref: '#/components/schemas/PictureRules'}}
+        history: {type: array, description: 'Newest first', items: {$ref: '#/components/schemas/PictureRulesChange'}}
+    PictureRulesUpdate:
+      type: object
+      required: [profile, reason]
+      properties:
+        profile: {type: string, enum: [strict, startup, testing]}
+        overrides: {$ref: '#/components/schemas/PictureOverrides'}
+        reason: {type: string, minLength: 3, maxLength: 300, description: 'Why: logged with the person''s name'}
     AiSpendCap:
       type: object
       required: [capMicros, source, defaultMicros, ceilingMicros, version, day, spentMicros, remainingMicros, resetsAt, canChange, history]
@@ -8308,7 +8696,12 @@ components:
         firstName: {type: string, minLength: 1, maxLength: 80}
         lastName: {type: string, minLength: 1, maxLength: 80}
         email: {type: string, format: email, description: Work email; identity may limit it to the staff domains}
-        roleKey: {type: string, pattern: '^platform\.[a-z0-9_]+$', description: A platform (staff) role}
+        roleKey: {type: string, pattern: '^platform\.[a-z0-9_]+$', description: The main platform (staff) role}
+        roleKeys:
+          type: array
+          maxItems: 10
+          description: More platform roles granted with roleKey when the invitation is accepted
+          items: {type: string, pattern: '^platform\.[a-z0-9_]+$'}
         reason: {type: string, minLength: 3, maxLength: 300, description: Kept in the access change log}
     StaffInvitation:
       type: object
@@ -8967,6 +9360,51 @@ components:
         until: {type: [string, 'null'], format: date-time}
         reasonCode: {type: string}
         note: {type: [string, 'null'], maxLength: 500}
+    StaffPlanFeeRefundRequest:
+      type: object
+      required: [amountCents, reasonCode]
+      properties:
+        amountCents: {type: integer, format: int64, minimum: 1, description: 1 to what is left of the payment}
+        reasonCode: {type: string}
+        note: {type: [string, 'null'], maxLength: 500, description: Required with reasonCode OTHER}
+    StaffPlanFeeRefund:
+      type: object
+      required: [id, invoiceId, amountCents, status, origin, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        invoiceId: {type: string}
+        orgId: {type: string}
+        amountCents: {type: integer, format: int64}
+        status: {type: string, enum: [PENDING, SUCCEEDED, FAILED]}
+        origin: {type: string, enum: [STAFF, DASHBOARD], description: 'DASHBOARD = refunded in the Stripe dashboard (reconciled)'}
+        reasonCode: {type: [string, 'null']}
+        note: {type: [string, 'null']}
+        requestedBy: {type: [string, 'null']}
+        stripeRefundId: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+    StaffPlanFeeDispute:
+      type: object
+      required: [id, stripeDisputeId, invoiceId, orgId, amountCents, outcome, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        stripeDisputeId: {type: string}
+        invoiceId: {type: string}
+        orgId: {type: string}
+        amountCents: {type: integer, format: int64}
+        reason: {type: [string, 'null']}
+        stripeStatus: {type: string}
+        outcome: {type: string, enum: [OPEN, WON, LOST]}
+        fundsWithdrawn: {type: boolean}
+        createdAt: {type: string, format: date-time}
+        closedAt: {type: [string, 'null'], format: date-time}
+    StaffInvoiceAdjustments:
+      type: object
+      required: [invoiceId, refundedCents, refunds, disputes]
+      properties:
+        invoiceId: {type: string}
+        refundedCents: {type: integer, format: int64}
+        refunds: {type: array, items: {$ref: '#/components/schemas/StaffPlanFeeRefund'}}
+        disputes: {type: array, items: {$ref: '#/components/schemas/StaffPlanFeeDispute'}}
     StaffWaiveRequest:
       type: object
       required: [reasonCode]
@@ -9209,8 +9647,8 @@ components:
     AccessLevel: {type: string, enum: [VIEW, EDIT, APPROVE, FULL]}
     StaffModuleKey:
       type: string
-      description: Sidebar modules; keys follow identity's platform module matrix (support, exports, notifications, search, deptRequests, deliveryQuotes, tax and identity are derived; deptRequests follows applications:review / applications:approve; deliveryQuotes follows orders' delivery-quotes:view / delivery-quotes:agree / delivery-quotes:assign; identity needs the identity:admin permission; tax is the Sales tax module, derived from tax-returns' tax:read (view) and tax:classify-admin (edit); preorders follows the Pre-orders matrix column; delivery follows the Delivery matrix column and delivery:read / delivery:manage).
-      enum: [dash, exports, orders, catalog, search, inventory, retail, dispatch, orgs, apps, deptRequests, deliveryQuotes, support, rbac, payouts, fees, tax, marketing, disputes, audit, markets, siteCfg, dev, identity, notifications, preorders, plans, delivery]
+      description: Sidebar modules; keys follow identity's platform module matrix (customers, support, exports, notifications, search, deptRequests, deliveryQuotes, tax and identity are derived; deptRequests follows applications:review / applications:approve; deliveryQuotes follows orders' delivery-quotes:view / delivery-quotes:agree / delivery-quotes:assign; identity needs the identity:admin permission; tax is the Sales tax module, derived from tax-returns' tax:read (view) and tax:classify-admin (edit); preorders follows the Pre-orders matrix column; delivery follows the Delivery matrix column and delivery:read / delivery:manage).
+      enum: [dash, exports, orders, catalog, search, inventory, retail, dispatch, orgs, apps, deptRequests, deliveryQuotes, customers, support, rbac, payouts, fees, tax, marketing, disputes, audit, markets, siteCfg, dev, identity, notifications, preorders, plans, delivery]
     StaffUser:
       type: object
       required: [id, firstName, lastName, email, initials]
@@ -9404,7 +9842,7 @@ components:
     # ── resources
     ResourceKey:
       type: string
-      enum: [users, roles, applications, organisations, connect-accounts, orders, products, category-requests, moderation, product-reviews, claims, returns, payouts, inventory, purchase-orders,
+      enum: [users, customers, roles, applications, organisations, connect-accounts, orders, products, category-requests, moderation, product-reviews, claims, returns, payouts, inventory, purchase-orders,
         routes, support-cases, audit, markets, service-area-rules, service-zones, site-settings, legal-documents, help-articles, careers-jobs, cookie-definitions, privacy-requests, announcements,
         placements, home-layout, identity-providers, fee-schedules, tax-rates, dispatch-shipments, sos-alerts, vehicle-defects,
         driver-events, pickup-locations, coupons, reconciliation, reconciliation-runs, ledger-adjustments, recoveries, credit-adjustments, gift-cards, credit-liabilities, money-settings, membership-tiers, memberships, membership-settings, membership-report, referrals, referral-settings, stripe-lookup, payment-settings, maintenance, tax-filings, tax-nexus,
@@ -9590,6 +10028,7 @@ components:
         permission: {type: string, description: Permission the upstream checks}
         confirm: {type: [string, 'null'], description: Confirmation question for actions without a form}
         form: {oneOf: [{$ref: '#/components/schemas/Form'}, {type: 'null'}]}
+        more: {type: boolean, description: 'Listed under the sheet''s More menu (housekeeping such as claim or reassign) instead of as a button'}
     RecordLink:
       type: object
       required: [label, href]
@@ -9636,12 +10075,12 @@ components:
         deliveryLabel: {type: string, description: 'How it travels (Carrier, AfroTransact Delivery, Pickup)'}
         mode:
           type: string
-          enum: [legacy_seller_shipped, afrotransact_delivery, fulfilled_by_afrotransact, pickup, preorder_run]
+          enum: [seller_ships, legacy_seller_shipped, afrotransact_delivery, fulfilled_by_afrotransact, pickup, preorder_run]
           description: |
             Who moves it. `afrotransact_delivery` and `fulfilled_by_afrotransact` are "Fulfilled by AfroTransact": staff holding
             delivery:manage take the delivery steps (the steps whose `via` is `delivery`, through /v1/staff/deliveries). `pickup`: the customer
-            collects (ready, collected, not collected). `legacy_seller_shipped`: history from before self-shipping was retired, only the
-            override moves it. Staff holding orders:override-shipment can override Fulfilled by AfroTransact (forward only) and
+            collects (ready, collected, not collected). `seller_ships`: the seller ships it themselves (only while the staff switch is on, off by default), only the seller or the override moves it. `legacy_seller_shipped`: history from before self-shipping was retired, only the
+            override moves it. Staff holding orders:override-shipment can override Fulfilled by AfroTransact (forward only), the seller's own shipments and
             legacy shipments, always with a reason.
         itemCount: {type: integer, minimum: 0, description: Units in the shipment}
         itemTitles: {type: array, items: {type: string}, description: The first item names (at most three)}

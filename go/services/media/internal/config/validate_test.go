@@ -137,3 +137,25 @@ func TestTrialBucketsOverrideTheProdNames(t *testing.T) {
 		t.Error("the private bucket must not equal the public bucket")
 	}
 }
+
+// UAT rehearses prod: R2 for public and private buckets (no UploadThing key exists there), the uat bucket names, and the
+// same refusal of a placeholder endpoint.
+func TestUATSelectsR2LikeProd(t *testing.T) {
+	c := loadEnv(t, pkgconfig.EnvUAT)
+	env := prodEnv()
+	if err := c.Validate(pkgconfig.EnvUAT, lookup(env)); err != nil {
+		t.Fatalf("valid uat config refused: %v", err)
+	}
+	for _, p := range []string{"product-image", "storefront"} {
+		if s := c.Stores[c.Purposes[p]]; s.Kind != "s3" || s.Bucket != "afrotransact-uat-media" {
+			t.Errorf("%s on %+v, want the public uat R2 bucket", p, s)
+		}
+	}
+	if kyc := c.Stores[c.Purposes["kyc-document"]]; kyc.Bucket != "afrotransact-uat-kyc-evidence" || kyc.PublicBaseURL != "" {
+		t.Error("kyc-document must use the private uat bucket without a public URL")
+	}
+	delete(env, "R2_ACCOUNT_ID")
+	if err := c.Validate(pkgconfig.EnvUAT, lookup(env)); err == nil {
+		t.Error("uat must refuse the ACCOUNT_ID placeholder endpoint")
+	}
+}

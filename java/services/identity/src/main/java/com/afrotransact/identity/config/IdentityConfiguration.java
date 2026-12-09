@@ -3,6 +3,7 @@ package com.afrotransact.identity.config;
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -197,7 +198,9 @@ class IdentityConfiguration {
     @Bean
     StaffInvitationSettings staffInvitationSettings(IdentityProperties props) {
         IdentityProperties.StaffInvitations s = props.staffInvitations();
-        return new StaffInvitationSettings(s.acceptUrl(), s.ttl(), s.tempPasswordEnabled(), props.staffEmailDomains());
+        // Any address can be invited until the company-domain rule is switched on (staff-invitations.domain-required).
+        return new StaffInvitationSettings(s.acceptUrl(), s.ttl(), s.tempPasswordEnabled(),
+                s.domainRequired() ? props.staffEmailDomains() : List.of());
     }
 
     @Bean

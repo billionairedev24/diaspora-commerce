@@ -24,7 +24,7 @@ inputs:
     default: "true"
   max-size-mb:
     description: >
-      Size budget of the linux/amd64 image in MB (uncompressed, as `docker image ls` shows it); empty = no budget.
+      Size budget of the linux/amd64 image in MB (sum of the uncompressed layer sizes); empty = no budget.
       Go services: 60 (S010). Checked on every build, pull requests included.
     required: false
     default: ""
@@ -32,11 +32,15 @@ inputs:
     description: Environment defaults the image must declare (space separated NAME=value), e.g. APP_ENV=prod.
     required: false
     default: ""
+  platforms:
+    description: Target platforms. Default builds amd64 and arm64 (arm64 runs under QEMU and is slow); OVH nodes are amd64.
+    required: false
+    default: linux/amd64,linux/arm64
   verified:
     description: >
       'true' (default): the image comes from a pipeline whose verify job passed. 'false' = the one-time manual UAT-only build
       (.github/workflows/uat-unverified-image.yml): adds the OCI label org.afrotransact.verified=false, the extra tag <sha>-unverified and
-      signs with the annotation org.afrotransact.verified=false, which promote / _deploy refuse for prod and trial.
+      signs with the annotation org.afrotransact.verified=false, which promote / _deploy refuse for prod.
     required: false
     default: "true"
 outputs:
@@ -64,7 +68,8 @@ runs:
         echo "image=${image}" >> "$GITHUB_OUTPUT"
         echo "tag=${SHA}" >> "$GITHUB_OUTPUT"
 
-    - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+    - if: contains(inputs.platforms, 'arm64')
+      uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
       with:
         platforms: arm64
 
@@ -111,7 +116,7 @@ runs:
         build-args: |
           VERSION=${{ steps.meta.outputs.tag }}
           ${{ inputs.build-args }}
-        platforms: linux/amd64,linux/arm64
+        platforms: ${{ inputs.platforms }}
         outputs: type=image,push=${{ inputs.push == 'true' }},rewrite-timestamp=true
         tags: ${{ steps.labels.outputs.tags }}
         labels: ${{ steps.labels.outputs.labels }}
@@ -155,7 +160,10 @@ runs:
         for kv in $REQUIRED_ENV; do
           grep -qxF "$kv" <<<"$envs" || { echo "::error title=image policy::$IMAGE lacks ENV $kv"; fail=1; }
         done
-        bytes="$(docker image inspect --format '{{.Size}}' "$IMAGE")"
+        # Sum of the layer sizes: the same number on the classic overlay2 store and on the containerd image store (where `.Size`
+        # also counts the compressed blobs and reads about twice as much). Falls back to `.Size` if history is unavailable.
+        bytes="$(docker history --human=false --format '{{.Size}}' "$IMAGE" | awk '{ s += $1 } END { printf "%d", s }')"
+        [[ "$bytes" -gt 0 ]] || bytes="$(docker image inspect --format '{{.Size}}' "$IMAGE")"
         mb="$(awk -v b="$bytes" 'BEGIN { printf "%.1f", b / 1000000 }')"
         {
           echo "### Image policy: ${{ inputs.service }}"

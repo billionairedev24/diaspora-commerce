@@ -52,7 +52,6 @@ export function DeliveryView() {
   const state = useTableState({ searchParams: params, prefix: 'delivery', defaultSort: [{ id: 'promisedBy', desc: false }] });
   const [assignee, setAssignee] = useState(params.get('assignee') ?? '');
   const [mode, setMode] = useState(params.get('mode') ?? '');
-  const [city, setCity] = useState('');
   const sort = state.sorting[0];
   const api = staffApi();
   const query = useMemo(
@@ -61,13 +60,12 @@ export function DeliveryView() {
       mode: mode === 'AFROTRANSACT_DELIVERY' || mode === 'FULFILLED_BY_AFROTRANSACT' ? (mode as 'AFROTRANSACT_DELIVERY' | 'FULFILLED_BY_AFROTRANSACT') : undefined,
       q: state.q || undefined,
       assignee: assignee || undefined,
-      city: city.trim() || undefined,
       sort: sort ? SORTABLE[sort.id] : undefined,
       desc: sort?.desc,
       page: state.pagination.pageIndex,
       size: state.pagination.pageSize
     }),
-    [tab, mode, state.q, assignee, city, sort, state.pagination.pageIndex, state.pagination.pageSize]
+    [tab, mode, state.q, assignee, sort, state.pagination.pageIndex, state.pagination.pageSize]
   );
   const list = useQuery(staffQueries.deliveries(api, query));
   const data = list.data;
@@ -134,60 +132,6 @@ export function DeliveryView() {
 
   const table = (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-3" role="group" aria-label={t('st.dlv.filters')}>
-        <Select
-          className="w-44"
-          label={t('st.dlv.filter.assignee')}
-          value={assignee}
-          onChange={(e) => {
-            state.resetPaging();
-            setAssignee(e.currentTarget.value);
-          }}
-          options={[
-            { value: '', label: t('st.dlv.filter.everyone') },
-            { value: 'me', label: t('st.dlv.filter.me') },
-            { value: 'unassigned', label: t('st.dlv.unassigned') }
-          ]}
-        />
-        <Select
-          className="w-56"
-          label={t('st.dlv.filter.mode')}
-          value={mode}
-          onChange={(e) => {
-            state.resetPaging();
-            setMode(e.currentTarget.value);
-          }}
-          options={[
-            { value: '', label: t('st.dlv.filter.allModes') },
-            { value: 'AFROTRANSACT_DELIVERY', label: t('st.dlv.mode.store') },
-            { value: 'FULFILLED_BY_AFROTRANSACT', label: t('st.dlv.mode.fba') }
-          ]}
-        />
-        <label className="flex flex-col gap-1 text-sm font-semibold" htmlFor="delivery-city">
-          {t('st.dlv.filter.city')}
-          <input
-            id="delivery-city"
-            className="h-10 w-44 rounded-sm border border-border bg-surface px-3 text-md font-normal"
-            value={city}
-            onChange={(e) => {
-              state.resetPaging();
-              setCity(e.currentTarget.value);
-            }}
-          />
-        </label>
-        {assignee || mode || city ? (
-          <Button
-            variant="link"
-            onClick={() => {
-              setAssignee('');
-              setMode('');
-              setCity('');
-            }}
-          >
-            {t('st.dlv.filter.clear')}
-          </Button>
-        ) : null}
-      </div>
       <DataTable<DeliveryRow>
         id="staff.delivery"
         label={t('st.dlv.table')}
@@ -207,6 +151,50 @@ export function DeliveryView() {
         activeRowId={open}
         enableSelection={false}
         searchPlaceholder={t('st.dlv.search')}
+        toolbar={
+          // Who has it and how it is fulfilled; the search box already finds an order, seller, customer, city or courier.
+          <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t('st.dlv.filters')}>
+            <Select
+              id="delivery-assignee"
+              label={t('st.dlv.filter.assignee')}
+              value={assignee}
+              onChange={(e) => {
+                state.resetPaging();
+                setAssignee(e.currentTarget.value);
+              }}
+              options={[
+                { value: '', label: t('st.dlv.filter.everyone') },
+                { value: 'me', label: t('st.dlv.filter.me') },
+                { value: 'unassigned', label: t('st.dlv.unassigned') }
+              ]}
+            />
+            <Select
+              id="delivery-mode"
+              label={t('st.dlv.filter.mode')}
+              value={mode}
+              onChange={(e) => {
+                state.resetPaging();
+                setMode(e.currentTarget.value);
+              }}
+              options={[
+                { value: '', label: t('st.dlv.filter.allModes') },
+                { value: 'AFROTRANSACT_DELIVERY', label: t('st.dlv.mode.store') },
+                { value: 'FULFILLED_BY_AFROTRANSACT', label: t('st.dlv.mode.fba') }
+              ]}
+            />
+            {assignee || mode ? (
+              <Button
+                variant="link"
+                onClick={() => {
+                  setAssignee('');
+                  setMode('');
+                }}
+              >
+                {t('st.dlv.filter.clear')}
+              </Button>
+            ) : null}
+          </div>
+        }
         empty={t(tab === 'active' ? 'st.dlv.empty.active' : tab === 'delivered' ? 'st.dlv.empty.delivered' : 'st.dlv.empty.preparing')}
         noMatches={t('st.dlv.noMatches')}
       />

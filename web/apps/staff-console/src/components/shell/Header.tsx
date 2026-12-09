@@ -13,7 +13,7 @@ import { type MessageKey, useT } from '@/i18n/t';
 import { signOutEverywhere } from '@/lib/auth';
 import { useStorefrontUrl } from '@/lib/runtime-config';
 
-/** Black top bar: logo, gold "Staff console" tag, and the staff member's account menu (My account in the console, the storefront as an external link, sign out). */
+/** Black top bar: logo, gold "Admin console" tag, and the staff member's account menu (My account in the console, the storefront as an external link, sign out). */
 export function Header({ session, menuButton }: { session: StaffSession | null; menuButton?: ReactNode }) {
   const storefrontUrl = useStorefrontUrl();
   const t = useT();
