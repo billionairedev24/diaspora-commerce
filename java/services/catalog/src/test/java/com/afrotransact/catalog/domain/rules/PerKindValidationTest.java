@@ -45,7 +45,7 @@ class PerKindValidationTest {
         return List.of(
                 Arguments.of("PKG", "beans-pantry-sauces", Set.of("description",
                         "attributes.net_weight", "attributes.servings", "attributes.shelf",
-                        "variants[0].gtin", "variants[0].packaging")),
+                        "variants[0].packaging")),
                 Arguments.of("PER", "dairy-eggs", Set.of("description",
                         "attributes.net_weight", "attributes.shelf", "attributes.storage",
                         "variants[0].packaging")),
@@ -54,30 +54,26 @@ class PerKindValidationTest {
                         "attributes.allergens", "variants[0].packaging")),
                 Arguments.of("BBY", "baby-bottles", Set.of("description", "labelPhoto", "attributes.brand",
                         "attributes.net_weight", "attributes.servings", "attributes.shelf",
-                        "attributes.age_grade", "variants[0].gtin", "variants[0].packaging")),
+                        "attributes.age_grade", "variants[0].packaging")),
                 Arguments.of("BEA", "skincare-cosmetics", Set.of("description", "labelPhoto", "dangerousGoods",
                         "attributes.brand", "attributes.net_weight", "attributes.ingredients",
-                        "attributes.shelf", "variants[0].gtin", "variants[0].packaging")),
+                        "attributes.shelf", "variants[0].packaging")),
                 Arguments.of("HLT", "dietary-supplements", Set.of("description", "labelPhoto", "dangerousGoods",
                         "attributes.brand", "attributes.net_weight", "attributes.servings",
-                        "attributes.shelf", "variants[0].gtin", "variants[0].packaging")),
+                        "attributes.shelf", "variants[0].packaging")),
                 Arguments.of("FSH", "childrens-clothing", Set.of("description", "attributes.brand",
-                        "attributes.material", "attributes.age_grade", "variants[0].gtin",
-                        "variants[0].packaging")),
+                        "attributes.material", "attributes.age_grade", "variants[0].packaging")),
                 Arguments.of("JWL", "jewelry-accessories", Set.of("description", "attributes.brand",
-                        "attributes.material", "variants[0].gtin", "variants[0].packaging")),
+                        "attributes.material", "variants[0].packaging")),
                 Arguments.of("ELC", "phones", Set.of("description", "dangerousGoods", "attributes.brand",
-                        "attributes.model", "variants[0].gtin", "variants[0].packaging")),
+                        "attributes.model", "variants[0].packaging")),
                 Arguments.of("HOM", "furniture-small-appliances", Set.of("description", "dangerousGoods", "attributes.brand",
-                        "attributes.material", "attributes.model", "variants[0].gtin",
-                        "variants[0].packaging")),
+                        "attributes.material", "attributes.model", "variants[0].packaging")),
                 Arguments.of("KID", "toys-games", Set.of("description", "dangerousGoods", "attributes.brand",
-                        "attributes.age_grade", "variants[0].gtin", "variants[0].packaging")),
+                        "attributes.age_grade", "variants[0].packaging")),
                 Arguments.of("PET", "pet-food", Set.of("description", "labelPhoto",
-                        "attributes.net_weight", "attributes.shelf", "variants[0].gtin",
-                        "variants[0].packaging")),
-                Arguments.of("BOK", "printed-books", Set.of("description", "variants[0].gtin",
-                        "variants[0].packaging")),
+                        "attributes.net_weight", "attributes.shelf", "variants[0].packaging")),
+                Arguments.of("BOK", "printed-books", Set.of("description", "variants[0].packaging")),
                 Arguments.of("DIG", "downloadable-ebooks", Set.of("description")),
                 Arguments.of("GFT", "gift-cards", Set.of("description", "attributes.brand")),
                 Arguments.of("SRV", "repairs", Set.of("description")));
@@ -136,12 +132,11 @@ class PerKindValidationTest {
     }
 
     @Test
-    void aRequiredBarcodeCannotBeExemptedButARequiredOrExemptionOneCan() {
+    void theBarcodeIsOptionalSoAnExemptionOrNothingIsAccepted() {
         CategoryRules electronics = RulesFixtures.book().forCategory("phones").orElseThrow();
         CategoryRules general = RulesFixtures.book().forCategory("furniture-small-appliances").orElseThrow();
 
-        assertThat(errors(electronics, withBarcode(complete(electronics), null, true)))
-                .containsEntry("variants[0].gtin", "A barcode is required for this kind of product");
+        assertThat(errors(electronics, withBarcode(complete(electronics), null, true))).doesNotContainKey("variants[0].gtin");
         assertThat(errors(general, withBarcode(complete(general), null, true))).doesNotContainKey("variants[0].gtin");
     }
 

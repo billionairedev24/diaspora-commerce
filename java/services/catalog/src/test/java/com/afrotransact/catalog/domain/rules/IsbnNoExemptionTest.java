@@ -29,33 +29,16 @@ class IsbnNoExemptionTest {
     }
 
     @Test
-    void aBookCannotBeExemptedFromItsIsbn() {
-        assertThat(errors("printed-books", IdentifierRule.ISBN, "", true))
-                .containsEntry("variants[0].gtin", "ISBN-13 required (978/979 prefix, valid check digit)");
-    }
-
-    @Test
-    void theExemptionTickDoesNotExcuseAWrongNumberEither() {
+    void anIsbnIsOptionalButAWrongOneIsRefused() {
+        assertThat(errors("printed-books", IdentifierRule.ISBN, "", true)).doesNotContainKey("variants[0].gtin");
+        assertThat(errors("printed-books", IdentifierRule.ISBN, "", false)).doesNotContainKey("variants[0].gtin");
         assertThat(errors("printed-books", IdentifierRule.ISBN, GTIN_13, true)).containsKey("variants[0].gtin");
         assertThat(errors("printed-books", IdentifierRule.ISBN, "9780306406158", false)).containsKey("variants[0].gtin");
-        assertThat(errors("printed-books", IdentifierRule.ISBN, "", false)).containsKey("variants[0].gtin");
     }
 
     @Test
     void aValidIsbn13Passes() {
         assertThat(errors("printed-books", IdentifierRule.ISBN, ISBN_13, false)).doesNotContainKey("variants[0].gtin");
         assertThat(errors("printed-books", IdentifierRule.ISBN, "9790060115615", false)).doesNotContainKey("variants[0].gtin");
-    }
-
-    @Test
-    void onlyTheIdentifierRuleOfTheTypeRemovesTheExemptionInACategoryThatOtherwiseAllowsIt() {
-        assertThat(errors("bedding-linens", IdentifierRule.GTIN, "", true)).doesNotContainKey("variants[0].gtin");
-        assertThat(errors("bedding-linens", IdentifierRule.ISBN, "", true)).containsKey("variants[0].gtin");
-    }
-
-    @Test
-    void aCategoryWhereTheBarcodeIsRequiredNeverTakesTheExemption() {
-        assertThat(errors("phones", IdentifierRule.GTIN, "", true))
-                .containsEntry("variants[0].gtin", "A barcode is required for this kind of product");
     }
 }
