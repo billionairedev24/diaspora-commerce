@@ -54,7 +54,6 @@ export function CopyId({ value, label }: { value: string; label: string }) {
 }
 
 export function Details({ record }: { record: RecordDetail }) {
-  const t = useT();
   return (
     <>
       {record.banner ? (

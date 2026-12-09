@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
 import { fieldText } from '@/components/resources/cells';
-import { CopyId, Details } from '@/components/resources/RecordSheet';
+import { Details } from '@/components/resources/RecordSheet';
 import { ErrorState, Spinner } from '@/components/ui/States';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { type MessageKey, type Translator, useT } from '@/i18n/t';
