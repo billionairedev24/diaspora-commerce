@@ -10,7 +10,7 @@ import { nav } from './setup';
 
 /*
  * Standing rule: staff UIs show names, never ids. The default (collapsed) sheet of the main resources must not show a
- * UUID-shaped string; raw ids live only behind the collapsed "Technical details" section.
+ * UUID-shaped string; raw ids are not shown.
  */
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -40,7 +40,7 @@ describe('Sheets show names, not ids', () => {
   });
   afterEach(() => interceptStaff(null));
 
-  it.each(RESOURCES)('the default %s sheet has no UUID and no "<label> ID" row outside Technical details', async (resource, path) => {
+  it.each(RESOURCES)('the default %s sheet has no UUID and no "<label> ID" row', async (resource, path) => {
     const first = getStaffDb().records[resource][0];
     expect(first, `mock data for ${resource}`).toBeDefined();
     nav.set(`${path}?open=${encodeURIComponent(first!.id)}`);

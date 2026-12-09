@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
 import { fieldText } from '@/components/resources/cells';
-import { CopyId, Details } from '@/components/resources/RecordSheet';
+import { Details } from '@/components/resources/RecordSheet';
 import { ErrorState, Spinner } from '@/components/ui/States';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { type MessageKey, type Translator, useT } from '@/i18n/t';
@@ -21,8 +21,7 @@ const GROUPS: Record<string, MessageKey> = {
   Customer: 'st.order.group.customer',
   Payment: 'st.order.group.payment',
   Origin: 'st.order.group.origin',
-  'Notes and tags': 'st.order.group.notes',
-  'Technical details': 'st.order.group.technical'
+  'Notes and tags': 'st.order.group.notes'
 };
 const FIELDS: Record<string, MessageKey> = {
   Name: 'st.order.field.name',
@@ -95,7 +94,6 @@ export function OrderSheet({ id, onClose }: { id: string | null; onClose: () => 
   const total = factOf(sections, 'Payment', 'Total')?.value;
   const facts = sections.filter((s) => s.title !== 'Order' && s.title !== 'Technical details' && !s.title.startsWith('Proof of delivery'));
   const proof = sections.filter((s) => s.title.startsWith('Proof of delivery'));
-  const technical = sections.find((s) => s.title === 'Technical details');
   const links = (record?.links ?? []).map((l) => ({ ...l, label: l.href.startsWith('/support') ? t('st.order.openSupport') : l.href.startsWith('/dispatch') ? t('st.order.assignDriver') : l.label }));
 
   const title = t('st.order.title', { number: record?.id ?? id ?? '' });
@@ -139,22 +137,6 @@ export function OrderSheet({ id, onClose }: { id: string | null; onClose: () => 
             </section>
           ))}
           <Details record={{ ...record, sections: proof }} />
-          {technical ? (
-            <details className="text-sm" data-testid="technical-details">
-              <summary className="cursor-pointer font-bold">{word(t, GROUPS, technical.title)}</summary>
-              <dl className="m-0 mt-2 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5">
-                {technical.fields.map((f) => (
-                  <div key={f.label} className="contents">
-                    <dt className="text-muted">{word(t, FIELDS, f.label)}</dt>
-                    <dd className="m-0 [overflow-wrap:anywhere]">
-                      <span className="font-mono text-xs">{f.value}</span>
-                      <CopyId value={f.value} label={word(t, FIELDS, f.label)} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </details>
-          ) : null}
         </div>
       ) : null}
     </Sheet>
