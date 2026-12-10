@@ -482,6 +482,20 @@ func (s *sellerShellImpl) badges(ctx context.Context, c *domain.Caller, sc selle
 			}
 		})
 	}
+	// Listings that only the seller can fix: refused, or taken down. A listing waiting for AfroTransact is never counted.
+	if sc.kind() == domain.OrgKindSeller && domain.AtLeast(sc.access.Level("listings"), domain.LevelView) {
+		wg.Go(func() {
+			total := 0
+			for _, st := range []string{"REJECTED", "TAKEN_DOWN"} {
+				p, err := s.r.d.Catalog.Products(bctx, c.BearerToken, port.ProductQuery{Status: st, Page: 0, Size: 1})
+				if err != nil {
+					return
+				}
+				total += int(p.Total)
+			}
+			set("listings", total)
+		})
+	}
 	if sc.kind() == domain.OrgKindProvider && domain.AtLeast(sc.access.Level("requests"), domain.LevelView) {
 		wg.Go(func() {
 			if list, err := s.r.d.Bookings.Requests(bctx, c.BearerToken, sc.provider()); err == nil {

@@ -295,6 +295,10 @@ func (s *staffShellImpl) badges(ctx context.Context, sc staffCtx) map[string]int
 		{"support", "support:respond", sc.up.TrustOps, "/v1/support-cases", url.Values{"status": {"OPEN"}, "size": {"1"}}},
 		{domain.DepartmentRequestsModule, "applications:review", sc.up.Seller, "/v1/department-requests", url.Values{"status": {"PENDING"}}},
 		{"disputes", "disputes:manage", sc.up.TrustOps, "/v1/claims", url.Values{"status": {"UNDER_REVIEW"}, "size": {"1"}}},
+		// Catalog review: what waits for a person is the moderation queue plus the sellers' change requests (counted together).
+		{"catalog", "catalog:moderate", sc.up.TrustOps, "/v1/moderation/items", url.Values{"status": {"PENDING"}, "size": {"1"}}},
+		{"catalog", "catalog:moderate", sc.up.Catalog, "/v1/change-requests", url.Values{"status": {"PENDING"}, "size": {"1"}}},
+		{"tax", domain.PermTaxRead, sc.up.TaxReturns, "/v1/tax/variant-classifications", url.Values{"status": {"PENDING_REVIEW"}, "size": {"1"}}},
 	}
 	out := map[string]int{}
 	var mu sync.Mutex
@@ -327,7 +331,7 @@ func (s *staffShellImpl) badges(ctx context.Context, sc staffCtx) map[string]int
 				}
 			}
 			mu.Lock()
-			out[p.module] = count
+			out[p.module] += count
 			mu.Unlock()
 		}()
 	}

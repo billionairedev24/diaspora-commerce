@@ -1973,6 +1973,8 @@
   "st.pages.diff.title": "العنوان",
   "st.pages.diff.summary": "الملخص",
   "st.pages.diff.topic": "الموضوع",
+  "st.catalog.tab.review": "Review",
+  "st.catalog.tab.reviewCount": "Review ({n})",
   "st.catalog.tab.brands": "العلامات التجارية",
   "st.catalog.tab.brandsCount": "العلامات التجارية ({n} للمراجعة)",
   "st.catalog.kind.brand": "علامة تجارية",

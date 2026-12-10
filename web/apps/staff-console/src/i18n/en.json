@@ -1966,6 +1966,8 @@
   "st.pages.diff.title": "Title",
   "st.pages.diff.summary": "Summary",
   "st.pages.diff.topic": "Topic",
+  "st.catalog.tab.review": "Review",
+  "st.catalog.tab.reviewCount": "Review ({n})",
   "st.catalog.tab.brands": "Brands",
   "st.catalog.tab.brandsCount": "Brands ({n} to review)",
   "st.catalog.kind.brand": "Brand",

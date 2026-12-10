@@ -42,14 +42,16 @@ export function ListingsView() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const { orgId, can, has } = useSeller();
+  const { orgId, can, has, session } = useSeller();
   const editable = can('listings');
   const api = sellerApi();
   const tabParam = params.get('tab');
   const tab = editable && tabParam === 'drafts' ? 'drafts' : editable && tabParam === 'needs' ? 'needs' : 'listings';
   // What only the seller can fix (a refused or taken-down listing). A listing waiting for AfroTransact is not counted.
   const needsPage = useQuery({ ...sellerQueries.listings(api, orgId, { sort: undefined, page: 0, size: 100 }), enabled: editable });
-  const needsCount = (needsPage.data?.items ?? []).filter(isNeedsYou).length;
+  // The number comes from the server (same figure as the sidebar badge); the page read is only the fallback.
+  const badge = session.navGroups.flatMap((g) => g.modules).find((m) => m.key === 'listings')?.badge;
+  const needsCount = typeof badge === 'number' ? badge : (needsPage.data?.items ?? []).filter(isNeedsYou).length;
   // The tab's count comes from the API total (a page of one row is enough to read it).
   const draftCount = useQuery({ ...sellerQueries.productDraftPage(api, orgId, { kind: 'new', page: 0, size: 1 }), enabled: editable });
   return (

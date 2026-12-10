@@ -1973,6 +1973,8 @@
   "st.pages.diff.title": "Àkọ́lé",
   "st.pages.diff.summary": "Àkópọ̀",
   "st.pages.diff.topic": "Kókó",
+  "st.catalog.tab.review": "Review",
+  "st.catalog.tab.reviewCount": "Review ({n})",
   "st.catalog.tab.brands": "Àwọn ìdánimọ̀ ọjà",
   "st.catalog.tab.brandsCount": "Àwọn ìdánimọ̀ ọjà ({n} láti yẹ̀ wò)",
   "st.catalog.kind.brand": "Ìdánimọ̀ ọjà",

@@ -1973,6 +1973,8 @@
   "st.pages.diff.title": "Titre",
   "st.pages.diff.summary": "Résumé",
   "st.pages.diff.topic": "Sujet",
+  "st.catalog.tab.review": "Review",
+  "st.catalog.tab.reviewCount": "Review ({n})",
   "st.catalog.tab.brands": "Marques",
   "st.catalog.tab.brandsCount": "Marques ({n} à examiner)",
   "st.catalog.kind.brand": "Marque",

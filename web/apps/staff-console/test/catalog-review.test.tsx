@@ -19,11 +19,12 @@ beforeEach(() => {
 });
 
 describe('the Catalog tabs', () => {
-  it('show the four queues to staff who may moderate the catalog', async () => {
+  it('show one Review queue with a button per kind of item to staff who may moderate the catalog', async () => {
     nav.set('/moderation?tab=change-requests');
     await renderScreen(<CatalogView />);
-    for (const name of ['Change requests', 'Wrong matches', 'Duplicate pages', 'Held images']) {
-      expect(await screen.findByRole('tab', { name })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: /^Review/ })).toBeInTheDocument();
+    for (const name of [/^Change requests/, /^Wrong matches/, /^Duplicate pages/, /^Held images/]) {
+      expect(await screen.findByRole('button', { name })).toBeInTheDocument();
     }
   });
 
@@ -32,8 +33,8 @@ describe('the Catalog tabs', () => {
     nav.set('/moderation');
     await renderScreen(<CatalogView />);
     await screen.findAllByRole('tab');
-    expect(screen.queryByRole('tab', { name: 'Change requests' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Held images' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^Review/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Held images/ })).not.toBeInTheDocument();
   });
 });
 
