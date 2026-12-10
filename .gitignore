@@ -20,11 +20,17 @@ build/
 storybook-static/
 .expo/
 .wrangler/
-# Terraform
+# Terraform / OpenTofu
 .terraform/
 *.tfstate
 *.tfstate.*
 *.tfplan
+*.plan
+infra/**/*.out
+infra/**/backend.hcl
+infra/**/backend.tf
+infra/**/terraform.tfvars
+**/.terraform.lock.hcl
 # Env & secrets
 .env
 .env.*
