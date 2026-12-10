@@ -55,6 +55,7 @@ function withCsp(request: NextRequest, crawler: boolean): NextResponse {
     APP_ENV: process.env.APP_ENV,
     CSP_MODE: process.env.CSP_MODE,
     MEDIA_PUBLIC_URL: process.env.MEDIA_PUBLIC_URL,
+    UPLOAD_CONNECT_ORIGINS: process.env.UPLOAD_CONNECT_ORIGINS,
     NEXT_PUBLIC_MEDIA_PUBLIC_URL: process.env.NEXT_PUBLIC_MEDIA_PUBLIC_URL,
     NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
     NEXT_PUBLIC_OTEL_EXPORTER_OTLP_ENDPOINT: process.env.NEXT_PUBLIC_OTEL_EXPORTER_OTLP_ENDPOINT

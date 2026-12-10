@@ -107,7 +107,15 @@ describe('directives', () => {
     };
     const connect = directive(buildCsp('seller-center', 'n', env), 'connect-src');
     expect(connect).toEqual(expect.arrayContaining(["'self'", 'https://otel.afrotransact.com', 'https://o1.ingest.sentry.io']));
-    expect(directive(buildCsp('seller-center', 'n', prod), 'connect-src')).toEqual(["'self'", 'https://api.stripe.com']);
+    // Direct uploads: the R2 S3 endpoint is always allowed (a blocked PUT never reaches the network, so no CORS setting could fix it).
+    expect(directive(buildCsp('seller-center', 'n', prod), 'connect-src')).toEqual(expect.arrayContaining(["'self'", 'https://*.r2.cloudflarestorage.com', 'https://api.stripe.com']));
+    expect(directive(buildCsp('staff-console', 'n', prod), 'connect-src')).toEqual(expect.arrayContaining(["'self'", 'https://*.r2.cloudflarestorage.com']));
+    expect(directive(buildCsp('staff-console', 'n', prod), 'connect-src')).not.toContain('https://api.stripe.com');
+  });
+
+  it('adds the configured upload origins to connect-src', () => {
+    const connect = directive(buildCsp('staff-console', 'n', { ...prod, UPLOAD_CONNECT_ORIGINS: 'https://uploads.example.com/x, https://s3.example.net' }), 'connect-src');
+    expect(connect).toEqual(expect.arrayContaining(['https://uploads.example.com', 'https://s3.example.net']));
   });
 
   it("adds 'unsafe-eval' and websockets only for next dev", () => {

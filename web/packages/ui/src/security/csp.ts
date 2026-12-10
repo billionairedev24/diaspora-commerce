@@ -19,6 +19,8 @@ export interface CspEnv {
   CSP_MODE?: string;
   MEDIA_PUBLIC_URL?: string;
   NEXT_PUBLIC_MEDIA_PUBLIC_URL?: string;
+  /** Extra hosts the browser may upload to directly (space or comma separated origins), on top of the R2 S3 endpoint and the media host. */
+  UPLOAD_CONNECT_ORIGINS?: string;
   NEXT_PUBLIC_SENTRY_DSN?: string;
   NEXT_PUBLIC_OTEL_EXPORTER_OTLP_ENDPOINT?: string;
 }
@@ -78,6 +80,15 @@ function mediaOrigins(env: CspEnv): string[] {
   return deployed ? [] : [LOCAL_MEDIA_ORIGIN];
 }
 
+/** Cloudflare R2's S3 endpoint: private uploads (proof photos, KYC documents, return photos) are presigned PUTs straight from the browser to
+    <bucket>.<account>.r2.cloudflarestorage.com. Without it in connect-src the browser blocks the upload before it is sent, and no CORS setting helps. */
+const R2_UPLOAD_HOSTS = ['https://*.r2.cloudflarestorage.com'];
+
+function uploadOrigins(env: CspEnv): string[] {
+  const extra = (env.UPLOAD_CONNECT_ORIGINS ?? '').split(/[\s,]+/).map(originOf);
+  return unique([...R2_UPLOAD_HOSTS, ...mediaOrigins(env), ...extra]);
+}
+
 function directives(app: CspApp, nonce: string, env: CspEnv): Record<string, string[]> {
   const dev = env.NODE_ENV === 'development';
   const stripe = STRIPE_APPS.includes(app);
@@ -93,8 +104,8 @@ function directives(app: CspApp, nonce: string, env: CspEnv): Record<string, str
     'img-src': ["'self'", 'data:', 'blob:', ...media, ...(stripe ? ['https://*.stripe.com'] : [])],
     'media-src': ["'self'", 'blob:', ...media],
     'font-src': ["'self'"],
-    // The browser only talks to its own origin (/api/bff proxies the BFF) plus telemetry (OTLP, Sentry) and Stripe.
-    'connect-src': ["'self'", ...telemetry, ...(stripe ? ['https://api.stripe.com'] : []), ...(dev ? ['ws:', 'wss:'] : [])],
+    // The browser talks to its own origin (/api/bff proxies the BFF), telemetry (OTLP, Sentry), Stripe, and the object store for direct uploads.
+    'connect-src': ["'self'", ...telemetry, ...uploadOrigins(env), ...(stripe ? ['https://api.stripe.com'] : []), ...(dev ? ['ws:', 'wss:'] : [])],
     'frame-src': stripe ? [...stripeHosts, 'https://hooks.stripe.com'] : ["'none'"],
     'worker-src': ["'self'", 'blob:'],
     'manifest-src': ["'self'"],
