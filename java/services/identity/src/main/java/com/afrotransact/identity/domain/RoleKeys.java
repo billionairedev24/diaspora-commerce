@@ -8,6 +8,7 @@ public final class RoleKeys {
     public static final String PROVIDER_APPLICANT = "account.provider_applicant";
 
     public static final String SUPER_ADMIN = "platform.super_admin";
+    public static final String DEVELOPER = "platform.developer";
     public static final String DRIVER = "platform.driver";
 
     public static final String SELLER_OWNER = "seller.owner";

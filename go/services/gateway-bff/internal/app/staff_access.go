@@ -59,9 +59,9 @@ var (
 	accessPermRE     = regexp.MustCompile(`^[a-z][a-z0-9-]*(:[a-z0-9][a-z0-9.-]*)+$`)
 	accessRoleRE     = regexp.MustCompile(`^[a-z]+\.[a-z0-9_]+$`)
 	accessUserIDRE   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-	accessLockedPerm = map[string][]string{"platform.super_admin": {"access:admin", "access:read"}}
+	accessLockedPerm = map[string][]string{"platform.developer": {"access:admin", "access:read"}}
 	// accessLockedModules are the platform modules a role must keep Edit on, so this screen stays reachable and changeable.
-	accessLockedModules = map[string][]string{"platform.super_admin": {"rbac", "access"}}
+	accessLockedModules = map[string][]string{"platform.developer": {"rbac", "access"}}
 	accessLevels        = []string{"none", "view", "edit", "approve", "full"}
 	accessModuleRE      = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]{0,40}$`)
 )

@@ -1,5 +1,5 @@
-# Developer portal (docs/portal, Docusaurus) -> Cloudflare Pages. PRs get a preview deployment (branch
-# alias), main deploys production. Skips cleanly until docs/portal exists.
+# Developer portal (docs/portal, Docusaurus): build check only. Deployment is Vercel's own Git integration (docs/portal/vercel.json),
+# not this pipeline. Skips cleanly until docs/portal exists.
 name: docs
 # MANUAL ONLY: automatic triggers are off (tools/ci/manual_only.py enable restores them).
 on:
@@ -14,18 +14,12 @@ concurrency:
 
 env:
   PORTAL: docs/portal
-  PAGES_PROJECT: afrotransact-docs
 
 jobs:
   portal:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      deployments: write
-      pull-requests: write
-    env:
-      # Until the Cloudflare secrets are configured the portal is built but not deployed.
-      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
     steps:
       - uses: actions/checkout@v7
       - id: exists
@@ -42,19 +36,3 @@ jobs:
       - name: Build (root pnpm workspace)
         if: steps.exists.outputs.exists == 'true'
         run: pnpm install --frozen-lockfile && pnpm --filter @afrotransact/docs-portal build
-      - name: Deploy to Cloudflare Pages
-        id: pages
-        if: steps.exists.outputs.exists == 'true' && env.HAS_CF == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy docs/portal/build --project-name=${{ env.PAGES_PROJECT }} --branch=${{ github.head_ref || github.ref_name }}
-      - name: Preview URL
-        if: github.event_name == 'pull_request' && steps.pages.outputs.deployment-url != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          URL: ${{ steps.pages.outputs.deployment-url }}
-        run: |
-          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "Docs preview: ${URL}" --edit-last --create-if-none

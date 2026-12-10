@@ -49,6 +49,10 @@ class BootstrapServiceImpl implements BootstrapService {
         access.grantRole(admin.id(), RoleKeys.SUPER_ADMIN, SYSTEM);
         changeLog.append(SYSTEM, "role.granted", admin.id(), RoleKeys.SUPER_ADMIN, RoleKeys.SUPER_ADMIN,
                 "bootstrap super administrator");
+        // The first account also holds the developer role: only developers administer staff accounts, so without it nobody could.
+        access.grantRole(admin.id(), RoleKeys.DEVELOPER, SYSTEM);
+        changeLog.append(SYSTEM, "role.granted", admin.id(), RoleKeys.DEVELOPER, RoleKeys.DEVELOPER,
+                "bootstrap developer (staff accounts and access are administered by developers only)");
         LOG.info("Bootstrapped super administrator {}", normalised);
     }
 }
