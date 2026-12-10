@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Optional;
 
 import com.afrotransact.payments.domain.AccountBalance;
+import com.afrotransact.payments.domain.Chart;
 import com.afrotransact.payments.domain.Journal;
+import com.afrotransact.payments.domain.JournalType;
 import com.afrotransact.payments.port.LedgerRepository;
 import org.springframework.stereotype.Service;
 
@@ -14,10 +16,12 @@ class LedgerServiceImpl implements LedgerService {
 
     private final LedgerRepository ledger;
     private final PaymentsAccess access;
+    private final PaymentsSettings settings;
 
-    LedgerServiceImpl(LedgerRepository ledger, PaymentsAccess access) {
+    LedgerServiceImpl(LedgerRepository ledger, PaymentsAccess access, PaymentsSettings settings) {
         this.ledger = ledger;
         this.access = access;
+        this.settings = settings;
     }
 
     @Override
@@ -42,6 +46,16 @@ class LedgerServiceImpl implements LedgerService {
     public List<AccountBalance> activity(Instant from, Instant to, String types) {
         access.reader();
         return ledger.balancesBetween(from, to, types);
+    }
+
+    @Override
+    public long captureFees(Instant from, Instant to) {
+        access.reader();
+        String currency = settings.currency();
+        long trueUps = ledger.balancesBetween(from, to, JournalType.FEE_TRUEUP.name()).stream()
+                .filter(b -> b.account().chart() == Chart.STRIPE_FEES && currency.equals(b.currency()))
+                .mapToLong(b -> b.debits() - b.credits()).sum();
+        return ledger.captureFees(from, to, currency) + trueUps;
     }
 
     @Override

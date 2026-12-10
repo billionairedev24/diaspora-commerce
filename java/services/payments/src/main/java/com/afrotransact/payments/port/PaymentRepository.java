@@ -48,6 +48,9 @@ public interface PaymentRepository {
 
     List<Capture> captures(UUID paymentId);
 
+    /** Every capture made against one Stripe charge (a multicapture charge has several). */
+    List<Capture> capturesOfCharge(String chargeId);
+
     void insertRefund(Refund refund);
 
     void updateRefund(Refund refund);

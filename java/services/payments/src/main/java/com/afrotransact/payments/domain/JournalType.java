@@ -3,6 +3,11 @@ package com.afrotransact.payments.domain;
 /** Business event a journal records. */
 public enum JournalType {
     CAPTURE,
+    /**
+     * Stripe's real fee for a captured charge differs from what the capture booked (an estimate, or no fee at all):
+     * Dr 5000 / Cr 1000 for the difference (the reverse when Stripe charged less). AfroTransact bears the difference.
+     */
+    FEE_TRUEUP,
     REFUND,
     REFUND_SETTLED,
     TRANSFER,

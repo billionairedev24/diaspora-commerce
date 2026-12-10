@@ -91,7 +91,10 @@ var ledgerTypes = map[string]string{
 }
 
 // ledgerInflow are the journal types where a customer's money arrives: the "what customers paid" statement counts only these.
-const ledgerInflow = "CAPTURE,MEMBERSHIP_CHARGE,GIFT_CARD_SOLD"
+const ledgerInflow = "CAPTURE,MEMBERSHIP_CHARGE,GIFT_CARD_SOLD,FEE_TRUEUP"
+
+// ledgerCaptureTypes are the journals whose Stripe fee is shared between the order's recipients (see ledgerCollected).
+const ledgerCaptureTypes = "CAPTURE,FEE_TRUEUP"
 
 // allocation says which line of the statement each account's credits fall under (credits of an inflow journal are where the money went).
 type ledgerAllocation struct{ label, group string }
@@ -183,6 +186,20 @@ func (s *staffLedgerImpl) summary(ctx context.Context, sc staffCtx, from, to str
 	if err := sc.get(ctx, sc.up.Payments, "/v1/ledger/summary", qi, &inflow); err != nil {
 		return nil, err
 	}
+	// Stripe's whole fee on the captures: the ledger books only AfroTransact's own share of it as a cost (5000); the sellers' and Retail's
+	// shares are already taken out of their lines, so the full fee comes from the captures themselves.
+	qc := url.Values{"types": {ledgerCaptureTypes}}
+	for k, v := range q {
+		qc[k] = v
+	}
+	var captureJournals []any
+	if err := sc.get(ctx, sc.up.Payments, "/v1/ledger/summary", qc, &captureJournals); err != nil {
+		return nil, err
+	}
+	var fees jobj
+	if err := sc.get(ctx, sc.up.Payments, "/v1/ledger/capture-fees", q, &fees); err != nil {
+		return nil, err
+	}
 	// One row per account code and currency (sub-accounts of a seller, a jurisdiction or a supplier are added up).
 	type key struct{ code, currency string }
 	acc := map[key]*ledgerTotals{}
@@ -223,16 +240,24 @@ func (s *staffLedgerImpl) summary(ctx context.Context, sc staffCtx, from, to str
 			bySource = append(bySource, jobj{"key": src.key, "label": src.label, "currency": cur, "netMinor": minor})
 		}
 	}
-	return jobj{"from": f, "to": t, "currency": currency, "collected": ledgerCollected(inflow, currency), "moneyIn": sections["in"], "bySource": bySource, "heldForOthers": sections["held"],
+	return jobj{"from": f, "to": t, "currency": currency, "collected": ledgerCollected(inflow, captureJournals, int64(numberOf(fees, "feeMinor")), currency), "moneyIn": sections["in"], "bySource": bySource, "heldForOthers": sections["held"],
 		"costs": sections["cost"], "cash": sections["cash"],
 		"note": "Money in is what AfroTransact earned in the period (by when each movement happened). Held for others is owed onward (sellers, tax, customer credit, gift cards) and is not revenue."}, nil
 }
 
-// ledgerCollected is the statement "what customers paid, and where it went". Gross = what reached Stripe after fees (debits of 1000) +
-// the Stripe fees (debits of 5000) + store credit used (debits of 2600) over the inflow journals; every line of the allocation is a credit of
-// the same journals, so the two sides add up exactly and the difference shown is a check, not an estimate.
-func ledgerCollected(inflow []any, currency string) jobj {
-	var received, fees, credit int64
+// ledgerCollected is the statement "what customers paid, and where it went".
+//
+// A capture books the money that reached Stripe (Dr 1000, after Stripe's fee) and only AfroTransact's own share of the fee as a cost
+// (Dr 5000); the sellers' and AfroTransact Retail's shares are taken out of what they are credited. So what customers paid is
+//
+//	gross = received in Stripe (net of 1000) + Stripe's whole fee + store credit used
+//
+// where Stripe's whole fee = the fee booked as a cost on every inflow journal + the part taken out of sellers' and Retail's lines
+// (the captures' fee minus the cost booked on the capture journals). Every line of the allocation is a credit of the same journals,
+// and the part of the fee taken out of sellers' and Retail's lines is listed with them, so the two sides add up exactly and the
+// difference shown is a check, not an estimate.
+func ledgerCollected(inflow, captureJournals []any, captureFee int64, currency string) jobj {
+	var received, costFee, credit, captureCost int64
 	alloc := map[string]int64{}
 	order := []string{}
 	other := false
@@ -246,9 +271,9 @@ func ledgerCollected(inflow []any, currency string) jobj {
 		deb, cred := int64(numberOf(o, "debitsMinor")), int64(numberOf(o, "creditsMinor"))
 		switch code {
 		case "1000":
-			received += deb
+			received += deb - cred
 		case "5000":
-			fees += deb
+			costFee += deb - cred
 		case "2600":
 			credit += deb
 		}
@@ -259,6 +284,12 @@ func ledgerCollected(inflow []any, currency string) jobj {
 			alloc[code] += cred - deb
 		}
 	}
+	for _, it := range captureJournals {
+		o, _ := it.(map[string]any)
+		if jstr(o, "currency") == currency && jstr(o, "code") == "5000" {
+			captureCost += int64(numberOf(o, "debitsMinor")) - int64(numberOf(o, "creditsMinor"))
+		}
+	}
 	sort.Strings(order)
 	rows := []any{}
 	var allocated int64
@@ -267,6 +298,14 @@ func ledgerCollected(inflow []any, currency string) jobj {
 		rows = append(rows, jobj{"code": code, "label": a.label, "group": a.group, "amountMinor": alloc[code]})
 		allocated += alloc[code]
 	}
+	// The share of Stripe's fee that came out of the sellers' and Retail's lines (never negative: a negative value would mean the books
+	// hold more fee than Stripe took, which the fee true-up corrects).
+	netted := captureFee - captureCost
+	if netted != 0 {
+		rows = append(rows, jobj{"code": "fee", "label": "Stripe fees taken out of sellers' and Retail's share", "group": "fees", "amountMinor": netted})
+		allocated += netted
+	}
+	fees := costFee + netted
 	gross := received + fees + credit
 	return jobj{"currency": currency, "grossMinor": gross, "receivedMinor": received, "feesMinor": fees, "creditUsedMinor": credit, "allocation": rows,
 		"allocatedMinor": allocated, "differenceMinor": gross - allocated, "otherCurrencies": other}

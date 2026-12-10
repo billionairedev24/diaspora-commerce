@@ -24,7 +24,7 @@ export const LedgerCollectedSchema = z.object({
   receivedMinor: z.number().int(),
   feesMinor: z.number().int(),
   creditUsedMinor: z.number().int(),
-  allocation: z.array(z.object({ code: z.string(), label: z.string(), group: z.enum(['earned', 'delivery', 'others']), amountMinor: z.number().int() })),
+  allocation: z.array(z.object({ code: z.string(), label: z.string(), group: z.enum(['earned', 'delivery', 'others', 'fees']), amountMinor: z.number().int() })),
   allocatedMinor: z.number().int(),
   /** gross − allocated: a check that is zero when the ledger is consistent. */
   differenceMinor: z.number().int(),

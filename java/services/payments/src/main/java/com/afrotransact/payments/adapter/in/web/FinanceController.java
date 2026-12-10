@@ -189,6 +189,23 @@ class FinanceController {
                 .map(BalanceResponse::of).toList();
     }
 
+    @Operation(summary = "Stripe's fee on the captures of a date range (payments:read)",
+            description = "The whole fee of the captures made from `from` to `to` (UTC dates, both inclusive), "
+                    + "including any true-up to what Stripe really took, in the platform currency.")
+    @GetMapping("/v1/ledger/capture-fees")
+    CaptureFeesResponse captureFees(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        LocalDate end = to == null ? LocalDate.now(ZoneOffset.UTC) : to;
+        LocalDate start = from == null ? end.minusDays(30) : from;
+        return new CaptureFeesResponse(ledger.captureFees(start.atStartOfDay().toInstant(ZoneOffset.UTC),
+                end.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC)));
+    }
+
+    /** @param feeMinor the whole Stripe fee of the captures in the range, in minor units */
+    record CaptureFeesResponse(long feeMinor) {
+    }
+
     @Operation(summary = "Ledger lines in a date range, newest first (payments:read)")
     @GetMapping("/v1/ledger/lines")
     LinesPageResponse lines(

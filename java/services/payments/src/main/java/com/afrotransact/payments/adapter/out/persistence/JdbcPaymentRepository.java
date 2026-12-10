@@ -284,6 +284,12 @@ class JdbcPaymentRepository implements PaymentRepository {
                 .param("pid", paymentId).query(this::capture).list();
     }
 
+    @Override
+    public List<Capture> capturesOfCharge(String chargeId) {
+        return jdbc.sql(CAPTURE_SELECT + " where c.stripe_charge_id = :charge order by c.captured_at, c.id")
+                .param("charge", chargeId).query(this::capture).list();
+    }
+
     private Capture capture(ResultSet rs, int n) throws SQLException {
         String currency = rs.getString("currency");
         return new Capture(rs.getObject("id", UUID.class), rs.getObject("payment_id", UUID.class),

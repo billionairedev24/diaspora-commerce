@@ -218,7 +218,8 @@ function Summary({ d }: { d: LedgerSummary }) {
 const GROUPS: { key: LedgerCollected['allocation'][number]['group']; label: string }[] = [
   { key: 'earned', label: 'Earned by AfroTransact' },
   { key: 'delivery', label: 'Delivery, shipping and handling' },
-  { key: 'others', label: 'Owed onward (not ours)' }
+  { key: 'others', label: 'Owed onward (not ours)' },
+  { key: 'fees', label: 'Stripe fees' }
 ];
 
 /** "What customers paid": the total, how it reached us, and where every dollar went. The check line proves the two sides are equal. */
@@ -240,7 +241,7 @@ function Collected({ c, from, to }: { c: LedgerCollected; from: string; to: stri
           <Line label="Total" value={c.grossMinor} currency={c.currency} strong />
           {c.feesMinor === 0 && c.grossMinor > 0 ? (
             <p className="m-0 mt-1 text-xs text-warning" role="note">
-              No Stripe fee is booked on these payments, so the cash shown is the full payment. The fee shows here once it is booked from Stripe.
+              No Stripe fee is booked on these payments yet. The daily run brings each charge's fee to what Stripe took; run it for these days under Daily runs.
             </p>
           ) : null}
         </div>

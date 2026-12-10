@@ -29,6 +29,9 @@ public interface LedgerRepository {
     /** Balances of every (sub-)account, or of the lines attributed to {@code orgId} when present. */
     List<AccountBalance> balances(Optional<String> orgId);
 
+    /** Stripe's fee on the captures made in [from, to), as booked (the figure the order's split used). */
+    long captureFees(Instant from, Instant to, String currency);
+
     /** Seller payable (2000:org) balance per order, non-zero only. */
     Map<String, Long> payableByOrder(String orgId, String currency);
 

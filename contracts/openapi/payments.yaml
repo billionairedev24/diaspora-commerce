@@ -379,6 +379,33 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/BalanceResponse'
+  /v1/ledger/capture-fees:
+    get:
+      tags:
+      - Finance
+      summary: Stripe's fee on the captures of a date range (payments:read)
+      description: The whole fee of the captures made from `from` to `to` (UTC dates, both inclusive), including any true-up to what Stripe really took, in the platform currency.
+      operationId: captureFees
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CaptureFeesResponse'
   /v1/ledger/journals:
     get:
       tags:
@@ -5765,6 +5792,13 @@ components:
         size:
           type: integer
           format: int32
+    CaptureFeesResponse:
+      type: object
+      properties:
+        feeMinor:
+          type: integer
+          format: int64
+          description: The whole Stripe fee of the captures in the range, in minor units
     BalanceResponse:
       type: object
       properties:

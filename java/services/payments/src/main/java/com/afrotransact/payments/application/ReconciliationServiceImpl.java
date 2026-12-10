@@ -24,7 +24,9 @@ import com.afrotransact.payments.port.StripeGateway.BalanceTxn;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 class ReconciliationServiceImpl implements ReconciliationService {
@@ -44,10 +46,13 @@ class ReconciliationServiceImpl implements ReconciliationService {
     private final PaymentsAccess access;
     private final PaymentsSettings settings;
     private final Clock clock;
+    private final StripeFeeTrueUp feeTrueUp;
+    private final TransactionTemplate readWrite;
 
     ReconciliationServiceImpl(StripeGateway stripe, LedgerRepository ledger, ReconciliationRepository runs,
-                              ReconciliationItemRepository items, Reconciler reconciler, PaymentsMetrics metrics, PaymentsAccess access,
-                              PaymentsSettings settings, Clock clock) {
+                              ReconciliationItemRepository items, Reconciler reconciler, PaymentsMetrics metrics,
+                              PaymentsAccess access, PaymentsSettings settings, Clock clock, StripeFeeTrueUp feeTrueUp,
+                              PlatformTransactionManager transactions) {
         this.stripe = stripe;
         this.ledger = ledger;
         this.runs = runs;
@@ -57,19 +62,30 @@ class ReconciliationServiceImpl implements ReconciliationService {
         this.access = access;
         this.settings = settings;
         this.clock = clock;
+        this.feeTrueUp = feeTrueUp;
+        this.readWrite = new TransactionTemplate(transactions);
     }
 
     @Override
-    @Transactional
     public ReconciliationReport reconcile(LocalDate day) {
         access.configure();
-        return run(day);
+        return trueUpThenRun(day);
     }
 
     @Override
-    @Transactional
     public ReconciliationReport runDaily(LocalDate day) {
-        return run(day);
+        return trueUpThenRun(day);
+    }
+
+    /** Stripe's real fees are booked first (each in its own serializable transaction), then the day is compared. */
+    private ReconciliationReport trueUpThenRun(LocalDate day) {
+        Instant from = day.atStartOfDay(settings.payoutZone()).toInstant();
+        Instant to = day.plusDays(1).atStartOfDay(settings.payoutZone()).toInstant();
+        int corrected = feeTrueUp.run(from, to, settings.currency());
+        if (corrected > 0) {
+            LOG.info("Reconciliation {} brought the Stripe fee of {} charges to what Stripe took", day, corrected);
+        }
+        return readWrite.execute(status -> run(day));
     }
 
     @Override

@@ -20,6 +20,19 @@ public final class Postings {
      * bear their fee share through a lower payable. AfroTransact Retail's net
      * (items + shipping − its fee share) is AfroTransact revenue: Cr 4400 Retail sales, never 2000.
      */
+    /**
+     * Brings the booked Stripe fee of a charge to Stripe's real fee: Dr 5000 Stripe fees / Cr 1000 Stripe clearing for
+     * the positive {@code difference}; a negative one (Stripe charged less than was booked) posts on the opposite sides.
+     */
+    public static Journal feeTrueUp(UUID id, Instant at, String key, String orderId, String paymentId, String chargeId,
+                                    Money difference) {
+        Journal.Builder b = Journal.builder(JournalType.FEE_TRUEUP, key).order(orderId).payment(paymentId)
+                .stripeRef(chargeId).description("Stripe fee of charge " + chargeId + " brought to what Stripe took");
+        b.debit(LedgerAccount.of(Chart.STRIPE_FEES), difference);
+        b.credit(LedgerAccount.of(Chart.STRIPE_CLEARING), difference);
+        return b.build(id, at);
+    }
+
     public static Journal capture(UUID id, Instant at, String key, String orderId, String paymentId,
                                   String chargeId, PaymentSplit split) {
         return capture(id, at, key, orderId, paymentId, chargeId, split, Money.zero(split.charge().currency()));

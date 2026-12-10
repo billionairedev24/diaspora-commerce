@@ -8563,7 +8563,7 @@ components:
                 properties:
                   code: {type: string}
                   label: {type: string}
-                  group: {type: string, enum: [earned, delivery, others]}
+                  group: {type: string, enum: [earned, delivery, others, fees]}
                   amountMinor: {type: integer, format: int64}
             allocatedMinor: {type: integer, format: int64}
             differenceMinor: {type: integer, format: int64, description: grossMinor minus allocatedMinor; zero when the ledger is consistent}

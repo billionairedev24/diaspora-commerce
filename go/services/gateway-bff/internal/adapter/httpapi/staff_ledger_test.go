@@ -47,6 +47,11 @@ func TestStaffLedgerConformance(t *testing.T) {
 				map[string]any{"code": "2650", "currency": "USD", "debitsMinor": 0, "creditsMinor": 2500, "balanceMinor": 2500},
 				map[string]any{"code": "5000", "currency": "USD", "debitsMinor": 300, "creditsMinor": 0, "balanceMinor": 300}})
 			return true
+		case "/v1/ledger/capture-fees":
+			// Stripe took 275 on the captures: 175 is booked as AfroTransact's own cost, 100 came out of a seller's and Retail's share.
+			asked = append(asked, r.URL.RawQuery)
+			writeJ(w, 200, map[string]any{"feeMinor": 275})
+			return true
 		case "/v1/ledger/lines":
 			asked = append(asked, r.URL.RawQuery)
 			writeJ(w, 200, map[string]any{"total": 2, "page": 0, "size": 25, "items": []any{
@@ -92,13 +97,13 @@ func TestStaffLedgerConformance(t *testing.T) {
 	if held != 12500 { // sellers 7000 + 3000 added up under one account, gift cards 2500: owed onward, never revenue
 		t.Fatalf("held for others = %v", held)
 	}
-	if len(asked) != 2 || !strings.Contains(asked[0], "from=2026-12-01") || !strings.Contains(asked[0], "to=2026-12-09") || !strings.Contains(asked[1], "types=CAPTURE") {
+	if len(asked) != 4 || !strings.Contains(asked[0], "from=2026-12-01") || !strings.Contains(asked[0], "to=2026-12-09") || !strings.Contains(asked[1], "types=CAPTURE") {
 		t.Fatalf("payments asked %v", asked)
 	}
 	// What customers paid and where it went add up exactly: received 5,000 + Stripe fees 175 = own products + tax + shipping.
 	col := got["collected"].(map[string]any)
-	if col["grossMinor"].(float64) != 5175 || col["receivedMinor"].(float64) != 5000 || col["feesMinor"].(float64) != 175 ||
-		col["allocatedMinor"].(float64) != 5175 || col["differenceMinor"].(float64) != 0 || len(col["allocation"].([]any)) != 3 {
+	if col["grossMinor"].(float64) != 5275 || col["receivedMinor"].(float64) != 5000 || col["feesMinor"].(float64) != 275 ||
+		col["allocatedMinor"].(float64) != 5275 || col["differenceMinor"].(float64) != 0 || len(col["allocation"].([]any)) != 4 {
 		t.Fatalf("collected = %v", col)
 	}
 

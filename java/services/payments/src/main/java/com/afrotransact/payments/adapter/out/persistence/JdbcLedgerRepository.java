@@ -273,6 +273,15 @@ class JdbcLedgerRepository implements LedgerRepository {
     }
 
     @Override
+    public long captureFees(Instant from, Instant to, String currency) {
+        return jdbc.sql("select coalesce(sum(c.stripe_fee_minor), 0) from payment_capture c "
+                        + "join payment p on p.id = c.payment_id "
+                        + "where p.currency = :currency and c.captured_at >= :from and c.captured_at < :to")
+                .param("currency", currency).param("from", Sql.ts(from)).param("to", Sql.ts(to))
+                .query(Long.class).single();
+    }
+
+    @Override
     public Map<String, Long> clearingByRef(Instant from, Instant to, String currency) {
         Map<String, Long> out = new LinkedHashMap<>();
         jdbc.sql("select coalesce(e.stripe_ref, '(no-stripe-ref)') as ref, sum(" + SIGNED + ") as net "

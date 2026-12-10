@@ -135,7 +135,7 @@ func ledgerReportSummary(sum jobj, from, to string) (*domain.ExportSummary, stri
 		}
 	}
 	var split []domain.ExportPoint
-	for _, g := range []struct{ key, label string }{{"earned", "Earned by AfroTransact"}, {"delivery", "Delivery, shipping and handling"}, {"others", "Owed onward"}} {
+	for _, g := range []struct{ key, label string }{{"earned", "Earned by AfroTransact"}, {"delivery", "Delivery, shipping and handling"}, {"others", "Owed onward"}, {"fees", "Stripe fees taken from sellers and Retail"}} {
 		if groups[g.key] > 0 {
 			split = append(split, domain.ExportPoint{Label: g.label, Value: groups[g.key]})
 		}

@@ -7804,7 +7804,7 @@ export interface components {
                     code: string;
                     label: string;
                     /** @enum {string} */
-                    group: "earned" | "delivery" | "others";
+                    group: "earned" | "delivery" | "others" | "fees";
                     /** Format: int64 */
                     amountMinor: number;
                 }[];
