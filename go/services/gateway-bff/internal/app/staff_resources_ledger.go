@@ -199,7 +199,7 @@ func reconciliationResource() *staffResource {
 			return tables
 		},
 		links: func(o jobj) []domain.RecordLink {
-			links := []domain.RecordLink{{Label: "Look up in Stripe", Href: "/payouts?tab=reconciliation-runs&lookup=" + url.QueryEscape(jstr(o, "stripeRef"))}}
+			links := []domain.RecordLink{}
 			if id := jstr(o, "orderId"); id != "" {
 				links = append(links, domain.RecordLink{Label: "Open order " + firstNonEmpty(jstr(o, "orderNumber"), ""), Href: "/orders?open=" + url.QueryEscape(id)})
 			}
