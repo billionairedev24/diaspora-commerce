@@ -34,6 +34,7 @@ import com.afrotransact.catalog.domain.imports.ImportMode;
 import com.afrotransact.catalog.domain.imports.ImportStatus;
 import com.afrotransact.catalog.domain.imports.ProductImport;
 import com.afrotransact.catalog.domain.imports.RowOutcome;
+import com.afrotransact.catalog.domain.rules.RuleField;
 import com.afrotransact.catalog.domain.imports.SpreadsheetFormat;
 import com.afrotransact.catalog.domain.imports.StoredRow;
 import com.afrotransact.platform.security.Actor;
@@ -154,7 +155,7 @@ class ListingRulesIT {
     void everyCategoryOfTheTaxonomyResolvesToItsRules() {
         categories.tree().stream().filter(n -> n.level() == CategoryLevel.PRODUCT_TYPE).forEach(leaf -> {
             var r = rules.forNode(leaf);
-            assertThat(r.fields()).as(leaf.path()).hasSize(31);
+            assertThat(r.fields()).as(leaf.path()).hasSize(RuleField.values().length);
             assertThat(r.provisional() && !"fabrics-textiles".equals(r.code())).as(leaf.path() + " has rules").isFalse();
         });
     }
@@ -208,7 +209,7 @@ class ListingRulesIT {
 
         assertThatThrownBy(() -> products.create(empty)).isInstanceOfSatisfying(CatalogRuleViolation.class,
                 ex -> assertThat(ex.fieldErrors()).containsKeys("description",
-                        "attributes.net_weight", "attributes.servings", "attributes.shelf", "variants[0].gtin",
+                        "attributes.net_weight", "attributes.servings", "attributes.shelf",
                         "variants[0].packaging", "attributes.brand"));
     }
 

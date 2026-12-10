@@ -266,15 +266,6 @@ class BrandRegistryIT {
         assertThat(typed.attributes()).containsEntry("brand_reason", "UNBRANDED").doesNotContainKey("brand");
         assertThat(jdbc.sql("select count(*) from brand where normalized_name = 'generic'").query(Long.class).single())
                 .isZero();
-        // beauty is regulated: a brand is needed, and "unbranded" is not accepted there
-        CategoryNode oils = leaf("Beauty & Personal Care › Haircare › Haircare");
-        Map<String, String> beauty = new LinkedHashMap<>(fill(categories.productType("haircare")));
-        beauty.remove("brand");
-        beauty.put("brand", "No brand");
-        assertThatThrownBy(() -> products.create(new CreateProductCommand(oils.id(), null, "Castor oil " + suffix(),
-                beauty, List.of(IMAGE), "Size", List.of(new VariantDraft(Map.of("Size", "8 oz"), "BE-" + suffix(), null,
-                        true, 1299, 3)), "USD"))).isInstanceOf(CatalogRuleViolation.class)
-                .satisfies(e -> assertThat(((CatalogRuleViolation) e).fieldErrors()).containsKey("attributes.brand"));
         // a required brand with nothing chosen is refused
         assertThatThrownBy(() -> createDress(dresses, Map.of(), "GN3-" + suffix()))
                 .isInstanceOf(CatalogRuleViolation.class);

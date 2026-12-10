@@ -82,7 +82,7 @@ class FreshCatalogDatabaseIT {
     void theHistoryIsTheBaselineAndTheInitialDataOnly() {
         List<Map<String, Object>> history = jdbc.sql(
                 "select version, type, success from flyway_schema_history order by installed_rank").query().listOfRows();
-        assertThat(history).extracting(r -> r.get("version")).containsExactly("0.0.1", "1", "1.1");
+        assertThat(history).extracting(r -> r.get("version")).containsExactly("0.0.1", "1", "1.1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
         assertThat(history).extracting(r -> r.get("type")).containsOnly("SQL");
         assertThat(history).extracting(r -> r.get("success")).containsOnly(true);
     }
