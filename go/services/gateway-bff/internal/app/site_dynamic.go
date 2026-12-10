@@ -280,13 +280,6 @@ func (s *siteServiceImpl) remember(ctx context.Context, v visitCtx, st domain.Ho
 
 // ------------------------------------------------------------------ composition
 
-// built is one automatic module's outcome, kept so decisions and blocks line up.
-type built struct {
-	key    string
-	blocks []domain.HomeBlock
-	items  []domain.ProductSummary
-}
-
 type composer struct {
 	s       *siteServiceImpl
 	req     HomeRequest
@@ -404,8 +397,8 @@ func (s *siteServiceImpl) composeV2(ctx context.Context, req HomeRequest, st dom
 	order, autos := c.plan(decisions, pinned, pinnedKinds)
 	ordered := domain.OrderModules(order, c.vis.seed, c.vis.deterministic)
 
-	blocks, decisions := c.assemble(ctx, ordered, autos, pinned, decisions)
-	s.fillRails(ctx, blocks, pl, sharedScope, c.used, c.vis.deterministic || req.Preview, now)
+	blocks, decisions := c.assemble(ordered, autos, pinned, decisions)
+	s.fillRails(ctx, blocks, pl, sharedScope, c.used, c.vis.deterministic || req.Preview)
 	home := domain.Home{
 		Version: 2, GeneratedAt: now.UTC().Format(time.RFC3339), Locale: c.locale, Variant: variantOrControl(req.Variant),
 		Announcements: orEmpty(pl.Announcements), Hero: heroSlides(pl.Hero, now), Tiles: orEmpty(tiles), Blocks: orEmpty(blocks),
@@ -472,9 +465,17 @@ func normaliseLocale(l string, c *domain.Caller) string {
 
 func (s *siteServiceImpl) placementsFor(ctx context.Context, zip string, req HomeRequest) (domain.Placements, error) {
 	if !req.AsOf.IsZero() && s.d.HomeContent != nil {
-		return s.d.HomeContent.PlacementsAt(ctx, s.d.Market, zip, req.AsOf)
+		pl, err := s.d.HomeContent.PlacementsAt(ctx, s.d.Market, zip, req.AsOf)
+		if err != nil {
+			return domain.Placements{}, fmt.Errorf("load placements as of: %w", err)
+		}
+		return pl, nil
 	}
-	return s.d.Content.Placements(ctx, s.d.Market, zip)
+	pl, err := s.d.Content.Placements(ctx, s.d.Market, zip)
+	if err != nil {
+		return domain.Placements{}, fmt.Errorf("load placements: %w", err)
+	}
+	return pl, nil
 }
 
 // heroSlides keeps the slides inside their window that have a real photo; a slide without one is never shown as a picture.

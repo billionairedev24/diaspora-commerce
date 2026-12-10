@@ -23,7 +23,7 @@ func uuidLike(s string) bool {
 			if r != '-' {
 				return false
 			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
+		case (r < '0' || r > '9') && (r < 'a' || r > 'f') && (r < 'A' || r > 'F'):
 			return false
 		}
 	}

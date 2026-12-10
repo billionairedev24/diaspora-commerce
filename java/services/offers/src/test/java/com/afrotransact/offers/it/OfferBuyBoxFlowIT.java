@@ -8,6 +8,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import com.afrotransact.offers.application.BuyBoxExplanation;
@@ -155,7 +157,8 @@ class OfferBuyBoxFlowIT extends OffersIntegrationTest {
                 .containsOnly(MAMATEE);
 
         OfferView byGtin = offers.create(new CreateOfferCommand(null, "4006381333931", null, "USED-1", null,
-                OfferCondition.USED_LIKE_NEW, 700, null, "USD", 0, Fulfilment.SELLER, 1, 1, HOUSTON));
+                OfferCondition.USED_LIKE_NEW, 700, null, "USD", 0, Fulfilment.SELLER, 1, 1, HOUSTON,
+                "Opened box, unused", null, Map.of(), Set.of()));
         assertThat(byGtin.offer().atin()).isEqualTo(variant);
 
         TestActors.as(TestActors.seller(LAGOS));

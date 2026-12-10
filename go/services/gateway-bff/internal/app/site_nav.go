@@ -37,7 +37,7 @@ func (s *siteServiceImpl) siteDepartments(snap homeSnapshot, st domain.HomeSetti
 		if realPhoto(d.Image) {
 			sd.ImageURL = d.Image
 		}
-		if _, ok := deptLabelKey(d.Key); ok {
+		if deptHasLabel(d.Key) {
 			sd.LabelKey = "dept." + d.Key
 		}
 		if d.Count > 0 { // a department with nothing in it is not linked
@@ -91,14 +91,14 @@ func (s *siteServiceImpl) Navigation(ctx context.Context, locale string) (domain
 	deals := st.Modules[domain.ModDeals]
 	nav := domain.SiteNavigation{Bar: bar, All: all, Communities: s.siteCommunities(snap, st, res, locale),
 		Services:    domain.SiteServices{Available: snap.Providers > 0 && st.Modules[domain.ModServices].Enabled, Providers: snap.Providers, Href: "/services"},
-		Deals:       domain.NavAvailable{Available: deals.Enabled && snap.Total >= deals.MinProducts && s.dealsAvailable(ctx, st, snap)},
+		Deals:       domain.NavAvailable{Available: deals.Enabled && snap.Total >= deals.MinProducts && s.dealsAvailable(ctx, st)},
 		Brand:       domain.NavAvailable{Available: snap.Brand > 0},
 		GeneratedAt: snap.At.UTC().Format(time.RFC3339)}
 	return nav, nil
 }
 
 // dealsAvailable is whether the Deals module would be shown: the shared deals pool holds enough discounted products.
-func (s *siteServiceImpl) dealsAvailable(ctx context.Context, st domain.HomeSettings, snap homeSnapshot) bool {
+func (s *siteServiceImpl) dealsAvailable(ctx context.Context, st domain.HomeSettings) bool {
 	rule := st.Modules[domain.ModDeals]
 	spec := poolSpec{Module: domain.ModDeals, Sort: domain.SortRating, Limit: min(maxPoolItems, max(rule.Show, 1)*max(st.Caps.PoolMultiplier, 1))}
 	key := fmt.Sprintf("%s||%s|%d", spec.Module, spec.Sort, spec.Limit)

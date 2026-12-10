@@ -2,6 +2,7 @@ package testkit
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -316,7 +317,7 @@ func (w *TenantWorld) Do(t Tenant, c Call) (int, []byte) {
 		raw, _ := json.Marshal(b)
 		rd = bytes.NewReader(raw)
 	}
-	req := httptest.NewRequest(c.Method, "http://bff.internal"+target, rd)
+	req := httptest.NewRequestWithContext(context.Background(), c.Method, "http://bff.internal"+target, rd)
 	if rd != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

@@ -40,11 +40,11 @@ const maxPoolConns = 3
 // Name is the module name (config prefix, metrics label module="carrier-gateway").
 const Name = "carrier-gateway"
 
-// Deps and Module are the shared module contract (go/pkg/module).
-type (
-	Deps   = module.Deps
-	Module = module.Module
-)
+// Deps is the shared module dependency contract (go/pkg/module).
+type Deps = module.Deps
+
+// Module is the shared module contract (go/pkg/module).
+type Module = module.Module
 
 // New builds the service without touching process-wide state (see go/pkg/module).
 func New(host Deps) (Module, error) {
@@ -67,7 +67,7 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 		return Module{}, fmt.Errorf("load config: %w", err)
 	}
 	if err := pkgconfig.RequireAuthOutsideLocal(loader.Env(), cfg.Auth.Enabled); err != nil {
-		return Module{}, err
+		return Module{}, fmt.Errorf("auth guard: %w", err)
 	}
 	cfg.Resolve()
 	log := host.Log(Name, loader.Env())

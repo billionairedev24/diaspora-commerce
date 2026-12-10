@@ -76,15 +76,17 @@ func newRef(kind nameKind, idKey, label, unknown string) nameRef {
 func sellerRef(idKey string) nameRef { return newRef(nameOrg, idKey, "Seller", "Unknown seller") }
 
 // orgRef is sellerRef for places that speak of an organisation rather than a seller.
-func orgRef(idKey string) nameRef {
+func orgRef(idKey string) nameRef { //nolint:unparam // idKey names the record field at each call site, as for every ref constructor
 	return newRef(nameOrg, idKey, "Organisation", "Unknown organisation")
 }
 
-func customerRef(idKey string) nameRef {
+func customerRef(idKey string) nameRef { //nolint:unparam // idKey names the record field at each call site, as for every ref constructor
 	return newRef(nameUser, idKey, "Customer", "Unknown customer")
 }
 
-func driverRef(idKey string) nameRef { return newRef(nameUser, idKey, "Driver", "Unknown driver") }
+func driverRef(idKey string) nameRef { //nolint:unparam // idKey names the record field at each call site, as for every ref constructor
+	return newRef(nameUser, idKey, "Driver", "Unknown driver")
+}
 
 func personRef(idKey, label string) nameRef {
 	return newRef(nameUser, idKey, label, "Unknown user")
@@ -102,7 +104,7 @@ const formerStaff = "Former admin"
 func routeRef(idKey string) nameRef { return newRef(nameRoute, idKey, "Route", "Unknown route") }
 
 // orderRef names an order id by its order number ("orderId" → "orderNumber").
-func orderRef(idKey string) nameRef {
+func orderRef(idKey string) nameRef { //nolint:unparam // idKey names the record field at each call site, as for every ref constructor
 	r := newRef(nameOrder, idKey, "Order", "Unknown order")
 	r.nameKey = strings.TrimSuffix(idKey, "Id") + "Number"
 	return r
@@ -637,11 +639,12 @@ func (r *staffResource) nameSections(o jobj, sections []domain.DetailSection) []
 		shown := false
 		for si := range sections {
 			// The upstream document's own "… name" field (auto-laid sheets list every key) is this name again.
-			sections[si].Fields = slices.DeleteFunc(sections[si].Fields, func(f domain.DetailField) bool {
+			sec := &sections[si]
+			sec.Fields = slices.DeleteFunc(sec.Fields, func(f domain.DetailField) bool {
 				return f.Label == domain.Humanize(ref.nameKey) && f.Value == name
 			})
-			for fi := range sections[si].Fields {
-				f := &sections[si].Fields[fi]
+			for fi := range sec.Fields {
+				f := &sec.Fields[fi]
 				switch f.Value {
 				case id:
 					f.Value, f.Kind, f.Label = name, "text", ref.label
@@ -673,14 +676,6 @@ func (r *staffResource) nameSections(o jobj, sections []domain.DetailSection) []
 	}
 	return sections
 }
-
-// nameField is the sheet field for a ref: the name, for sheets that lay out their own sections.
-func nameField(o jobj, ref nameRef) domain.DetailField {
-	return domain.DetailField{Label: ref.label, Value: displayValue(o[ref.nameKey]), Kind: "text"}
-}
-
-// nameOf is the record's resolved name for a ref ("" when the record has no such id).
-func nameOf(o jobj, ref nameRef) string { return jstr(o, ref.nameKey) }
 
 // whoName is the display name of one identity user for places that build a line of text by hand (activity, audit).
 func whoName(ctx context.Context, sc staffCtx, id string) string {

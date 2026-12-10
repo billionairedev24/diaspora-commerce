@@ -117,9 +117,6 @@ func (s *stockAlertsImpl) Subscribe(ctx context.Context, a domain.StockAlert) (d
 		return a, false, fmt.Errorf("stock alert: %w", err)
 	}
 	out, created, err := s.store.Subscribe(ctx, a, s.limits.MaxOpen)
-	if errors.Is(err, domain.ErrAlertLimit) {
-		return out, false, err
-	}
 	if err != nil {
 		return out, false, fmt.Errorf("subscribe: %w", err)
 	}

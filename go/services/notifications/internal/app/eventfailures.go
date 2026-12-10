@@ -120,7 +120,7 @@ func (h *resilientHandler) Handle(ctx context.Context, e events.Envelope) error 
 			return nil
 		}
 		if ctx.Err() != nil {
-			return err
+			return fmt.Errorf("event %s: %w", e.ID, err)
 		}
 		if permanent, reason := Classify(err); permanent {
 			return h.deadLetter(ctx, e, err, reason, "permanent", attempt)
@@ -131,7 +131,7 @@ func (h *resilientHandler) Handle(ctx context.Context, e events.Envelope) error 
 			break
 		}
 		if serr := h.sleep(ctx, wait); serr != nil {
-			return err
+			return fmt.Errorf("event %s: %w", e.ID, err)
 		}
 		wait = min(wait*2, h.policy.MaxBackoff)
 	}

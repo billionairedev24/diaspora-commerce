@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -139,7 +140,11 @@ func intQuery(s string, def int) (int, error) {
 	if s == "" {
 		return def, nil
 	}
-	return strconv.Atoi(s)
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return 0, fmt.Errorf("parse %q: %w", s, err)
+	}
+	return n, nil
 }
 
 // slicePage returns one page of an in-memory list.

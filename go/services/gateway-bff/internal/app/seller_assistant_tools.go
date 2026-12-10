@@ -219,7 +219,7 @@ func toolMyOrders(ctx context.Context, r *assistantRun, a map[string]any) (any, 
 	status := strings.ToUpper(argStr(a, "status"))
 	page, err := r.s.a.Orders.List(ctx, r.c, SellerTableQuery{Status: status, Size: argInt(a, "limit", maxRows, 1, maxRows)})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list orders: %w", err)
 	}
 	rows := make([]map[string]any, 0, len(page.Items))
 	for _, o := range page.Items {
@@ -237,7 +237,7 @@ func toolOrderDetail(ctx context.Context, r *assistantRun, a map[string]any) (an
 	}
 	o, err := r.s.a.Orders.Get(ctx, r.c, number)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get order: %w", err)
 	}
 	ships := make([]map[string]any, 0, len(o.Shipments))
 	for _, s := range o.Shipments {
@@ -259,7 +259,7 @@ func toolMyListings(ctx context.Context, r *assistantRun, a map[string]any) (any
 	q := SellerTableQuery{Q: argStr(a, "query"), Status: strings.ToUpper(argStr(a, "status")), Size: argInt(a, "limit", maxRows, 1, maxRows)}
 	page, err := r.s.a.Catalog.Listings(ctx, r.c, q)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list listings: %w", err)
 	}
 	rows := make([]map[string]any, 0, len(page.Items))
 	for _, l := range page.Items {
@@ -277,7 +277,7 @@ func toolStockLevels(ctx context.Context, r *assistantRun, a map[string]any) (an
 	low, _ := a["lowOnly"].(bool)
 	v, err := r.s.a.Catalog.Inventory(ctx, r.c, low)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("stock levels: %w", err)
 	}
 	pos := v.Positions
 	if len(pos) > maxStockRows {
@@ -294,7 +294,7 @@ func toolStockLevels(ctx context.Context, r *assistantRun, a map[string]any) (an
 func toolFeesAndPlan(ctx context.Context, r *assistantRun, _ map[string]any) (any, error) {
 	v, err := r.s.a.Fees.Fees(ctx, r.c)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("fees: %w", err)
 	}
 	cats := []map[string]any{}
 	for i, c := range v.Current.Categories {
@@ -321,7 +321,7 @@ func toolFeesAndPlan(ctx context.Context, r *assistantRun, _ map[string]any) (an
 func toolPayouts(ctx context.Context, r *assistantRun, _ map[string]any) (any, error) {
 	v, err := r.s.a.Money.Payouts(ctx, r.c)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("payouts: %w", err)
 	}
 	recent := []map[string]any{}
 	for i, p := range v.Payouts {
@@ -401,7 +401,7 @@ func holdRelease(h domain.PayoutHold) string {
 func toolAccountHealth(ctx context.Context, r *assistantRun, _ map[string]any) (any, error) {
 	h, err := r.s.a.Shell.Compliance(ctx, r.c)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("compliance: %w", err)
 	}
 	items := []map[string]any{}
 	for i, it := range h.Items {
@@ -432,7 +432,7 @@ func toolSalesSummary(ctx context.Context, r *assistantRun, a map[string]any) (a
 	}
 	d, err := r.s.a.Dashboard.Dashboard(ctx, r.c, days)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("dashboard: %w", err)
 	}
 	kpis := []map[string]any{}
 	for _, k := range d.Kpis {
@@ -527,7 +527,7 @@ func dateLabel(t *time.Time) string {
 func toolPlanBilling(ctx context.Context, r *assistantRun, _ map[string]any) (any, error) {
 	b, err := r.s.a.Money.Billing(ctx, r.c)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("billing: %w", err)
 	}
 	sub := b.Subscription
 	out := map[string]any{"plan": sub.PlanName, "cadence": sub.Cadence, "status": sub.Status, "price": sub.PriceLabel, "billed": sub.BilledLabel,
@@ -594,7 +594,7 @@ func toolPlanBilling(ctx context.Context, r *assistantRun, _ map[string]any) (an
 func toolMyCoupons(ctx context.Context, r *assistantRun, _ map[string]any) (any, error) {
 	list, err := r.s.a.Coupons.List(ctx, r.c)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list coupons: %w", err)
 	}
 	rows := make([]map[string]any, 0, maxRows)
 	for i, c := range list {

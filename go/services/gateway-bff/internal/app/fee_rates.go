@@ -53,12 +53,12 @@ func sellerRateCard(c port.RateCardResponse) *domain.SellerRateCard {
 	return out
 }
 
-// rateCardOf reads one kind's rate card; nil when payments cannot say (old payments, outage): screens then omit it.
-func rateCardOf(ctx context.Context, fees port.FeesClient, orgID, kind string, at time.Time) *domain.SellerRateCard {
+// rateCardOf reads one kind's current rate card; nil when payments cannot say (old payments, outage): screens then omit it.
+func rateCardOf(ctx context.Context, fees port.FeesClient, orgID, kind string) *domain.SellerRateCard {
 	if fees == nil {
 		return nil
 	}
-	c, err := fees.RateCard(ctx, orgID, kind, at)
+	c, err := fees.RateCard(ctx, orgID, kind, time.Time{})
 	if err != nil || c.Kind == "" {
 		return nil
 	}

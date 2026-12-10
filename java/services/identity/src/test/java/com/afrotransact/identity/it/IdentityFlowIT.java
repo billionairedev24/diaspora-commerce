@@ -397,7 +397,7 @@ class IdentityFlowIT {
         String admin = adminToken();
         JsonNode matrix = BrowserSession.json(s.api("GET", "/v1/admin/module-access?portal=platform", admin, null)
                 .body());
-        assertThat(matrix.get("modules").size()).isEqualTo(27);
+        assertThat(matrix.get("modules").size()).isEqualTo(28);
         HttpResponse<String> set = s.api("PUT", "/v1/admin/module-access/platform/dispatch/platform.marketing", admin,
                 "{\"level\":\"view\"}");
         assertThat(set.statusCode()).as(set.body()).isEqualTo(200);
@@ -574,8 +574,9 @@ class IdentityFlowIT {
         registerAndVerify(s, bayo, "sell");
         String adaToken = s.exchangePublic(STOREFRONT, STOREFRONT_REDIRECT,
                 s.signIn(STOREFRONT, STOREFRONT_REDIRECT, ada, PASSWORD)).accessToken();
-        String bayoToken = s.exchangePublic(STOREFRONT, STOREFRONT_REDIRECT,
-                s.signIn(STOREFRONT, STOREFRONT_REDIRECT, bayo, PASSWORD)).accessToken();
+        BrowserSession bayoSession = new BrowserSession(base());
+        String bayoToken = bayoSession.exchangePublic(STOREFRONT, STOREFRONT_REDIRECT,
+                bayoSession.signIn(STOREFRONT, STOREFRONT_REDIRECT, bayo, PASSWORD)).accessToken();
 
         JsonNode none = BrowserSession.json(s.api("GET", "/v1/me/tour-progress", adaToken, null).body());
         assertThat(none.get("items")).isEmpty();

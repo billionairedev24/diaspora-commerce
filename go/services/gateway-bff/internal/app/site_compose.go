@@ -256,14 +256,14 @@ func (s *siteServiceImpl) resolveEntry(ctx context.Context, c *domain.Caller, lo
 			return resolved{}
 		}
 		return resolved{min: firstPositive(e.rail.MinItems, MinRailItems), block: &domain.HomeBlock{ID: e.id, Type: domain.BlockRail,
-			Rail: &domain.Rail{ID: e.id, Title: s.railTitle(e.rail.Title, loc, items, now), Href: e.rail.Href, Items: items,
+			Rail: &domain.Rail{ID: e.id, Title: s.railTitle(e.rail.Title, loc, items), Href: e.rail.Href, Items: items,
 				Relaxable: relaxableSource(e.rail.Source.Kind)}}}
 	case "display_banner":
 		b := e.banner
 		return resolved{block: &domain.HomeBlock{ID: e.id, Type: domain.BlockBanner, Sponsored: true, Advertiser: b.Advertiser, Title: b.Title, Sub: b.Sub,
 			CTA: b.CTA, Href: b.Href, ImageURL: b.ImageURL}}
 	case "home_brand_banner", "home_sponsored_products", "home_ad_row", "home_advertorial":
-		return s.resolvePaid(ctx, sc, e)
+		return s.resolvePaid(ctx, e)
 	case "home_block":
 		return s.resolveBlock(ctx, c, loc, sc, now, e)
 	}
@@ -278,7 +278,7 @@ func capFor(e bodyEntry, t string) int {
 }
 
 // resolvePaid builds the four paid modules. Every one is sponsored, names its advertiser and is dropped without one.
-func (s *siteServiceImpl) resolvePaid(ctx context.Context, sc shopperScope, e bodyEntry) resolved {
+func (s *siteServiceImpl) resolvePaid(ctx context.Context, e bodyEntry) resolved {
 	t := paidSlots[e.slot]
 	p := e.p
 	switch t {
@@ -303,7 +303,7 @@ func (s *siteServiceImpl) resolvePaid(ctx context.Context, sc shopperScope, e bo
 		b.Title, b.Sub, b.CTA, b.Href, b.ImageURL, b.LogoURL, b.Tone = p.Headline, p.Sub, firstNonEmpty(p.CTA, "Shop now"), p.Href, p.ImageURL, p.LogoURL, p.Tone
 		if len(p.SKUs) > 0 {
 			skus := p.SKUs
-			b.Products = eligibleOnly(s.byATIN(ctx, skus[:min(len(skus), 3)], 3, s.d.Clock.now()))
+			b.Products = eligibleOnly(s.byATIN(ctx, skus[:min(len(skus), 3)], 3))
 		}
 		return resolved{block: b, paid: true}
 	case domain.BlockAdvertorial:
@@ -375,7 +375,7 @@ func (s *siteServiceImpl) sponsoredProducts(ctx context.Context, p blockPayload)
 			if h.Sponsored == nil || seen[h.ATIN] {
 				continue
 			}
-			card := summaryFromHit(h, s.d.Estimator, s.d.Clock.now())
+			card := summaryFromHit(h, s.d.Estimator)
 			if !eligibleCard(card) {
 				continue
 			}
@@ -410,15 +410,15 @@ func (s *siteServiceImpl) resolveBlock(ctx context.Context, c *domain.Caller, lo
 		if len(items) == 0 {
 			return resolved{}
 		}
-		b.Title = s.railTitle(firstNonEmpty(p.Title, "Deals of the day"), loc, items, now)
+		b.Title = s.railTitle(firstNonEmpty(p.Title, "Deals of the day"), loc, items)
 		b.Href = firstNonEmpty(p.Href, "/s?sort=rating")
 		b.EndsAt = firstNonEmpty(validRFC3339(p.EndsAt), endOfDay(now))
 		b.Rail = &domain.Rail{ID: e.id, Title: b.Title, Href: b.Href, Items: items}
 		return resolved{block: b, min: firstPositive(p.MinItems, 3)}
 	case domain.BlockCommunity:
-		return s.communitySpotlight(ctx, e, sc, loc, now, limit)
+		return s.communitySpotlight(ctx, e, sc, limit)
 	case domain.BlockSeller:
-		return s.sellerSpotlight(ctx, e, sc, loc, now, limit)
+		return s.sellerSpotlight(ctx, e, sc, loc, limit)
 	case domain.BlockOccasions:
 		b.Cells = s.occasionCells(ctx, p.Cells, sc)
 		if len(b.Cells) >= 3 {
@@ -436,7 +436,7 @@ func (s *siteServiceImpl) resolveBlock(ctx context.Context, c *domain.Caller, lo
 			return resolved{block: b}
 		}
 	case domain.BlockSignIn:
-		if p.Title != "" && p.Href != "" && !(c != nil && c.Authenticated()) {
+		if p.Title != "" && p.Href != "" && (c == nil || !c.Authenticated()) {
 			return resolved{block: b}
 		}
 	}
@@ -490,7 +490,7 @@ func dealsFrom(pool []domain.ProductSummary, limit int) []domain.ProductSummary 
 
 // communitySpotlight features one community: the placement's, or by rule one of the communities that have enough
 // products in stock, rotating with the day and the shopper's place.
-func (s *siteServiceImpl) communitySpotlight(ctx context.Context, e bodyEntry, sc shopperScope, loc domain.DeliveryLocation, now time.Time, limit int) resolved {
+func (s *siteServiceImpl) communitySpotlight(ctx context.Context, e bodyEntry, sc shopperScope, limit int) resolved {
 	key := strings.ToLower(strings.TrimSpace(e.p.Community))
 	if key == "" {
 		res, err := s.d.Search.Search(ctx, port.SearchParams{Market: s.d.Market, Size: 1, InStock: true, NoTrack: true})
@@ -530,7 +530,7 @@ func pickCommunity(facets map[string][]port.SearchFacetBucket, min int, seed str
 		return ""
 	}
 	sort.Strings(keys)
-	return keys[int(shopperScope{seed: seed}.hash("community")%uint64(len(keys)))]
+	return keys[int(shopperScope{seed: seed}.hash("community")%uint64(len(keys)))] //nolint:gosec // G115: the remainder is below len(keys), so it fits an int
 }
 
 func titleCase(s string) string {
@@ -543,7 +543,7 @@ func titleCase(s string) string {
 // sellerSpotlight features the best rated seller whose products reach the shopper: products shipped from near them
 // (or, with none, the best rated), grouped by seller; sellers with no reviews cannot win, and AfroTransact's own
 // catalogue is not a "seller".
-func (s *siteServiceImpl) sellerSpotlight(ctx context.Context, e bodyEntry, sc shopperScope, loc domain.DeliveryLocation, now time.Time, limit int) resolved {
+func (s *siteServiceImpl) sellerSpotlight(ctx context.Context, e bodyEntry, sc shopperScope, loc domain.DeliveryLocation, limit int) resolved {
 	pool, err := s.resolveRail(ctx, domain.RailSource{Kind: "near-you", Department: e.p.Department, Limit: blockProducts}, sc)
 	if err != nil || len(pool) == 0 {
 		return resolved{}

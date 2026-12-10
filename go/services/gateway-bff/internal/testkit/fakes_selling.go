@@ -17,7 +17,7 @@ func (u *Upstreams) sellingRoutes(mux *http.ServeMux) {
 		return map[string]any{"scope": map[string]any{"type": "CATEGORY", "key": "dietary-supplements"}, "label": "Dietary supplements", "level": "APPLY", "state": state,
 			"message": message, "canApply": canApply, "documents": []map[string]any{{"kind": "PERMIT_LICENCE", "optional": false}, {"kind": "LIABILITY_INSURANCE", "optional": false}}}
 	}
-	application := func(org string) map[string]any {
+	application := func() map[string]any {
 		return map[string]any{"id": "sap_fake0000000000000001", "reference": "SA-50001", "scopeType": "CATEGORY", "scopeKey": "dietary-supplements", "scopeLabel": "Dietary supplements",
 			"kind": "NEW", "status": "PENDING_REVIEW", "statusWords": "With our team", "message": "We aim to answer within 2 business days.", "requestedItems": []string{},
 			"disqualified": false, "documents": []map[string]any{}, "required": slots, "submittedAt": "2026-11-11T10:00:00Z", "updatedAt": "2026-11-11T10:00:00Z"}
@@ -57,7 +57,7 @@ func (u *Upstreams) sellingRoutes(mux *http.ServeMux) {
 		defer u.mu.Unlock()
 		out := []map[string]any{}
 		for range filed {
-			out = append(out, application(r.PathValue("orgId")))
+			out = append(out, application())
 		}
 		writeJSON(w, 200, out)
 	})
@@ -66,7 +66,7 @@ func (u *Upstreams) sellingRoutes(mux *http.ServeMux) {
 			problem(w, 404, "seller.selling-application-not-found", "Application not found", nil)
 			return
 		}
-		writeJSON(w, 200, application(r.PathValue("orgId")))
+		writeJSON(w, 200, application())
 	})
 	mux.HandleFunc("POST /v1/orgs/{orgId}/selling-applications", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -84,10 +84,10 @@ func (u *Upstreams) sellingRoutes(mux *http.ServeMux) {
 		}
 		u.mu.Lock()
 		if len(filed) == 0 {
-			filed = append(filed, application(r.PathValue("orgId")))
+			filed = append(filed, application())
 		}
 		u.mu.Unlock()
-		writeJSON(w, 201, application(r.PathValue("orgId")))
+		writeJSON(w, 201, application())
 	})
 	mux.HandleFunc("POST /v1/orgs/{orgId}/selling-applications/{id}/resubmit", func(w http.ResponseWriter, r *http.Request) {
 		if r.PathValue("id") != "sap_fake0000000000000001" {

@@ -60,13 +60,12 @@ func (s *staffDashboardImpl) Dashboard(ctx context.Context, c *domain.Caller, ra
 	}
 	// One feed per staff member and range for a minute: the upstream answers depend on what they may read (S195).
 	f := s.cache.do(fmt.Sprintf("%s|%d", sc.me.ID, rangeDays), sc.now, func() staffFeed {
-		d, _ := s.build(ctx, sc, rangeDays)
-		return staffFeed{d: d}
+		return staffFeed{d: s.build(ctx, sc, rangeDays)}
 	})
 	return f.d, nil
 }
 
-func (s *staffDashboardImpl) build(ctx context.Context, sc staffCtx, rangeDays int) (domain.StaffDashboard, error) {
+func (s *staffDashboardImpl) build(ctx context.Context, sc staffCtx, rangeDays int) domain.StaffDashboard {
 	to := sc.now.UTC()
 	from := to.AddDate(0, 0, -rangeDays)
 	var (
@@ -145,7 +144,7 @@ func (s *staffDashboardImpl) build(ctx context.Context, sc staffCtx, rangeDays i
 		d.Kpis = append(d.Kpis, domain.Kpi{Label: "Payouts to approve", Value: moneyLabel(queued), Detail: fmt.Sprintf("%d requests", queuedN), Tone: "neutral"})
 	}
 	d.Modules = s.modules(ctx, sc, rangeDays, from, to, staffFigures{orders: orders, apps: apps, appsOK: appsOK, payouts: payouts, payoutsOK: payoutsOK, queued: queued, queuedN: queuedN, refunds: refunds, refundsOK: refundsOK, openClaims: openClaims, q: q})
-	return d, nil
+	return d
 }
 
 func toneIf(attention bool) string {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
@@ -128,7 +129,10 @@ func maintenanceResource() *staffResource {
 				}
 				_, err := sc.maint.Set(ctx, sc.me.ID, MaintenanceChange{Enabled: vb(v, "enabled"), Scope: vs(v, "scope"), Title: vs(v, "title"),
 					Message: vs(v, "message"), BackIn: back})
-				return err
+				if err != nil {
+					return fmt.Errorf("set maintenance: %w", err)
+				}
+				return nil
 			}},
 	}
 }

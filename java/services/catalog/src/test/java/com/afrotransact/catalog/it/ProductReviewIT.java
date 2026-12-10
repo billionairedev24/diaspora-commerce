@@ -168,6 +168,13 @@ class ProductReviewIT {
     }
 
     private Product liveProduct() {
+        return liveProduct(null);
+    }
+
+    private Product liveProduct(String sellerOrg) {
+        if (sellerOrg != null) {
+            CURRENT.set(sellerMember(sellerOrg));
+        }
         CategoryNode dresses = categories.tree().stream()
                 .filter(n -> n.path().equals("Fashion & Accessories › Adult clothing & footwear › Women's dresses")).findFirst().orElseThrow();
         String sku = "S" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
@@ -177,6 +184,7 @@ class ProductReviewIT {
                         "sleeve", "Short", "occasion", "Wedding / owambe", "care", "Cold wash", "origin", "Nigeria"),
                 List.of(IMAGE), "Size × Color",
                 List.of(new VariantDraft(Map.of("Size", "M", "Color", "Gold"), sku, null, true, 4999, 3)), "USD"));
+        CURRENT.set(ADMIN);
         return TaxReview.approveLive(tax, products, created.id());
     }
 
@@ -636,10 +644,11 @@ class ProductReviewIT {
     void aSellerRatingIsComputedFromItsPublishedReviewsOnly() throws Exception {
         JsonNode none = get("/v1/public/sellers/org_without_reviews/rating");
         assertThat(none.path("count").asInt()).isZero();
-        Product p = liveProduct();
+        String org = "org_rating_" + UUID.randomUUID().toString().substring(0, 8);
+        Product p = liveProduct(org);
         reviewed(p, cust(), "Ada Obi", 5, "Perfect");
         reviewed(p, cust(), "Bola Ade", 4, "Good");
-        JsonNode rating = get("/v1/public/sellers/" + RETAIL_ORG + "/rating");
+        JsonNode rating = get("/v1/public/sellers/" + org + "/rating");
         assertThat(rating.path("count").asInt()).isEqualTo(2);
         assertThat(rating.path("average").asDouble()).isEqualTo(4.5);
         assertThat(rating.path("breakdown")).hasSize(5);

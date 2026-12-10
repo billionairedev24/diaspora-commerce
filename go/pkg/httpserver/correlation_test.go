@@ -12,7 +12,7 @@ func TestCorrelationMiddlewareContextAndResponse(t *testing.T) {
 	h := correlation(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = CorrelationFromContext(r.Context())
 	}))
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	req.Header.Set(CorrelationHeader, "abc-123")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)

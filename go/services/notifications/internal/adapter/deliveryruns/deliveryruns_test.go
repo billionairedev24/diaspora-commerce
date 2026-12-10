@@ -50,11 +50,11 @@ func TestAudienceUsesClientCredentialsAndPages(t *testing.T) {
 func TestLocationAudienceNamesWhatsAppForDeliveryRunsAndPages(t *testing.T) {
 	var gotPath, gotQuery string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.URL.Path == "/oauth2/token":
+		switch r.URL.Path {
+		case "/oauth2/token":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"access_token":"tok","token_type":"Bearer","expires_in":300}`))
-		case r.URL.Path == "/v1/service/locations/loc-1/audience":
+		case "/v1/service/locations/loc-1/audience":
 			gotPath, gotQuery = r.URL.Path, r.URL.RawQuery
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"members":[{"subscriptionId":"s-1","userId":"cust-1","unsubscribeUrl":"https://u"}],"next":"s-1"}`))

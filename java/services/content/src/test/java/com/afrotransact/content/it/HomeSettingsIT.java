@@ -46,10 +46,10 @@ class HomeSettingsIT extends ContentIntegrationTest {
     void saveNeedsAReasonValidatesAndIsAuditedWithRevert() {
         String modules = json(get("/v1/home-settings")).get("modules").toString();
         String caps = json(get("/v1/home-settings")).get("caps").toString();
-        String body = "{\"expectedVersion\":0,\"reason\":\"%s\",\"settings\":{\"dynamic\":\"shadow\",\"modules\":" + modules
-                + ",\"caps\":" + caps + ",\"departmentLabels\":{}}}";
+        String body = "{\"expectedVersion\":0,\"reason\":\"%s\",\"settings\":{\"version\":0,\"dynamic\":\"shadow\",\"modules\":"
+                + modules + ",\"caps\":" + caps + ",\"departmentLabels\":{}}}";
         assertThat(put("/v1/home-settings", body.formatted("")).statusCode()).isEqualTo(422);
-        String negative = body.replace("\"minUnits\":3", "\"minUnits\":-3").formatted("tighten");
+        String negative = body.replace("\"minUnits\":3", "\"minUnits\":-3").formatted("Tighten minimum units");
         HttpResponse<String> bad = put("/v1/home-settings", negative);
         assertThat(bad.statusCode()).isEqualTo(422);
         assertThat(bad.body()).contains("modules.communities.minUnits");
@@ -71,7 +71,8 @@ class HomeSettingsIT extends ContentIntegrationTest {
     @Test
     void communityRegistryIsPublicToReadAndStaffOnlyToWrite() {
         TestActors.anonymous();
-        assertThat(put("/v1/community-registry/nigerian", "{}").statusCode()).isIn(401, 403);
+        assertThat(put("/v1/community-registry/nigerian",
+                "{\"labels\":{\"en\":\"Nigerian\"},\"reason\":\"Auth check\"}").statusCode()).isIn(401, 403);
         TestActors.reset();
         String entry = "{\"labels\":{\"en\":\"Nigerian\",\"fr\":\"Nigérian\"},\"aliases\":[\"naija\"],\"reason\":\"%s\"}";
         assertThat(put("/v1/community-registry/nigerian", entry.formatted("")).statusCode()).isEqualTo(422);

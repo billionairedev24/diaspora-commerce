@@ -129,8 +129,3 @@ func TestAdCandidatesOnlyLiveInStockMatches(t *testing.T) {
 		t.Fatalf("candidates = %+v", hits)
 	}
 }
-
-func day(s string) time.Time {
-	t, _ := time.Parse(time.DateOnly, s)
-	return t
-}

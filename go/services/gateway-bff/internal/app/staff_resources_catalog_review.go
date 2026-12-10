@@ -101,8 +101,8 @@ func millis(o jobj, path string) (time.Time, bool) {
 	return t, err == nil
 }
 
-func titleOrAtin(o jobj, titleKey, atinKey string) string {
-	return firstNonEmpty(jstr(o, titleKey), jstr(o, atinKey))
+func titleOrAtin(o jobj, atinKey string) string {
+	return firstNonEmpty(jstr(o, "title"), jstr(o, atinKey))
 }
 
 // optionsText reads a variant's options as "Size: XL, Color: Gold".
@@ -195,14 +195,14 @@ func requestCells(o jobj) map[string]any {
 		waiting = waitingText(num(o, "ageHours"), boolean(o, "overdue"))
 	}
 	return map[string]any{
-		"title": titleOrAtin(o, "title", "atin"), "change": changeTypeLabels[jstr(o, "type")], "asked": askedText(o), "waiting": waiting,
+		"title": titleOrAtin(o, "atin"), "change": changeTypeLabels[jstr(o, "type")], "asked": askedText(o), "waiting": waiting,
 	}
 }
 
 // requestSections lays out one request: who asks what, the page as it is, and the decision.
 func requestSections(o jobj) []domain.DetailSection {
 	request := domain.DetailSection{Title: "Request", Fields: []domain.DetailField{
-		fieldOf("Product page", titleOrAtin(o, "title", "atin"), "text"),
+		fieldOf("Product page", titleOrAtin(o, "atin"), "text"),
 		fieldOf("ATIN", jstr(o, "atin"), "mono"),
 		fieldOf("Asked by", jstr(o, "requestedByOrgName"), "text"),
 		fieldOf("Kind", changeTypeLabels[jstr(o, "type")], "text"),
@@ -299,7 +299,7 @@ func requestResource(key, title string, extra func(q staffQuery, v url.Values), 
 			return o, nil
 		},
 		cells:      requestCells,
-		titleOf:    func(o jobj) string { return titleOrAtin(o, "title", "atin") },
+		titleOf:    func(o jobj) string { return titleOrAtin(o, "atin") },
 		subtitleOf: func(o jobj) string { return changeTypeLabels[jstr(o, "type")] + " · " + jstr(o, "requestedByOrgName") },
 		version:    func(o jobj) string { return jstr(o, "version") },
 		sections:   requestSections,
@@ -542,12 +542,12 @@ func gtinExemptionsResource() *staffResource {
 			}
 			return map[string]any{"because": exemptionReasonLabels[jstr(o, "requiredBecause")], "waiting": waiting}
 		},
-		titleOf:    func(o jobj) string { return titleOrAtin(o, "title", "productAtin") },
+		titleOf:    func(o jobj) string { return titleOrAtin(o, "productAtin") },
 		subtitleOf: func(o jobj) string { return "No barcode · " + jstr(o, "requestedByOrgName") },
 		version:    func(o jobj) string { return jstr(o, "id") },
 		sections: func(o jobj) []domain.DetailSection {
 			secs := []domain.DetailSection{{Title: "Request", Fields: []domain.DetailField{
-				fieldOf("Product", titleOrAtin(o, "title", "productAtin"), "text"), fieldOf("ATIN", jstr(o, "productAtin"), "mono"),
+				fieldOf("Product", titleOrAtin(o, "productAtin"), "text"), fieldOf("ATIN", jstr(o, "productAtin"), "mono"),
 				fieldOf("Seller", jstr(o, "requestedByOrgName"), "text"), fieldOf("Brand", jstr(o, "brand"), "text"), fieldOf("Part number", jstr(o, "mpn"), "text"),
 				fieldOf("Why admins decide", exemptionReasonLabels[jstr(o, "requiredBecause")], "text"), fieldOf("Seller's reason", jstr(o, "sellerReason"), "text"),
 				fieldOf("What the seller reads", jstr(o, "sellerMessage"), "text"), fieldOf("Filed", jstr(o, "createdAt"), "datetime"),

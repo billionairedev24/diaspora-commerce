@@ -86,11 +86,10 @@ func showFor(f domain.FormField, create bool, choices ...string) domain.FormFiel
 }
 
 var (
-	paidChoices   = []string{slotBrandBanner, slotSponsored, slotAdRow, slotAdvertorial}
-	bodyChoices   = append(append([]string{slotProductRow, slotDisplayBanner}, paidChoices...), blockValues(allBlockTypes()...)...)
-	stateCodeRe   = regexp.MustCompile(`^[A-Z]{2}$`)
-	zipPrefixRe   = regexp.MustCompile(`^\d{1,5}$`)
-	httpsOrPathRe = regexp.MustCompile(`^(/|https://)`)
+	paidChoices = []string{slotBrandBanner, slotSponsored, slotAdRow, slotAdvertorial}
+	bodyChoices = append(append([]string{slotProductRow, slotDisplayBanner}, paidChoices...), blockValues(allBlockTypes()...)...)
+	stateCodeRe = regexp.MustCompile(`^[A-Z]{2}$`)
+	zipPrefixRe = regexp.MustCompile(`^\d{1,5}$`)
 )
 
 func allBlockTypes() []string {
@@ -138,7 +137,7 @@ func adFields(prev jobj, create bool) []domain.FormField {
 		f.Section = section
 		out = append(out, showFor(f, create, choices...))
 	}
-	blocks := func(types ...string) []string { return blockValues(types...) }
+	blocks := blockValues
 
 	add(withValue(withMax(ff("sub", "Second line (optional)", "text", false), 160), p("sub")), adsSection,
 		append([]string{slotBrandBanner}, blocks(domain.BlockMembership, domain.BlockSignIn, domain.BlockServices, domain.BlockCommunity, domain.BlockSeller, domain.BlockDeals)...)...)
@@ -176,7 +175,7 @@ func adFields(prev jobj, create bool) []domain.FormField {
 func adKey(n int, f string) string { return "ad" + strconv.Itoa(n) + "_" + f }
 
 func joinStrings(o jobj, path string) string {
-	var cur any = map[string]any(o)
+	var cur any = o
 	for _, part := range strings.Split(path, ".") {
 		m, ok := cur.(map[string]any)
 		if !ok {
@@ -208,7 +207,7 @@ func numStr(o jobj, path string) any {
 }
 
 func lookup(o jobj, path string) (any, bool) {
-	var cur any = map[string]any(o)
+	var cur any = o
 	for _, part := range strings.Split(path, ".") {
 		m, ok := cur.(map[string]any)
 		if !ok {

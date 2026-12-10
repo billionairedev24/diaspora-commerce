@@ -512,7 +512,6 @@ func TestStaffRunEconomicsConformance(t *testing.T) {
 	if got := sent("POST /v1/advertorials"); got["headline"] != "Lubbock, your egusi is here" || got["startsAt"] != "2026-10-20T08:00:00Z" || got["weight"] != float64(2) {
 		t.Fatalf("create relayed %v", got)
 	}
-	before = tried("POST /v1/advertorials")
 	featured := map[string]any{"atin": " ATSHEA0001 ", "title": " Shea butter ", "imageUrl": "https://cdn.example/shea.jpg"}
 	withProducts := map[string]any{}
 	for k, v := range words {

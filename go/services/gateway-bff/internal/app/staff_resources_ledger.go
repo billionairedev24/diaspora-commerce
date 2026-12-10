@@ -29,12 +29,6 @@ func newWhoIs(sc staffCtx) *whoIs { return &whoIs{sc: sc} }
 
 func (w *whoIs) name(ctx context.Context, id string) string { return whoName(ctx, w.sc, id) }
 
-func (w *whoIs) set(ctx context.Context, o jobj, idKey, nameKey string) {
-	if id := jstr(o, idKey); id != "" {
-		o[nameKey] = w.name(ctx, id)
-	}
-}
-
 // ---------------------------------------------------------------- the ledger accounts a correction may use
 
 var adjustmentAccounts = []domain.FieldOption{
@@ -48,15 +42,6 @@ var adjustmentAccounts = []domain.FieldOption{
 	{Value: "1000", Label: "1000 · Stripe clearing"},
 	{Value: "1100", Label: "1100 · Chargeback receivable"},
 	{Value: "5100", Label: "5100 · Chargeback losses"},
-}
-
-func accountTitle(code string) string {
-	for _, a := range adjustmentAccounts {
-		if a.Value == code {
-			return a.Label
-		}
-	}
-	return code
 }
 
 // moneyText formats minor units as dollars for the sentences on a sheet.
@@ -149,7 +134,7 @@ func reconciliationResource() *staffResource {
 				return nil, err
 			}
 			o, _ := d["item"].(map[string]any)
-			item := jobj(o)
+			item := o
 			item["stripe"] = d["stripe"]
 			item["journals"] = d["journals"]
 			item["adjustments"] = d["adjustments"]
@@ -177,7 +162,7 @@ func reconciliationResource() *staffResource {
 				fieldOf("What it means", meaning, "text"),
 			}}}
 			if stripe, ok := o["stripe"].(map[string]any); ok {
-				secs = append(secs, stripeSection("What Stripe says now", jobj(stripe)))
+				secs = append(secs, stripeSection("What Stripe says now", stripe))
 			}
 			return append(secs, domain.DetailSection{Title: "Review", Fields: []domain.DetailField{
 				fieldOf("Status", jstr(o, "status"), "status"),
@@ -506,7 +491,7 @@ func stripeLookupResource() *staffResource {
 			col("amountMinor", "Amount", "money", 14), col("created", "Created", "datetime", 16)},
 		// Nothing to list: a lookup is made with the Look up button (or a link from a payout or a difference).
 		list:       func(context.Context, staffCtx, staffQuery) (staffList, error) { return staffList{}, nil },
-		get:        func(ctx context.Context, sc staffCtx, id string) (jobj, error) { return lookupOf(ctx, sc, id) },
+		get:        lookupOf,
 		idOf:       func(o jobj) string { return jstr(o, "id") },
 		titleOf:    func(o jobj) string { return "Stripe " + jstr(o, "ref") },
 		subtitleOf: func(o jobj) string { return jstr(o, "kind") },

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -48,7 +49,7 @@ func (s *staffPreordersImpl) UpdateDeliveryFee(ctx context.Context, c *domain.Ca
 				}
 			}
 		}
-		return nil, err
+		return nil, fmt.Errorf("delivery fee rule: %w", err)
 	}
 	reason, err := reasonOf(body)
 	if err != nil {

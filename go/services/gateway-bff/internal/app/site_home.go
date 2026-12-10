@@ -19,10 +19,11 @@ import (
 const (
 	// BasedOnOrdersRailID and RecentlyViewedRailID are the ids of the personalised rails.
 	BasedOnOrdersRailID = "based-on-orders"
-	// RecentlyViewedLimit is how many cards the recently viewed rail shows at most; RecentlyViewedStored is how many
-	// remembered ids (the browser keeps 20) are resolved, so ids that drop out (sold out, held, a duplicate of a
-	// product already listed) do not leave the rail short while older products are still eligible.
-	RecentlyViewedLimit  = 12
+	// RecentlyViewedLimit is how many cards the recently viewed rail shows at most.
+	RecentlyViewedLimit = 12
+	// RecentlyViewedStored is how many remembered ids (the browser keeps 20) are resolved, so ids that drop out (sold
+	// out, held, a duplicate of a product already listed) do not leave the rail short while older products are still
+	// eligible.
 	RecentlyViewedStored = 20
 
 	ruleCandidates = 12
@@ -190,7 +191,7 @@ func (s *siteServiceImpl) RecentlyViewed(ctx context.Context, atins []string) ([
 	if len(ids) == 0 {
 		return []domain.ProductSummary{}, nil
 	}
-	items := eligibleOnly(s.byATIN(ctx, ids, RecentlyViewedStored, s.d.Clock.now()))
+	items := eligibleOnly(s.byATIN(ctx, ids, RecentlyViewedStored))
 	return items[:min(len(items), RecentlyViewedLimit)], nil
 }
 

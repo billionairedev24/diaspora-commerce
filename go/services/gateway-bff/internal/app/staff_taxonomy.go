@@ -136,7 +136,8 @@ func taxReasonOf(body map[string]any, errs map[string]string) string {
 	return r
 }
 
-func taxNameOf(body map[string]any, key string, errs map[string]string) string {
+func taxNameOf(body map[string]any, errs map[string]string) string {
+	const key = "name"
 	n := tidy(body[key])
 	if l := utf8.RuneCountInString(n); l < 2 || l > 80 {
 		errs[key] = "2 to 80 characters"
@@ -146,11 +147,8 @@ func taxNameOf(body map[string]any, key string, errs map[string]string) string {
 	return n
 }
 
-func uuidOf(body map[string]any, key string, required bool, errs map[string]string) string {
+func uuidOf(body map[string]any, key string, errs map[string]string) string {
 	id := strings.TrimSpace(vs(body, key))
-	if id == "" && !required {
-		return ""
-	}
 	if !taxonomyIDRe.MatchString(id) {
 		errs[key] = "Choose one"
 	}
@@ -374,9 +372,9 @@ func (s *staffTaxonomyImpl) CreateNode(ctx context.Context, c *domain.Caller, bo
 	if !slices.Contains(taxonomyLevels, level) {
 		errs["level"] = "Department, category or product type"
 	}
-	b := jobj{"level": level, "name": taxNameOf(body, "name", errs), "reason": taxReasonOf(body, errs)}
+	b := jobj{"level": level, "name": taxNameOf(body, errs), "reason": taxReasonOf(body, errs)}
 	if level != "DEPARTMENT" && level != "" {
-		b["parentId"] = uuidOf(body, "parentId", true, errs)
+		b["parentId"] = uuidOf(body, "parentId", errs)
 	}
 	if code := strings.TrimSpace(vs(body, "code")); code != "" {
 		b["code"] = code
@@ -416,7 +414,7 @@ func (s *staffTaxonomyImpl) RenameNode(ctx context.Context, c *domain.Caller, id
 		return nil, err
 	}
 	errs := map[string]string{}
-	b := jobj{"name": taxNameOf(body, "name", errs), "reason": taxReasonOf(body, errs)}
+	b := jobj{"name": taxNameOf(body, errs), "reason": taxReasonOf(body, errs)}
 	if err := problemOf(errs); err != nil {
 		return nil, err
 	}
@@ -436,7 +434,7 @@ func (s *staffTaxonomyImpl) MoveNode(ctx context.Context, c *domain.Caller, id, 
 		return nil, err
 	}
 	errs := map[string]string{}
-	b := jobj{"parentId": uuidOf(body, "parentId", true, errs), "reason": taxReasonOf(body, errs)}
+	b := jobj{"parentId": uuidOf(body, "parentId", errs), "reason": taxReasonOf(body, errs)}
 	if err := problemOf(errs); err != nil {
 		return nil, err
 	}
@@ -483,7 +481,7 @@ func (s *staffTaxonomyImpl) Reorder(ctx context.Context, c *domain.Caller, body 
 	errs := map[string]string{}
 	b := jobj{"reason": taxReasonOf(body, errs)}
 	if parent := strings.TrimSpace(vs(body, "parentId")); parent != "" {
-		b["parentId"] = uuidOf(body, "parentId", true, errs)
+		b["parentId"] = uuidOf(body, "parentId", errs)
 	}
 	ids := vlist(body, "ids")
 	if len(ids) < 2 || len(ids) > 500 {
@@ -794,7 +792,7 @@ func (s *staffTaxonomyImpl) UpdateProductType(ctx context.Context, c *domain.Cal
 // attribute editor refines it afterwards.
 func approvalBody(ctx context.Context, sc staffCtx, v jobj) (jobj, error) {
 	errs := map[string]string{}
-	b := jobj{"parentCategoryId": uuidOf(v, "parentCategoryId", true, errs)}
+	b := jobj{"parentCategoryId": uuidOf(v, "parentCategoryId", errs)}
 	if n := tidy(v["categoryName"]); n != "" {
 		if l := utf8.RuneCountInString(n); l < 2 || l > 80 {
 			errs["categoryName"] = "2 to 80 characters"

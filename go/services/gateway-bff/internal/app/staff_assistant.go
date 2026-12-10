@@ -319,7 +319,7 @@ func staffToolOverview(ctx context.Context, r *staffRun, a map[string]any) (any,
 	}
 	d, err := r.s.a.Dashboard.Dashboard(ctx, r.c, days)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("dashboard: %w", err)
 	}
 	kpis := []map[string]any{}
 	for _, k := range d.Kpis {
@@ -336,7 +336,7 @@ func staffToolSearch(ctx context.Context, r *staffRun, a map[string]any) (any, e
 	size := argInt(a, "limit", 8, 1, 10)
 	page, err := r.s.a.Records.List(ctx, r.c, res, StaffQuery{Q: argStr(a, "query"), Status: strings.ToUpper(argStr(a, "status")), Size: size})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list %s: %w", res, err)
 	}
 	cols := make([]string, 0, len(page.Columns))
 	labels := map[string]string{}
@@ -378,7 +378,7 @@ func staffToolGetRecord(ctx context.Context, r *staffRun, a map[string]any) (any
 	}
 	d, err := r.s.a.Records.Get(ctx, r.c, res, id)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get %s: %w", res, err)
 	}
 	r.relabel("Opening " + d.Title)
 	sections := []map[string]any{}
@@ -491,7 +491,7 @@ func staffToolAccountHealth(ctx context.Context, r *staffRun, a map[string]any) 
 	}
 	d, err := r.s.a.Records.Get(ctx, r.c, "connect-accounts", org)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get connect account: %w", err)
 	}
 	fields := map[string]any{}
 	for _, s := range d.Sections {

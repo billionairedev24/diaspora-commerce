@@ -231,7 +231,7 @@ func (s *sellerSizeChartsImpl) ImportTemplate(ctx context.Context, c *domain.Cal
 	if errs := checkTypeSelector(productType, productTypeID); len(errs) > 0 {
 		return domain.FileDownload{}, domain.ValidationProblem(errs)
 	}
-	if _, err := s.r.requireCap(ctx, c, domain.OrgKindSeller, "listings", domain.LevelView, domain.CapBulkUpload); err != nil {
+	if _, err := s.r.requireCap(ctx, c, "listings", domain.LevelView, domain.CapBulkUpload); err != nil {
 		return domain.FileDownload{}, err
 	}
 	cl, err := s.client()
@@ -261,7 +261,7 @@ func (s *sellerSizeChartsImpl) Import(ctx context.Context, c *domain.Caller, f p
 	if len(errs) > 0 {
 		return nil, domain.ValidationProblem(errs)
 	}
-	if _, err := s.r.requireCap(ctx, c, domain.OrgKindSeller, "listings", domain.LevelEdit, domain.CapBulkUpload); err != nil {
+	if _, err := s.r.requireCap(ctx, c, "listings", domain.LevelEdit, domain.CapBulkUpload); err != nil {
 		return nil, err
 	}
 	cl, err := s.client()

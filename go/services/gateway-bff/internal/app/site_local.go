@@ -144,9 +144,9 @@ func rankForShopper(in []domain.ProductSummary, sc shopperScope) []domain.Produc
 // withinDays asks for the real delivery window of each product to the shopper's ZIP and keeps those that arrive within
 // maxDays (default 2), carrying the window on the card. A product with no real basis for a date (a seller-shipped offer has
 // no ship-from on a card, no ZIP, no promise service) does not qualify: nothing is guessed.
-func (s *siteServiceImpl) withinDays(ctx context.Context, in []domain.ProductSummary, zip string, maxDays int, now time.Time) ([]domain.ProductSummary, error) {
+func (s *siteServiceImpl) withinDays(ctx context.Context, in []domain.ProductSummary, zip string, maxDays int, now time.Time) []domain.ProductSummary {
 	if s.d.Arrival == nil || zip == "" || len(in) == 0 {
-		return []domain.ProductSummary{}, nil
+		return []domain.ProductSummary{}
 	}
 	if maxDays <= 0 {
 		maxDays = defaultFastDays
@@ -163,12 +163,12 @@ func (s *siteServiceImpl) withinDays(ctx context.Context, in []domain.ProductSum
 			out = append(out, p)
 		}
 	}
-	return out, nil
+	return out
 }
 
 // railTitle fills {city}, {state} and {day} (the day by which everything in the rail arrives, from the real windows on its
 // cards; with none the " by {day}" is dropped rather than invented).
-func (s *siteServiceImpl) railTitle(title string, loc domain.DeliveryLocation, items []domain.ProductSummary, now time.Time) string {
+func (s *siteServiceImpl) railTitle(title string, loc domain.DeliveryLocation, items []domain.ProductSummary) string {
 	title = strings.ReplaceAll(title, "{city}", firstNonEmpty(loc.City, "you"))
 	title = strings.ReplaceAll(title, "{state}", firstNonEmpty(loc.State, "your state"))
 	if strings.Contains(title, "{day}") {
@@ -187,27 +187,4 @@ func (s *siteServiceImpl) railTitle(title string, loc domain.DeliveryLocation, i
 		}
 	}
 	return title
-}
-
-// dedupeRails removes from every rail what an earlier part of the page (tiles, the rails before it) already shows and
-// hides the rails left empty, so a product is on the page once.
-func dedupeRails(rails []*domain.Rail, used map[string]bool) []*domain.Rail {
-	for i, r := range rails {
-		if r == nil {
-			continue
-		}
-		kept := make([]domain.ProductSummary, 0, len(r.Items))
-		for _, p := range r.Items {
-			if !used[p.ATIN] {
-				used[p.ATIN] = true
-				kept = append(kept, p)
-			}
-		}
-		if len(kept) == 0 {
-			rails[i] = nil
-			continue
-		}
-		r.Items = kept
-	}
-	return rails
 }

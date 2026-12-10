@@ -227,7 +227,7 @@ func pinnedBand(b domain.HomeBlock) string {
 
 // assemble builds the blocks in page order. Each automatic module picks from its pool with the seeded variety engine,
 // excluding what the page already shows; one that cannot reach its minimum after the picks is hidden, with the reason.
-func (c *composer) assemble(ctx context.Context, ordered []domain.OrderedModule, autos map[string]*domain.ModuleDecision, pinned []domain.HomeBlock, decisions []domain.ModuleDecision) ([]domain.HomeBlock, []domain.ModuleDecision) {
+func (c *composer) assemble(ordered []domain.OrderedModule, autos map[string]*domain.ModuleDecision, pinned []domain.HomeBlock, decisions []domain.ModuleDecision) ([]domain.HomeBlock, []domain.ModuleDecision) {
 	pinnedBy := map[string]domain.HomeBlock{}
 	for _, b := range pinned {
 		pinnedBy["pin:"+b.ID] = b
@@ -252,7 +252,7 @@ func (c *composer) assemble(ctx context.Context, ordered []domain.OrderedModule,
 			d.Shown, d.Reason, d.Detail = false, domain.ReasonPageFull, fmt.Sprintf("The page already has the most modules admins allow (%d).", c.st.Caps.MaxModules)
 			continue
 		}
-		blocks, pool, picked, why := c.build(ctx, modKey, arg)
+		blocks, pool, picked, why := c.build(modKey, arg)
 		d.Pool, d.Picked = pool, picked
 		if len(blocks) == 0 {
 			d.Shown, d.Reason = false, why
@@ -328,7 +328,7 @@ func (c *composer) assemble(ctx context.Context, ordered []domain.OrderedModule,
 
 // build makes the block(s) of one automatic module. It returns the pool size, the items picked and, when it cannot be
 // shown, the reason.
-func (c *composer) build(ctx context.Context, key, arg string) ([]domain.HomeBlock, int, int, string) {
+func (c *composer) build(key, arg string) ([]domain.HomeBlock, int, int, string) {
 	rule := c.st.Modules[key]
 	tracking := func(b domain.HomeBlock) domain.HomeBlock { b.Module, b.Scope = key, domain.ScopeShared; return b }
 	switch key {
@@ -463,7 +463,7 @@ func (c *composer) buildDepartments(rule domain.ModuleRule, tag func(domain.Home
 		d := byKey[p.Key]
 		labels := domain.DepartmentLabels(d.Name, c.st.DepartmentLabels)
 		cell := domain.BlockCell{Label: labels.For(c.locale, d.Name), Href: "/s?dept=" + url.QueryEscape(d.Name), ImageURL: d.Image, Key: d.Key, Labels: labels, Count: d.Count}
-		if _, ok := deptLabelKey(d.Key); ok {
+		if deptHasLabel(d.Key) {
 			cell.LabelKey = "dept." + d.Key
 		}
 		cells = append(cells, cell)
@@ -472,9 +472,10 @@ func (c *composer) buildDepartments(rule domain.ModuleRule, tag func(domain.Home
 	return []domain.HomeBlock{tag(domain.HomeBlock{ID: "department-tiles", Type: domain.BlockDepartmentTiles, TitleKey: domain.KeyDepartmentsTitle, Cells: cells})}, len(cand), len(cells), ""
 }
 
-func deptLabelKey(key string) (string, bool) {
+// deptHasLabel reports whether the department has its own translated label.
+func deptHasLabel(key string) bool {
 	_, ok := domain.DepartmentLabels(key, nil)["fr"]
-	return key, ok && domain.DepartmentLabels(key, nil)["fr"] != ""
+	return ok && domain.DepartmentLabels(key, nil)["fr"] != ""
 }
 
 func (c *composer) buildCommunities(rule domain.ModuleRule, tag func(domain.HomeBlock) domain.HomeBlock) ([]domain.HomeBlock, int, int, string) {

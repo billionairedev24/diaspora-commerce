@@ -130,9 +130,12 @@ abstract class FulfilmentIntegrationTest {
 
     static PlacedOrder.PlacedShipment shipment(String shipmentId, String type, String method, boolean handover,
                                                Boolean perishable, String atin) {
+        PlacedOrder.SellerPickup pickup = "SELLER_FULFILLED".equals(type) && "AFROTRANSACT_DELIVERY".equals(method)
+                ? new PlacedOrder.SellerPickup("loc-mama-tee", null, null) : null;
         return new PlacedOrder.PlacedShipment(shipmentId, "org-mama-tee", "Mama Tee's Pantry", type, method,
                 LocalDate.of(2026, 10, 11), handover, perishable, null,
-                List.of(new PlacedOrder.PlacedLine(UUID.randomUUID().toString(), atin, "Item " + atin, 1)));
+                List.of(new PlacedOrder.PlacedLine(UUID.randomUUID().toString(), atin, "Item " + atin, 1)),
+                null, pickup);
     }
 
     // ------------------------------------------------------------------ driver events

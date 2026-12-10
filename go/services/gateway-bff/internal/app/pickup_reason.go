@@ -14,7 +14,7 @@ import (
 //     ACTIVE carrier-gateway pickup location of kind SELLER owned by the seller's organisation, with opening hours);
 //  2. the shopper has a delivery address with a 5 digit ZIP;
 //  3. the place is within pickupRadiusMiles of the address when both are located, else in the same ZIP area (first 5, then 3 digits).
-func pickupReason(p domain.CheckoutPackage, platform, own []port.PickupLocation, addr *port.IdentityAddress, zip string, lookupFailed bool) string {
+func pickupReason(p domain.CheckoutPackage, own []port.PickupLocation, addr *port.IdentityAddress, zip string, lookupFailed bool) string {
 	if len(p.PickupPoints) > 0 {
 		return ""
 	}

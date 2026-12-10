@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -357,7 +358,8 @@ func AdvertorialBody(body map[string]any, create bool) (map[string]any, error) {
 	out := map[string]any{}
 	if create {
 		if g, err := GenerateAdvertorialBody(body); err != nil {
-			if p, ok := err.(*Problem); ok {
+			p := &Problem{}
+			if errors.As(err, &p) {
 				for k, v := range p.Errors {
 					problems[k] = v
 				}

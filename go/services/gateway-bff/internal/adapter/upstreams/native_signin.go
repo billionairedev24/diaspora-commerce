@@ -28,7 +28,7 @@ func NewNativeSignIn(c httpclient.Client, tokens port.ServiceTokens) port.Native
 func (n *nativeSignInImpl) post(ctx context.Context, path string, body map[string]any, out any) error {
 	bearer, err := n.tokens.Token(ctx, firstPartyScope)
 	if err != nil {
-		return err
+		return fmt.Errorf("first-party token: %w", err)
 	}
 	_, err = call(ctx, n.c, httpclient.Request{Method: http.MethodPost, Path: path, Bearer: bearer, JSON: body}, out)
 	return err

@@ -28,7 +28,7 @@ func consentCookie(analytics bool) *http.Cookie {
 
 func attribute(site *attrSite, cookies ...*http.Cookie) {
 	h := &handlersImpl{s: Services{Site: site}}
-	r := httptest.NewRequest(http.MethodPost, "/v1/checkout/orders", nil)
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/v1/checkout/orders", nil)
 	r.Header.Set("Accept-Language", "fr-FR,fr;q=0.9")
 	for _, c := range cookies {
 		r.AddCookie(c)

@@ -198,7 +198,11 @@ func (l *liveSource) nearServices(ctx context.Context, zip string) ([]port.UpBkL
 	if l.s.d.Services == nil || !zip5Home(zip) {
 		return nil, nil
 	}
-	return l.s.d.Services.Search(ctx, "", "", zip)
+	out, err := l.s.d.Services.Search(ctx, "", "", zip)
+	if err != nil {
+		return nil, fmt.Errorf("search services near zip: %w", err)
+	}
+	return out, nil
 }
 
 // ------------------------------------------------------------------ fixtures (staff "simulate a catalogue")

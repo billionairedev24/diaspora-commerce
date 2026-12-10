@@ -79,8 +79,9 @@ func runInstant(body map[string]any, key string, required bool, problems map[str
 	return t.UTC(), true
 }
 
-// boundedCount reads an optional whole number in [lo, hi]; absent or null is left out.
-func boundedCount(body map[string]any, key string, lo, hi int64, problems map[string]string, out map[string]any) (int64, bool) {
+// boundedCount reads an optional whole number in [1, hi]; absent or null is left out.
+func boundedCount(body map[string]any, key string, hi int64, problems map[string]string, out map[string]any) (int64, bool) {
+	const lo = 1
 	v, ok := body[key]
 	if !ok || v == nil {
 		return 0, false
@@ -149,10 +150,10 @@ func RunScheduleBody(body map[string]any, create bool) (map[string]any, error) {
 		problems["sellerPickupAt"] = "Sellers are collected between the cutoff and the end of the delivery window"
 	}
 	optionalFee(body, "feeMinor", problems, out)
-	minOrders, hasMin := boundedCount(body, "minOrders", 1, MaxRunOrders, problems, out)
-	capOrders, hasCap := boundedCount(body, "capacityOrders", 1, MaxRunOrders, problems, out)
-	boundedCount(body, "capacityPackages", 1, MaxRunPackages, problems, out)
-	boundedCount(body, "extendDays", 1, 30, problems, out)
+	minOrders, hasMin := boundedCount(body, "minOrders", MaxRunOrders, problems, out)
+	capOrders, hasCap := boundedCount(body, "capacityOrders", MaxRunOrders, problems, out)
+	boundedCount(body, "capacityPackages", MaxRunPackages, problems, out)
+	boundedCount(body, "extendDays", 30, problems, out)
 	if hasMin && hasCap && capOrders < minOrders {
 		problems["capacityOrders"] = "Capacity cannot be below the minimum orders"
 	}

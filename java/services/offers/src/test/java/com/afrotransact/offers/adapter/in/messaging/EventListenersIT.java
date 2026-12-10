@@ -1,6 +1,7 @@
 package com.afrotransact.offers.adapter.in.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -15,6 +16,7 @@ import com.afrotransact.offers.domain.Fulfilment;
 import com.afrotransact.offers.domain.SellerKind;
 import com.afrotransact.offers.it.OffersIntegrationTest;
 import com.afrotransact.offers.it.TestActors;
+import com.afrotransact.platform.events.consumer.NonRetryableEventException;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.internals.RecordHeader;
 import org.junit.jupiter.api.Test;
@@ -96,8 +98,8 @@ class EventListenersIT extends OffersIntegrationTest {
         assertThat(listing.offers(red, "USD").winner().view().offer().priceMinor()).isEqualTo(6499);
         catalogListener.onMessage(record("at.product.events", "catalog.product.taken_down", takedown, takenDown));
         assertThat(listing.offers(red, "USD").winner()).as("a redelivered takedown is ignored (inbox)").isNotNull();
-        catalogListener.onMessage(record("at.product.events", "catalog.product.created", UUID.randomUUID(),
-                "{not json"));
+        assertThatThrownBy(() -> catalogListener.onMessage(record("at.product.events", "catalog.product.created",
+                UUID.randomUUID(), "{not json"))).isInstanceOf(NonRetryableEventException.class);
     }
 
     @Test

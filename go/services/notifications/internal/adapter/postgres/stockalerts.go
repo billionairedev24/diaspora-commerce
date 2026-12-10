@@ -109,9 +109,6 @@ func (s *stockAlertStoreImpl) Subscribe(ctx context.Context, a domain.StockAlert
 		created = err == nil
 		return err
 	})
-	if errors.Is(err, domain.ErrAlertLimit) {
-		return out, false, err
-	}
 	if err != nil {
 		return out, false, fmt.Errorf("subscribe stock alert: %w", err)
 	}
@@ -132,7 +129,7 @@ func (s *stockAlertStoreImpl) Unsubscribe(ctx context.Context, userID, atin stri
 func (s *stockAlertStoreImpl) DeleteByID(ctx context.Context, id string) error {
 	u, err := uuid.Parse(id)
 	if err != nil {
-		return nil // not one of ours: nothing to delete
+		return nil //nolint:nilerr // not a UUID, so not one of ours: nothing to delete
 	}
 	if _, err := s.pool.Exec(ctx, `DELETE FROM stock_alert WHERE id = $1`, u); err != nil {
 		return fmt.Errorf("delete stock alert by id: %w", err)

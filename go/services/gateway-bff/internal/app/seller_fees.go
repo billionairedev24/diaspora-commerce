@@ -84,8 +84,8 @@ func (s *sellerFeesImpl) Fees(ctx context.Context, c *domain.Caller) (domain.Sel
 	if !out.Retail {
 		var wg sync.WaitGroup
 		var products, services *domain.SellerRateCard
-		wg.Go(func() { products = rateCardOf(ctx, fees, orgID, domain.FeeKindProduct, time.Time{}) })
-		wg.Go(func() { services = rateCardOf(ctx, fees, orgID, domain.FeeKindService, time.Time{}) })
+		wg.Go(func() { products = rateCardOf(ctx, fees, orgID, domain.FeeKindProduct) })
+		wg.Go(func() { services = rateCardOf(ctx, fees, orgID, domain.FeeKindService) })
 		wg.Wait()
 		if products != nil {
 			out.Negotiated = products.Negotiated

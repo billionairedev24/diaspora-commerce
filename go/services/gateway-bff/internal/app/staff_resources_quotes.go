@@ -358,8 +358,8 @@ func quoteSettingsForm(o jobj) domain.Form {
 		f.Help = "A role key such as platform.operations_manager. Leave empty to name a person only."
 		return f
 	}
-	num := func(key, label, help string, lo, hi float64) domain.FormField {
-		f := numberField(ff(key, label, "number", true), lo, hi)
+	num := func(key, label, help string, hi float64) domain.FormField {
+		f := numberField(ff(key, label, "number", true), 1, hi)
 		f.Help = help
 		f.Value = at(o, key)
 		return f
@@ -370,16 +370,16 @@ func quoteSettingsForm(o jobj) domain.Form {
 		return numberField(f, 0, 10000)
 	}
 	fields := []domain.FormField{
-		num("slaBusinessDays", "A request is answered within, business days", "Monday to Friday, 1 to 10.", 1, 10),
+		num("slaBusinessDays", "A request is answered within, business days", "Monday to Friday, 1 to 10.", 10),
 		withValue(numberField(ff("dueSoonPercent", "Due soon after this percent of the time", "number", true), 1, 99), at(o, "dueSoonPercent")),
-		num("unassignedAfterHours", "Escalate a request nobody has taken after, hours", "Counted from when it was asked.", 1, 720),
-		num("level2AfterHours", "Level 2 this many hours after the service level ends", "", 1, 720),
+		num("unassignedAfterHours", "Escalate a request nobody has taken after, hours", "Counted from when it was asked.", 720),
+		num("level2AfterHours", "Level 2 this many hours after the service level ends", "", 720),
 		withValue(withOptions(ff("autoAssign", "Auto-assignment", "select", true), []domain.FieldOption{{Value: "NONE", Label: "Off: cases wait in the pool"}, {Value: "ROUND_ROBIN", Label: "Round robin"}, {Value: "LEAST_LOADED", Label: "Least loaded"}}), at(o, "autoAssign")),
 		role(1), person(1), role(2), person(2),
 		dollars("minAmount", "Smallest amount an admin may agree (US dollars)"), dollars("maxAmount", "Largest amount an admin may agree (US dollars)"),
-		num("validityHours", "A quote can be used for, hours", "The shopper's pay link stops working after this.", 1, 720),
-		num("requestsPerHour", "Requests per shopper per hour", "Stops one person flooding the queue.", 1, 100),
-		num("duplicateWindowMinutes", "A repeat of the same cart and address returns the same request for, minutes", "", 1, 1440),
+		num("validityHours", "A quote can be used for, hours", "The shopper's pay link stops working after this.", 720),
+		num("requestsPerHour", "Requests per shopper per hour", "Stops one person flooding the queue.", 100),
+		num("duplicateWindowMinutes", "A repeat of the same cart and address returns the same request for, minutes", "", 1440),
 		reasonField(),
 	}
 	keys := []string{"slaBusinessDays", "dueSoonPercent", "unassignedAfterHours", "level2AfterHours", "autoAssign", "level1Role", "level1Person", "level2Role", "level2Person",

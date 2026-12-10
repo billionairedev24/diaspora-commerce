@@ -22,8 +22,8 @@ func shortRail() domain.Placements {
 	return domain.Placements{Rails: []domain.RailPlacement{{ID: "few", Title: "Few", Href: "/s", Source: domain.RailSource{Kind: "search"}, MinItems: 2}}}
 }
 
-func fillPlacement(id, adv, extra string) domain.BodyPlacement {
-	p := `{"headline":"Jollof week","text":"Rice and spice","cta":"Shop","href":"/s?q=jollof","imageUrl":"https://media.example/a.webp"` + extra
+func fillPlacement(id, adv string) domain.BodyPlacement {
+	p := `{"headline":"Jollof week","text":"Rice and spice","cta":"Shop","href":"/s?q=jollof","imageUrl":"https://media.example/a.webp"`
 	if adv != "" {
 		p += `,"advertiser":"` + adv + `"`
 	}
@@ -32,7 +32,7 @@ func fillPlacement(id, adv, extra string) domain.BodyPlacement {
 
 func TestShortRailIsFilledWithRelevantProductsFirst(t *testing.T) {
 	pl := shortRail()
-	pl.RailFill = []domain.BodyPlacement{fillPlacement("plc_ad", "Acme", "")}
+	pl.RailFill = []domain.BodyPlacement{fillPlacement("plc_ad", "Acme")}
 	h, _ := composeService(pl, shortRailSearch(10), nil).Home(context.Background(), nil)
 	b := find(h, "few")
 	if b == nil || len(b.Rail.Items) != domain.RailFillTarget || b.Rail.Fill != nil {
@@ -50,13 +50,13 @@ func TestShortRailIsFilledWithRelevantProductsFirst(t *testing.T) {
 func TestShortRailGetsSponsoredThenEditorialTileAndNothingElseCollapses(t *testing.T) {
 	ctx := context.Background()
 	pl := shortRail()
-	pl.RailFill = []domain.BodyPlacement{fillPlacement("plc_ed", "", ""), fillPlacement("plc_ad", "Acme", "")}
+	pl.RailFill = []domain.BodyPlacement{fillPlacement("plc_ed", ""), fillPlacement("plc_ad", "Acme")}
 	h, _ := composeService(pl, shortRailSearch(0), nil).Home(ctx, nil)
 	f := find(h, "few").Rail.Fill
 	if f == nil || !f.Sponsored || f.Advertiser != "Acme" || f.ID != "plc_ad" {
 		t.Fatalf("paid tile first, labelled with its advertiser: %+v", f)
 	}
-	pl.RailFill = []domain.BodyPlacement{fillPlacement("plc_ed", "", "")}
+	pl.RailFill = []domain.BodyPlacement{fillPlacement("plc_ed", "")}
 	h, _ = composeService(pl, shortRailSearch(0), nil).Home(ctx, nil)
 	if f := find(h, "few").Rail.Fill; f == nil || f.Sponsored || f.ID != "plc_ed" {
 		t.Fatalf("editorial tile is not Sponsored: %+v", f)
@@ -70,7 +70,7 @@ func TestShortRailGetsSponsoredThenEditorialTileAndNothingElseCollapses(t *testi
 
 func TestFillTileDropsNonPhotoImageAndUsesOnlyEligibleProducts(t *testing.T) {
 	pl := shortRail()
-	pl.RailFill = []domain.BodyPlacement{fillPlacement("plc_ed", "", "")}
+	pl.RailFill = []domain.BodyPlacement{fillPlacement("plc_ed", "")}
 	pl.RailFill[0].Payload = payload(`{"headline":"H","cta":"Go","href":"/s","imageUrl":"https://media.example/placeholder.svg"}`)
 	h, _ := composeService(pl, shortRailSearch(0), nil).Home(context.Background(), nil)
 	if f := find(h, "few").Rail.Fill; f == nil || f.ImageURL != nil {
@@ -80,7 +80,7 @@ func TestFillTileDropsNonPhotoImageAndUsesOnlyEligibleProducts(t *testing.T) {
 
 func TestRecentlyViewedIsNeverToppedUpWithOtherProductsButGetsATile(t *testing.T) {
 	search := &rulesSearch{hits: map[string][]port.SearchHit{"Groceries|rating|": manyHits("ATREL", 10)}}
-	pl := domain.Placements{RailFill: []domain.BodyPlacement{fillPlacement("plc_ed", "", "")}}
+	pl := domain.Placements{RailFill: []domain.BodyPlacement{fillPlacement("plc_ed", "")}}
 	svc := newHomeService(pl, search, nil).(*siteServiceImpl)
 	items, fill, err := svc.RecentlyViewedRail(context.Background(), nil, []string{"ATGARI0001", "ATRICE0001"})
 	if err != nil || len(items) != 2 {

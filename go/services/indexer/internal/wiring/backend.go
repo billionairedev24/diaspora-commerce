@@ -30,6 +30,7 @@ type Backend struct {
 	EnsureIndex func(ctx context.Context, market string) error
 }
 
+// NewBackend builds the Backend for cfg.SearchProvider (Meilisearch by default, or Elasticsearch).
 func NewBackend(cfg config.Config) (Backend, error) {
 	switch p := strings.ToLower(strings.TrimSpace(cfg.SearchProvider)); p {
 	case providerElasticsearch:

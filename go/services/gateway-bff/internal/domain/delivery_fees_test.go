@@ -22,7 +22,8 @@ func fieldsOf(t *testing.T, err error) map[string]string {
 }
 
 func TestFeeMethodAndCurrencyAreChecked(t *testing.T) {
-	for in, want := range map[string]string{"afrotransact_delivery": "AFROTRANSACT_DELIVERY", " carrier ": "CARRIER", "Pickup": "PICKUP"} {
+	for _, tc := range []struct{ in, want string }{{"afrotransact_delivery", "AFROTRANSACT_DELIVERY"}, {" carrier ", "CARRIER"}, {"Pickup", "PICKUP"}} {
+		in, want := tc.in, tc.want
 		if got, ok := domain.ValidFeeMethod(in); !ok || got != want {
 			t.Errorf("method %q = %q %v", in, got, ok)
 		}

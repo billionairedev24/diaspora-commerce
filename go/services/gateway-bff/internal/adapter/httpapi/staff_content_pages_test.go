@@ -172,7 +172,7 @@ func (f *fakeContent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJ(w, 200, out)
 	case strings.HasPrefix(p, "/v1/help/articles/shipping/revisions/") && strings.HasSuffix(p, "/restoration"):
-		n := int(strings.Count(p, "")) // revision 1 is the only one the test restores
+		n := strings.Count(p, "") // revision 1 is the only one the test restores
 		_ = n
 		first := f.revisions[0]
 		sections := first["sections"].([]any)

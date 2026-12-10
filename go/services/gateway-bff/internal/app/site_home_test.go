@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,10 +18,13 @@ var homeNow = time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
 type rulesSearch struct {
 	port.SearchClient
 	hits  map[string][]port.SearchHit
+	mu    sync.Mutex // rails search in parallel
 	asked []port.SearchParams
 }
 
 func (s *rulesSearch) Search(_ context.Context, p port.SearchParams) (port.SearchResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.asked = append(s.asked, p)
 	return port.SearchResult{Hits: s.hits[p.Department+"|"+p.Sort+"|"+p.Q]}, nil
 }

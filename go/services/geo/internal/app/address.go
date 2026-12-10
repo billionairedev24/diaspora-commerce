@@ -102,7 +102,7 @@ func (s *addressServiceImpl) Resolve(ctx context.Context, id, session string) (d
 }
 
 func (s *addressServiceImpl) Validate(ctx context.Context, req domain.ValidateRequest) (domain.Validation, error) {
-	a, err := req.Address.Normalize()
+	a, err := req.Normalize()
 	if err != nil {
 		return domain.Validation{}, fmt.Errorf("validate: %w", err)
 	}

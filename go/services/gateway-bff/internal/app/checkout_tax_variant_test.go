@@ -66,7 +66,7 @@ func TestQuoteLineCarriesVariantATINNotProductATIN(t *testing.T) {
 func TestBlockedLineKeepsProductATINForTheLink(t *testing.T) {
 	line := domain.CartLine{LineID: "ATV0000001", VariantATIN: "ATV0000001", ATIN: "ATP0000001", OfferID: "of1", Title: "Rice", Quantity: 1, PriceMinor: 500}
 	f := variantOnlyReturns() // knows nothing
-	sum := price(t, f, "", domain.CheckoutSummary{Currency: "USD", Packages: []domain.CheckoutPackage{pkg("a", 0, line)}})
+	sum := price(t, f, "", domain.CheckoutSummary{Currency: "USD", Packages: []domain.CheckoutPackage{pkg(0, line)}})
 	if len(sum.BlockedLines) != 1 || sum.BlockedLines[0].ATIN != "ATP0000001" || sum.BlockedLines[0].LineID != "ATV0000001" {
 		t.Fatalf("blocked: %+v", sum.BlockedLines)
 	}

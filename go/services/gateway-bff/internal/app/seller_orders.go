@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"net/http"
 	"slices"
@@ -355,7 +356,7 @@ func (s *sellerOrdersImpl) UpdateStatus(ctx context.Context, c *domain.Caller, k
 	}
 	ship = ship.Clean()
 	if err := ship.Validate(); err != nil {
-		return domain.SellerOrderDetail{}, err
+		return domain.SellerOrderDetail{}, fmt.Errorf("validate shipping details: %w", err)
 	}
 	if status != "PICKED_UP" {
 		ship = domain.ShipDetails{}
@@ -558,7 +559,7 @@ func (s *sellerOrdersImpl) SelfShipping(ctx context.Context, c *domain.Caller) (
 
 func (s *sellerOrdersImpl) SetSelfShipping(ctx context.Context, c *domain.Caller, in domain.SellerSelfShippingInput) (domain.SellerSelfShipping, error) {
 	if err := in.Validate(); err != nil {
-		return domain.SellerSelfShipping{}, err
+		return domain.SellerSelfShipping{}, fmt.Errorf("validate self-shipping: %w", err)
 	}
 	if _, err := s.r.require(ctx, c, domain.OrgKindSeller, "orders", domain.LevelEdit); err != nil {
 		return domain.SellerSelfShipping{}, err

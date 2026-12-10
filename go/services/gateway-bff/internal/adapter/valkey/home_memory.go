@@ -32,7 +32,7 @@ func (h *homeMemoryImpl) Load(ctx context.Context, key string) (port.HomeVisitSt
 	}
 	var st port.HomeVisitState
 	if err := json.Unmarshal(b, &st); err != nil {
-		return port.HomeVisitState{}, false, nil // an unreadable entry is a forgotten visit
+		return port.HomeVisitState{}, false, nil //nolint:nilerr // an unreadable entry is a forgotten visit
 	}
 	return st, true, nil
 }

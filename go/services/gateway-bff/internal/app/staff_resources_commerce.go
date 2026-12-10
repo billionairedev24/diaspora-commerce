@@ -151,7 +151,7 @@ func ordersResource() *staffResource {
 					if code != "" && !domain.IsHandoverCode(code) {
 						return domain.ValidationProblem(map[string]string{"handoverCode": "Enter the 4 digits"})
 					}
-					if reasonRequired(to, shipmentMode(shipmentJobj(o, shipmentID))) && strings.TrimSpace(vs(v, "reason")) == "" && !(to == "DELIVERED" && code != "") {
+					if reasonRequired(to, shipmentMode(shipmentJobj(o, shipmentID))) && strings.TrimSpace(vs(v, "reason")) == "" && (to != "DELIVERED" || code == "") {
 						return domain.ValidationProblem(map[string]string{"reason": "Say why (required to " + strings.ToLower(shipmentStepVerbs[to]) + ")"})
 					}
 					return sc.post(ctx, sc.up.Orders, "/v1/shipments/"+url.PathEscape(shipmentID)+"/transitions", omitEmpty(jobj{"to": to, "reason": vs(v, "reason"), "handoverCode": code}), nil)

@@ -71,8 +71,9 @@ func bearerOf(r *http.Request) string {
 
 const (
 	// ProxyIPHeader and ProxyTokenHeader are set by the web apps' /api/bff proxy (see web/packages/api-client correlation.ts).
-	ProxyIPHeader    = "X-AT-Client-IP"
-	ProxyTokenHeader = "X-AT-Proxy-Token"
+	ProxyIPHeader = "X-AT-Client-IP"
+	// ProxyTokenHeader carries the proxy's shared token.
+	ProxyTokenHeader = "X-AT-Proxy-Token" //nolint:gosec // G101: a header name, not a credential
 )
 
 // clientIP is the address used for rate limits and abuse signals: the web proxy's visitor IP when it proved itself with

@@ -214,7 +214,7 @@ func (u *Upstreams) matchRoutes(mux *http.ServeMux) {
 			problem(w, 409, "catalog.wrong-match-open", "We are checking this barcode. We will tell you within 2 business days.", nil)
 			return
 		}
-		req := map[string]any{"id": "c0c0c0c0-0000-4000-8000-00000000000" + string(rune('1'+len(requests))), "atin": atin, "title": "Raw Shea Butter, 8 oz", "type": typ,
+		req := map[string]any{"id": "c0c0c0c0-0000-4000-8000-00000000000" + string(rune('1'+len(requests))), "atin": atin, "title": "Raw Shea Butter, 8 oz", "type": typ, //nolint:gosec // G115: a test fake holds a handful of requests
 			"field": b["field"], "payload": b["payload"], "note": b["note"], "status": "PENDING", "requestedByOrg": "org_kente", "requestedAt": "2026-11-12T09:00:00Z",
 			"slaDueAt": "2026-11-16T09:00:00Z", "version": 1}
 		requests = append(requests, req)

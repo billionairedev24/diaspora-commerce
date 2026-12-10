@@ -141,7 +141,7 @@ func TestOtherSlotRules(t *testing.T) {
 }
 
 func TestSlotParsingAndLibraryMapping(t *testing.T) {
-	for in, want := range map[string]domain.ImageSlot{"main": domain.ImageSlotMain, " Other ": domain.ImageSlotOther, "": domain.ImageSlotOther,
+	for in, want := range map[string]domain.ImageSlot{"main": domain.ImageSlotMain, " Other ": domain.ImageSlotOther, "": domain.ImageSlotOther, //nolint:gocritic // " Other " is deliberate: ParseImageSlot trims and case-folds
 		"SWATCH": domain.ImageSlotSwatch, "label": domain.ImageSlotLabel} {
 		if got, ok := domain.ParseImageSlot(in); !ok || got != want {
 			t.Fatalf("%q: %s %v", in, got, ok)

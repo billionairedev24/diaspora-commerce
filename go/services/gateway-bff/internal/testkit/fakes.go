@@ -323,7 +323,7 @@ var legalFixtureOrder = []string{"conditions-of-use", "privacy", "cookies", "pri
 	"referral-terms", "preorder-delivery-terms", "community-guidelines", "ip-policy", "provider-terms", "payments-terms",
 	"subprocessors", "data-processing", "seller-fees"}
 
-var legalFixtureTitles = map[string]string{"conditions-of-use": "Conditions of Use", "privacy": "Privacy Notice",
+var legalFixtureTitles = map[string]string{"conditions-of-use": "Conditions of Use", "privacy": "Privacy Notice", //nolint:gosec // G101: page titles, not credentials
 	"cookies": "Cookie Notice", "privacy-choices": "Your Privacy Choices", "returns": "Returns & Refunds",
 	"seller-terms": "Seller Terms", "prohibited-items": "Prohibited & Restricted Items",
 	"accessibility": "Accessibility Statement", "sms-terms": "SMS & Notification Terms", "gift-card-terms": "Gift Card Terms",

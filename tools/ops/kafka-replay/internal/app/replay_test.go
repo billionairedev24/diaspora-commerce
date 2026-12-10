@@ -19,10 +19,10 @@ const (
 func fixture() (*fakeKafka, *memLedger, *fakeClock, app.Replayer) {
 	k := newFakeKafka()
 	k.add(dlq,
-		dlqRecord("o-1", "11111111-0000-0000-0000-000000000001", "order.created", orig, group, "2026-03-01T10:00:00Z"),
-		dlqRecord("o-2", "11111111-0000-0000-0000-000000000002", "order.paid", orig, group, "2026-03-02T10:00:00Z"),
-		dlqRecord("o-3", "11111111-0000-0000-0000-000000000003", "order.paid", orig, "fulfilment-service", "2026-03-03T10:00:00Z"),
-		dlqRecord("o-2", "11111111-0000-0000-0000-000000000004", "order.cancelled", orig, group, "2026-03-04T10:00:00Z"),
+		dlqRecord("o-1", "11111111-0000-0000-0000-000000000001", "order.created", group, "2026-03-01T10:00:00Z"),
+		dlqRecord("o-2", "11111111-0000-0000-0000-000000000002", "order.paid", group, "2026-03-02T10:00:00Z"),
+		dlqRecord("o-3", "11111111-0000-0000-0000-000000000003", "order.paid", "fulfilment-service", "2026-03-03T10:00:00Z"),
+		dlqRecord("o-2", "11111111-0000-0000-0000-000000000004", "order.cancelled", group, "2026-03-04T10:00:00Z"),
 	)
 	led := &memLedger{}
 	clock := &fakeClock{now: time.Date(2026, 3, 10, 12, 0, 0, 0, time.UTC)}

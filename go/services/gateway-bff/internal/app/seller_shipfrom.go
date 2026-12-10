@@ -241,7 +241,7 @@ func (s *sellerShipFromImpl) SetCustomerPickup(ctx context.Context, c *domain.Ca
 }
 
 // pickupIsOn reads carrier-gateway: is the address's pickup place active now (an unreadable answer is an error, so
-// pickup is never switched on on a guess).
+// pickup is never switched on a guess).
 func (s *sellerShipFromImpl) pickupIsOn(ctx context.Context, c *domain.Caller, orgID, id string) (bool, error) {
 	locs, err := s.r.d.Carrier.ManagedPickupLocations(ctx, c.BearerToken, orgID)
 	if err != nil {

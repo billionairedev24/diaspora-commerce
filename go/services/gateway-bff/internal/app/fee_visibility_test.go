@@ -21,10 +21,10 @@ func (failingFees) RateCard(context.Context, string, string, time.Time) (port.Ra
 // Roles without payouts:read lose the rate card, negotiated rates and plan fee lines (payments refuses them). The seller
 // screens must hide those blocks, not fail: the card is nil (omitted), the lists are empty arrays, never null.
 func TestRefusedRateCardAndPlanFeesHideGracefully(t *testing.T) {
-	if got := rateCardOf(context.Background(), failingFees{}, "org-1", "PRODUCT", time.Time{}); got != nil {
+	if got := rateCardOf(context.Background(), failingFees{}, "org-1", "PRODUCT"); got != nil {
 		t.Fatalf("a refused rate card must be omitted, got %+v", got)
 	}
-	if got := rateCardOf(context.Background(), nil, "org-1", "PRODUCT", time.Time{}); got != nil {
+	if got := rateCardOf(context.Background(), nil, "org-1", "PRODUCT"); got != nil {
 		t.Fatalf("no fees client: %+v", got)
 	}
 	raw, err := json.Marshal(planFeeDeductionsOf(nil))

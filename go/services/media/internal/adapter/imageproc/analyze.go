@@ -65,7 +65,7 @@ func (a *analyzerImpl) Analyze(data []byte, contentType string, snap bool, rules
 	full := flatten(src)
 	hash := DHash(full) // before anything is changed, so it matches the hash the duplicate check stores
 	w, h := full.Bounds().Dx(), full.Bounds().Dy()
-	whiteMin := uint8(clamp(rules.WhiteChannelMin, 0, 255)) //nolint:gosec // clamped
+	whiteMin := uint8(clamp(rules.WhiteChannelMin, 255)) //nolint:gosec // clamped
 	big := rules.SnapMaxPixels > 0 && w*h > rules.SnapMaxPixels
 	probe := full
 	if big {
@@ -152,7 +152,8 @@ func scale(src *image.RGBA, w, h int) *image.RGBA {
 	return dst
 }
 
-func clamp(v, lo, hi int) int { return max(lo, min(hi, v)) }
+// clamp limits v to [0, hi].
+func clamp(v, hi int) int { return max(0, min(hi, v)) }
 
 func white(p []uint8, i int, min uint8) bool {
 	return p[i] >= min && p[i+1] >= min && p[i+2] >= min
@@ -193,7 +194,7 @@ func ringStats(img *image.RGBA, ring int, whiteMin uint8) (ratio float64, corner
 	for _, c := range [][2]int{{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}} {
 		for dy := range 2 {
 			for dx := range 2 {
-				x, y := clamp(c[0]+signOf(c[0], w)*dx, 0, w-1), clamp(c[1]+signOf(c[1], h)*dy, 0, h-1)
+				x, y := clamp(c[0]+signOf(c[0], w)*dx, w-1), clamp(c[1]+signOf(c[1], h)*dy, h-1)
 				if !white(img.Pix, y*img.Stride+x*4, whiteMin) {
 					corners = false
 				}
@@ -386,13 +387,13 @@ func edgePoint(img *image.RGBA, edge int, frac float64, depth int) (x, y int) {
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
 	switch edge {
 	case 0:
-		return clamp(int(frac*float64(w)), 0, w-1), clamp(depth, 0, h-1)
+		return clamp(int(frac*float64(w)), w-1), clamp(depth, h-1)
 	case 1:
-		return clamp(int(frac*float64(w)), 0, w-1), clamp(h-1-depth, 0, h-1)
+		return clamp(int(frac*float64(w)), w-1), clamp(h-1-depth, h-1)
 	case 2:
-		return clamp(depth, 0, w-1), clamp(int(frac*float64(h)), 0, h-1)
+		return clamp(depth, w-1), clamp(int(frac*float64(h)), h-1)
 	default:
-		return clamp(w-1-depth, 0, w-1), clamp(int(frac*float64(h)), 0, h-1)
+		return clamp(w-1-depth, w-1), clamp(int(frac*float64(h)), h-1)
 	}
 }
 

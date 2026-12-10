@@ -2,15 +2,15 @@ package domain
 
 import "testing"
 
-func fp(atin, dept string) ProductSummary {
+func fp(atin string) ProductSummary {
 	img := "https://media.example/" + atin + ".webp"
-	return ProductSummary{ATIN: atin, Department: dept, InStock: true, ImageURL: &img}
+	return ProductSummary{ATIN: atin, Department: "Groceries", InStock: true, ImageURL: &img}
 }
 
 func rf(n int, prefix string) []ProductSummary {
 	out := make([]ProductSummary, n)
 	for i := range out {
-		out[i] = fp(prefix+string(rune('A'+i)), "Groceries")
+		out[i] = fp(prefix + string(rune('A'+i)))
 	}
 	return out
 }
@@ -54,10 +54,10 @@ func TestSponsoredBeforeEditorialAndLabelled(t *testing.T) {
 func TestAuctionBeatsEditorialButNeedsAdvertiserAndProducts(t *testing.T) {
 	editorial := RailFillCandidate{Tile: RailFill{ID: "e1", Title: "Easter", Href: "/s?q=easter"}}
 	good := func() *RailFill {
-		return &RailFill{Kind: RailFillSponsoredProducts, Sponsored: true, Advertiser: "Marketplace sellers", Title: "Sponsored", Href: "/s", Products: []ProductSummary{fp("S1", "Groceries"), fp("A0", "Groceries")}}
+		return &RailFill{Kind: RailFillSponsoredProducts, Sponsored: true, Advertiser: "Marketplace sellers", Title: "Sponsored", Href: "/s", Products: []ProductSummary{fp("S1"), fp("A0")}}
 	}
 	items := rf(3, "A")
-	items[0] = fp("A0", "Groceries")
+	items[0] = fp("A0")
 	r := PickRailFill(RailFillInput{Items: items, Auction: good, Placements: []RailFillCandidate{editorial}})
 	if r.Tier != "sponsored" || len(r.Fill.Products) != 1 || r.Fill.Products[0].ATIN != "S1" {
 		t.Fatalf("auction tile should drop products already in the rail: %+v", r.Fill)

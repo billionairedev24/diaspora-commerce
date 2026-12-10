@@ -6,7 +6,6 @@ import (
 	"hash/fnv"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
 )
@@ -36,7 +35,7 @@ type railFillPayload struct {
 
 // railFillCandidates decodes the rail_fill placements: valid payloads only, an image only when it is a real photo, and
 // a state filter applied. Products named by SKU are resolved once and must be eligible (in stock, real photo).
-func (s *siteServiceImpl) railFillCandidates(ctx context.Context, pl domain.Placements, loc domain.DeliveryLocation, now time.Time) []domain.RailFillCandidate {
+func (s *siteServiceImpl) railFillCandidates(ctx context.Context, pl domain.Placements, loc domain.DeliveryLocation) []domain.RailFillCandidate {
 	var out []domain.RailFillCandidate
 	for _, bp := range pl.RailFill {
 		var p railFillPayload
@@ -53,7 +52,7 @@ func (s *siteServiceImpl) railFillCandidates(ctx context.Context, pl domain.Plac
 			tile.ImageURL = p.ImageURL
 		}
 		if len(p.SKUs) > 0 {
-			tile.Products = eligibleOnly(s.byATIN(ctx, p.SKUs[:min(len(p.SKUs), 3)], 3, now))
+			tile.Products = eligibleOnly(s.byATIN(ctx, p.SKUs[:min(len(p.SKUs), 3)], 3))
 		}
 		out = append(out, domain.RailFillCandidate{Tile: tile, Priority: bp.Priority, Departments: p.Departments})
 	}
@@ -119,7 +118,7 @@ func fillable(b domain.HomeBlock) bool {
 
 // fillRails fills every short organic rail of the page, in page order. used holds what the page shows (extended with
 // products added). quiet (crawler, staff preview) never runs the sponsored auction, which would record impressions.
-func (s *siteServiceImpl) fillRails(ctx context.Context, blocks []domain.HomeBlock, pl domain.Placements, sc shopperScope, used map[string]bool, quiet bool, now time.Time) {
+func (s *siteServiceImpl) fillRails(ctx context.Context, blocks []domain.HomeBlock, pl domain.Placements, sc shopperScope, used map[string]bool, quiet bool) {
 	var short []int
 	for i, b := range blocks {
 		if fillable(b) && len(b.Rail.Items) < domain.RailFillTarget && len(short) < maxFilledRails {
@@ -129,12 +128,12 @@ func (s *siteServiceImpl) fillRails(ctx context.Context, blocks []domain.HomeBlo
 	if len(short) == 0 {
 		return
 	}
-	cands := s.railFillCandidates(ctx, pl, sc.loc, now)
+	cands := s.railFillCandidates(ctx, pl, sc.loc)
 	auctions := 0
 	for _, i := range short {
 		b := &blocks[i]
 		relax, deals := relaxMode(*b)
-		res := s.fillOne(ctx, b.Rail.ID, b.Rail.Items, cands, sc, used, quiet, relax, deals, &auctions, now)
+		res := s.fillOne(ctx, b.Rail.ID, b.Rail.Items, cands, sc, used, quiet, relax, deals, &auctions)
 		b.Rail.Items = res.Items
 		b.Rail.Fill = res.Fill
 		for _, p := range res.Items {
@@ -152,7 +151,7 @@ func (s *siteServiceImpl) fillRails(ctx context.Context, blocks []domain.HomeBlo
 }
 
 // fillOne resolves the fill of one rail.
-func (s *siteServiceImpl) fillOne(ctx context.Context, railID string, items []domain.ProductSummary, cands []domain.RailFillCandidate, sc shopperScope, used map[string]bool, quiet, relax, dealsOnly bool, auctions *int, now time.Time) domain.RailFillResult {
+func (s *siteServiceImpl) fillOne(ctx context.Context, railID string, items []domain.ProductSummary, cands []domain.RailFillCandidate, sc shopperScope, used map[string]bool, quiet, relax, dealsOnly bool, auctions *int) domain.RailFillResult {
 	dept := railDepartment(items)
 	in := domain.RailFillInput{Items: items, Department: dept, Used: used, Placements: cands, Rotate: rotation(sc.seed, railID)}
 	// (1) relaxed products: the same department, nearest sellers first, popular and in stock. Only fetched when needed.
@@ -208,6 +207,6 @@ func (s *siteServiceImpl) RecentlyViewedRail(ctx context.Context, c *domain.Call
 	}
 	sc := newScope(loc, c, now)
 	auctions := 0
-	res := s.fillOne(ctx, "recently-viewed", items, s.railFillCandidates(ctx, pl, loc, now), sc, map[string]bool{}, false, false, false, &auctions, now)
+	res := s.fillOne(ctx, "recently-viewed", items, s.railFillCandidates(ctx, pl, loc), sc, map[string]bool{}, false, false, false, &auctions)
 	return items, res.Fill, nil
 }

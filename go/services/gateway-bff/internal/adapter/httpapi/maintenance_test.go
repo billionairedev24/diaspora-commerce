@@ -25,7 +25,7 @@ func (f fixedMaintenance) Set(context.Context, string, app.MaintenanceChange) (d
 func serveGate(m domain.Maintenance, method, path string) *httptest.ResponseRecorder {
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	rec := httptest.NewRecorder()
-	maintenanceGate(fixedMaintenance{m}, slog.Default())(next).ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+	maintenanceGate(fixedMaintenance{m}, slog.Default())(next).ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), method, path, nil))
 	return rec
 }
 

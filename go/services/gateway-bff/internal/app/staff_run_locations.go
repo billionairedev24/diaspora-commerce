@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 
@@ -25,7 +26,7 @@ func locationPath(id string, rest ...string) string {
 func (s *staffPreordersImpl) CreateRunLocation(ctx context.Context, c *domain.Caller, body map[string]any) (any, error) {
 	sent, err := domain.RunLocationBody(body, true)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("run location: %w", err)
 	}
 	sc, can, err := s.need(ctx, c, poManage)
 	if err != nil {
@@ -45,7 +46,7 @@ func (s *staffPreordersImpl) UpdateRunLocation(ctx context.Context, c *domain.Ca
 	}
 	sent, err := domain.RunLocationBody(body, false)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("run location: %w", err)
 	}
 	sc, can, err := s.need(ctx, c, poManage)
 	if err != nil {
@@ -73,7 +74,7 @@ func (s *staffPreordersImpl) SwitchRunLocation(ctx context.Context, c *domain.Ca
 	}
 	sent, err := domain.RunLocationSwitchBody(body, !on)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("run location switch: %w", err)
 	}
 	sc, can, err := s.need(ctx, c, poManage)
 	if err != nil {

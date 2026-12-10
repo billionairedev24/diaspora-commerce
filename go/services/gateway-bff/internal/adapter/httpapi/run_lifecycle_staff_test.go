@@ -24,7 +24,8 @@ const (
 )
 
 // fakeRun is a run as delivery-runs answers it.
-func fakeRun(id, status string, reserved, minimum int) map[string]any {
+func fakeRun(id, status string, reserved int) map[string]any {
+	const minimum = 10
 	return map[string]any{"id": id, "locationId": runLocationID, "status": status, "windowStart": "2026-10-24T15:00:00Z", "windowEnd": "2026-10-24T19:00:00Z",
 		"cutoffAt": "2026-10-23T01:00:00Z", "originalCutoffAt": "2026-10-23T01:00:00Z", "opensAt": nil, "sellerPickupAt": "2026-10-23T13:00:00Z", "feeMinor": 799,
 		"currency": "USD", "minOrders": minimum, "capacityOrders": 40, "capacityPackages": nil, "dropMode": "DOORSTEP", "pickupPoint": nil, "cutoffPolicy": "EXTEND",
@@ -94,7 +95,7 @@ func (f *fakeDeliveryRuns) runLifecycle(w http.ResponseWriter, r *http.Request, 
 			problemDetail(w, 422, "delivery-runs.location-inactive", "The location is not active")
 			return true
 		}
-		run := fakeRun(draftRunID, "DRAFT", 0, 10)
+		run := fakeRun(draftRunID, "DRAFT", 0)
 		for _, k := range []string{"locationId", "windowStart", "windowEnd", "cutoffAt", "feeMinor", "minOrders", "capacityOrders", "notes", "cutoffPolicy", "dropMode", "opensAt"} {
 			if v, ok := body[k]; ok {
 				run[k] = v
@@ -111,8 +112,8 @@ func (f *fakeDeliveryRuns) runLifecycle(w http.ResponseWriter, r *http.Request, 
 		return false
 	}
 	runs := map[string]map[string]any{
-		runID: fakeRun(runID, "OPEN", 7, 10), draftRunID: fakeRun(draftRunID, "DRAFT", 0, 10), metRunID: fakeRun(metRunID, "OPEN", 12, 10),
-		onTheRoadRunID: fakeRun(onTheRoadRunID, "OUT_FOR_DELIVERY", 12, 10),
+		runID: fakeRun(runID, "OPEN", 7), draftRunID: fakeRun(draftRunID, "DRAFT", 0), metRunID: fakeRun(metRunID, "OPEN", 12),
+		onTheRoadRunID: fakeRun(onTheRoadRunID, "OUT_FOR_DELIVERY", 12),
 	}
 	run, found := runs[id]
 	if !found {

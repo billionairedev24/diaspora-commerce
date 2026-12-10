@@ -33,11 +33,11 @@ const Name = "cart"
 // max(4, NumCPU). A lower pool_max_conns in DB_URL is respected.
 const maxPoolConns = 3
 
-// Deps and Module are the shared module contract (go/pkg/module).
-type (
-	Deps   = module.Deps
-	Module = module.Module
-)
+// Deps is the shared module dependency contract (go/pkg/module).
+type Deps = module.Deps
+
+// Module is the shared module contract (go/pkg/module).
+type Module = module.Module
 
 // New builds the cart service: guest carts in Redis/Valkey, customer carts in PostgreSQL.
 func New(deps Deps) (Module, error) {
@@ -48,7 +48,7 @@ func New(deps Deps) (Module, error) {
 		return Module{}, fmt.Errorf("load config: %w", err)
 	}
 	if err := pkgconfig.RequireAuthOutsideLocal(loader.Env(), cfg.Auth.Enabled); err != nil {
-		return Module{}, err
+		return Module{}, fmt.Errorf("auth guard: %w", err)
 	}
 	log := deps.Log(Name, loader.Env())
 	var closers module.Closers

@@ -238,11 +238,12 @@ func (s *sellerCatalogImpl) sellableStock(ctx context.Context, bearer string, ro
 			}
 		}
 		if hasQty {
-			if rows[i].Fulfilment == domain.FulfilledByAfroTransact {
+			switch {
+			case rows[i].Fulfilment == domain.FulfilledByAfroTransact:
 				rows[i].Stock = qty
-			} else if rows[i].Status != "LIVE" && qty == 0 {
+			case rows[i].Status != "LIVE" && qty == 0:
 				rows[i].Stock = 0
-			} else if qty > rows[i].Stock || rows[i].Stock == 0 {
+			case qty > rows[i].Stock || rows[i].Stock == 0:
 				rows[i].Stock = qty
 			}
 		}
@@ -547,8 +548,8 @@ func (s *sellerCatalogImpl) Upload(ctx context.Context, c *domain.Caller, in Upl
 	fileName, contentType, size := in.FileName, in.ContentType, in.Size
 	var u port.MediaUpload
 	var err error
-	switch {
-	case in.Purpose == "product-image":
+	switch in.Purpose {
+	case "product-image":
 		u, err = s.r.d.Media.RequestImageUpload(ctx, c.BearerToken, port.MediaImageUpload{Purpose: in.Purpose, FileName: fileName, ContentType: contentType,
 			Size: size, Library: in.Library, Slot: in.Slot, Title: in.Title, Brand: in.Brand, ProductTypeCode: in.ProductTypeCode})
 	default:

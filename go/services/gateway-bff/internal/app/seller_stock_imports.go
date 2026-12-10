@@ -50,7 +50,7 @@ func (s *sellerStockImportImpl) client() (port.SellerStockImportClient, error) {
 }
 
 func (s *sellerStockImportImpl) access(ctx context.Context, c *domain.Caller, level string) (sellerCtx, error) {
-	return s.r.requireCap(ctx, c, domain.OrgKindSeller, "inventory", level, domain.CapBulkUpload)
+	return s.r.requireCap(ctx, c, "inventory", level, domain.CapBulkUpload)
 }
 
 func (s *sellerStockImportImpl) shape(i domain.StockImport) domain.StockImport {

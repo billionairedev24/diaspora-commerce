@@ -96,7 +96,7 @@ class DeliveryFeeIT {
 
     @BeforeEach
     void now() {
-        clock.set(Instant.now().truncatedTo(ChronoUnit.SECONDS));
+        clock.set(Instant.now().plusSeconds(1).truncatedTo(ChronoUnit.SECONDS));
     }
 
     @AfterEach

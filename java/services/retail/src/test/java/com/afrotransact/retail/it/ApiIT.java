@@ -64,6 +64,6 @@ class ApiIT extends RetailIntegrationTest {
                 + "\"storage\":\"AMBIENT\",\"reorderPoint\":150,\"packSize\":\"8 oz bar\",\"innerPack\":12,"
                 + "\"casePack\":48,\"unitWeightGrams\":230,\"standardCostMinor\":236,\"priceMinor\":949}");
         assertThat(item.statusCode()).isEqualTo(201);
-        assertThat(item.body()).contains("\"listingStatus\":\"DRAFT\"", "\"sku\":\"AT-AFR-", "\"gtin14\":\"0086001");
+        assertThat(item.body()).contains("\"listingStatus\":\"DRAFT\"", "\"sku\":\"AT-AFR-", "\"gtin14\":\"0004000");
     }
 }

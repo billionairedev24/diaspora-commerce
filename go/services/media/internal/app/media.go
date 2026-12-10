@@ -159,10 +159,10 @@ func WithPictureRules(src picturerules.Source) Option {
 	return func(s *mediaServiceImpl) { s.pictures = src }
 }
 
-// WithClock replaces time.Now (tests).
 // WithRetailOrg names AfroTransact Retail's organisation: staff with catalog:retail upload product photos as it.
 func WithRetailOrg(orgID string) Option { return func(s *mediaServiceImpl) { s.retailOrg = orgID } }
 
+// WithClock replaces time.Now (tests).
 func WithClock(now func() time.Time) Option { return func(s *mediaServiceImpl) { s.now = now } }
 
 // WithLogger sets the logger (default slog.Default()).

@@ -80,13 +80,17 @@ func platformPickupLocations(ctx context.Context, d port.DeliveryFactsClient, zi
 	if len(zip) >= 2 {
 		pts, err := d.PickupLocations(ctx, "", zip[:2])
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("pickup locations near zip: %w", err)
 		}
 		if len(pts) > 0 {
 			return pts, nil
 		}
 	}
-	return d.PickupLocations(ctx, "", "")
+	pts, err := d.PickupLocations(ctx, "", "")
+	if err != nil {
+		return nil, fmt.Errorf("pickup locations: %w", err)
+	}
+	return pts, nil
 }
 
 // nearby: within pickupRadiusMiles of the address when both are located, else same 5- or 3-digit ZIP prefix.
@@ -233,7 +237,7 @@ func (s *checkoutPaymentServiceImpl) summary(ctx context.Context, c *domain.Call
 		points := pickupPointsFor(*p, platformPoints, own, addr, zip)
 		addPickupOption(p, points)
 		addSellerShipsOption(p, selfShip)
-		p.PickupUnavailableReason = pickupReason(*p, platformPoints, own, addr, zip, lookupFailed)
+		p.PickupUnavailableReason = pickupReason(*p, own, addr, zip, lookupFailed)
 		if len(points) == 0 && !isFC && len(p.Preorder) == 0 {
 			// Why a seller's package shows no pickup: the seller has not turned on "customers can pick up here" in Seller
 			// Center (no active SELLER place), or the place is farther than pickupRadiusMiles / has no position and

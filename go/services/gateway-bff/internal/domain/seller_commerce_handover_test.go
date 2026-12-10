@@ -6,7 +6,11 @@ import (
 )
 
 func TestHandoverCodeIsFourDigits(t *testing.T) {
-	for v, want := range map[string]bool{"0427": true, "1234": true, "": false, "123": false, "12345": false, "12a4": false, " 123": false} {
+	for _, tc := range []struct {
+		v    string
+		want bool
+	}{{"0427", true}, {"1234", true}, {"", false}, {"123", false}, {"12345", false}, {"12a4", false}, {" 123", false}} {
+		v, want := tc.v, tc.want
 		if got := IsHandoverCode(v); got != want {
 			t.Errorf("IsHandoverCode(%q) = %v, want %v", v, got, want)
 		}

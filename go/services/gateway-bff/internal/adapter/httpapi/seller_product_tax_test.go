@@ -46,25 +46,25 @@ func exerciseSellerProductTax(t *testing.T, b *browser) {
 	mustStatus(t, b.do("GET", "/v1/seller/products/7a5e0000-0000-4000-8000-0000000000ff/tax-readiness", nil), 404)
 
 	// Proof upload: PDF, JPEG, PNG only; a question that takes no file is catalog's 422; the link is the BFF's own.
-	post := func(path, fact, name, ct string, data []byte) resp {
+	path := "/v1/seller/variants/" + testkit.TaxVariantATIN + "/tax-evidence"
+	post := func(fact, name, ct string, data []byte) resp {
 		body, mt := evidenceBody(t, fact, name, ct, data)
 		b.headers["Content-Type"] = mt
 		defer delete(b.headers, "Content-Type")
 		return b.do("POST", path, body)
 	}
-	path := "/v1/seller/variants/" + testkit.TaxVariantATIN + "/tax-evidence"
-	up := post(path, "supplement_facts_proof", "label.pdf", "application/pdf", []byte("%PDF-1.4 label"))
+	up := post("supplement_facts_proof", "label.pdf", "application/pdf", []byte("%PDF-1.4 label"))
 	if up.status != 200 || up.json(t)["version"] != float64(1) || !strings.HasPrefix(up.json(t)["url"].(string), "/v1/seller/tax-evidence/") {
 		t.Fatalf("upload = %d %s", up.status, up.body)
 	}
-	if again := post(path, "supplement_facts_proof", "label2.png", "image/png", []byte("png")); again.status != 200 || again.json(t)["version"] != float64(2) {
+	if again := post("supplement_facts_proof", "label2.png", "image/png", []byte("png")); again.status != 200 || again.json(t)["version"] != float64(2) {
 		t.Fatalf("second version = %d %s", again.status, again.body)
 	}
-	mustStatus(t, post(path, "supplement_facts_proof", "label.gif", "image/gif", []byte("gif")), 422)
-	mustStatus(t, post(path, "supplement_facts_proof", "empty.pdf", "application/pdf", nil), 422)
-	mustStatus(t, post(path, "", "label.pdf", "application/pdf", []byte("x")), 422)
-	mustStatus(t, post(path, "net_weight_oz", "label.pdf", "application/pdf", []byte("x")), 422)
-	mustStatus(t, post(path, "supplement_facts_proof", "big.pdf", "application/pdf", make([]byte, 10<<20+1)), 413)
+	mustStatus(t, post("supplement_facts_proof", "label.gif", "image/gif", []byte("gif")), 422)
+	mustStatus(t, post("supplement_facts_proof", "empty.pdf", "application/pdf", nil), 422)
+	mustStatus(t, post("", "label.pdf", "application/pdf", []byte("x")), 422)
+	mustStatus(t, post("net_weight_oz", "label.pdf", "application/pdf", []byte("x")), 422)
+	mustStatus(t, post("supplement_facts_proof", "big.pdf", "application/pdf", make([]byte, 10<<20+1)), 413)
 	list := b.do("GET", path, nil)
 	if list.status != 200 || strings.Count(string(list.body), `"factId"`) != 2 {
 		t.Fatalf("list = %d %s", list.status, list.body)

@@ -19,18 +19,17 @@ func init() {
 }
 
 func TestSummaryFromHit(t *testing.T) {
-	now := time.Date(2026, 10, 7, 9, 0, 0, 0, time.UTC)
 	s := summaryFromHit(port.SearchHit{ATIN: "ATSHEA0001", Title: "Shea", CategoryPath: "Beauty › Skin", SellerKind: "SELLER",
-		Fulfilment: "SELLER", PriceMinor: 1250, Rating: 7, InStock: true, LowStock: true, AvailableQty: 2, DeliveryDays: 3}, est, now)
+		Fulfilment: "SELLER", PriceMinor: 1250, Rating: 7, InStock: true, LowStock: true, AvailableQty: 2, DeliveryDays: 3}, est)
 	if s.OfferID != "ATSHEA0001" || s.Department != "Beauty" || s.Rating != 5 || s.StockStatus != domain.LowStock || !s.LowStock ||
 		s.SellerName != "Marketplace seller" || s.Currency != "USD" || s.OfferCount != 1 || s.ImageURL != nil || s.Delivery.FeeMinor != 599 {
 		t.Fatalf("%+v", s)
 	}
-	out := summaryFromHit(port.SearchHit{ATIN: "ATGARI0001", SellerKind: "PLATFORM", Fulfilment: "AFROTRANSACT", InStock: false, AvailableQty: 9}, est, now)
+	out := summaryFromHit(port.SearchHit{ATIN: "ATGARI0001", SellerKind: "PLATFORM", Fulfilment: "AFROTRANSACT", InStock: false, AvailableQty: 9}, est)
 	if out.StockStatus != domain.OutOfStock || out.InStock || out.AvailableQty != 0 || out.SellerName != PlatformSellerName || out.Delivery.Free || out.Delivery.FeeMinor != 599 {
 		t.Fatalf("%+v", out)
 	}
-	seller := summaryFromHit(port.SearchHit{ATIN: "ATX0000001", InStock: true}, est, now) // seller-managed stock without a count
+	seller := summaryFromHit(port.SearchHit{ATIN: "ATX0000001", InStock: true}, est) // seller-managed stock without a count
 	if seller.StockStatus != domain.InStock || !seller.InStock {
 		t.Fatalf("%+v", seller)
 	}

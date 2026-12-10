@@ -127,10 +127,10 @@ func RunLocationBody(body map[string]any, create bool) (map[string]any, error) {
 			out["currency"] = cur
 		}
 	}
-	minOrders, hasMin := boundedCount(body, "defaultMinOrders", 1, MaxRunOrders, problems, out)
-	capOrders, hasCap := boundedCount(body, "defaultCapacityOrders", 1, MaxRunOrders, problems, out)
-	boundedCount(body, "defaultCapacityPackages", 1, MaxRunPackages, problems, out)
-	boundedCount(body, "defaultExtendDays", 1, 30, problems, out)
+	minOrders, hasMin := boundedCount(body, "defaultMinOrders", MaxRunOrders, problems, out)
+	capOrders, hasCap := boundedCount(body, "defaultCapacityOrders", MaxRunOrders, problems, out)
+	boundedCount(body, "defaultCapacityPackages", MaxRunPackages, problems, out)
+	boundedCount(body, "defaultExtendDays", 30, problems, out)
 	if hasMin && hasCap && capOrders < minOrders {
 		problems["defaultCapacityOrders"] = "Capacity cannot be below the minimum orders"
 	}

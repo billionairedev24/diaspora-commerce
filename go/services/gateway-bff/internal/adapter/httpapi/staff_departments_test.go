@@ -41,7 +41,6 @@ type fakeDepartments struct {
 	bodies   map[string]map[string]any
 	requests map[string]map[string]any
 	scope    map[string][]string
-	tick     int
 }
 
 func newFakeDepartments() *fakeDepartments {

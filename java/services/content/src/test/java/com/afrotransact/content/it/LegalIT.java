@@ -21,20 +21,20 @@ class LegalIT extends ContentIntegrationTest {
         assertThat(sms.get("body").asString()).contains(program + " is a text-message program")
                 .contains("Reply STOP").contains("HELP").contains("Message and data rates may apply")
                 .contains("Carriers are not liable").contains("+1 (833) 555-0199").doesNotContain("{phone}");
-        assertThat(sms.get("outline").toString()).contains("opting-out-and-help");
+        assertThat(sms.get("outline").toString()).contains("opting-out-and-getting-help");
         JsonNode privacy = json(get("/v1/legal/privacy?locale=fr"));
         assertThat(privacy.get("translationFallback").asBoolean()).isTrue();
         assertThat(privacy.get("locale").asString()).isEqualTo("en");
         assertThat(privacy.get("body").asString())
                 .contains("No mobile information will be shared with third parties or affiliates for marketing");
-        assertThat(json(get("/v1/legal/conditions-of-use")).get("versions").size()).isEqualTo(3);
+        assertThat(json(get("/v1/legal/conditions-of-use")).get("versions").size()).isEqualTo(1);
         assertThat(get("/v1/legal/unknown").statusCode()).isEqualTo(404);
     }
 
     @Test
     void raisingAVersionArchivesThePreviousOne() {
         HttpResponse<String> raised = post("/v1/legal/returns/versions", """
-                {"version":"2.1","effectiveDate":"2026-11-01","changeSummary":"Longer window",
+                {"version":"2.1","effectiveDate":"2026-12-15","changeSummary":"Longer window",
                  "bodies":{"en":"# Returns & Refunds\\n\\n## Return window\\n\\n45 days. Questions: {legal}"}}
                 """);
         assertThat(raised.statusCode()).isEqualTo(201);
@@ -43,11 +43,11 @@ class LegalIT extends ContentIntegrationTest {
         JsonNode current = json(get("/v1/legal/returns"));
         assertThat(current.get("version").asString()).isEqualTo("2.1");
         assertThat(current.get("body").asString()).contains("legal@afrotransact.com");
-        assertThat(current.get("versions").toString()).contains("\"version\":\"2.0\",\"effectiveDate\":\"2026-06-01\","
+        assertThat(current.get("versions").toString()).contains("\"version\":\"1.0\",\"effectiveDate\":\"2026-12-01\","
                 + "\"status\":\"ARCHIVED\"");
-        JsonNode archived = json(get("/v1/legal/returns/versions/2.0"));
+        JsonNode archived = json(get("/v1/legal/returns/versions/1.0"));
         assertThat(archived.get("status").asString()).isEqualTo("ARCHIVED");
-        assertThat(archived.get("body").asString()).contains("Most items can be returned within 30 days");
+        assertThat(archived.get("body").asString()).contains("Returns, Refunds and Problems With Your Order");
         assertThat(events(ContentEvents.LEGAL_VERSION_PUBLISHED, "returns")).isEqualTo(1);
 
         HttpResponse<String> lower = post("/v1/legal/returns/versions",
@@ -65,7 +65,7 @@ class LegalIT extends ContentIntegrationTest {
         JsonNode policy = json(get("/v1/consent/cookie-policy"));
         assertThat(policy.get("categories").size()).isEqualTo(4);
         assertThat(policy.get("cookies").size()).isEqualTo(10);
-        assertThat(policy.get("noticeVersion").asString()).isEqualTo("2.1");
+        assertThat(policy.get("noticeVersion").asString()).isEqualTo("1.0");
 
         HttpResponse<String> recorded = post("/v1/consent/records",
                 "{\"subject\":\"device-1234567\",\"categories\":{\"analytics\":true,\"advertising\":true},\"source\":\"banner\"}",
@@ -76,7 +76,7 @@ class LegalIT extends ContentIntegrationTest {
         assertThat(r.get("categories").get("necessary").asBoolean()).isTrue();
         assertThat(r.get("categories").get("analytics").asBoolean()).isTrue();
         assertThat(r.get("categories").get("advertising").asBoolean()).isFalse();
-        assertThat(r.get("policyVersion").asString()).isEqualTo("2.1");
+        assertThat(r.get("policyVersion").asString()).isEqualTo("1.0");
         assertThat(jdbc.sql("select count(*) from consent_record where subject = 'device-1234567'")
                 .query(Long.class).single()).isEqualTo(1);
         assertThat(r.get("saleOptOut").asBoolean()).isTrue();

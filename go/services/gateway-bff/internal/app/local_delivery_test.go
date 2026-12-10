@@ -5,13 +5,10 @@ import (
 	"errors"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/port"
 )
-
-var testNow = time.Date(2026, 10, 9, 9, 0, 0, 0, time.UTC)
 
 type fakeOffers struct{ byID map[string]port.PublicOffer }
 

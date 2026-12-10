@@ -54,7 +54,7 @@ func (c *carrierImpl) Code() domain.CarrierCode { return c.code }
 
 func (c *carrierImpl) Rate(_ context.Context, s domain.Shipment) ([]domain.Quote, error) {
 	if err := s.Validate(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("rate shipment: %w", err)
 	}
 	w := math.Max(1, math.Ceil(s.TotalWeightLb()))
 	ship := s.ShipDate
@@ -133,7 +133,7 @@ func (c *carrierImpl) Track(_ context.Context, trackingNumber string) ([]domain.
 
 func (c *carrierImpl) SchedulePickup(_ context.Context, p domain.PickupRequest) (domain.Pickup, error) {
 	if err := p.Validate(); err != nil {
-		return domain.Pickup{}, err
+		return domain.Pickup{}, fmt.Errorf("schedule pickup: %w", err)
 	}
 	now := c.now().UTC()
 	id := "TESTPU" + strconv.FormatInt(now.UnixNano()%1_000_000_000, 10)

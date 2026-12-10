@@ -146,7 +146,7 @@ func (s *sellerDashboardImpl) gather(ctx context.Context, c *domain.Caller, sc s
 			}
 		})
 	}
-	wg.Go(func() { s.gatherModules(ctx, c, sc, src, from, to) })
+	wg.Go(func() { s.gatherModules(ctx, c, sc, src) })
 	wg.Wait()
 	return src
 }

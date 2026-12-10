@@ -232,7 +232,7 @@ func withOffers(ctx context.Context, offers port.StorefrontOffersClient, cards [
 }
 
 // summaryFromHit maps a search-service hit to a product card.
-func summaryFromHit(h port.SearchHit, est domain.Estimator, now time.Time) domain.ProductSummary {
+func summaryFromHit(h port.SearchHit, est domain.Estimator) domain.ProductSummary {
 	qty := max(0, h.AvailableQty)
 	if !h.InStock {
 		qty = 0

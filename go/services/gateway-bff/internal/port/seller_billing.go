@@ -115,7 +115,6 @@ type SellerSetupIntent struct {
 	ClientSecret  string `json:"clientSecret"`
 }
 
-// SellerPaymentMethodInput is seller's AddPaymentMethodRequest (tokenised by Stripe.js; display fields only).
 // SellerPaymentConfirmation is seller's PaymentConfirmation.
 type SellerPaymentConfirmation struct {
 	InvoiceID       string `json:"invoiceId"`
@@ -125,6 +124,7 @@ type SellerPaymentConfirmation struct {
 	Status          string `json:"status"`
 }
 
+// SellerPaymentMethodInput is seller's AddPaymentMethodRequest (tokenised by Stripe.js; display fields only).
 type SellerPaymentMethodInput struct {
 	StripePaymentMethodID string `json:"stripePaymentMethodId"`
 	Kind                  string `json:"kind"`

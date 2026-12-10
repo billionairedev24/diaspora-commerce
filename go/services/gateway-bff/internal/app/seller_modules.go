@@ -25,7 +25,7 @@ type reviewSample struct {
 	items             []port.UpSellerReview
 }
 
-func (s *sellerDashboardImpl) gatherModules(ctx context.Context, c *domain.Caller, sc sellerCtx, src *dashSources, from, to time.Time) {
+func (s *sellerDashboardImpl) gatherModules(ctx context.Context, c *domain.Caller, sc sellerCtx, src *dashSources) {
 	b := c.BearerToken
 	can := func(module string) bool { return domain.AtLeast(sc.access.Level(module), domain.LevelView) }
 	var wg sync.WaitGroup

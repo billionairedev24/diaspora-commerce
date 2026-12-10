@@ -162,7 +162,9 @@ func TestRankForShopperIsDeterministicAndVariesByDayZIPAndShopper(t *testing.T) 
 	got := rankForShopper(in, newScope(houston, guest("s1"), day1))
 	for i, p := range got {
 		var rank int
-		fmt.Sscanf(p.ATIN, "AT%02d", &rank)
+		if _, err := fmt.Sscanf(p.ATIN, "AT%02d", &rank); err != nil {
+			t.Fatalf("%s: %v", p.ATIN, err)
+		}
 		if rank/rotationBucket != i/rotationBucket {
 			t.Errorf("%s landed at %d, outside its bucket", p.ATIN, i)
 		}

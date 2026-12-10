@@ -69,13 +69,13 @@ func parseMatrix(t *testing.T) []matrixRow {
 func registeredRoutes(t *testing.T) []string {
 	t.Helper()
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", func(fi os.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
+	pkgs, err := parsePackageDir(fset, func(name string) bool { return !strings.HasSuffix(name, "_test.go") })
 	if err != nil {
 		t.Fatal(err)
 	}
 	consts := map[string]string{}
-	for _, pkg := range pkgs {
-		for _, f := range pkg.Files {
+	for _, files := range pkgs {
+		for _, f := range files {
 			for _, d := range f.Decls {
 				gd, ok := d.(*ast.GenDecl)
 				if !ok || gd.Tok != token.CONST {
@@ -124,8 +124,8 @@ func registeredRoutes(t *testing.T) []string {
 	dynamic["handlers_retail_builder.go"] = httpapi.RetailBuilderPatterns()
 	seen := map[string]bool{}
 	usedDynamic := map[string]bool{}
-	for _, pkg := range pkgs {
-		for name, f := range pkg.Files {
+	for _, files := range pkgs {
+		for name, f := range files {
 			base := filepath.Base(name)
 			ast.Inspect(f, func(n ast.Node) bool {
 				c, ok := n.(*ast.CallExpr)
@@ -233,13 +233,13 @@ func TestRouteDriftGuard(t *testing.T) {
 func packageTestNames(t *testing.T) map[string]bool {
 	t.Helper()
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", func(fi os.FileInfo) bool { return strings.HasSuffix(fi.Name(), "_test.go") }, 0)
+	pkgs, err := parsePackageDir(fset, func(name string) bool { return strings.HasSuffix(name, "_test.go") })
 	if err != nil {
 		t.Fatal(err)
 	}
 	out := map[string]bool{}
-	for _, p := range pkgs {
-		for _, f := range p.Files {
+	for _, files := range pkgs {
+		for _, f := range files {
 			for _, d := range f.Decls {
 				if fd, ok := d.(*ast.FuncDecl); ok && strings.HasPrefix(fd.Name.Name, "Test") {
 					out[fd.Name.Name] = true
@@ -261,7 +261,7 @@ func TestMatrixRowsAreServedByTheirPattern(t *testing.T) {
 		if strings.HasPrefix(r.Pattern, "/v1/staff/") || strings.HasPrefix(r.Pattern, "/openapi-") {
 			continue
 		}
-		req := httptest.NewRequest(r.Method, "http://bff.internal"+fillPath(r.Pattern, w.SellerA, nil), nil)
+		req := httptest.NewRequestWithContext(t.Context(), r.Method, "http://bff.internal"+fillPath(r.Pattern, w.SellerA, nil), nil)
 		_, pat := mux.Handler(req)
 		if pat == "" {
 			continue // service not wired in the test BFF (optional services); the AST guard still lists it
@@ -484,4 +484,29 @@ func TestSellerSpoofsAreOverwrittenWhereTheBFFRelays(t *testing.T) {
 			t.Errorf("%s: expected an upstream call with the session org; got %d requests (HTTP %d %s)", c.name, len(reqs), status, snippet(body))
 		}
 	}
+}
+
+// parsePackageDir parses the .go files of this directory that keep accepts, grouped by package name and keyed by file
+// name, as parser.ParseDir did.
+func parsePackageDir(fset *token.FileSet, keep func(name string) bool) (map[string]map[string]*ast.File, error) {
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		return nil, err
+	}
+	pkgs := map[string]map[string]*ast.File{}
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".go") || !keep(name) {
+			continue
+		}
+		f, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			return nil, err
+		}
+		if pkgs[f.Name.Name] == nil {
+			pkgs[f.Name.Name] = map[string]*ast.File{}
+		}
+		pkgs[f.Name.Name][name] = f
+	}
+	return pkgs, nil
 }

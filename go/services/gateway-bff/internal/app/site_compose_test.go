@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -164,9 +165,14 @@ func noPhoto(h port.SearchHit) port.SearchHit {
 }
 
 func TestSponsoredProductsRailUsesAdHitsOnlyAndClaimsBeforeOrganicRails(t *testing.T) {
-	var asked []port.SearchParams
+	var (
+		mu    sync.Mutex // rails search in parallel
+		asked []port.SearchParams
+	)
 	search := fnSearch{fn: func(p port.SearchParams) (port.SearchResult, error) {
+		mu.Lock()
 		asked = append(asked, p)
+		mu.Unlock()
 		if p.Ads {
 			return port.SearchResult{SearchID: "srch-1", Hits: []port.SearchHit{hit("ATORG00000", "organic", "Groceries", photo("ATORG00000"), 4),
 				sponsoredHit("ATSPN00001", "c1"), sponsoredHit("ATORG00001", "c2"), noPhoto(sponsoredHit("ATNOPHOTO", "c3"))}}, nil

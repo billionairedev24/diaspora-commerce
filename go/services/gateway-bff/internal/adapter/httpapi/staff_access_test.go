@@ -238,8 +238,10 @@ func TestStaffAccessConformance(t *testing.T) {
 		t.Fatalf("identity saw reasons %v", reasons)
 	}
 	do("admin", "PUT", "/v1/staff/access/roles/platform.finance/permissions/Bad%20Key", map[string]any{"reason": why}, 422)
-	// Nobody locks Super Admin out.
-	do("admin", "DELETE", "/v1/staff/access/roles/platform.super_admin/permissions/access:admin", map[string]any{"reason": why}, 409)
+	// Nobody locks the developers out (access administration is theirs only); Super Admin's grant is an ordinary change.
+	do("admin", "DELETE", "/v1/staff/access/roles/platform.developer/permissions/access:admin", map[string]any{"reason": why}, 409)
+	do("admin", "DELETE", "/v1/staff/access/roles/platform.developer/permissions/access:read", map[string]any{"reason": why}, 409)
+	do("admin", "DELETE", "/v1/staff/access/roles/platform.super_admin/permissions/access:admin", map[string]any{"reason": why}, 200)
 
 	// People: effective permissions, then a direct grant and its revoke.
 	pp := do("admin", "GET", "/v1/staff/access/people?q=ada", nil, 200)
@@ -290,11 +292,11 @@ func TestStaffAccessConformance(t *testing.T) {
 	if after := do("admin", "GET", "/v1/staff/access/modules", nil, 200)["modules"].([]any)[0].(map[string]any); after["levels"].(map[string]any)["platform.finance"] != "edit" {
 		t.Fatalf("matrix after = %v", after)
 	}
-	// Nobody locks Super Admin out: Users & roles stays at Edit or above; raising it, or lowering other roles, is fine.
-	lock := "/v1/staff/access/modules/platform/rbac/platform.super_admin"
+	// Nobody locks the developers out: their Users & roles stays at Edit or above; raising it, or lowering other roles, is fine.
+	lock := "/v1/staff/access/modules/platform/rbac/platform.developer"
 	do("admin", "PUT", lock, map[string]any{"level": "view", "reason": why}, 409)
 	do("admin", "PUT", lock, map[string]any{"level": "none", "reason": why}, 409)
-	do("admin", "PUT", "/v1/staff/access/modules/platform/access/platform.super_admin", map[string]any{"level": "view", "reason": why}, 409)
+	do("admin", "PUT", "/v1/staff/access/modules/platform/access/platform.developer", map[string]any{"level": "view", "reason": why}, 409)
 	if len(moduleCalls) != 1 {
 		t.Fatalf("a refused lock-out reached identity: %v", moduleCalls)
 	}

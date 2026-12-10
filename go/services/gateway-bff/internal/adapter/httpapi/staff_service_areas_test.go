@@ -41,8 +41,8 @@ func TestStaffServiceAreaSettings(t *testing.T) {
 	if body := f.bodies["PUT /v1/staff/service-areas/policy"]; body["reason"] != "A wider default for other services" {
 		t.Fatalf("fallback change = %v", body)
 	}
-	for _, raw := range []string{string(do("admin", "GET", "/v1/staff/resources/service-area-rules", nil, 200).Body.Bytes()),
-		string(do("admin", "GET", "/v1/staff/resources/service-area-rules/catering", nil, 200).Body.Bytes())} {
+	for _, raw := range []string{do("admin", "GET", "/v1/staff/resources/service-area-rules", nil, 200).Body.String(),
+		do("admin", "GET", "/v1/staff/resources/service-area-rules/catering", nil, 200).Body.String()} {
 		low := strings.ToLower(raw)
 		if strings.Contains(low, "travel limit") || strings.Contains(low, "nearest suggestion") || strings.Contains(low, "platform limits") {
 			t.Fatalf("limits wording is gone: %s", raw)

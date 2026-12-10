@@ -85,11 +85,10 @@ func (s *searchServiceImpl) Search(ctx context.Context, c *domain.Caller, q doma
 		}
 		return domain.SearchPage{}, mapErr("search", err)
 	}
-	now := s.clock.now()
 	hits := make([]domain.ProductSummary, 0, len(res.Hits))
 	sponsored := false
 	for _, h := range res.Hits {
-		hits = append(hits, summaryFromHit(h, s.estimator, now))
+		hits = append(hits, summaryFromHit(h, s.estimator))
 		sponsored = sponsored || h.Sponsored != nil
 	}
 	hits = withOffers(ctx, s.offers, hits)
@@ -182,7 +181,6 @@ func (s *searchServiceImpl) Suggest(ctx context.Context, _ *domain.Caller, q str
 	if err != nil {
 		return domain.Suggestions{}, mapErr("search", err)
 	}
-	now := s.clock.now()
 	out := domain.Suggestions{Query: q, Phrases: make([]domain.Phrase, 0, len(res.Phrases)), Products: make([]domain.ProductSummary, 0, len(res.Products))}
 	for _, p := range res.Phrases {
 		out.Phrases = append(out.Phrases, domain.Phrase{Text: p.Text, Department: strPtr(p.Department)})
@@ -191,7 +189,7 @@ func (s *searchServiceImpl) Suggest(ctx context.Context, _ *domain.Caller, q str
 		if i == 5 {
 			break
 		}
-		out.Products = append(out.Products, summaryFromHit(h, s.estimator, now))
+		out.Products = append(out.Products, summaryFromHit(h, s.estimator))
 	}
 	out.Products = withOffers(ctx, s.offers, out.Products)
 	return out, nil

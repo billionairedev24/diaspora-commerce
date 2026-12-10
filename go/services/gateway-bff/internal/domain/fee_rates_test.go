@@ -104,7 +104,7 @@ func TestRateSectionsValidateAndShape(t *testing.T) {
 }
 
 func TestPlanFbaBodyAndValidation(t *testing.T) {
-	two, big := int64(200), int64(DefaultFeeLimits.FbaPerUnitMaxMinor+1)
+	two, big := int64(200), DefaultFeeLimits.FbaPerUnitMaxMinor+1
 	rows := []FeeDraftPlanFba{{PlanCode: " Seller_Pro ", FeeMinor: &two}}
 	if body := PlanFbaBody(rows); body["seller_pro"] != 200 {
 		t.Fatalf("body = %v", body)

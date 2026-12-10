@@ -234,9 +234,10 @@ func (s *staffAccessImpl) ChangeRolePermission(ctx context.Context, c *domain.Ca
 	if !accessPermRE.MatchString(permission) {
 		return nil, domain.ValidationProblem(map[string]string{"permissionKey": "A permission key, e.g. refunds:issue"})
 	}
-	// Nobody locks Super Admin out of this screen: the two permissions it is reached with stay on that role.
+	// Nobody locks the developers out of this screen (access administration is theirs only, identity V57): the two
+	// permissions it is reached with stay on that role.
 	if !grant && slices.Contains(accessLockedPerm[role], permission) {
-		return nil, domain.NewProblem(http.StatusConflict, "ACCESS_LOCKOUT", "Can't remove this", "Super Admin keeps "+permission+" so the console can always be administered.")
+		return nil, domain.NewProblem(http.StatusConflict, "ACCESS_LOCKOUT", "Can't remove this", "Developer keeps "+permission+" so the console can always be administered.")
 	}
 	method := http.MethodPut
 	if !grant {
@@ -422,9 +423,9 @@ func (s *staffAccessImpl) ChangeModuleAccess(ctx context.Context, c *domain.Call
 	if !slices.Contains(accessLevels, level) {
 		return nil, domain.ValidationProblem(map[string]string{"level": "Choose none, view, edit, approve or full"})
 	}
-	// Nobody locks Super Admin out of this screen: it keeps at least Edit on Users & roles and Access control.
+	// Nobody locks the developers out of this screen: Developer keeps at least Edit on Users & roles and Access control.
 	if portal == "platform" && slices.Contains(accessLockedModules[role], module) && (level == "none" || level == "view") {
-		return nil, domain.NewProblem(http.StatusConflict, "ACCESS_LOCKOUT", "Can't lower this", "Super Admin keeps at least Edit on this module so the console can always be administered.")
+		return nil, domain.NewProblem(http.StatusConflict, "ACCESS_LOCKOUT", "Can't lower this", "Developer keeps at least Edit on this module so the console can always be administered.")
 	}
 	var out jobj
 	call := port.StaffCall{Method: http.MethodPut, Path: "/v1/admin/module-access/" + url.PathEscape(portal) + "/" + url.PathEscape(module) + "/" + url.PathEscape(role),

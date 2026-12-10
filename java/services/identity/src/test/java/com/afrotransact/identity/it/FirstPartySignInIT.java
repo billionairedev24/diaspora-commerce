@@ -368,7 +368,7 @@ class FirstPartySignInIT {
 
         assertThat(grants("tax:quote")).containsExactly("platform.super_admin");
         assertThat(grants("tax:read")).containsExactlyInAnyOrder("platform.super_admin", "platform.finance",
-                "platform.auditor");
+                "platform.auditor", "platform.catalog_manager", "platform.tax_reviewer");
         assertThat(grants("tax:configure")).containsExactlyInAnyOrder("platform.super_admin", "platform.finance");
         assertThat(grants("shipping:label")).contains("platform.super_admin", "platform.fulfilment_ops",
                 "seller.owner", "seller.admin", "seller.fulfilment").doesNotContain("seller.catalog");

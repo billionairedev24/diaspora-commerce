@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
@@ -30,6 +31,7 @@ type placeGeo struct {
 	resolve map[string]port.GeoAddress
 	reverse port.GeoAddress
 	cities  map[string]port.GeoCityZips // by "CITY|ST"
+	mu      sync.Mutex                  // place kinds are suggested in parallel
 	kinds   []string
 }
 
@@ -52,6 +54,8 @@ func (g *placeGeo) Reverse(context.Context, float64, float64) (port.GeoAddress, 
 }
 
 func (g *placeGeo) Autocomplete(_ context.Context, _, _, _, kind string) ([]port.GeoSuggestion, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	g.kinds = append(g.kinds, kind)
 	return g.suggest[kind], nil
 }

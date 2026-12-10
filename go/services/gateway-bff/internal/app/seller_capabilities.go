@@ -59,10 +59,10 @@ func (r *orgResolver) entitlements(ctx context.Context, c *domain.Caller, orgID 
 	return e, nil
 }
 
-// requireCap is require plus: the organisation's plan must include the capability. A capability the plan does not
-// include is refused (the Seller Center does not show it either).
-func (r *orgResolver) requireCap(ctx context.Context, c *domain.Caller, kind, module, level, capability string) (sellerCtx, error) {
-	sc, err := r.require(ctx, c, kind, module, level)
+// requireCap is require for a seller plus: the organisation's plan must include the capability. A capability the plan
+// does not include is refused (the Seller Center does not show it either).
+func (r *orgResolver) requireCap(ctx context.Context, c *domain.Caller, module, level, capability string) (sellerCtx, error) {
+	sc, err := r.require(ctx, c, domain.OrgKindSeller, module, level)
 	if err != nil {
 		return sc, err
 	}

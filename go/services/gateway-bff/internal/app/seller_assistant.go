@@ -94,7 +94,7 @@ func (s *sellerAssistantImpl) plan(ctx context.Context, c *domain.Caller, orgID 
 func (s *sellerAssistantImpl) requireLola(ctx context.Context, c *domain.Caller, orgID string) error {
 	e, err := s.r.entitlements(ctx, c, orgID)
 	if err != nil || e == nil || e.Allows(domain.CapLola) {
-		return nil
+		return nil //nolint:nilerr // an unreadable plan keeps Lola available, as plan() does
 	}
 	return domain.NewProblem(http.StatusForbidden, domain.CodePlanFeatureRequired, "Not part of your plan", "Lola isn't part of your plan.")
 }
@@ -158,7 +158,7 @@ func (s *sellerAssistantImpl) Chat(ctx context.Context, c *domain.Caller, in dom
 		return domain.AssistantReply{}, p
 	}
 	run := &assistantRun{s: s, c: c, sc: sc, tier: tier, limits: limits}
-	messages := []port.AssistantMessage{{Role: "system", Content: assistantPrompt(s.a.Now(), sc.org.Name, tier, limits, upgrade, in.Language)}}
+	messages := []port.AssistantMessage{{Role: "system", Content: assistantPrompt(s.a.Now(), sc.org.Name, limits, upgrade, in.Language)}}
 	for _, t := range trimHistory(in.History, limits.History) {
 		messages = append(messages, port.AssistantMessage{Role: t.Role, Content: t.Content})
 	}
@@ -224,7 +224,7 @@ func trimHistory(in []domain.AssistantTurn, n int) []domain.AssistantTurn {
 
 // assistantPrompt is Lola's instructions for sellers. The tier says what she may look at and what she cannot, so she
 // answers "that comes with Seller Growth" instead of guessing.
-func assistantPrompt(now time.Time, org string, tier domain.AssistantTier, l domain.AssistantLimits, upgrade *domain.AssistantUpgradeOffer, language string) string {
+func assistantPrompt(now time.Time, org string, l domain.AssistantLimits, upgrade *domain.AssistantUpgradeOffer, language string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `You are Lola, the AfroTransact assistant for sellers in Seller Center. You help the team of %q run their shop: orders to pack and ship, listings, stock, fees and payouts. When asked when money will arrive, use the payouts tool: say how much is available now, which orders are still held and the date each is released, and anything that pauses payouts.
 

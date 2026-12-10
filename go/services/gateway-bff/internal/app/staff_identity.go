@@ -39,7 +39,7 @@ func (s *staffIdentityImpl) InspectToken(ctx context.Context, c *domain.Caller, 
 		return nil, needsPermission(domain.PermIdentityAdmin)
 	}
 	if n := utf8.RuneCountInString(token); n == 0 || n > maxInspectedToken {
-		return nil, domain.ValidationProblem(map[string]string{"token": "Paste a token of up to 16,384 characters"})
+		return nil, domain.ValidationProblem(map[string]string{"token": "Paste a token of up to 16,384 characters"}) //nolint:gosec // G101: a form message, not a credential
 	}
 	out := map[string]any{}
 	if err := sc.post(ctx, sc.up.Identity, "/v1/admin/identity/token-inspector", map[string]any{"token": token}, &out); err != nil {

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -97,11 +98,6 @@ func (s *sellerStorePageImpl) Get(ctx context.Context, c *domain.Caller) (domain
 	return s.settings(ctx, c, sc, up)
 }
 
-// validate checks the config and turns a failure into the 422 the editor shows next to the field.
-func (s *sellerStorePageImpl) validate(in domain.StoreConfig, kind string) (domain.StoreConfig, error) {
-	return s.validateWith(in, kind, nil)
-}
-
 // existingWebsite is the website links in the stored draft and published copy.
 func existingWebsite(up port.UpStorePage) []string {
 	var out []string
@@ -154,7 +150,7 @@ func (s *sellerStorePageImpl) SaveDraft(ctx context.Context, c *domain.Caller, i
 	}
 	raw, err := json.Marshal(clean)
 	if err != nil {
-		return domain.StorePageSettings{}, err
+		return domain.StorePageSettings{}, fmt.Errorf("encode store page settings: %w", err)
 	}
 	up, err := s.r.d.Sellers.SaveStorePage(ctx, c.BearerToken, sc.org.ID, raw, in.Version)
 	if err != nil {
@@ -250,8 +246,12 @@ func (s *sellerStorePageImpl) Preview(ctx context.Context, c *domain.Caller) (do
 	}
 	// The preview never looks the store up by address: it is built from the caller's own organisation and draft, so it works
 	// before the page address exists (made when the payout account is set up) and before the first publish. Slug may be "".
-	return s.store.Build(ctx, StorefrontSource{Kind: storeKind(sc), OrgID: sc.org.ID, Slug: bp.Slug, Name: bp.Name, Description: bp.Description, LogoURL: bp.LogoURL,
+	sf, err := s.store.Build(ctx, StorefrontSource{Kind: storeKind(sc), OrgID: sc.org.ID, Slug: bp.Slug, Name: bp.Name, Description: bp.Description, LogoURL: bp.LogoURL,
 		ContactEmail: bp.ContactEmail, Config: s.decode(up.Draft, storeKind(sc)), Preview: true})
+	if err != nil {
+		return domain.Storefront{}, fmt.Errorf("build store preview: %w", err)
+	}
+	return sf, nil
 }
 
 func (s *sellerStorePageImpl) FindProducts(ctx context.Context, c *domain.Caller, text string) (domain.StorePageProductList, error) {
@@ -264,7 +264,7 @@ func (s *sellerStorePageImpl) FindProducts(ctx context.Context, c *domain.Caller
 	}
 	items, err := s.store.FindProducts(ctx, sc.org.ID, text)
 	if err != nil {
-		return domain.StorePageProductList{}, err
+		return domain.StorePageProductList{}, fmt.Errorf("find store products: %w", err)
 	}
 	return domain.StorePageProductList{Items: items}, nil
 }

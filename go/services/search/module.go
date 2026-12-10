@@ -33,17 +33,17 @@ import (
 // Name is the module name (config prefix, metrics label module="search").
 const Name = "search"
 
-// Deps and Module are the shared module contract (go/pkg/module).
-type (
-	Deps   = module.Deps
-	Module = module.Module
-)
+// Deps is the shared module dependency contract (go/pkg/module).
+type Deps = module.Deps
+
+// Module is the shared module contract (go/pkg/module).
+type Module = module.Module
 
 // New builds the service without touching process-wide state (see go/pkg/module).
 func New(host Deps) (Module, error) {
 	ctx := context.Background()
 	var closers module.Closers
-	m, err := build(host, ctx, &closers)
+	m, err := build(host, &closers)
 	if err != nil {
 		_ = closers.Close(ctx)
 		return Module{}, err
@@ -55,14 +55,14 @@ func New(host Deps) (Module, error) {
 // localAdsTokenKey is a well-known development key; every other environment must set ADS_TOKEN_KEY.
 const localAdsTokenKey = "local-dev-ads-token-key-change-me-0123456789" //nolint:gosec // documented dev-only key
 
-func build(host Deps, ctx context.Context, closers *module.Closers) (Module, error) {
+func build(host Deps, closers *module.Closers) (Module, error) {
 	loader := host.Loader(Files)
 	var cfg config.Config
 	if err := loader.Load(&cfg); err != nil {
 		return Module{}, fmt.Errorf("load config: %w", err)
 	}
 	if err := pkgconfig.RequireAuthOutsideLocal(loader.Env(), cfg.Auth.Enabled); err != nil {
-		return Module{}, err
+		return Module{}, fmt.Errorf("auth guard: %w", err)
 	}
 	cfg.Resolve(loader.Env())
 	log := host.Log(Name, loader.Env())

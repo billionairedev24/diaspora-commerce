@@ -36,14 +36,14 @@ func TestPickupReasonSaysWhyThereIsNoPickup(t *testing.T) {
 		{"afrotransact package with no counter near", fc, nil, located, "77002", false, domain.PickupWhyNoPlatformPoint},
 	}
 	for _, c := range cases {
-		if got := pickupReason(c.pkg, nil, c.own, c.addr, c.zip, c.lookupFailed); got != c.want {
+		if got := pickupReason(c.pkg, c.own, c.addr, c.zip, c.lookupFailed); got != c.want {
 			t.Errorf("%s: reason %q, want %q", c.name, got, c.want)
 		}
 	}
 
 	withPoints := seller
 	withPoints.PickupPoints = []domain.PickupPoint{{ID: "store"}}
-	if got := pickupReason(withPoints, nil, nil, located, "77002", false); got != "" {
+	if got := pickupReason(withPoints, nil, located, "77002", false); got != "" {
 		t.Errorf("a package with pickup points has no reason, got %q", got)
 	}
 }

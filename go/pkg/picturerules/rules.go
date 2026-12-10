@@ -179,10 +179,10 @@ func (r Rules) Applies(knob string) bool {
 func (r Rules) Summary() string {
 	k := r.Knobs
 	parts := []string{}
-	switch {
-	case k.MinImages == 0:
+	switch k.MinImages {
+	case 0:
 		parts = append(parts, "photos are optional")
-	case k.MinImages == 1:
+	case 1:
 		parts = append(parts, "at least 1 photo")
 	default:
 		parts = append(parts, fmt.Sprintf("at least %d photos", k.MinImages))

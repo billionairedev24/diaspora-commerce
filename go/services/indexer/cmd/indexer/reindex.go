@@ -152,7 +152,7 @@ func runReindex(args []string) error {
 
 	be, err := wiring.NewBackend(cfg)
 	if err != nil {
-		return err
+		return fmt.Errorf("search backend: %w", err)
 	}
 	log.Info("reindex", "provider", be.Name, "markets", a.Markets, "dry_run", a.DryRun, "batch", a.Batch,
 		"concurrency", a.Concurrency, "statuses", a.Statuses, "since", a.Since, "after", a.After)

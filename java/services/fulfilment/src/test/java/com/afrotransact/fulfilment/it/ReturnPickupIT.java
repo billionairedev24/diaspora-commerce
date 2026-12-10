@@ -67,7 +67,7 @@ class ReturnPickupIT extends FulfilmentIntegrationTest {
                 + "and aggregate_id = :id").param("id", rmaId).query(Long.class).single()).isEqualTo(1);
         TestSupport.as(TestSupport.driver("d-1"));
         problem(send("POST", "/v1/return-pickups", pickupRequest(UUID.randomUUID().toString(), "RMA-RP000009")),
-                403, "auth.missing-permission");
+                403, "auth.staff-only");
 
         // a seller-fulfilled AfroTransact Delivery shipment whose ship-by date has passed
         String orderId = UUID.randomUUID().toString();
@@ -75,7 +75,8 @@ class ReturnPickupIT extends FulfilmentIntegrationTest {
         intake.orderPlaced(UUID.randomUUID(), order(orderId, "77057", new PlacedOrder.PlacedShipment(shipmentId,
                 "org-mama-tee", "Mama Tee's Pantry", "SELLER_FULFILLED", "AFROTRANSACT_DELIVERY",
                 LocalDate.now().plusDays(1), false, false, null, List.of(new PlacedOrder.PlacedLine(
-                UUID.randomUUID().toString(), "ATVSOUP0001", "Egusi soup base", 1)), LocalDate.now().minusDays(2))));
+                UUID.randomUUID().toString(), "ATVSOUP0001", "Egusi soup base", 1)), LocalDate.now().minusDays(2),
+                new PlacedOrder.SellerPickup("loc-mama-tee", null, null))));
         jdbc.sql("update delivery_shipment set status = 'CANCELLED' where status = 'AWAITING_ROUTE' "
                 + "and shipment_id <> :id").param("id", shipmentId).update();
 

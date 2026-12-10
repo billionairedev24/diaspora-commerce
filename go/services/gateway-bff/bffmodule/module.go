@@ -36,7 +36,9 @@ const Name = "gateway-bff"
 
 // Deps and Module are the shared module contract (go/pkg/module).
 type (
-	Deps   = module.Deps
+	// Deps is what the host hands the module (go/pkg/module).
+	Deps = module.Deps
+	// Module is the running module (go/pkg/module).
 	Module = module.Module
 )
 
@@ -44,7 +46,7 @@ type (
 func New(host Deps) (Module, error) {
 	ctx := context.Background()
 	var closers module.Closers
-	m, err := build(host, ctx, &closers)
+	m, err := build(host, &closers)
 	if err != nil {
 		_ = closers.Close(ctx)
 		return Module{}, err
@@ -53,7 +55,7 @@ func New(host Deps) (Module, error) {
 	return m, nil
 }
 
-func build(host Deps, ctx context.Context, closers *module.Closers) (Module, error) {
+func build(host Deps, closers *module.Closers) (Module, error) {
 	loader := host.Loader(gatewaybff.Files)
 	var cfg config.Config
 	if err := loader.Load(&cfg); err != nil {
@@ -188,7 +190,10 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 		Log:     log})
 	zipLookup := func(ctx context.Context, zip string) (string, string, error) {
 		a, err := geo.Zip(ctx, zip)
-		return a.City, a.State, err
+		if err != nil {
+			return a.City, a.State, fmt.Errorf("look up zip: %w", err)
+		}
+		return a.City, a.State, nil
 	}
 	// The shopper's place in one priority order (saved address, chosen place, detected place, default) for the cart, the
 	// product page and the checkout (tax estimate and delivery windows).

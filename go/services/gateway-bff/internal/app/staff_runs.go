@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -109,7 +110,7 @@ func (s *staffPreordersImpl) WindowEconomics(ctx context.Context, c *domain.Call
 func (s *staffPreordersImpl) PlanWindow(ctx context.Context, c *domain.Caller, body map[string]any) (any, error) {
 	sent, err := domain.WindowPlanBody(body)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("window plan: %w", err)
 	}
 	sc, can, err := s.need(ctx, c, poView)
 	if err != nil {
@@ -156,7 +157,7 @@ func (s *staffPreordersImpl) RunLocationHistory(ctx context.Context, c *domain.C
 func (s *staffPreordersImpl) Runs(ctx context.Context, c *domain.Caller, q url.Values) (any, error) {
 	f, err := domain.RunListQuery(strings.TrimSpace(q.Get("locationId")), strings.TrimSpace(q.Get("status")), strings.TrimSpace(q.Get("limit")))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("run list query: %w", err)
 	}
 	sc, _, err := s.need(ctx, c, poView)
 	if err != nil {
@@ -201,7 +202,7 @@ func (s *staffPreordersImpl) RunPnl(ctx context.Context, c *domain.Caller, id st
 func (s *staffPreordersImpl) PlanRun(ctx context.Context, c *domain.Caller, body map[string]any) (any, error) {
 	sent, err := domain.RunPlanBody(body)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("run plan: %w", err)
 	}
 	sc, _, err := s.need(ctx, c, poView)
 	if err != nil {
@@ -215,7 +216,7 @@ func (s *staffPreordersImpl) Advertorials(ctx context.Context, c *domain.Caller,
 	f, err := domain.AdvertorialListQuery(strings.TrimSpace(q.Get("source")), strings.TrimSpace(q.Get("sourceId")),
 		strings.TrimSpace(q.Get("status")), strings.TrimSpace(q.Get("limit")))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("advertorial list query: %w", err)
 	}
 	sc, can, err := s.need(ctx, c, poView)
 	if err != nil {
@@ -252,7 +253,7 @@ func (s *staffPreordersImpl) Advertorial(ctx context.Context, c *domain.Caller, 
 func (s *staffPreordersImpl) GenerateAdvertorial(ctx context.Context, c *domain.Caller, body map[string]any) (any, error) {
 	sent, err := domain.GenerateAdvertorialBody(body)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("generate advertorial: %w", err)
 	}
 	sc, can, err := s.need(ctx, c, poManage)
 	if err != nil {
@@ -269,7 +270,7 @@ func (s *staffPreordersImpl) GenerateAdvertorial(ctx context.Context, c *domain.
 func (s *staffPreordersImpl) CreateAdvertorial(ctx context.Context, c *domain.Caller, body map[string]any) (any, error) {
 	sent, err := domain.AdvertorialBody(body, true)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("advertorial: %w", err)
 	}
 	sc, can, err := s.need(ctx, c, poManage)
 	if err != nil {
@@ -289,7 +290,7 @@ func (s *staffPreordersImpl) UpdateAdvertorial(ctx context.Context, c *domain.Ca
 	}
 	sent, err := domain.AdvertorialBody(body, false)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("advertorial: %w", err)
 	}
 	sc, can, err := s.need(ctx, c, poManage)
 	if err != nil {

@@ -464,7 +464,7 @@ func (u *Upstreams) sellerServiceRoutes(mux *http.ServeMux) {
 		writeJSON(w, 200, invoice("paid"))
 	})
 	mux.HandleFunc("POST /v1/orgs/{id}/billing/invoices/{invoice}/confirm-payment", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]any{"invoiceId": r.PathValue("invoice"), "paymentIntentId": "pi_3ds_1",
+		writeJSON(w, 200, map[string]any{"invoiceId": r.PathValue("invoice"), "paymentIntentId": "pi_3ds_1", //nolint:gosec // G101: a fake test client secret
 			"clientSecret": "pi_3ds_1_secret_test", "paymentMethodId": "pm_3ds_1", "status": "REQUIRES_ACTION"})
 	})
 	mux.HandleFunc("GET /v1/orgs/{id}/billing/invoices/{invoice}/document", func(w http.ResponseWriter, _ *http.Request) {

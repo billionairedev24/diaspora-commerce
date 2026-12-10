@@ -14,7 +14,6 @@ import (
 
 // ProviderHubService serves the Provider Hub tools inside the portal: calendar with day summaries, booking requests
 // and actions, working hours, services, cancellation policy and earnings (bookings, planned), and the public page
-
 type ProviderHubService interface {
 	Calendar(ctx context.Context, c *domain.Caller, from, to string) (domain.CalendarView, error)
 	Requests(ctx context.Context, c *domain.Caller) ([]domain.BookingCard, error)
@@ -374,7 +373,7 @@ func (p *providerHubImpl) Earnings(ctx context.Context, c *domain.Caller, from, 
 	wg.Go(func() { e, eErr = p.r.d.Bookings.Earnings(ctx, c.BearerToken, sc.provider(), start, end) })
 	wg.Go(func() { fees, feesErr = p.r.d.Payouts.ProviderFees(ctx, c.BearerToken, sc.org.ID) })
 	var connection *domain.SellerRateCard
-	wg.Go(func() { connection = rateCardOf(ctx, p.r.d.Fees, sc.org.ID, domain.FeeKindService, time.Time{}) })
+	wg.Go(func() { connection = rateCardOf(ctx, p.r.d.Fees, sc.org.ID, domain.FeeKindService) })
 	wg.Wait()
 	if eErr != nil {
 		return domain.Earnings{}, mapErr("bookings", eErr)

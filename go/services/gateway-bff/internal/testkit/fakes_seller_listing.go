@@ -174,7 +174,7 @@ func (u *Upstreams) catalogListingRoutes(mux *http.ServeMux) {
 		if m := r.URL.Query().Get("mode"); m == "OFFER" || m == "PRICE_QTY" {
 			w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 			w.Header().Set("Content-Disposition", `attachment; filename="afrotransact-`+strings.ToLower(strings.ReplaceAll(m, "_", "-"))+`.csv"`)
-			_, _ = io.WriteString(w, "# "+m+"\r\n")
+			_, _ = io.WriteString(w, "# "+m+"\r\n") //nolint:gosec // G705: a text/csv body, and m is one of two constants checked above
 			return
 		}
 		if pt := r.URL.Query().Get("productType"); pt != "" && pt != "grocery" {

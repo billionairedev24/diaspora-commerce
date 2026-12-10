@@ -396,7 +396,7 @@ func (s *staffFeesImpl) NegotiatePlan(ctx context.Context, c *domain.Caller, org
 			jobj{"planCode": code, "reason": strings.TrimSpace(d.Reason)}, &changed)
 		if err != nil {
 			out.Note = fmt.Sprintf("%s was created and %s is invited, but moving them onto it failed; assign it from their billing panel.", name, orgName)
-			return out, nil
+			return out, nil //nolint:nilerr // the plan exists: the failed assignment is reported in the note, not as an error
 		}
 		out.Assigned, out.AssignedAs = true, jstr(changed, "applied")
 		out.Note = fmt.Sprintf("%s is on %s.", orgName, name)

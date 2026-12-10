@@ -164,7 +164,9 @@ func (e *estimatorImpl) sellerCarrier(fulfilment string) bool {
 	return fulfilment != FulfilledByAfroTransact && fulfilment != AfroTransactDelivery && e.carrierOn()
 }
 
-func deliveryLabel(fulfilment string) string {
+// deliveryLabel is the Delivery option's label by who fulfils the package; the two labels read the same today
+// (LabelStoreDelivery = LabelDeliveryByAfroTransact) and are kept apart so they can differ again in one place.
+func deliveryLabel(fulfilment string) string { //nolint:unparam // the labels are equal by design today; see above
 	if fulfilment == FulfilledByAfroTransact {
 		return LabelDeliveryByAfroTransact
 	}

@@ -242,7 +242,7 @@ func (s *siteServiceImpl) Home(ctx context.Context, c *domain.Caller) (domain.Ho
 		}
 	}
 	blocks := s.composeBody(ctx, c, loc, pl, sc, now, used)
-	s.fillRails(ctx, blocks, pl, sc, used, false, now)
+	s.fillRails(ctx, blocks, pl, sc, used, false)
 	home := domain.Home{Announcements: orEmpty(pl.Announcements), Hero: activeHero(pl.Hero, now), Tiles: orEmpty(tiles),
 		Blocks: orEmpty(blocks), Banners: []domain.Banner{}, Rails: []domain.Rail{}, DeliverTo: loc}
 	for _, b := range blocks {
@@ -250,9 +250,7 @@ func (s *siteServiceImpl) Home(ctx context.Context, c *domain.Caller) (domain.Ho
 			home.Rails = append(home.Rails, *b.Rail)
 		}
 	}
-	for _, b := range pl.Banners {
-		home.Banners = append(home.Banners, b)
-	}
+	home.Banners = append(home.Banners, pl.Banners...)
 	return home, nil
 }
 
@@ -260,8 +258,11 @@ func (s *siteServiceImpl) Home(ctx context.Context, c *domain.Caller) (domain.Ho
 func (s *siteServiceImpl) CheckoutCrossSell(ctx context.Context, c *domain.Caller) (*domain.Rail, error) {
 	loc := s.d.Location.Current(ctx, c)
 	pl, err := s.d.Content.Placements(ctx, s.d.Market, loc.ZIP)
-	if err != nil || len(pl.CheckoutCrossSell) == 0 {
-		return nil, err
+	if err != nil {
+		return nil, fmt.Errorf("load placements: %w", err)
+	}
+	if len(pl.CheckoutCrossSell) == 0 {
+		return nil, nil
 	}
 	r := pl.CheckoutCrossSell[0]
 	now := s.d.Clock.now()
@@ -269,7 +270,7 @@ func (s *siteServiceImpl) CheckoutCrossSell(ctx context.Context, c *domain.Calle
 	if err != nil || len(items) == 0 {
 		return nil, err
 	}
-	return &domain.Rail{ID: r.ID, Title: s.railTitle(r.Title, loc, items, now), Href: r.Href, Items: items}, nil
+	return &domain.Rail{ID: r.ID, Title: s.railTitle(r.Title, loc, items), Href: r.Href, Items: items}, nil
 }
 
 func orEmpty[T any](v []T) []T {
@@ -293,7 +294,7 @@ func (s *siteServiceImpl) resolveRail(ctx context.Context, src domain.RailSource
 	}
 	now := s.d.Clock.now()
 	if src.Kind == "atins" {
-		return eligibleOnly(s.byATIN(ctx, src.ATINs, limit, now)), nil
+		return eligibleOnly(s.byATIN(ctx, src.ATINs, limit)), nil
 	}
 	// Collect a pool larger than the rail so ranking by the shopper's place has something to choose from.
 	p := port.SearchParams{Q: src.Query, Market: s.d.Market, Department: src.Department, Sort: src.Sort, Size: 48, InStock: true, NoTrack: true}
@@ -328,7 +329,7 @@ func (s *siteServiceImpl) resolveRail(ctx context.Context, src domain.RailSource
 				continue
 			}
 			seen[h.ATIN] = true
-			if card := summaryFromHit(h, s.d.Estimator, now); eligibleCard(card) {
+			if card := summaryFromHit(h, s.d.Estimator); eligibleCard(card) {
 				pool = append(pool, card)
 			}
 		}
@@ -341,10 +342,7 @@ func (s *siteServiceImpl) resolveRail(ctx context.Context, src domain.RailSource
 	case "near-you":
 		out = nearShopper(out, sc.loc)
 	case "deliverable-fast":
-		var err error
-		if out, err = s.withinDays(ctx, out, sc.loc.ZIP, src.MaxDays, now); err != nil {
-			return nil, err
-		}
+		out = s.withinDays(ctx, out, sc.loc.ZIP, src.MaxDays, now)
 	}
 	out = rankForShopper(out, sc)
 	if len(out) > limit {
@@ -354,7 +352,7 @@ func (s *siteServiceImpl) resolveRail(ctx context.Context, src domain.RailSource
 }
 
 // byATIN builds cards for explicitly placed products from catalog + inventory (unknown products are skipped).
-func (s *siteServiceImpl) byATIN(ctx context.Context, atins []string, limit int, now time.Time) []domain.ProductSummary {
+func (s *siteServiceImpl) byATIN(ctx context.Context, atins []string, limit int) []domain.ProductSummary {
 	if len(atins) > limit {
 		atins = atins[:limit]
 	}

@@ -183,7 +183,7 @@ func oauthClientsResource() *staffResource {
 		sections: func(o jobj) []domain.DetailSection {
 			secret := "Public client: no secret"
 			if jstr(o, "type") == "confidential" {
-				secret = "Stored as a hash; it is shown once when created or rotated"
+				secret = "Stored as a hash; it is shown once when created or rotated" //nolint:gosec // G101: a label, not a credential
 			}
 			return []domain.DetailSection{
 				{Title: "Client", Fields: []domain.DetailField{fieldOf("Client id", jstr(o, "clientId"), "mono"), fieldOf("Name", jstr(o, "name"), "text"),
@@ -411,7 +411,6 @@ type authSettingSpec struct {
 	toggle   bool
 	lo, hi   float64
 	optional bool
-	hint     string
 }
 
 var authSettingSpecs = []authSettingSpec{

@@ -24,7 +24,7 @@ class SiteConfigIT extends ContentIntegrationTest {
         assertThat(config.get("socials").toString()).contains("instagram").doesNotContain("whatsapp");
         assertThat(config.get("contacts").get("phone").asString()).isEqualTo("+1 (833) 555-0199");
         assertThat(config.get("contacts").get("pressEmail").asString()).isEqualTo("press@afrotransact.com");
-        assertThat(config.get("legal").size()).isEqualTo(9);
+        assertThat(config.get("legal").size()).isEqualTo(21);
         assertThat(config.get("locales").toString()).contains("\"dir\":\"rtl\"");
         assertThat(config.get("smsProgramName").asString()).isNotBlank();
         assertThat(get("/v1/site-config", "If-None-Match", etag).statusCode()).isEqualTo(304);

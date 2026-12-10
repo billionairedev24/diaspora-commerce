@@ -93,7 +93,7 @@ func TestNoveltyMemoryDownWeightsAndExclusionRemoves(t *testing.T) {
 		}
 	}
 	shown = withMem
-	if !(withMem < without*8/10) {
+	if withMem >= without*8/10 {
 		t.Fatalf("novelty should cut repeats clearly: %d with memory, %d without", shown, without)
 	}
 	ex := map[string]bool{"AT0001": true, "AT0002": true}

@@ -22,11 +22,11 @@ import (
 // Name is the module name (config prefix INDEXER_, metrics label module="indexer").
 const Name = "indexer"
 
-// Deps and Module are the shared module contract (go/pkg/module).
-type (
-	Deps   = module.Deps
-	Module = module.Module
-)
+// Deps is the shared module dependency contract (go/pkg/module).
+type Deps = module.Deps
+
+// Module is the shared module contract (go/pkg/module).
+type Module = module.Module
 
 // LoadConfig reads config/<APP_ENV>.yaml with the environment overrides (shared by the consumer and `indexer reindex`).
 func LoadConfig(host Deps) (config.Config, string, error) {
@@ -44,7 +44,7 @@ func LoadConfig(host Deps) (config.Config, string, error) {
 func New(host Deps) (Module, error) {
 	ctx := context.Background()
 	var closers module.Closers
-	m, err := build(host, ctx, &closers)
+	m, err := build(host, &closers)
 	if err != nil {
 		_ = closers.Close(ctx)
 		return Module{}, err
@@ -53,7 +53,7 @@ func New(host Deps) (Module, error) {
 	return m, nil
 }
 
-func build(host Deps, ctx context.Context, closers *module.Closers) (Module, error) {
+func build(host Deps, closers *module.Closers) (Module, error) {
 	cfg, env, err := LoadConfig(host)
 	if err != nil {
 		return Module{}, err
@@ -62,7 +62,7 @@ func build(host Deps, ctx context.Context, closers *module.Closers) (Module, err
 
 	be, err := wiring.NewBackend(cfg)
 	if err != nil {
-		return Module{}, err
+		return Module{}, fmt.Errorf("search backend: %w", err)
 	}
 	log.Info("search engine", "provider", be.Name)
 

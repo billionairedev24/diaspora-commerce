@@ -75,7 +75,7 @@ func TestTextIsPlainAndBounded(t *testing.T) {
 		t.Errorf("long tagline accepted")
 	}
 	cfg = validConfig()
-	cfg.About.Body = "a\r\n\r\n\r\n\r\nb​\x07c"
+	cfg.About.Body = "a\r\n\r\n\r\n\r\nb\u200b\x07c"
 	out, errs := ValidateStoreConfig(cfg, testPolicy)
 	if len(errs) != 0 || out.About.Body != "a\n\nbc" {
 		t.Errorf("not normalised: %q %v", out.About.Body, errs)

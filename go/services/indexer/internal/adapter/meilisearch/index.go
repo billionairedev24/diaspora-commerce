@@ -51,7 +51,7 @@ func (i *indexImpl) UpsertProduct(ctx context.Context, market string, doc search
 	}
 	next, err := searchindex.MeiliDocument(doc)
 	if err != nil {
-		return err
+		return fmt.Errorf("meili document: %w", err)
 	}
 	for _, k := range managed {
 		delete(next, k)
@@ -258,7 +258,12 @@ func (i *indexImpl) SetEmbedding(ctx context.Context, market, atin string, vec [
 	return true, nil
 }
 
-func (i *indexImpl) Ping(ctx context.Context) error { return i.c.Health(ctx) }
+func (i *indexImpl) Ping(ctx context.Context) error {
+	if err := i.c.Health(ctx); err != nil {
+		return fmt.Errorf("meilisearch health: %w", err)
+	}
+	return nil
+}
 
 // fetchAll pages through every document matching the request.
 func (i *indexImpl) fetchAll(ctx context.Context, uid string, req meili.FetchRequest) ([]map[string]any, error) {
@@ -268,7 +273,7 @@ func (i *indexImpl) fetchAll(ctx context.Context, uid string, req meili.FetchReq
 		req.Offset, req.Limit = offset, page
 		got, err := i.c.Fetch(ctx, uid, req)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("fetch %s: %w", uid, err)
 		}
 		all = append(all, got...)
 		if len(got) < page {
@@ -289,5 +294,8 @@ type adminImpl struct{ c *meili.Client }
 func NewIndexAdmin(c *meili.Client) Admin { return &adminImpl{c: c} }
 
 func (a *adminImpl) EnsureIndex(ctx context.Context, market string) error {
-	return searchindex.MeiliEnsureIndex(ctx, a.c, market, nil)
+	if err := searchindex.MeiliEnsureIndex(ctx, a.c, market, nil); err != nil {
+		return fmt.Errorf("ensure index %s: %w", market, err)
+	}
+	return nil
 }

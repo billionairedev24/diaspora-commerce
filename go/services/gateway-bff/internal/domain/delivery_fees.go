@@ -193,11 +193,12 @@ func feeBands(raw any, problems map[string]string) []map[string]any {
 	out := make([]map[string]any, 0, len(bands))
 	for i, b := range bands {
 		if math.Abs(b.from-reached) > 1e-9 {
-			if i == 0 {
+			switch {
+			case i == 0:
 				problems["bands[0].fromMiles"] = "The first band starts at 0 miles"
-			} else if b.from < reached {
+			case b.from < reached:
 				problems[fmt.Sprintf("bands[%d].fromMiles", i)] = "Bands must not overlap: this one starts before the last ends"
-			} else {
+			default:
 				problems[fmt.Sprintf("bands[%d].fromMiles", i)] = fmt.Sprintf("Bands must not leave a gap: start at %s miles", trimMiles(reached))
 			}
 			return nil

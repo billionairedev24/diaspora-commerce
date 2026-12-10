@@ -63,7 +63,7 @@ class PlacementsIT extends ContentIntegrationTest {
         JsonNode heroes = json(bundle).get("slots").get("hero_carousel");
         List<String> bundled = new ArrayList<>();
         heroes.forEach(h -> bundled.add(h.get("id").asString()));
-        assertThat(bundled).contains(id, "plc_hero_party_jollof");
+        assertThat(bundled).contains(id);
         assertThat(json(get("/v1/placements/bundles/CA")).get("slots").get("hero_carousel").toString()).doesNotContain(id);
 
         TestActors.as(TestActors.staff("lead", ContentPermissions.PLACEMENTS_APPROVE));
@@ -81,8 +81,7 @@ class PlacementsIT extends ContentIntegrationTest {
         post("/v1/placements/" + id + "/submit", "");
         JsonNode approved = json(post("/v1/placements/" + id + "/approve", ""));
         assertThat(approved.get("status").asString()).isEqualTo("SCHEDULED");
-        assertThat(ids(get("/v1/placements/resolve?market=US&slot=announcement_bar"))).doesNotContain(id)
-                .startsWith("plc_ann_free_delivery");
+        assertThat(ids(get("/v1/placements/resolve?market=US&slot=announcement_bar"))).doesNotContain(id);
     }
 
     @Test

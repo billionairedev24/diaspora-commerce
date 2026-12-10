@@ -82,7 +82,7 @@ func enrichPayout(ctx context.Context, sc staffCtx, o jobj) {
 func anySlice(items []jobj) []any {
 	out := make([]any, 0, len(items))
 	for _, it := range items {
-		out = append(out, map[string]any(it))
+		out = append(out, it)
 	}
 	return out
 }
@@ -141,8 +141,8 @@ func payoutSections(o jobj) []domain.DetailSection {
 	}})
 	secs = append(secs, domain.DetailSection{Title: "Before you approve", Fields: payoutChecks(o)})
 	if st, ok := o["stripe"].(map[string]any); ok {
-		sec := stripeSection("Live from Stripe", jobj(st))
-		if note := stripeMismatch(o, jobj(st)); note != "" {
+		sec := stripeSection("Live from Stripe", st)
+		if note := stripeMismatch(o, st); note != "" {
 			sec.Fields = append([]domain.DetailField{fieldOf("Needs attention", note, "text")}, sec.Fields...)
 		}
 		if b, ok := st["balance"].(map[string]any); ok {

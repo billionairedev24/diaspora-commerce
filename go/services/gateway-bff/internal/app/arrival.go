@@ -133,7 +133,7 @@ func promiseOffer(r ArrivalRequest, zip string) (port.PromiseOffer, bool) {
 }
 
 // mergeArrivals is the window of a package whose lines each have one: it is known only when every line's is, and it
-// covers the slowest line (the latest earliest date and the latest latest date). With any line undated the package has
+// covers the slowest line (the latest earliest date and the latest date). With any line undated the package has
 // no date and keeps that line's reason.
 func mergeArrivals(list []domain.Arrival, now time.Time) domain.Arrival {
 	if len(list) == 0 {

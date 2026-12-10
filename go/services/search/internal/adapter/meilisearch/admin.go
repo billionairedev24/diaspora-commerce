@@ -36,7 +36,7 @@ func (a *adminImpl) ensureRulesIndex(ctx context.Context) error {
 		return nil
 	}
 	if !meili.IsNotFound(err) {
-		return err
+		return fmt.Errorf("get %s: %w", rulesIndex, err)
 	}
 	if err := a.c.Task(ctx, http.MethodPost, "/indexes", object{"uid": rulesIndex, "primaryKey": "id"}); err != nil && !meili.IsCode(err, "index_already_exists") {
 		return fmt.Errorf("create %s: %w", rulesIndex, err)
@@ -98,8 +98,11 @@ func (a *adminImpl) PutSynonym(ctx context.Context, rule domain.SynonymRule) err
 
 func (a *adminImpl) DeleteSynonym(ctx context.Context, id string) (bool, error) {
 	doc, err := a.c.Get(ctx, rulesIndex, id)
-	if err != nil || doc == nil {
-		return false, err
+	if err != nil {
+		return false, fmt.Errorf("get synonym %s: %w", id, err)
+	}
+	if doc == nil {
+		return false, nil
 	}
 	if err := a.c.Task(ctx, http.MethodDelete, "/indexes/"+rulesIndex+"/documents/"+url.PathEscape(id), nil); err != nil {
 		return false, fmt.Errorf("delete synonym %s: %w", id, err)
@@ -157,7 +160,10 @@ func (a *adminImpl) EnsureIndex(ctx context.Context, market string) error {
 	if err != nil {
 		return err
 	}
-	return searchindex.MeiliEnsureIndex(ctx, a.c, market, SynonymMap(rules))
+	if err := searchindex.MeiliEnsureIndex(ctx, a.c, market, SynonymMap(rules)); err != nil {
+		return fmt.Errorf("ensure index %s: %w", market, err)
+	}
+	return nil
 }
 
 // UsesSynonymsSet is always true: there is no inline-synonym index layout to migrate from.

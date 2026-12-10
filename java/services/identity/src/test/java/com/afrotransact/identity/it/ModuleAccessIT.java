@@ -88,7 +88,8 @@ class ModuleAccessIT {
         String admin = adminToken();
         JsonNode before = BrowserSession.json(s.api("GET", "/v1/admin/module-access?portal=platform", admin, null).body());
         assertThat(before.get("modules").size()).isGreaterThan(20);
-        assertThat(level(before, "rbac", "platform.super_admin")).isEqualTo("full");
+        assertThat(level(before, "rbac", "platform.super_admin")).isEqualTo("none");
+        assertThat(level(before, "rbac", "platform.developer")).isEqualTo("edit");
         String original = level(before, "coupons", "platform.finance");
         String target = "edit".equals(original) ? "view" : "edit";
 
@@ -105,15 +106,15 @@ class ModuleAccessIT {
         s.api("PUT", "/v1/admin/module-access/platform/coupons/platform.finance", admin,
                 "{\"level\":\"" + original + "\",\"reason\":\"restore\"}");
 
-        // the lock-out guard: Super Admin keeps Edit on Users & roles and on Access control
+        // the lock-out guard: Developer keeps Edit on Users & roles and on Access control
         for (String module : new String[] {"rbac", "access"}) {
-            HttpResponse<String> locked = s.api("PUT", "/v1/admin/module-access/platform/" + module + "/platform.super_admin",
+            HttpResponse<String> locked = s.api("PUT", "/v1/admin/module-access/platform/" + module + "/platform.developer",
                     admin, "{\"level\":\"view\",\"reason\":\"tidy up\"}");
             assertThat(locked.statusCode()).as(locked.body()).isEqualTo(409);
             assertThat(locked.body()).contains("identity.access-lockout");
         }
         assertThat(level(BrowserSession.json(s.api("GET", "/v1/admin/module-access?portal=platform", admin, null).body()),
-                "rbac", "platform.super_admin")).isEqualTo("full");
+                "rbac", "platform.developer")).isEqualTo("edit");
 
         // unknown module, role of another portal, a level that does not exist
         assertThat(s.api("PUT", "/v1/admin/module-access/platform/nope/platform.finance", admin, "{\"level\":\"view\"}")

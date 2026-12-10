@@ -8,7 +8,8 @@ import (
 )
 
 func TestParseEmail(t *testing.T) {
-	for in, want := range map[string]string{"Ada.Obi@EXAMPLE.com": "ada.obi@example.com", " a+b@x.example.co.uk ": "a+b@x.example.co.uk"} {
+	for _, tc := range []struct{ in, want string }{{"Ada.Obi@EXAMPLE.com", "ada.obi@example.com"}, {" a+b@x.example.co.uk ", "a+b@x.example.co.uk"}} {
+		in, want := tc.in, tc.want
 		if got, err := domain.ParseEmail(in); err != nil || got != want {
 			t.Errorf("%q → %q %v", in, got, err)
 		}

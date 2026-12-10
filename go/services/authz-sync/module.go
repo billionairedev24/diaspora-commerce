@@ -24,17 +24,17 @@ import (
 // Name is the module name (config prefix, metrics label module="authz-sync").
 const Name = "authz-sync"
 
-// Deps and Module are the shared module contract (go/pkg/module).
-type (
-	Deps   = module.Deps
-	Module = module.Module
-)
+// Deps is the shared module dependency contract (go/pkg/module).
+type Deps = module.Deps
+
+// Module is the shared module contract (go/pkg/module).
+type Module = module.Module
 
 // New builds the service without touching process-wide state (see go/pkg/module).
 func New(host Deps) (Module, error) {
 	ctx := context.Background()
 	var closers module.Closers
-	m, err := build(host, ctx, &closers)
+	m, err := build(host, &closers)
 	if err != nil {
 		_ = closers.Close(ctx)
 		return Module{}, err
@@ -43,7 +43,7 @@ func New(host Deps) (Module, error) {
 	return m, nil
 }
 
-func build(host Deps, ctx context.Context, closers *module.Closers) (Module, error) {
+func build(host Deps, closers *module.Closers) (Module, error) {
 	loader := host.Loader(Files)
 	var cfg config.Config
 	if err := loader.Load(&cfg); err != nil {

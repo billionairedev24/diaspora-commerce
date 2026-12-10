@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
@@ -216,7 +217,7 @@ func (s *storefrontServiceImpl) page(ctx context.Context, orgID string, q domain
 		res, err := s.search.Search(ctx, &domain.Caller{}, domain.SearchQuery{Q: q.Q, Department: q.Category, Price: q.Price, Sort: q.Sort,
 			Page: q.Page - 1, Size: q.Size, SellerID: orgID, EligibleOnly: true, OnSale: q.OnSale})
 		if err != nil {
-			return domain.StorefrontProducts{}, err
+			return domain.StorefrontProducts{}, fmt.Errorf("search store products: %w", err)
 		}
 		return domain.StorefrontProducts{Hits: eligibleOnly(res.Hits), Total: res.Total, Page: q.Page, Size: res.Size, PageCount: res.PageCount,
 			Categories: categoriesOf(res.Facets.Department), Prices: pricesOf(res.Facets.Price)}, nil
@@ -345,7 +346,7 @@ func (s *storefrontServiceImpl) FindProducts(ctx context.Context, orgID, text st
 	res, err := s.search.Search(ctx, &domain.Caller{}, domain.SearchQuery{Q: strings.TrimSpace(text), SellerID: orgID, EligibleOnly: true,
 		Sort: domain.SortRelevance, Size: storefrontPickerSize})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("search store products: %w", err)
 	}
 	return eligibleOnly(res.Hits), nil
 }

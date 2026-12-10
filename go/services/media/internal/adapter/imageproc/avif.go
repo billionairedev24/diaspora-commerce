@@ -32,7 +32,11 @@ func isoBoxes(data []byte, from, to int) []isoBox {
 			if off+16 > to {
 				return out
 			}
-			size, hdr = int(binary.BigEndian.Uint64(data[off+8:off+16])), 16
+			large := binary.BigEndian.Uint64(data[off+8 : off+16])
+			if large > uint64(len(data)) { // larger than the file: cannot fit in data[from:to]
+				return out
+			}
+			size, hdr = int(large), 16 //nolint:gosec // bounded by len(data) just above
 		}
 		if size < hdr || off+size > to {
 			return out
@@ -94,7 +98,7 @@ func stripAVIF(data []byte) (out []byte, stripped bool, err error) {
 	slices.Sort(ids)
 	for _, id := range ids {
 		it := items[id]
-		if !(it.typ == "Exif" || (it.typ == "mime" && it.mime == "application/rdf+xml")) || it.idat {
+		if (it.typ != "Exif" && (it.typ != "mime" || it.mime != "application/rdf+xml")) || it.idat {
 			continue
 		}
 		for _, e := range it.extents {
@@ -208,7 +212,7 @@ func readIloc(data []byte, b isoBox, items map[uint32]*avifItem) error {
 		}
 		p += n
 		if v > uint64(len(data)) {
-			return int(len(data)) + 1, true // out of range: rejected by the caller's bounds check
+			return len(data) + 1, true // out of range: rejected by the caller's bounds check
 		}
 		return int(v), true
 	}

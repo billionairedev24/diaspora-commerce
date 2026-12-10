@@ -32,7 +32,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * qualify, and every sweep is idempotent. Nothing is deleted.
  */
 @SpringBootTest(properties = {"at.events.relay-enabled=false", "at.consumers.enabled=false",
-    "spring.kafka.bootstrap-servers=localhost:1", "at.catalog.selling-gate.page-size=3"})
+    "spring.kafka.bootstrap-servers=localhost:1", "at.catalog.selling-gate.page-size=3",
+    "at.catalog.selling-gate.require-approval=true"})
 @ActiveProfiles("local")
 @Testcontainers
 class SellingHoldsIT {
@@ -73,6 +74,15 @@ class SellingHoldsIT {
                 from generate_series(1, :count) n
                 """).param("prefix", prefix).param("org", org).param("cat", categoryCode)
                 .param("brand", brand).param("status", status).param("count", count).update();
+        // Every product needs at least one variant with a resolved tax decision so the live gate allows resume().
+        jdbc.sql("""
+                insert into product_variant (id, product_id, atin, owner_org, seller_sku, options, price_minor,
+                                             currency, quantity, "position", tax_status, tax_decision)
+                select gen_random_uuid(), id, 'ATV' || substring(atin from 4), owner_org, 'SKU-' || atin, '{}'::jsonb,
+                       1000, 'USD', 5, 0, 'READY',
+                       '{"outcome":"RESOLVED","internalTaxCode":"P0000000","rowId":null,"rateDisplay":"Standard","ruleVersion":"v1","reason":null}'::jsonb
+                from product where owner_org = :org and atin like :p
+                """).param("org", org).param("p", "AT" + prefix + "%").update();
         return jdbc.sql("select id from product where owner_org = :org and atin like :p order by id")
                 .param("org", org).param("p", "AT" + prefix + "%").query(UUID.class).list();
     }

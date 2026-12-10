@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"sort"
@@ -335,7 +336,7 @@ func (s *staffHomeImpl) Preview(ctx context.Context, c *domain.Caller, q StaffHo
 	}
 	home, decisions, err := s.site.PreviewHome(ctx, req)
 	if err != nil {
-		return StaffHomePreview{}, err
+		return StaffHomePreview{}, fmt.Errorf("preview home: %w", err)
 	}
 	out := StaffHomePreview{AsOf: asOf.UTC().Format(time.RFC3339), Locale: home.Locale, Catalog: firstNonEmpty(q.Catalog, "live"), Blocks: orEmpty(home.Blocks),
 		Hero: orEmpty(home.Hero), Tiles: orEmpty(home.Tiles), Decisions: decisions}

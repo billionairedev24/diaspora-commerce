@@ -2,6 +2,7 @@
 package main
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 
@@ -24,4 +25,10 @@ func main() {
 }
 
 // loadConfig reads config/<APP_ENV>.yaml with the environment overrides (shared by the consumer and the reindex).
-func loadConfig() (config.Config, string, error) { return indexer.LoadConfig(module.Deps{}) }
+func loadConfig() (config.Config, string, error) {
+	cfg, env, err := indexer.LoadConfig(module.Deps{})
+	if err != nil {
+		return config.Config{}, "", fmt.Errorf("indexer config: %w", err)
+	}
+	return cfg, env, nil
+}

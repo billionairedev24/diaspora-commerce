@@ -256,7 +256,7 @@ func (s *staffDeliveryImpl) Detail(ctx context.Context, c *domain.Caller, shipme
 }
 
 func (s *staffDeliveryImpl) detail(ctx context.Context, sc staffCtx, up jobj) domain.DeliveryDetail {
-	d := domain.DeliveryDetail{Row: s.row(ctx, sc, jobj(objOf(up, "row"))), Items: []domain.DeliveryItem{}, Audit: []domain.DeliveryAuditLine{},
+	d := domain.DeliveryDetail{Row: s.row(ctx, sc, objOf(up, "row")), Items: []domain.DeliveryItem{}, Audit: []domain.DeliveryAuditLine{},
 		NextStatuses: strs(up, "nextStatuses"), CanManage: boolean(up, "canManage") && sc.access.Allows(domain.DeliveryModule, domain.LevelEdit)}
 	if !d.CanManage {
 		d.NextStatuses = []string{}

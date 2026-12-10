@@ -102,8 +102,8 @@ func (c *fakeClock) Sleep(_ context.Context, d time.Duration) error {
 	return nil
 }
 
-// dlqRecord builds a record as the Java dead-letter recoverer writes it.
-func dlqRecord(key, eventID, eventType, original, group, failedAt string) domain.Record {
+// dlqRecord builds a record as the Java dead-letter recoverer writes it, with orig as the original topic.
+func dlqRecord(key, eventID, eventType, group, failedAt string) domain.Record {
 	h := func(k, v string) domain.Header { return domain.Header{Key: k, Value: []byte(v)} }
 	return domain.Record{
 		Key:       []byte(key),
@@ -113,10 +113,10 @@ func dlqRecord(key, eventID, eventType, original, group, failedAt string) domain
 			h("event-id", eventID), h("event-type", eventType), h("occurred-at", "2026-03-01T00:00:00Z"),
 			h("x-dlq-exception-class", "java.lang.IllegalStateException"),
 			h("x-dlq-exception-message", "boom"),
-			h("x-dlq-original-topic", original),
+			h("x-dlq-original-topic", orig),
 			h("x-dlq-original-partition", "1"), h("x-dlq-original-offset", "9"),
 			h("x-dlq-consumer-group", group), h("x-dlq-failed-at", failedAt), h("x-dlq-attempts", "6"),
-			h("kafka_dlt-original-topic", original),
+			h("kafka_dlt-original-topic", orig),
 		},
 	}
 }

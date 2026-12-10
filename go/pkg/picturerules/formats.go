@@ -182,7 +182,11 @@ func avifDims(d []byte) (w, h int, ok bool) {
 			typ := string(b[off+4 : off+8])
 			hdr := 8
 			if size == 1 && off+16 <= len(b) {
-				size, hdr = int(binary.BigEndian.Uint64(b[off+8:off+16])), 16
+				large := binary.BigEndian.Uint64(b[off+8 : off+16])
+				if large > uint64(len(b)) { // larger than the file: corrupt, and too big for an int on 32-bit
+					return
+				}
+				size, hdr = int(large), 16 //nolint:gosec // bounded by len(b) just above
 			} else if size == 0 {
 				size = len(b) - off
 			}

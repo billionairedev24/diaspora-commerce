@@ -155,7 +155,7 @@ func pickPlacement(in RailFillInput, have map[string]bool, paid bool) *RailFill 
 	for top < len(c) && c[top].Priority == c[0].Priority {
 		top++
 	}
-	t := c[int(in.Rotate%uint64(top))].Tile
+	t := c[int(in.Rotate%uint64(top))].Tile //nolint:gosec // G115: the remainder is below top, so it fits an int
 	t.Kind, t.Sponsored = RailFillPlacement, paid
 	t.Products = dropTaken(t.Products, have, 3)
 	return &t

@@ -158,6 +158,7 @@ func (s *staffInventoryImpl) applyOwn(ctx context.Context, sc staffCtx, rt opsRo
 		delete(in, "ownerOrg")   // AfroTransact Retail's own stock: inventory owns it as the retail organisation
 		delete(in, "inboundRef") // no purchase order or FBA plan behind it
 		call.Body = in
+	case ownNone: // relayed as sent
 	}
 	return nil
 }

@@ -70,7 +70,7 @@ class HostedPagesIT {
     void signInPageIsBrandedPerAppAndUsesTheDesignTokens() {
         BrowserSession shop = new BrowserSession(base());
         String page = shop.get(login(shop, authorize(STOREFRONT_CALLBACK, "", "v1"))).body();
-        assertThat(page).contains("Sign in to AfroTransact", "The flavours of home, a click away.",
+        assertThat(page).contains("Sign in to AfroTransact", "Authentic African goods, delivered to your door.",
                 "/assets/tokens.css", "/assets/fonts.css", "/assets/auth.css", "name=\"_csrf\"",
                 "Sign in with a passkey", "New here? Create an account", "Forgot password?",
                 "autocomplete=\"username webauthn\"");

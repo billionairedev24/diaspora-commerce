@@ -47,7 +47,7 @@ func providerSvc(t *testing.T, bk *fakeProviders, cfg domain.StoreConfig) Storef
 	clock := Clock(func() time.Time { return time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC) })
 	pol := domain.StorePolicy{MediaPrefixes: []string{"https://media.example.com/"}}
 	return NewStorefrontService(fakeStorefronts{up: up, list: []port.UpPublishedStorefront{{Kind: "PROVIDER", OrgID: "org_prov", Slug: "ades-braids"}}},
-		&fakeSearch{hits: []domain.ProductSummary{sfProduct("NOPE", 0, 0, true, "https://m/a.jpg")}}, nil, pol, clock, WithProviders(bk))
+		&fakeSearch{hits: []domain.ProductSummary{sfProduct("NOPE", true, "https://m/a.jpg")}}, nil, pol, clock, WithProviders(bk))
 }
 
 func goodProvider() port.UpBkProvider {

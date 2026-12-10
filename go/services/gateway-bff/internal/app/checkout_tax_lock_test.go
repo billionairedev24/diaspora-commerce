@@ -86,7 +86,7 @@ func TestQuoteLockIsSignedBoundToTheShopperAndExpires(t *testing.T) {
 }
 
 func basketPkg() domain.CheckoutPackage {
-	p := pkg("a", 599, cl("l1", "Rice", 2, 1000))
+	p := pkg(599, cl("l1", "Rice", 2, 1000))
 	p.SellerOrgRaw = "org_a"
 	return p
 }
@@ -165,7 +165,7 @@ func TestAMissingEstimateIsNeverSilentAndNeverSaysLater(t *testing.T) {
 		m := newCounting()
 		c.d.TaxMetrics = m
 		s := &checkoutPaymentServiceImpl{d: c.d}
-		sum := domain.CheckoutSummary{Currency: "USD", Packages: []domain.CheckoutPackage{pkg("a", 0, cl("l1", "Rice", 1, 1000))}, CanPlaceOrder: true,
+		sum := domain.CheckoutSummary{Currency: "USD", Packages: []domain.CheckoutPackage{pkg(0, cl("l1", "Rice", 1, 1000))}, CanPlaceOrder: true,
 			BlockedLines: []domain.CheckoutBlockedLine{}, TaxLines: []domain.CheckoutTaxLine{}}
 		s.priceTax(context.Background(), &sum, c.addr, nil)
 		if sum.TaxEstimateStatus != c.status || sum.TaxUnavailableReason != c.reason || sum.TaxRateLabel != c.label || sum.CanPlaceOrder || sum.TaxMinor != 0 {
@@ -188,7 +188,7 @@ func TestAnItemWhoseCatalogFactsAreMissingIsNotQuotedWithoutThem(t *testing.T) {
 	s := &checkoutPaymentServiceImpl{d: ShopperDeps{Returns: f, TaxMetrics: m}}
 	l := cl("l1", "Cookies", 1, 1000)
 	l.FactsMissing = true
-	sum := domain.CheckoutSummary{Currency: "USD", Packages: []domain.CheckoutPackage{pkg("a", 0, l)}, CanPlaceOrder: true,
+	sum := domain.CheckoutSummary{Currency: "USD", Packages: []domain.CheckoutPackage{pkg(0, l)}, CanPlaceOrder: true,
 		BlockedLines: []domain.CheckoutBlockedLine{}, TaxLines: []domain.CheckoutTaxLine{}}
 	s.priceTax(context.Background(), &sum, houstonAddr, nil)
 	if sum.TaxUnavailableReason != domain.TaxReasonFactsUnavailable || m.unavailable["catalog_facts_missing"] != 1 || len(f.req.Lines) != 0 {
@@ -216,8 +216,10 @@ func placeReq(token string) domain.PlaceOrderRequest {
 
 const idemKey = "0123456789abcdef0123"
 
-func lockFor(t *testing.T, s *checkoutPaymentServiceImpl, tax, total int64, expires time.Time) string {
+// lockFor signs the tax quote of basketPkg (tax 214, total 2813) that expires at expires.
+func lockFor(t *testing.T, expires time.Time) string {
 	t.Helper()
+	const tax, total = 214, 2813
 	addr := &port.IdentityAddress{ID: "addr-1", State: "TX", PostalCode: "77002", City: "Houston"}
 	in := quoteInputsFor([]domain.CheckoutPackage{basketPkg()}, addr, "", func(domain.CheckoutPackage) string { return "carrier" })
 	return signQuote(lockKey, taxQuoteClaims{Subject: "cust-1", Inputs: in.hash(), TaxMinor: tax, TotalMinor: total, Currency: "USD", ExpiresAt: expires.Unix()})
@@ -226,7 +228,7 @@ func lockFor(t *testing.T, s *checkoutPaymentServiceImpl, tax, total int64, expi
 func TestPlaceOrderCarriesTheShownTotalToOrders(t *testing.T) {
 	o, m := &fakeOrders{}, newCounting()
 	s := placeSvc(o, m, true)
-	tok := lockFor(t, s, 214, 2813, time.Unix(1_800_000_000, 0).Add(TaxQuoteTTL))
+	tok := lockFor(t, time.Unix(1_800_000_000, 0).Add(TaxQuoteTTL))
 	if _, err := s.Place(context.Background(), shopper, idemKey, placeReq(tok)); err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +241,7 @@ func TestPlaceOrderCarriesTheShownTotalToOrders(t *testing.T) {
 func TestPlaceOrderWithALockForOtherInputsStillGuardsTheShownTotal(t *testing.T) {
 	o, m := &fakeOrders{}, newCounting()
 	s := placeSvc(o, m, true)
-	tok := lockFor(t, s, 214, 2813, time.Unix(1_800_000_000, 0).Add(TaxQuoteTTL))
+	tok := lockFor(t, time.Unix(1_800_000_000, 0).Add(TaxQuoteTTL))
 	req := placeReq(tok)
 	req.CouponCode = "SAVE5" // not the coupon the lock was issued for
 	if _, err := s.Place(context.Background(), shopper, idemKey, req); err != nil {
@@ -253,7 +255,7 @@ func TestPlaceOrderWithALockForOtherInputsStillGuardsTheShownTotal(t *testing.T)
 func TestPlaceOrderWithAnExpiredLockKeepsTheGuardButIsNotCountedAsAMatch(t *testing.T) {
 	o, m := &fakeOrders{}, newCounting()
 	s := placeSvc(o, m, true)
-	tok := lockFor(t, s, 214, 2813, time.Unix(1_800_000_000, 0).Add(-time.Minute))
+	tok := lockFor(t, time.Unix(1_800_000_000, 0).Add(-time.Minute))
 	if _, err := s.Place(context.Background(), shopper, idemKey, placeReq(tok)); err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +296,7 @@ func TestATotalThatWouldBeHigherIsRefusedWithTheNewNumbersAndAFreshLock(t *testi
 		"expectedTotalMinor": float64(2813), "newTotalMinor": float64(2900), "newTaxMinor": float64(301), "newShippingMinor": float64(599),
 		"newItemsMinor": float64(2000), "newDiscountMinor": float64(0), "currency": "USD"}}
 	s := placeSvc(o, m, true)
-	tok := lockFor(t, s, 214, 2813, time.Unix(1_800_000_000, 0).Add(TaxQuoteTTL))
+	tok := lockFor(t, time.Unix(1_800_000_000, 0).Add(TaxQuoteTTL))
 	_, err := s.Place(context.Background(), shopper, idemKey, placeReq(tok))
 	p, ok := domain.AsProblem(err)
 	if !ok || p.Status != http.StatusConflict || p.Code != domain.CodeCheckoutTotalChanged {

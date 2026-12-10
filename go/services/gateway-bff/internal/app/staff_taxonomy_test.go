@@ -41,10 +41,10 @@ func TestTaxonomyValidationNamesTheField(t *testing.T) {
 		t.Error("long reason")
 	}
 	errs = map[string]string{}
-	if n := taxNameOf(jobj{"name": "  Hair   care "}, "name", errs); n != "Hair care" || len(errs) != 0 {
+	if n := taxNameOf(jobj{"name": "  Hair   care "}, errs); n != "Hair care" || len(errs) != 0 {
 		t.Errorf("name %q %v", n, errs)
 	}
-	taxNameOf(jobj{"name": "A › B"}, "name", errs)
+	taxNameOf(jobj{"name": "A › B"}, errs)
 	if errs["name"] == "" {
 		t.Error("the path separator is refused")
 	}

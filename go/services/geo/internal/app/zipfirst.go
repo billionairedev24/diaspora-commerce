@@ -25,5 +25,5 @@ func (s *zipFirstImpl) LookupZip(ctx context.Context, zip string) (domain.Addres
 	if p, ok := s.zips.Lookup(strings.TrimSpace(zip)); ok {
 		return domain.Address{City: p.City, State: p.State, PostalCode: p.Zip, Country: "US", Lat: p.Lat, Lon: p.Lon}, nil
 	}
-	return s.AddressService.LookupZip(ctx, zip)
+	return s.AddressService.LookupZip(ctx, zip) //nolint:wrapcheck // transparent decorator: the inner service's error and its client-facing problem detail pass through unchanged
 }

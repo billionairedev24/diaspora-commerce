@@ -61,7 +61,7 @@ class AfrotransactDeliveryOfferIT extends OffersIntegrationTest {
                         e -> assertThat(e.fieldErrors()).containsKey("shipFrom.locationId"));
         assertThatThrownBy(() -> offers.create(delivery(variant, "DEL-1", closed)))
                 .isInstanceOfSatisfying(OfferRuleViolation.class, e -> assertThat(e.fieldErrors()
-                        .get("shipFrom.locationId")).contains("Enable AfroTransact pickup"));
+                        .get("shipFrom.locationId")).contains("Turn on Fulfilled by AfroTransact at this location first"));
         assertThatThrownBy(() -> offers.create(delivery(variant, "DEL-2", someoneElses)))
                 .isInstanceOf(OfferRuleViolation.class);
         assertThatThrownBy(() -> offers.create(delivery(variant, "DEL-3", UUID.randomUUID().toString())))

@@ -100,19 +100,6 @@ func bulkIndex(t *testing.T, es *elasticsearch.Client, market string, docs []sea
 	}
 }
 
-// refresh makes recent writes to index searchable.
-func refresh(t *testing.T, es *elasticsearch.Client, index string) {
-	t.Helper()
-	res, err := es.Indices.Refresh(es.Indices.Refresh.WithIndex(index))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = res.Body.Close()
-	if res.IsError() {
-		t.Fatalf("refresh %s: %s", index, res.Status())
-	}
-}
-
 // putEmptySet creates an empty synonyms set, as the indexer does when it creates an index before search starts.
 func putEmptySet(t *testing.T, es *elasticsearch.Client, set string) {
 	t.Helper()

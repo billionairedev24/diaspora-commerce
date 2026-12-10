@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"strconv"
 	"time"
@@ -26,7 +27,7 @@ func staffToolTaxReviews(ctx context.Context, r *staffRun, a map[string]any) (an
 	}
 	out, err := r.s.a.Tax.Reviews(ctx, r.c, q)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("tax reviews: %w", err)
 	}
 	page, _ := out.(jobj)
 	rows := []map[string]any{}
@@ -51,7 +52,7 @@ func staffToolTaxShadow(ctx context.Context, r *staffRun, a map[string]any) (any
 	q := url.Values{"from": {now.AddDate(0, 0, -days).Format(time.DateOnly)}, "to": {now.Format(time.DateOnly)}, "size": {"1"}}
 	out, err := r.s.a.Tax.Shadow(ctx, r.c, q)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("tax shadow: %w", err)
 	}
 	d, _ := out.(jobj)
 	if boolean(d, "shadowOff") {

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -220,7 +221,7 @@ func (s *checkoutPaymentServiceImpl) TaxEstimate(ctx context.Context, c *domain.
 	}
 	cart, err := s.d.Carts.Get(ctx, c)
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("load cart: %w", err)
 	}
 	pkgs, err := selected(cart)
 	if err != nil {

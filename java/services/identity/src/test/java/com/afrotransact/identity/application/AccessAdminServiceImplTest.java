@@ -71,6 +71,8 @@ class AccessAdminServiceImplTest {
     AccessAdminServiceImplTest() {
         when(current.actor()).thenReturn(READER);
         when(permissions.require(IdentityPermissions.ACCESS_ADMIN)).thenReturn(ADMIN);
+        when(roles.role("platform.developer")).thenReturn(Optional.of(new Role("platform.developer",
+                Portal.PLATFORM, "Developer", "", Set.of())));
         when(roles.role("platform.super_admin")).thenReturn(Optional.of(new Role("platform.super_admin",
                 Portal.PLATFORM, "Super Admin", "", Set.of())));
         when(roles.role("platform.finance")).thenReturn(Optional.of(new Role("platform.finance", Portal.PLATFORM,
@@ -90,18 +92,20 @@ class AccessAdminServiceImplTest {
     }
 
     @Test
-    void superAdminCannotBeLockedOutOfUsersAndRolesOrAccessControl() {
+    void developerCannotBeLockedOutOfUsersAndRolesOrAccessControl() {
         for (String module : List.of("rbac", "access")) {
             for (AccessLevel level : List.of(AccessLevel.NONE, AccessLevel.VIEW)) {
-                assertThatThrownBy(() -> service.setModuleAccess(Portal.PLATFORM, module, "platform.super_admin",
+                assertThatThrownBy(() -> service.setModuleAccess(Portal.PLATFORM, module, "platform.developer",
                         level, "tidy up")).isInstanceOf(ConflictException.class).hasMessageContaining("Edit");
             }
         }
         verify(modules, never()).set(any(), anyString(), anyString(), any());
-        // Edit and above stays allowed, and other roles may lose these modules
-        service.setModuleAccess(Portal.PLATFORM, "rbac", "platform.super_admin", AccessLevel.EDIT, "keep edit");
+        // Edit and above stays allowed, and other roles (including Super Admin) may lose these modules
+        service.setModuleAccess(Portal.PLATFORM, "rbac", "platform.developer", AccessLevel.EDIT, "keep edit");
+        service.setModuleAccess(Portal.PLATFORM, "rbac", "platform.super_admin", AccessLevel.NONE, "dev only");
         service.setModuleAccess(Portal.PLATFORM, "rbac", "platform.finance", AccessLevel.NONE, "not theirs");
-        verify(modules).set(Portal.PLATFORM, "rbac", "platform.super_admin", AccessLevel.EDIT);
+        verify(modules).set(Portal.PLATFORM, "rbac", "platform.developer", AccessLevel.EDIT);
+        verify(modules).set(Portal.PLATFORM, "rbac", "platform.super_admin", AccessLevel.NONE);
         verify(modules).set(Portal.PLATFORM, "rbac", "platform.finance", AccessLevel.NONE);
     }
 

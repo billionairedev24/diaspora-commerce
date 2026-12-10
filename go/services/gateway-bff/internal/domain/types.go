@@ -635,7 +635,7 @@ const (
 	// PickupWhyNeedsAddress: no delivery address with a 5 digit ZIP is chosen yet.
 	PickupWhyNeedsAddress = "NEEDS_ADDRESS"
 	// PickupWhySellerNotEnabled: the seller has not turned on customer pickup for any place (no active pickup place).
-	PickupWhySellerNotEnabled = "SELLER_NOT_ENABLED"
+	PickupWhySellerNotEnabled = "SELLER_NOT_ENABLED" //nolint:gosec // G101: a reason code, not a credential
 	// PickupWhyTooFar: the seller has pickup places, all farther than the pickup radius from the address.
 	PickupWhyTooFar = "TOO_FAR"
 	// PickupWhyOtherArea: the seller has pickup places that are not located and sit in another ZIP area.
@@ -731,6 +731,7 @@ const (
 	TaxReasonFactsUnavailable = "FACTS_UNAVAILABLE"
 )
 
+// TaxLineTaxable, TaxLineExempt and TaxLineBlocked are the tax status of one checkout line.
 const (
 	TaxLineTaxable = "TAXABLE"
 	TaxLineExempt  = "EXEMPT"

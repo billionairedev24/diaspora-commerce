@@ -19,6 +19,8 @@ import (
 
 const fallbackSellerName = "Marketplace seller"
 
+// NewSellerDirectory returns the seller-name directory: backed by the seller service when it is configured, otherwise
+// configuration and seller.org.* events only.
 func NewSellerDirectory(cfg config.Config, httpClient *http.Client, log *slog.Logger) sellers.Directory {
 	sd := cfg.SellerDirectory
 	if !sd.Enabled || sd.BaseURL == "" {
@@ -34,7 +36,7 @@ func NewSellerDirectory(cfg config.Config, httpClient *http.Client, log *slog.Lo
 		sellers.Options{PageSize: sd.PageSize, Log: log})
 }
 
-// warmDirectory retries the warm with backoff until it succeeds or timeout passes; the consumer then starts either
+// WarmDirectory retries the warm with backoff until it succeeds or timeout passes; the consumer then starts either
 // way (unknown sellers keep the name already indexed, and are looked up on their next event).
 func WarmDirectory(ctx context.Context, d sellers.Directory, timeout time.Duration, log *slog.Logger) {
 	if timeout <= 0 {
@@ -59,7 +61,7 @@ func WarmDirectory(ctx context.Context, d sellers.Directory, timeout time.Durati
 	}
 }
 
-// newEmbedder returns the ai-gateway embedder (indexer-service client, scope ai:use), or nil when embeddings are off.
+// NewEmbedder returns the ai-gateway embedder (indexer-service client, scope ai:use), or nil when embeddings are off.
 func NewEmbedder(cfg config.Config, log *slog.Logger) port.Embedder {
 	e := cfg.Embeddings
 	if !e.Enabled || e.BaseURL == "" {
@@ -78,11 +80,13 @@ func NewEmbedder(cfg config.Config, log *slog.Logger) port.Embedder {
 		ClientSecret: sd.ClientSecret, Scopes: e.Scopes, CacheSize: e.CacheSize}, &http.Client{Timeout: timeout})
 }
 
+// CountingEmbedder counts embedding calls by outcome (ok, error).
 type CountingEmbedder struct {
 	Next    port.Embedder
 	Counter *prometheus.CounterVec
 }
 
+// Embed embeds text through Next and counts the outcome.
 func (c CountingEmbedder) Embed(ctx context.Context, text string) ([]float32, error) {
 	v, err := c.Next.Embed(ctx, text)
 	if err != nil {
@@ -93,11 +97,13 @@ func (c CountingEmbedder) Embed(ctx context.Context, text string) ([]float32, er
 	return v, nil
 }
 
+// Counting counts handled events by type and outcome (ok, error).
 type Counting struct {
 	Next    events.Handler
 	Counter *prometheus.CounterVec
 }
 
+// Handle projects the event through Next and counts the outcome.
 func (c Counting) Handle(ctx context.Context, e events.Envelope) error {
 	if err := c.Next.Handle(ctx, e); err != nil {
 		c.Counter.WithLabelValues(e.Type, "error").Inc()
@@ -107,13 +113,16 @@ func (c Counting) Handle(ctx context.Context, e events.Envelope) error {
 	return nil
 }
 
+// Readiness is the readiness check for the search engine behind the index.
 type Readiness struct {
 	Index  port.ProductIndex
 	Engine string
 }
 
+// Name is the engine name the check reports under.
 func (r Readiness) Name() string { return r.Engine }
 
+// Check pings the index.
 func (r Readiness) Check(ctx context.Context) error {
 	if err := r.Index.Ping(ctx); err != nil {
 		return fmt.Errorf("ping: %w", err)

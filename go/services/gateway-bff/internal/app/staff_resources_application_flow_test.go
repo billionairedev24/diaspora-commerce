@@ -1,10 +1,11 @@
 package app
 
 import (
-	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
 )
 
 func appWithFlow(w jobj) jobj {

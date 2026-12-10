@@ -355,9 +355,9 @@ class AccessAdminServiceImpl implements AccessAdminService {
         if (!known) {
             throw new NotFoundException("identity.module-not-found", "Unknown module " + moduleKey);
         }
-        if (portal == Portal.PLATFORM && RoleKeys.SUPER_ADMIN.equals(roleKey) && LOCKED_MODULES.contains(moduleKey)
+        if (portal == Portal.PLATFORM && RoleKeys.DEVELOPER.equals(roleKey) && LOCKED_MODULES.contains(moduleKey)
                 && level.ordinal() < AccessLevel.EDIT.ordinal()) {
-            throw new ConflictException("identity.access-lockout", "Super Admin keeps at least Edit on "
+            throw new ConflictException("identity.access-lockout", "Developer keeps at least Edit on "
                     + moduleKey + " so the console can always be administered");
         }
         AccessLevel previous = modules.set(portal, moduleKey, roleKey, level);

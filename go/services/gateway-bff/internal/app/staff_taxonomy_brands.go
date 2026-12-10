@@ -225,7 +225,7 @@ func (s *staffTaxonomyImpl) DecideBrand(ctx context.Context, c *domain.Caller, i
 	errs := map[string]string{}
 	b := jobj{"reason": taxReasonOf(body, errs)}
 	if action == "merge" {
-		target := uuidOf(body, "targetId", true, errs)
+		target := uuidOf(body, "targetId", errs)
 		if target == id {
 			errs["targetId"] = "Choose another brand"
 		}

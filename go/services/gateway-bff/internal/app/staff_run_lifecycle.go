@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -70,7 +71,7 @@ func (s *staffPreordersImpl) Run(ctx context.Context, c *domain.Caller, id strin
 func (s *staffPreordersImpl) CreateRun(ctx context.Context, c *domain.Caller, body map[string]any) (any, error) {
 	sent, err := domain.RunScheduleBody(body, true)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("run schedule: %w", err)
 	}
 	sc, can, err := s.need(ctx, c, poManage)
 	if err != nil {
@@ -90,7 +91,7 @@ func (s *staffPreordersImpl) UpdateRun(ctx context.Context, c *domain.Caller, id
 	}
 	sent, err := domain.RunScheduleBody(body, false)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("run schedule: %w", err)
 	}
 	sc, can, err := s.need(ctx, c, poManage)
 	if err != nil {
@@ -142,7 +143,7 @@ func (s *staffPreordersImpl) ExtendRun(ctx context.Context, c *domain.Caller, id
 	}
 	sent, err := domain.RunExtendBody(body)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("run extend: %w", err)
 	}
 	sc, can, err := s.need(ctx, c, poManage)
 	if err != nil {
@@ -249,7 +250,7 @@ func (s *staffPreordersImpl) RunOrders(ctx context.Context, c *domain.Caller, id
 	}
 	status, err := domain.RunOrdersQuery(strings.TrimSpace(q.Get("status")))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("run orders query: %w", err)
 	}
 	sc, _, err := s.need(ctx, c, poView)
 	if err != nil {

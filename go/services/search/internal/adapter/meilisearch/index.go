@@ -145,6 +145,8 @@ func sortOf(s domain.Sort) []string {
 		return []string{"rating:desc", "review_count:desc"}
 	case domain.SortNewest:
 		return []string{"updated_ts:desc"}
+	case domain.SortRelevance:
+		// Meilisearch's ranking rules order the hits.
 	}
 	return nil
 }
@@ -377,7 +379,12 @@ func (i *indexImpl) AdCandidates(ctx context.Context, q domain.Query, atins []st
 	return out, nil
 }
 
-func (i *indexImpl) Ping(ctx context.Context) error { return i.c.Health(ctx) }
+func (i *indexImpl) Ping(ctx context.Context) error {
+	if err := i.c.Health(ctx); err != nil {
+		return fmt.Errorf("meilisearch health: %w", err)
+	}
+	return nil
+}
 
 // listPrice is the was-price to show: only a stored list price above the price on a document flagged on sale.
 func listPrice(price, list int64, onSale bool) int64 {

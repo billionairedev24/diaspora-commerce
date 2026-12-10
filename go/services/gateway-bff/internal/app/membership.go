@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -253,7 +254,7 @@ func (s *membershipServiceImpl) CartSavings(ctx context.Context, c *domain.Calle
 	}
 	cart, err := s.carts.Get(ctx, c)
 	if err != nil {
-		return domain.MembershipSavings{}, err
+		return domain.MembershipSavings{}, fmt.Errorf("load cart: %w", err)
 	}
 	var pkgs []domain.CheckoutPackage
 	for _, p := range cart.Packages {
@@ -364,33 +365,33 @@ func (s *checkoutPaymentServiceImpl) priceMembership(ctx context.Context, c *dom
 // membershipErr names the answers of payments a shopper can act on; everything else is the usual mapping.
 func membershipErr(err error) error {
 	if p, ok := port.AsUpstreamProblem(err); ok {
-		switch {
-		case p.Code == "payments.membership-exists":
+		switch p.Code {
+		case "payments.membership-exists":
 			return domain.NewProblem(http.StatusConflict, domain.CodeMembershipExists, "Already a member",
 				"You are already a member. Change your plan instead.").WithCause(err)
-		case p.Code == "payments.membership-not-found":
+		case "payments.membership-not-found":
 			return domain.NewProblem(http.StatusNotFound, domain.CodeMembershipNotFound, "Not a member", "You are not a member yet.").WithCause(err)
-		case p.Code == "payments.membership-tier-not-found" || p.Code == "payments.membership-tier-unavailable":
+		case "payments.membership-tier-not-found", "payments.membership-tier-unavailable":
 			return domain.NewProblem(http.StatusConflict, domain.CodeMembershipTierUnavailable, "Membership not available",
 				"That membership is not open to new members.").WithCause(err)
-		case p.Code == "payments.no-saved-method":
+		case "payments.no-saved-method":
 			return domain.NewProblem(http.StatusUnprocessableEntity, domain.CodeMembershipNoCard, "Save a card first",
 				"Membership is billed to a saved card. Add a card in Your Payments and try again.").WithCause(err)
-		case p.Code == "payments.membership-charge-failed":
+		case "payments.membership-charge-failed":
 			return domain.NewProblem(http.StatusUnprocessableEntity, domain.CodeMembershipChargeFailed, "Card declined",
 				"Your card was not charged and nothing changed. Try another card.").WithCause(err)
-		case p.Code == "payments.membership-authentication-required":
+		case "payments.membership-authentication-required":
 			return domain.NewProblem(http.StatusConflict, domain.CodeMembershipAuthRequired, "Your bank needs a confirmation",
 				"Your bank asks you to confirm this payment. Try another card.").WithCause(err)
-		case p.Code == "payments.membership-refund-not-eligible":
+		case "payments.membership-refund-not-eligible":
 			return domain.NewProblem(http.StatusConflict, domain.CodeMembershipRefundNotEligible, "No refund",
 				"The fee can no longer be refunded. You can still cancel and keep your benefits until the period ends.").WithCause(err)
-		case p.Code == "payments.membership-past-due":
+		case "payments.membership-past-due":
 			return domain.NewProblem(http.StatusConflict, domain.CodeMembershipPastDue, "Payment needs attention",
 				"Your last payment failed. Update your card and wait for the retry before changing plan.").WithCause(err)
-		case p.Code == "payments.membership-no-change":
+		case "payments.membership-no-change":
 			return domain.NewProblem(http.StatusConflict, domain.CodeMembershipNoChange, "Nothing to change", "That is your current plan.").WithCause(err)
-		case p.Code == "payments.membership-complimentary":
+		case "payments.membership-complimentary":
 			return domain.NewProblem(http.StatusConflict, domain.CodeMembershipComplimentary, "Free days",
 				"Your membership is on free days. Join on your card to continue after them.").WithCause(err)
 		}

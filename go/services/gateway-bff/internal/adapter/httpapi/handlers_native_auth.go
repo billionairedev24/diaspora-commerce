@@ -150,7 +150,7 @@ func (h *handlersImpl) throttleEmail(r *http.Request, email string) error {
 	sum := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(email))))
 	ok, retry, err := h.rl.rl.Allow(r.Context(), "native-email:"+hex.EncodeToString(sum[:16]), nativeEmailAttempts, nativeEmailWindow)
 	if err != nil || ok {
-		return nil // the limiter being down must not lock everyone out; identity's lockout still protects accounts
+		return nil //nolint:nilerr // the limiter being down must not lock everyone out; identity's lockout still protects accounts
 	}
 	p := domain.NewProblem(http.StatusTooManyRequests, domain.CodeRateLimited, "Too many attempts",
 		"Too many sign-in attempts for this account. Try again later, or reset your password.")
