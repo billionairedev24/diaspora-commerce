@@ -18,12 +18,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The ledger read side behind Finance > Ledger: activity of every account in a date range, and the lines behind it with
- * filters and paging. The journals sit in March 2031 so no other test's postings fall inside the window.
+ * filters and paging. The journals sit in September 2077 so no other test's postings (the reconciliation tests use 2031) fall inside the window.
  */
 class LedgerReadIT extends PaymentsIntegrationTest {
 
-    private static final Instant FROM = Instant.parse("2031-03-01T00:00:00Z");
-    private static final Instant TO = Instant.parse("2031-04-01T00:00:00Z");
+    private static final Instant FROM = Instant.parse("2077-09-01T00:00:00Z");
+    private static final Instant TO = Instant.parse("2077-10-01T00:00:00Z");
 
     private LedgerRepository ledger;
     private TransactionTemplate tx;
@@ -39,9 +39,9 @@ class LedgerReadIT extends PaymentsIntegrationTest {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String org = "org_lr_" + suffix;
         String order = "ORD-LR-" + suffix;
-        // Inside the window: a sale (Dr 1000 / Cr 4000), 700, on 10 March; outside: the same on 2 April.
-        journal("lr-in-" + suffix, "2031-03-10T10:00:00Z", order, org, "ch_lr_" + suffix, 700);
-        journal("lr-out-" + suffix, "2031-04-02T10:00:00Z", order, org, "ch_lr2_" + suffix, 900);
+        // Inside the window: a sale (Dr 1000 / Cr 4000), 700, on 10 September; outside: the same on 2 October.
+        journal("lr-in-" + suffix, "2077-09-10T10:00:00Z", order, org, "ch_lr_" + suffix, 700);
+        journal("lr-out-" + suffix, "2077-10-02T10:00:00Z", order, org, "ch_lr2_" + suffix, 900);
 
         List<AccountBalance> activity = ledger.balancesBetween(FROM, TO);
         assertThat(activity).anySatisfy(b -> {
