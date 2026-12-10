@@ -54,6 +54,7 @@ class StripeTaxCalculatorTest {
         assertThat(f.getFirst("currency")).isEqualTo("usd");
         assertThat(f.getFirst("customer_details[address][postal_code]")).isEqualTo("77002");
         assertThat(f.getFirst("customer_details[address_source]")).isEqualTo("shipping");
+        assertThat(f.get("expand[]")).containsExactly("line_items");
         assertThat(f.getFirst("line_items[0][amount]")).isEqualTo("1800");
         assertThat(f.getFirst("line_items[0][tax_code]")).isEqualTo("txcd_40010002");
         assertThat(f.getFirst("line_items[0][reference]")).isEqualTo("l1");

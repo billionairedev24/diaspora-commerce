@@ -130,6 +130,9 @@ class StripeTaxCalculator implements ProviderTaxCalculator {
             f.add("customer_details[address][city]", shipTo.city());
         }
         f.add("customer_details[address_source]", "shipping");
+        // Stripe leaves line_items out of a calculation unless asked: without this the answer has no lines and every quote failed
+        // with "Stripe returned no line items".
+        f.add("expand[]", "line_items");
         int i = 0;
         for (TaxLineInput l : lines) {
             line(f, i++, l.lineId(), l.taxableItemsMinor(), l.quantity(), l.codeFor(TaxProviderId.STRIPE));

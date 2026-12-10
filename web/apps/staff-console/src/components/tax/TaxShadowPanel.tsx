@@ -71,6 +71,7 @@ export function TaxShadowPanel() {
 
 function Report({ d, table, status, onStatus, loading, fetching }: { d: TaxShadow; table: TableState; status: TaxShadowStatus; onStatus: (s: TaxShadowStatus) => void; loading: boolean; fetching: boolean }) {
   const r = d.readiness;
+  const failed = d.providers.reduce((n, p) => n + (p.state === 'ASKING' ? p.noAnswer : 0), 0);
   return (
     <>
       {r ? (
@@ -89,11 +90,17 @@ function Report({ d, table, status, onStatus, loading, fetching }: { d: TaxShado
         label={`${d.providerLabel} against our rules, ${d.from} to ${d.to}`}
         items={[
           { label: 'Lines compared', value: d.linesCompared.toLocaleString() },
-          { label: 'Lines that differ', value: d.linesDiffering.toLocaleString(), sub: pct(d.differingPct), tone: d.linesDiffering > 0 ? 'attention' : 'positive' },
+          { label: 'Lines that differ', value: d.linesDiffering.toLocaleString(), sub: `${d.linesDiffering.toLocaleString()} of ${d.linesCompared.toLocaleString()} compared (${pct(d.differingPct)})`, tone: d.linesDiffering > 0 ? 'attention' : 'positive' },
+          { label: 'Provider did not answer', value: failed.toLocaleString(), sub: failed > 0 ? 'not counted as compared; open a row for the reason' : undefined, tone: failed > 0 ? 'attention' : 'positive' },
           { label: 'Difference in tax', value: d.absoluteDifferenceText || '$0.00', sub: d.netDifferenceText ? `net ${d.netDifferenceText} (provider minus ours)` : undefined },
           ...d.kinds.filter((k) => k.count > 0).map((k) => ({ label: k.label, value: k.count.toLocaleString() }))
         ]}
       />
+      {d.linesCompared > 0 && d.linesCompared < 30 ? (
+        <Notice tone="info" title={`Only ${d.linesCompared.toLocaleString()} ${d.linesCompared === 1 ? 'line' : 'lines'} compared`}>
+          A percentage of so few lines says very little: {d.linesDiffering.toLocaleString()} of {d.linesCompared.toLocaleString()} differ. Wait for more real orders before reading it as a trend.
+        </Notice>
+      ) : null}
       {d.partial ? <p className="m-0 text-xs text-muted">There are more differences than this report reads; the tallies by kind cover the first 1,000.</p> : null}
       <Groups title="By category" rows={d.byCategory} />
       <Groups title="By outcome" rows={d.byOutcome} />
