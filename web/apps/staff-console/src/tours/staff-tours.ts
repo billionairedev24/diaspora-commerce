@@ -131,7 +131,6 @@ export const STAFF_TOURS = [
       ['intro'],
       ['requests', 'table-staff.category-requests', { route: '/moderation?tab=category-requests', placement: 'top', optional: true }],
       ['brands', 'table-staff.brands', { route: '/moderation?tab=brands', placement: 'top', optional: true }],
-      ['rules', 'table-staff.selling-rules', { route: '/moderation?tab=selling-rules', placement: 'top' }],
       ['wrap']
     ]
   }),

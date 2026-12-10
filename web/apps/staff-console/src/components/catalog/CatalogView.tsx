@@ -22,7 +22,7 @@ export const BRANDS_TAB = 'brands';
 const TAXONOMY = 'catalog:taxonomy';
 /** The review queues of the shared catalog (change requests, wrong matches, duplicate pages, no-barcode items, held images). */
 const MODERATE = 'catalog:moderate';
-const REVIEW_QUEUES: ReadonlySet<string> = new Set(['change-requests', 'wrong-matches', 'duplicate-pages', 'gtin-exemptions', 'held-images']);
+const REVIEW_QUEUES: ReadonlySet<string> = new Set(['change-requests', 'wrong-matches', 'duplicate-pages', 'held-images']);
 
 /**
  * Catalog: the moderation queue, product reviews and products, and, for staff who may manage the taxonomy

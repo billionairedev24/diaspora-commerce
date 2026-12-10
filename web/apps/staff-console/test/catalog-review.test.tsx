@@ -19,10 +19,10 @@ beforeEach(() => {
 });
 
 describe('the Catalog tabs', () => {
-  it('show the five queues to staff who may moderate the catalog', async () => {
+  it('show the four queues to staff who may moderate the catalog', async () => {
     nav.set('/moderation?tab=change-requests');
     await renderScreen(<CatalogView />);
-    for (const name of ['Change requests', 'Wrong matches', 'Duplicate pages', 'No-barcode items', 'Held images']) {
+    for (const name of ['Change requests', 'Wrong matches', 'Duplicate pages', 'Held images']) {
       expect(await screen.findByRole('tab', { name })).toBeInTheDocument();
     }
   });
