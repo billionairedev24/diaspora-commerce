@@ -28,7 +28,7 @@ class ShipmentRulesIT extends OrdersIntegrationTest {
     void sellerPreparesButCannotMarkDelivered() {
         String org = id("org");
         Order order = placedOrder(id("cust"), UUID.randomUUID().toString(),
-                spec(org, FulfilmentType.SELLER_FULFILLED, DeliveryMethod.CARRIER));
+                spec(org, FulfilmentType.SELLER_FULFILLED, DeliveryMethod.AFROTRANSACT_DELIVERY));
         String shipment = order.shipments().getFirst().id();
         TestSupport.as(TestSupport.seller(org));
 
@@ -49,7 +49,7 @@ class ShipmentRulesIT extends OrdersIntegrationTest {
     void adminsNeverMarkASellerFulfilledShipmentPackedButMayCancelWithAReason() {
         String org = id("org");
         Order order = placedOrder(id("cust"), UUID.randomUUID().toString(),
-                spec(org, FulfilmentType.SELLER_FULFILLED, DeliveryMethod.CARRIER));
+                spec(org, FulfilmentType.SELLER_FULFILLED, DeliveryMethod.AFROTRANSACT_DELIVERY));
         String shipment = order.shipments().getFirst().id();
         TestSupport.as(TestSupport.seller(org));
         transition(shipment, "confirmed", null, null);
@@ -140,7 +140,7 @@ class ShipmentRulesIT extends OrdersIntegrationTest {
     void transitionsAreIdempotentPerEventId() {
         String org = id("org");
         Order order = placedOrder(id("cust"), UUID.randomUUID().toString(),
-                spec(org, FulfilmentType.SELLER_FULFILLED, DeliveryMethod.CARRIER));
+                spec(org, FulfilmentType.SELLER_FULFILLED, DeliveryMethod.AFROTRANSACT_DELIVERY));
         String shipment = order.shipments().getFirst().id();
         TestSupport.as(TestSupport.seller(org));
         assertThat(transition(shipment, "confirmed", null, "k-1").path("outcome").asString()).isEqualTo("applied");
@@ -158,7 +158,7 @@ class ShipmentRulesIT extends OrdersIntegrationTest {
     void sellerQueueAndStaffSearch() {
         String org = id("org");
         Order order = placedOrder(id("cust"), UUID.randomUUID().toString(),
-                spec(org, FulfilmentType.SELLER_FULFILLED, DeliveryMethod.CARRIER));
+                spec(org, FulfilmentType.SELLER_FULFILLED, DeliveryMethod.AFROTRANSACT_DELIVERY));
         TestSupport.as(TestSupport.seller(org));
         JsonNode queue = ok(send("GET", "/v1/seller/shipments?status=placed", null));
         assertThat(queue.path("total").asLong()).isEqualTo(1);

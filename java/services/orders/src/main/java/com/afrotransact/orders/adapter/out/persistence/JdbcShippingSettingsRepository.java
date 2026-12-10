@@ -93,8 +93,8 @@ class JdbcShippingSettingsRepository implements ShippingSettingsRepository {
     }
 
     /** The fields of a record as the change log keeps them. */
-    record Snapshot(long flatFeeMinor, Long freeAboveMinor, boolean sellerCarrierShippingEnabled,
-                    boolean sellerSelfShippingEnabled) {
+    record Snapshot(long flatFeeMinor, Long freeAboveMinor, Boolean sellerCarrierShippingEnabled,
+                    Boolean sellerSelfShippingEnabled) {
 
         static Snapshot of(ShippingSettings s) {
             return new Snapshot(s.flatFeeMinor(), s.freeAboveMinor(), s.sellerCarrierShippingEnabled(),
@@ -108,8 +108,9 @@ class JdbcShippingSettingsRepository implements ShippingSettingsRepository {
             return null;
         }
         return new ShippingSettings(rs.getString("currency"), n.flatFeeMinor(), n.freeAboveMinor(),
-                n.sellerCarrierShippingEnabled(), n.sellerSelfShippingEnabled(), rs.getLong("version"), Sql.instant(rs, "changed_at"),
-                rs.getString("actor_id"), rs.getString("reason"));
+                Boolean.TRUE.equals(n.sellerCarrierShippingEnabled()),
+                Boolean.TRUE.equals(n.sellerSelfShippingEnabled()), rs.getLong("version"),
+                Sql.instant(rs, "changed_at"), rs.getString("actor_id"), rs.getString("reason"));
     }
 
     private static ShippingSettings read(ResultSet rs, int n) throws SQLException {

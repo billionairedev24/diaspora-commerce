@@ -22,10 +22,11 @@ class LaunchShippingIT extends OrdersIntegrationTest {
     private String cart(String bearer, long price) {
         String atin = id("ATS");
         String org = id("org-sel");
-        UPSTREAMS.cart(bearer, Upstreams.pkg(org, "Mama Tee", "SELLER", Upstreams.line(atin, org, "SELLER", price, 1)));
+        UPSTREAMS.cart(bearer, Upstreams.pkg(org, "Mama Tee", "AFROTRANSACT",
+                Upstreams.line(atin, org, "AFROTRANSACT", price, 1)));
         UPSTREAMS.addresses(bearer, "addr-1", "TX");
         UPSTREAMS.reservation(atin, "HOU-FC", 1);
-        return org + ":SELLER";
+        return org + ":AFROTRANSACT";
     }
 
     private JsonNode checkout(long price, String selection) {

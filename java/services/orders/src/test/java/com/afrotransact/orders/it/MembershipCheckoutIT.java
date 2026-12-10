@@ -30,7 +30,7 @@ class MembershipCheckoutIT extends OrdersIntegrationTest {
 
     private String carrierBody(String sellerPackage) {
         return """
-                {"addressId":"addr-1","deliverySelections":[{"packageId":"%s","option":"carrier"}]}
+                {"addressId":"addr-1","deliverySelections":[{"packageId":"%s","option":"afrotransact_delivery"}]}
                 """.formatted(sellerPackage);
     }
 
@@ -38,11 +38,11 @@ class MembershipCheckoutIT extends OrdersIntegrationTest {
     private String cart(String bearer, long price) {
         String atin = id("ATS");
         String org = id("org-sel");
-        UPSTREAMS.cart(bearer, Upstreams.pkg(org, "Mama Tee", "SELLER", Upstreams.line(atin, org, "SELLER", price,
-                1)));
+        UPSTREAMS.cart(bearer, Upstreams.pkg(org, "Mama Tee", "AFROTRANSACT",
+                Upstreams.line(atin, org, "AFROTRANSACT", price, 1)));
         UPSTREAMS.addresses(bearer, "addr-1", "TX");
         UPSTREAMS.reservation(atin, "HOU-FC", 1);
-        return org + ":SELLER";
+        return org + ":AFROTRANSACT";
     }
 
     /** payments answers that the customer is a Plus member and waives the first fee in full. */
@@ -93,7 +93,8 @@ class MembershipCheckoutIT extends OrdersIntegrationTest {
                 .withHeader("Authorization", WireMock.equalTo("Bearer " + Upstreams.SERVICE_TOKEN))
                 .withRequestBody(WireMock.matchingJsonPath("$.customerId", WireMock.equalTo(customer)))
                 .withRequestBody(WireMock.matchingJsonPath("$.itemsMinor", WireMock.equalTo("3000")))
-                .withRequestBody(WireMock.matchingJsonPath("$.fees[0].kind", WireMock.equalTo("CARRIER")))
+                .withRequestBody(WireMock.matchingJsonPath("$.fees[0].kind",
+                        WireMock.equalTo("AFROTRANSACT_DELIVERY")))
                 .withRequestBody(WireMock.matchingJsonPath("$.fees[0].feeMinor", WireMock.equalTo("599"))));
         // and created the payment for the reduced total, with the waiver for payments to record as a benefit used
         WIREMOCK.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo("/v1/payments"))

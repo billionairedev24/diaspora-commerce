@@ -79,7 +79,7 @@ class PlanFeeWithholdingIT extends PaymentsIntegrationTest {
     }
 
     private JsonNode balanceOf(String org) {
-        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:request"));
+        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:read", "payouts:request"));
         return ok(send("GET", "/v1/payouts/balance", null, null));
     }
 
@@ -237,7 +237,7 @@ class PlanFeeWithholdingIT extends PaymentsIntegrationTest {
         TestSupport.as(SELLER_SERVICE);
         assertThat(send("POST", "/v1/orgs/" + org + "/plan-fee-withholdings/in_unknown/release", Map.of(),
                 "plan-fee-release-in_unknown").statusCode()).isEqualTo(404);
-        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:request"));
+        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:read", "payouts:request"));
         assertThat(send("POST", "/v1/orgs/" + org + "/plan-fee-withholdings/" + partial + "/release", Map.of(),
                 "plan-fee-release-x").statusCode()).as("sellers can't release their own fees").isEqualTo(403);
     }

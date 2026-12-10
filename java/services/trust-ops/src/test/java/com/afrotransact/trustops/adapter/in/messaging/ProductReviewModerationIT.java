@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
 
+import com.afrotransact.platform.events.consumer.NonRetryableEventException;
 import com.afrotransact.platform.web.error.ConflictException;
 import com.afrotransact.trustops.application.ModerationItemView;
 import com.afrotransact.trustops.application.ModerationService;
@@ -290,14 +291,15 @@ class ProductReviewModerationIT extends TrustOpsIntegrationTest {
         send(reviewId, "catalog.review.submitted", reviewEvent(reviewId, org, "PUBLISHED", 5, "Great", 0, null));
         send(reviewId, "catalog.review.reported", reviewEvent(reviewId, org, "PENDING", 5, "Great", 1, "SPAM"));
         // malformed, invalid or incomplete payloads are logged and skipped
-        listener.onMessage(rec("x", "catalog.review.submitted", UUID.randomUUID(), "not json"));
+        assertThatThrownBy(() -> listener.onMessage(rec("x", "catalog.review.submitted", UUID.randomUUID(),
+                "not json"))).isInstanceOf(NonRetryableEventException.class);
         send(reviewId, "catalog.review.submitted", reviewEvent(reviewId, org, "PENDING", 9, null, 0, null));
         send(reviewId, "catalog.review.submitted", "{\"reviewId\":\"" + reviewId + "\",\"rating\":4,\"status\":\"PENDING\"}");
         send(reviewId, "catalog.review.submitted", "{\"rating\":4}");
         ConsumerRecord<String, String> noId = new ConsumerRecord<>("at.product-review.events", 0, 0L,
                 reviewId.toString(), reviewEvent(reviewId, org, "PENDING", 4, null, 0, null));
         noId.headers().add(EventHeaders.EVENT_TYPE, "catalog.review.submitted".getBytes(StandardCharsets.UTF_8));
-        listener.onMessage(noId);
+        assertThatThrownBy(() -> listener.onMessage(noId)).isInstanceOf(NonRetryableEventException.class);
         assertThat(items(reviewId)).isZero();
 
         // a review without text or title is fine

@@ -177,7 +177,7 @@ class TaxRemittanceIT {
         assertThatThrownBy(() -> remittances.record(filing(nextMonth, 100))).isInstanceOf(ReturnRuleViolation.class)
                 .hasMessageContaining("hasn't started");
         assertThatThrownBy(() -> remittances.record(new RecordRemittance(YearMonth.of(2025, 1), "Texas", "USD", -5,
-                LocalDate.now().plusDays(1), null, null, null, null)))
+                LocalDate.now(ZoneOffset.UTC).plusDays(1), null, null, null, null)))
                 .isInstanceOfSatisfying(ReturnRuleViolation.class, ex -> assertThat(ex.fields())
                         .containsExactlyInAnyOrder("jurisdiction", "paidMinor", "filedOn", "paidOn"));
         assertThatThrownBy(() -> remittances.obligations(YearMonth.now(), 0)).isInstanceOf(ReturnRuleViolation.class);

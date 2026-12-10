@@ -94,7 +94,7 @@ class SettlementPayoutIT extends PaymentsIntegrationTest {
         JsonNode hold = ok(send("POST", "/v1/settlements/" + order + "/delivered", Map.of(), null));
         assertThat(hold.path("status").asString()).isEqualTo("OPEN");
 
-        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:request"));
+        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:read", "payouts:request"));
         JsonNode balance = ok(send("GET", "/v1/payouts/balance", null, null));
         assertThat(balance.path("availableMinor").asLong()).isZero();
         assertThat(balance.path("onHoldMinor").asLong()).isEqualTo(net);
@@ -119,7 +119,7 @@ class SettlementPayoutIT extends PaymentsIntegrationTest {
         assertThat(releaseMaturedOnlyFor(order)).isZero();
         assertEveryJournalBalances();
 
-        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:request"));
+        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:read", "payouts:request"));
         balance = ok(send("GET", "/v1/payouts/balance", null, null));
         assertThat(balance.path("availableMinor").asLong()).isEqualTo(net);
         assertThat(balance.path("onHoldMinor").asLong()).isZero();
@@ -131,10 +131,10 @@ class SettlementPayoutIT extends PaymentsIntegrationTest {
                 "payments.payout-exceeds-available");
         TestSupport.as(TestSupport.seller(org, "seller.catalog_manager", "payouts:request"));
         problem(send("POST", "/v1/payouts/requests", Map.of("all", true), null), 403, "payments.payout-role");
-        TestSupport.as(TestSupport.seller(org, "seller.staff"));
+        TestSupport.as(TestSupport.seller(org, "seller.staff", "payouts:read"));
         problem(send("POST", "/v1/payouts/requests", Map.of("all", true), null), 403, "auth.missing-permission");
 
-        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:request"));
+        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:read", "payouts:request"));
         JsonNode request = ok(send("POST", "/v1/payouts/requests", Map.of("all", true), "payout-" + org), 201);
         assertThat(request.path("status").asString()).isEqualTo("REQUESTED");
         assertThat(request.path("amountMinor").asLong()).isEqualTo(net);
@@ -175,7 +175,7 @@ class SettlementPayoutIT extends PaymentsIntegrationTest {
         assertThat(ok(send("GET", "/v1/payouts/requests/" + requestId, null, null)).path("status").asString())
                 .isEqualTo("PAID");
         assertThat(outbox(PaymentsEvents.PAYOUT_PAID, org)).isEqualTo(1);
-        TestSupport.as(TestSupport.seller(org, "seller.staff"));
+        TestSupport.as(TestSupport.seller(org, "seller.staff", "payouts:read"));
         assertThat(ok(send("GET", "/v1/payouts/balance", null, null)).path("paidMinor").asLong()).isEqualTo(net);
     }
 

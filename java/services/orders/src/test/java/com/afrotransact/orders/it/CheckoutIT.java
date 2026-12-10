@@ -30,13 +30,13 @@ class CheckoutIT extends OrdersIntegrationTest {
                 {"addressId":"%s","deliverySelections":[
                   {"packageId":"%s","option":"afrotransact_delivery",
                    "preferences":{"handover":"hand","instructions":"Call at the gate","contact":"call"}},
-                  {"packageId":"%s","option":"carrier"}]}
+                  {"packageId":"%s","option":"seller_ships"}]}
                 """.formatted(addressId, fbaPackage, sellerPackage);
     }
 
     private String creditBody(String sellerPackage, boolean useCredit) {
         return """
-                {"addressId":"addr-1","deliverySelections":[{"packageId":"%s","option":"carrier"}]%s}
+                {"addressId":"addr-1","deliverySelections":[{"packageId":"%s","option":"seller_ships"}]%s}
                 """.formatted(sellerPackage, useCredit ? ",\"useCredit\":true" : "");
     }
 
@@ -48,6 +48,7 @@ class CheckoutIT extends OrdersIntegrationTest {
                 Upstreams.line(sellerAtin, sellerOrg, "SELLER", 4000, 1)));
         UPSTREAMS.addresses(bearer, "addr-1", "TX");
         UPSTREAMS.reservation(sellerAtin, "HOU-FC", 1);
+        sellerSelfShipping(sellerOrg, 0);
         return sellerOrg + ":SELLER";
     }
 
@@ -124,6 +125,7 @@ class CheckoutIT extends OrdersIntegrationTest {
         UPSTREAMS.reservation(fbaAtin, "HOU-FC", 2);
         UPSTREAMS.paymentIntent(customer, paymentId);
         TestSupport.as(TestSupport.customer(customer));
+        sellerSelfShipping(sellerOrg, 0);
         String key = "idem-" + customer;
         String request = body("addr-1", fbaOrg + ":AFROTRANSACT", sellerOrg + ":SELLER");
 
@@ -229,9 +231,10 @@ class CheckoutIT extends OrdersIntegrationTest {
         UPSTREAMS.addresses(bearer, "addr-1", "TX");
         UPSTREAMS.paymentIntent(customer, paymentId);
         TestSupport.as(TestSupport.customer(customer));
+        sellerSelfShipping(org, 0);
         String request = """
                 {"addressId":"addr-1","savePaymentMethod":true,
-                 "deliverySelections":[{"packageId":"%s:SELLER","option":"carrier"}]}
+                 "deliverySelections":[{"packageId":"%s:SELLER","option":"seller_ships"}]}
                 """.formatted(org);
 
         JsonNode created = ok(send("POST", "/v1/checkout", request, "Idempotency-Key", "save-" + customer,

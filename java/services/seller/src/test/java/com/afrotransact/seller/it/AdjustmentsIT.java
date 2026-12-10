@@ -52,7 +52,7 @@ class AdjustmentsIT extends SellerIntegrationTest {
         String owner = unique("promo");
         Instant before = Instant.now();
         String org = approvedSeller(owner, "seller_growth", Cadence.MONTHLY, Offering.PRODUCTS, code.toLowerCase());
-        Instant trialEnd = Instant.parse(column(org, "trial_ends_at").replace(' ', 'T').replaceAll("\\+00$", "Z"));
+        Instant trialEnd = timestamp(org, "trial_ends_at");
         assertThat(trialEnd).as("60 days, not the plan's 30").isBetween(before.plus(Duration.ofDays(60))
                 .minusSeconds(5), Instant.now().plus(Duration.ofDays(60)).plusSeconds(5));
         assertThat(column(org, "trial_source")).isEqualTo("CAMPAIGN");
@@ -104,14 +104,14 @@ class AdjustmentsIT extends SellerIntegrationTest {
         assertThat(trial.text("/type")).isEqualTo("TRIAL_END");
         assertThat(column(org, "trial_days_override")).isEqualTo("45");
         assertThat(column(org, "trial_override_reason")).isEqualTo("ONBOARDING_DELAY");
-        Instant trialEnd = Instant.parse(column(org, "trial_ends_at").replace(' ', 'T').replaceAll("\\+00$", "Z"));
+        Instant trialEnd = timestamp(org, "trial_ends_at");
         assertThat(trialEnd).isAfter(Instant.now().plus(Duration.ofDays(44)));
         assertThat(column(org, "anchor_date")).isEqualTo(column(org, "trial_ends_at"));
 
         Response days = post("/v1/orgs/" + org + "/billing/free-days", Map.of("days", 10, "reasonCode",
                 "RETENTION"));
         assertThat(days.text("/summary")).isEqualTo("10 days free");
-        Instant afterDays = Instant.parse(column(org, "trial_ends_at").replace(' ', 'T').replaceAll("\\+00$", "Z"));
+        Instant afterDays = timestamp(org, "trial_ends_at");
         assertThat(Duration.between(trialEnd, afterDays)).isEqualTo(Duration.ofDays(10));
 
         Response months = post("/v1/orgs/" + org + "/billing/free-months", Map.of("months", 3, "reasonCode",
@@ -119,7 +119,7 @@ class AdjustmentsIT extends SellerIntegrationTest {
         assertThat(months.status()).isEqualTo(201);
         assertThat(months.text("/type")).isEqualTo("FREE_MONTHS");
         assertThat(months.text("/summary")).isEqualTo("3 months free");
-        Instant afterMonths = Instant.parse(column(org, "trial_ends_at").replace(' ', 'T').replaceAll("\\+00$", "Z"));
+        Instant afterMonths = timestamp(org, "trial_ends_at");
         assertThat(afterMonths).as("three calendar months later").isBetween(afterDays.plus(Duration.ofDays(88)),
                 afterDays.plus(Duration.ofDays(93)));
         assertThat(post("/v1/orgs/" + org + "/billing/free-months", Map.of("months", 99, "reasonCode",
@@ -204,5 +204,10 @@ class AdjustmentsIT extends SellerIntegrationTest {
     private String column(String org, String column) {
         return jdbc.sql("select " + column + "::text from subscription where org_id = :o").param("o", org)
                 .query(String.class).optional().orElse(null);
+    }
+
+    private Instant timestamp(String org, String column) {
+        return jdbc.sql("select " + column + " from subscription where org_id = :o").param("o", org)
+                .query(Instant.class).single();
     }
 }

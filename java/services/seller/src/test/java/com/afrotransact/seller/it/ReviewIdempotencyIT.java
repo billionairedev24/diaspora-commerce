@@ -95,9 +95,10 @@ class ReviewIdempotencyIT extends SellerIntegrationTest {
         assertThat(late.text("/code")).isEqualTo("seller.already-decided");
         assertThat(events(SellerEvents.ORG_APPROVED, orgId)).isEqualTo(1);
 
-        // The applicant never sees staff names.
+        // The applicant never sees staff names or internal review steps.
         TestActors.as(TestActors.applicant(user));
-        assertThat(get("/v1/applications/me").body().path("timeline").get(3).path("actorName").isNull()).isTrue();
+        assertThat(get("/v1/applications/me").body().path("timeline")).hasSize(3)
+                .allSatisfy(entry -> assertThat(entry.path("actorName").isNull()).isTrue());
         TestActors.reset();
     }
 }

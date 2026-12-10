@@ -121,7 +121,7 @@ class RiskBasedReviewIT {
         String plain = atin();
         String regulated = atin();
         submit("haircare", plain, Map.of());
-        submit("gift-cards", regulated, Map.of());
+        submit("baby-food-formula", regulated, Map.of());
 
         assertThat(variants.get(plain).record().status()).isEqualTo(RecordStatus.APPROVED);
         assertThat(line(plain).decision().status()).isEqualTo(ResolveStatus.RESOLVED);
@@ -136,7 +136,7 @@ class RiskBasedReviewIT {
         String plain = atin();
         String regulated = atin();
         submit("haircare", plain, Map.of());
-        submit("gift-cards", regulated, Map.of());
+        submit("baby-food-formula", regulated, Map.of());
         assertThat(variants.get(plain).record().status()).isEqualTo(RecordStatus.PENDING_REVIEW);
 
         settings.change(ReviewMode.RISK_BASED, null, 0, "Rules decide, a person reviews the exceptions");

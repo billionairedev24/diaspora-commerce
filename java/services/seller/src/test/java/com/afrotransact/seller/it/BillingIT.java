@@ -111,7 +111,7 @@ class BillingIT extends SellerIntegrationTest {
         billing.renewDueSubscriptions();
         assertThat(column(org, "status")).isEqualTo("ACTIVE");
 
-        TestActors.as(TestActors.member(unique("fin"), org, "seller.finance"));
+        TestActors.as(liveMember(unique("fin"), org, "seller.finance"));
         assertThat(get("/v1/orgs/" + org + "/billing").status()).isEqualTo(200);
         assertThat(post("/v1/orgs/" + org + "/billing/plan", Map.of("planCode", "seller_pro")).status())
                 .isEqualTo(403);

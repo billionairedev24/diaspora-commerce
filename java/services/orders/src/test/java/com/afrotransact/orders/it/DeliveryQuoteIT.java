@@ -81,10 +81,11 @@ class DeliveryQuoteIT extends OrdersIntegrationTest {
         String bearer = "tok-" + customer;
         String org = id("org-sel");
         String atin = id("ATS");
-        UPSTREAMS.cart(bearer, Upstreams.pkg(org, "Mama Tee", "SELLER", Upstreams.line(atin, org, "SELLER", 4000, 1)));
+        UPSTREAMS.cart(bearer, Upstreams.pkg(org, "Mama Tee", "AFROTRANSACT",
+                Upstreams.line(atin, org, "AFROTRANSACT", 4000, 1)));
         UPSTREAMS.addresses(bearer, "addr-1", "TX");
         UPSTREAMS.reservation(atin, "HOU-FC", 1);
-        return new Shopper(customer, bearer, org, atin, org + ":SELLER");
+        return new Shopper(customer, bearer, org, atin, org + ":AFROTRANSACT");
     }
 
     private JsonNode ask(Shopper s) {
@@ -126,7 +127,8 @@ class DeliveryQuoteIT extends OrdersIntegrationTest {
 
     private String checkoutBody(Shopper s, String quoteId) {
         return "{\"addressId\":\"addr-1\",\"deliverySelections\":[{\"packageId\":\"" + s.pack()
-                + "\",\"option\":\"carrier\"" + (quoteId == null ? "" : ",\"quoteId\":\"" + quoteId + "\"") + "}]}";
+                + "\",\"option\":\"afrotransact_delivery\""
+                + (quoteId == null ? "" : ",\"quoteId\":\"" + quoteId + "\"") + "}]}";
     }
 
     private HttpResponse<String> checkout(Shopper s, String quoteId, String key) {
@@ -369,15 +371,15 @@ class DeliveryQuoteIT extends OrdersIntegrationTest {
         problem(checkout(other, quote, "idem-" + other.id()), 422, "orders.quote-not-found");
 
         // the cart changed
-        UPSTREAMS.cart(s.bearer(), Upstreams.pkg(s.org(), "Mama Tee", "SELLER",
-                Upstreams.line(s.atin(), s.org(), "SELLER", 4000, 2)));
+        UPSTREAMS.cart(s.bearer(), Upstreams.pkg(s.org(), "Mama Tee", "AFROTRANSACT",
+                Upstreams.line(s.atin(), s.org(), "AFROTRANSACT", 4000, 2)));
         UPSTREAMS.reservation(s.atin(), "HOU-FC", 2);
         JsonNode changed = problem(checkout(s, quote, "idem-a-" + s.id()), 422, "orders.quote-changed");
         assertThat(changed.path("detail").asString()).contains("cart or delivery address changed");
 
         // the address changed
-        UPSTREAMS.cart(s.bearer(), Upstreams.pkg(s.org(), "Mama Tee", "SELLER",
-                Upstreams.line(s.atin(), s.org(), "SELLER", 4000, 1)));
+        UPSTREAMS.cart(s.bearer(), Upstreams.pkg(s.org(), "Mama Tee", "AFROTRANSACT",
+                Upstreams.line(s.atin(), s.org(), "AFROTRANSACT", 4000, 1)));
         UPSTREAMS.json(WireMock.get(WireMock.urlPathEqualTo("/v1/me/addresses"))
                 .withHeader("Authorization", WireMock.equalTo("Bearer " + s.bearer())), 200,
                 "[{\"id\":\"addr-1\",\"fullName\":\"Ada Obi\",\"line1\":\"9 Far Road\",\"city\":\"Marfa\","

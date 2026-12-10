@@ -22,6 +22,7 @@ import com.afrotransact.orders.domain.DeliveryMethod;
 import com.afrotransact.orders.domain.DeliveryPreferences;
 import com.afrotransact.orders.domain.FulfilmentType;
 import com.afrotransact.orders.domain.HandoverPolicy;
+import com.afrotransact.orders.domain.LocalDelivery;
 import com.afrotransact.orders.domain.Order;
 import com.afrotransact.orders.domain.OrderLine;
 import com.afrotransact.orders.domain.OrderStatus;
@@ -126,6 +127,21 @@ abstract class OrdersIntegrationTest {
                 update shipping_settings set seller_carrier_shipping_enabled = :on, flat_fee_minor = 599,
                     free_above_minor = null where currency = 'USD'
                 """).param("on", enabled).update();
+    }
+
+    /** Enables the seller self-shipping staff switch and sets one seller's flat per-order shipping charge. */
+    void sellerSelfShipping(String sellerOrgId, long chargeMinor) {
+        jdbc.sql("""
+                update shipping_settings set seller_self_shipping_enabled = true, flat_fee_minor = 599,
+                    free_above_minor = null where currency = 'USD'
+                """).update();
+        jdbc.sql("""
+                insert into seller_self_shipping (seller_org_id, currency, charge_minor, enabled, version,
+                    updated_at, updated_by)
+                values (:org, 'USD', :charge, true, 1, now(), 'test')
+                on conflict (seller_org_id) do update set charge_minor = excluded.charge_minor, enabled = true,
+                    version = seller_self_shipping.version + 1, updated_at = now()
+                """).param("org", sellerOrgId).param("charge", chargeMinor).update();
     }
 
     @AfterEach
@@ -234,12 +250,15 @@ abstract class OrdersIntegrationTest {
                     s.qty(), s.unitPrice(), 248, 0, "groceries", s.perishable(), "US-TX");
             boolean code = handover.required(s.perishable(), s.method(), s.preferences());
             String plain = code ? "4821" : null;
+            LocalDelivery local = s.type() == FulfilmentType.SELLER_FULFILLED
+                    && s.method() == DeliveryMethod.AFROTRANSACT_DELIVERY
+                    ? new LocalDelivery("loc-1", 29.73, -95.46, 3.0, 4.2, "ROAD_OSRM", 599, 0, 1, 10.0) : null;
             shipments.add(new Shipment(shipmentId, orderId, seq, s.sellerOrg(), "Seller " + seq, s.type(),
                     s.type().inventoryTracked() ? "HOU-FC" : null, s.method(), "standard",
                     s.method() == DeliveryMethod.PICKUP ? "PICKUP-1" : null, s.preferences(), s.perishable(), code,
                     code ? handover.hash(shipmentId, plain) : null, code ? vault.seal(shipmentId, plain) : null,
                     ShipmentStatus.PENDING_PAYMENT, 599, null, null, LocalDate.now(), LocalDate.now().plusDays(3),
-                    null, null, null, null, Instant.now(), List.of(line), 0));
+                    null, null, null, null, Instant.now(), List.of(line), 0, local, null, null));
         }
         Order order = new Order(orderId, "AT-2026-" + UUID.randomUUID().toString().substring(0, 6)
                 .toUpperCase(Locale.ROOT), customerId, "USD", OrderStatus.PENDING_PAYMENT,

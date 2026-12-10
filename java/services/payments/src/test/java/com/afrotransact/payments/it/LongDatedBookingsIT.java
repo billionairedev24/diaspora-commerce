@@ -278,7 +278,7 @@ class LongDatedBookingsIT extends PaymentsIntegrationTest {
         assertThat(outbox(PaymentsEvents.PROVIDER_FEE_RECORDED, provider)).isEqualTo(1);
         assertThat(outbox(PaymentsEvents.PROVIDER_FEE_COLLECTED, provider)).isEqualTo(1);
 
-        TestSupport.as(TestSupport.seller(provider, "provider.owner", "payouts:request"));
+        TestSupport.as(TestSupport.seller(provider, "provider.owner", "payouts:read", "payouts:request"));
         JsonNode balance = ok(send("GET", "/v1/payouts/balance", null, null));
         assertThat(balance.path("availableMinor").asLong()).isEqualTo(net - 1500);
         assertThat(balance.path("providerFeesMinor").asLong()).isEqualTo(1500);
@@ -320,7 +320,7 @@ class LongDatedBookingsIT extends PaymentsIntegrationTest {
     @Test
     void payoutBalanceShowsTheComplianceHold() {
         String provider = org("org_s");
-        TestSupport.as(TestSupport.seller(provider, "seller.owner", "payouts:request"));
+        TestSupport.as(TestSupport.seller(provider, "seller.owner", "payouts:read", "payouts:request"));
         JsonNode before = ok(send("GET", "/v1/payouts/balance", null, null));
         assertThat(before.path("payoutsPaused").asBoolean()).isFalse();
         assertThat(before.path("payoutsPausedReason").isNull()).isTrue();

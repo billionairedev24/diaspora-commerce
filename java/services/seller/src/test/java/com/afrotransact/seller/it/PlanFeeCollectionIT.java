@@ -95,7 +95,7 @@ class PlanFeeCollectionIT extends SellerIntegrationTest {
         assertThat(payments(invoiceOf(org))).containsExactly("CARD:APPLIED:3900");
         assertThat(requests("POST", "/v1/orgs/" + org + "/plan-fee-withholdings")).isEmpty();
 
-        TestActors.as(TestActors.member(unique("fin"), org, "seller.finance"));
+        TestActors.as(liveMember(unique("fin"), org, "seller.finance"));
         assertThat(put(path, Map.of("mode", "EARNINGS_FIRST")).text("/mode")).isEqualTo("EARNINGS_FIRST");
         TestActors.as(TestActors.member(unique("cat"), org, "seller.catalog_manager"));
         assertThat(put(path, Map.of("mode", "CARD")).status()).as("owner and finance only").isEqualTo(403);

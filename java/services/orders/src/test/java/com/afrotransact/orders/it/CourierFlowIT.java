@@ -141,6 +141,7 @@ class CourierFlowIT extends OrdersIntegrationTest {
         TestSupport.as(TestSupport.relay());
         problem(send("POST", "/v1/shipments/" + shipment + "/courier-events", event("x-2", "picked_up", null)), 403,
                 "orders.transition-forbidden");
+        TestSupport.as(TestSupport.driver());
         problem(transitionRaw(shipment, "picked_up"), 403, "orders.use-courier-events");
     }
 }

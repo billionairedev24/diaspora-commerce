@@ -33,13 +33,14 @@ class DualRoleShopperIT extends OrdersIntegrationTest {
         String sellerOrg = id("org-sel");
         String atin = id("ATS");
         String paymentId = UUID.randomUUID().toString();
-        UPSTREAMS.cart(bearer, Upstreams.pkg(sellerOrg, "Mama Tee", "SELLER",
-                Upstreams.line(atin, sellerOrg, "SELLER", 4000, 1)));
+        UPSTREAMS.cart(bearer, Upstreams.pkg(sellerOrg, "Mama Tee", "AFROTRANSACT",
+                Upstreams.line(atin, sellerOrg, "AFROTRANSACT", 4000, 1)));
         UPSTREAMS.addresses(bearer, "addr-1", "TX");
+        UPSTREAMS.reservation(atin, "HOU-FC", 1);
         UPSTREAMS.paymentIntent(person, paymentId);
         TestSupport.as(sellerOwner(person, ownOrg));
         String request = """
-                {"addressId":"addr-1","deliverySelections":[{"packageId":"%s:SELLER","option":"carrier"}]}
+                {"addressId":"addr-1","deliverySelections":[{"packageId":"%s:AFROTRANSACT","option":"afrotransact_delivery"}]}
                 """.formatted(sellerOrg);
 
         // The bug: the org-scoped token without the storefront's acting context is refused as a non-shopper.

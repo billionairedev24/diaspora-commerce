@@ -70,8 +70,8 @@ class AfroTransactDeliveryCheckoutIT extends OrdersIntegrationTest {
         JsonNode created = ok(send("POST", "/v1/checkout", "{\"addressId\":\"addr-1\"}", "Idempotency-Key",
                 "k-" + customer, "Authorization", "Bearer " + bearer), 201);
 
-        // items 3000 + 1000, tax 8.25 % (248 + 83), delivery charge 1128.
-        assertThat(created.path("totalMinor").asLong()).isEqualTo(4000 + 248 + 83 + 1128);
+        // items 3000 + 1000, tax 8.25 % (248 + 83), D16 flat delivery charge 599.
+        assertThat(created.path("totalMinor").asLong()).isEqualTo(4000 + 248 + 83 + 599);
         assertThat(created.path("shipments")).hasSize(1);
         assertThat(created.path("shipments").get(0).path("deliveryMethod").asString())
                 .isEqualTo("AFROTRANSACT_DELIVERY");
@@ -81,15 +81,14 @@ class AfroTransactDeliveryCheckoutIT extends OrdersIntegrationTest {
         // The address has no stored position: geo geocodes the street address.
         WIREMOCK.verify(WireMock.postRequestedFor(WireMock.urlPathEqualTo("/v1/distance"))
                 .withRequestBody(WireMock.matchingJsonPath("$.to.address.postalCode", WireMock.equalTo("77002"))));
-        // Payment lines: AFROTRANSACT_DELIVERY, the 1128 charge allocated proportionally to the items (3000 / 1000, as the tax
-        // is: 846 + 282), the 201 fee spread the same way.
+        // Payment lines: AFROTRANSACT_DELIVERY, the 599 flat charge allocated proportionally to the items (3000 / 1000,
+        // as the tax is: 449 + 150); the retired seller deliveryFeeMinor is never sent.
         WIREMOCK.verify(1, WireMock.postRequestedFor(WireMock.urlPathEqualTo("/v1/payments"))
                 .withRequestBody(WireMock.matchingJsonPath("$.lines[0].fulfilment",
                         WireMock.equalTo("AFROTRANSACT_DELIVERY")))
-                .withRequestBody(WireMock.matchingJsonPath("$.lines[0].shippingMinor", WireMock.equalTo("846")))
-                .withRequestBody(WireMock.matchingJsonPath("$.lines[1].shippingMinor", WireMock.equalTo("282")))
-                .withRequestBody(WireMock.matchingJsonPath("$.lines[0].deliveryFeeMinor", WireMock.equalTo("151")))
-                .withRequestBody(WireMock.matchingJsonPath("$.lines[1].deliveryFeeMinor", WireMock.equalTo("50"))));
+                .withRequestBody(WireMock.matchingJsonPath("$.lines[0].shippingMinor", WireMock.equalTo("449")))
+                .withRequestBody(WireMock.matchingJsonPath("$.lines[1].shippingMinor", WireMock.equalTo("150")))
+                .withRequestBody(WireMock.notContaining("deliveryFeeMinor")));
 
         String orderId = created.path("orderId").asString();
         JsonNode snapshot = JSON.readTree(jdbc.sql("select local_delivery::text from shipment where order_id = :o")
@@ -98,8 +97,8 @@ class AfroTransactDeliveryCheckoutIT extends OrdersIntegrationTest {
         assertThat(snapshot.path("distanceMiles").asDouble()).isEqualTo(7.4);
         assertThat(snapshot.path("durationMinutes").asDouble()).isEqualTo(18.5);
         assertThat(snapshot.path("distanceMethod").asString()).isEqualTo("ROAD_OSRM");
-        assertThat(snapshot.path("sellerFeeMinor").asLong()).isEqualTo(201);
-        assertThat(snapshot.path("customerChargeMinor").asLong()).isEqualTo(1128);
+        assertThat(snapshot.path("sellerFeeMinor").asLong()).isZero();
+        assertThat(snapshot.path("customerChargeMinor").asLong()).isEqualTo(599);
         assertThat(jdbc.sql("select fulfilment_type from shipment where order_id = :o")
                 .param("o", UUID.fromString(orderId)).query(String.class).single()).isEqualTo("SELLER_FULFILLED");
 

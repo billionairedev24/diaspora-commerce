@@ -64,7 +64,7 @@ class PayoutHoldIT extends PaymentsIntegrationTest {
         assertThat(enforcement.payoutsPaused(pause)).isTrue();
         assertThat(enforcement.payoutsPaused(pause)).as("redelivery is a no-op").isFalse();
 
-        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:request"));
+        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:read", "payouts:request"));
         JsonNode p = problem(send("POST", "/v1/payouts/requests", Map.of("all", true), "payout-a-" + org), 422,
                 PAUSED);
         assertThat(p.path("detail").asString()).contains("AUTO_PAST_DUE");

@@ -120,7 +120,7 @@ class TransferRecoveryIT extends PaymentsIntegrationTest {
     }
 
     private JsonNode balanceOf(String org) {
-        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:request"));
+        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:read", "payouts:request"));
         return ok(send("GET", "/v1/payouts/balance", null, null));
     }
 

@@ -1,6 +1,7 @@
 package com.afrotransact.trustops.adapter.in.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -8,6 +9,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.UUID;
 
+import com.afrotransact.platform.events.consumer.NonRetryableEventException;
 import com.afrotransact.trustops.it.TrustOpsIntegrationTest;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
@@ -99,8 +101,9 @@ class ListenersIT extends TrustOpsIntegrationTest {
                 UUID.randomUUID(), reviewEvent(bookingId, org, "APPROVED", 5, "Great")));
         reviews.onMessage(rec("at.bookings.events", bookingId.toString(), "booking.review.submitted",
                 UUID.randomUUID(), reviewEvent(bookingId, org, "APPROVED", 5, "Great")));
-        // Malformed or invalid payloads are logged and skipped.
-        reviews.onMessage(rec("at.bookings.events", "x", "booking.review.submitted", UUID.randomUUID(), "not json"));
+        // Malformed payloads throw NonRetryableEventException for DLQ routing; invalid ones are skipped.
+        assertThatThrownBy(() -> reviews.onMessage(rec("at.bookings.events", "x", "booking.review.submitted",
+                UUID.randomUUID(), "not json"))).isInstanceOf(NonRetryableEventException.class);
         reviews.onMessage(rec("at.bookings.events", bookingId.toString(), "booking.review.submitted",
                 UUID.randomUUID(), reviewEvent(bookingId, org, "PENDING", 9, null)));
         reviews.onMessage(rec("at.bookings.events", bookingId.toString(), "booking.review.submitted",
@@ -109,7 +112,7 @@ class ListenersIT extends TrustOpsIntegrationTest {
         ConsumerRecord<String, String> noId = new ConsumerRecord<>("at.bookings.events", 0, 0L, bookingId.toString(),
                 reviewEvent(bookingId, org, "PENDING", 4, null));
         noId.headers().add(EventHeaders.EVENT_TYPE, "booking.review.submitted".getBytes(StandardCharsets.UTF_8));
-        reviews.onMessage(noId);
+        assertThatThrownBy(() -> reviews.onMessage(noId)).isInstanceOf(NonRetryableEventException.class);
 
         assertThat(jdbc.sql("select count(*) from moderation_item where booking_id = :b").param("b", bookingId)
                 .query(Long.class).single()).isZero();
@@ -144,7 +147,8 @@ class ListenersIT extends TrustOpsIntegrationTest {
         products.onMessage(rec("at.product.events", waiting.toString(), "catalog.product.created", UUID.randomUUID(),
                 "{\"productId\":\"" + waiting + "\",\"ownerOrgId\":\"" + org
                         + "\",\"status\":\"PENDING_CATEGORY_APPROVAL\",\"title\":\"Aso-ebi set\"}"));
-        products.onMessage(rec("at.product.events", "x", "catalog.product.created", UUID.randomUUID(), "not json"));
+        assertThatThrownBy(() -> products.onMessage(rec("at.product.events", "x", "catalog.product.created",
+                UUID.randomUUID(), "not json"))).isInstanceOf(NonRetryableEventException.class);
 
         assertThat(jdbc.sql("select status from moderation_item where product_id = :p").param("p", product)
                 .query(String.class).single()).isEqualTo("PENDING");

@@ -121,8 +121,9 @@ class PreorderCheckoutIT extends OrdersIntegrationTest {
         UPSTREAMS.capture(paymentId);
         refunds(paymentId);
 
+        sellerSelfShipping(orgC, 0);
         JsonNode created = placeCheckout(customer, bearer, """
-                {"addressId":"addr-1","deliverySelections":[{"packageId":"%s:SELLER","option":"carrier"}],
+                {"addressId":"addr-1","deliverySelections":[{"packageId":"%s:SELLER","option":"seller_ships"}],
                  "attribution":{"src":"ig","cr":"STORY","po":"LBK-7"}}
                 """.formatted(orgC));
         String orderId = created.path("orderId").asString();
@@ -315,31 +316,17 @@ class PreorderCheckoutIT extends OrdersIntegrationTest {
     }
 
     @Test
-    void anAddressBeyondCoverageShipsByCarrierAtTheStaffRateAndKeepsTheRule() {
+    void aSellerPackageWithoutPickupOrSelfShippingIsRefusedInPlainWords() {
         String customer = id("cust");
         String bearer = "tok-" + customer;
         String atin = id("ATK");
         String org = id("org-k");
-        String ruleId = UUID.randomUUID().toString();
         UPSTREAMS.cart(bearer, Upstreams.pkg(org, "Mama Tee", "SELLER", Upstreams.line(atin, org, "SELLER", 1537, 1)));
         UPSTREAMS.addresses(bearer, "addr-1", "TX");
         eligibility(atin, shipsNow(atin));
-        UPSTREAMS.json(WireMock.post(WireMock.urlPathEqualTo("/v1/service/delivery-fees/carrier"))
-                .withRequestBody(WireMock.matchingJsonPath("$.itemsMinor", WireMock.equalTo("1537"))), 200,
-                "{\"applies\":true,\"fee\":{\"method\":\"CARRIER\",\"ruleId\":\"" + ruleId + "\","
-                        + "\"ruleVersion\":2,\"currency\":\"USD\",\"amountMinor\":1350,\"source\":"
-                        + "\"CARRIER_FALLBACK\"}}");
-        UPSTREAMS.paymentIntent(customer, UUID.randomUUID().toString());
-
-        JsonNode created = placeCheckout(customer, bearer, "{\"addressId\":\"addr-1\"}");
-        UUID shipmentId = UUID.fromString(created.path("shipments").get(0).path("shipmentId").asString());
-        assertThat(jdbc.sql("select shipping_minor from shipment where id = :id").param("id", shipmentId)
-                .query(Long.class).single()).as("the staff carrier rate, not the flat $5.99").isEqualTo(1350);
-        JsonNode kept = JSON.readTree(jdbc.sql("select delivery_fee_rule::text from shipment where id = :id")
-                .param("id", shipmentId).query(String.class).single());
-        assertThat(kept.path("method").asString()).isEqualTo("CARRIER");
-        assertThat(kept.path("ruleVersion").asLong()).isEqualTo(2);
-        assertThat(kept.path("source").asString()).isEqualTo("CARRIER_FALLBACK");
+        TestSupport.as(TestSupport.customer(customer));
+        problem(send("POST", "/v1/checkout", "{\"addressId\":\"addr-1\"}", "Idempotency-Key", "k-" + customer,
+                "Authorization", "Bearer " + bearer), 422, "orders.fulfilment-unavailable");
     }
 
     @Test

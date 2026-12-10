@@ -167,9 +167,15 @@ class OfferBuyBoxFlowIT extends OffersIntegrationTest {
         assertThatThrownBy(() -> offers.create(sellerOffer(atin(), "OWN-3", 999, 0)))
                 .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> offers.create(new CreateOfferCommand(variant, null, null, "OWN-4", null,
-                OfferCondition.RENEWED, 999, null, "USD", 0, Fulfilment.SELLER, null, 1, null)))
+                OfferCondition.RENEWED, 999, null, "USD", 0, Fulfilment.SELLER, null, 1, null, "Refurbished",
+                null, Map.of(), Set.of())))
                 .isInstanceOfSatisfying(OfferRuleViolation.class,
-                        ex -> assertThat(ex.fieldErrors()).containsKeys("quantity", "shipFrom"));
+                        ex -> assertThat(ex.fieldErrors()).containsKey("quantity"));
+        assertThatThrownBy(() -> offers.create(new CreateOfferCommand(variant, null, null, "OWN-4", null,
+                OfferCondition.RENEWED, 999, null, "USD", 0, Fulfilment.SELLER, 1, 1, null, "Refurbished",
+                null, Map.of(), Set.of())))
+                .isInstanceOfSatisfying(OfferRuleViolation.class,
+                        ex -> assertThat(ex.fieldErrors()).containsKey("shipFrom.locationId"));
 
         BuyBoxView box = listing.offers(variant, "USD");
         assertThat(box.offerCount()).isEqualTo(3);

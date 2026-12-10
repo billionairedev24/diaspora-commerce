@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import com.afrotransact.platform.test.PostgresTestContainer;
@@ -110,7 +111,7 @@ class TaxNexusIT {
     @Test
     void badInputIsRefusedAndOnlyStaffWithThePermissionsMayReadOrChange() {
         assertThatThrownBy(() -> nexus.update(new UpdateNexus(null, "Texas", -1, -2, true, " ",
-                LocalDate.now().plusDays(1), null))).isInstanceOfSatisfying(ReturnRuleViolation.class,
+                LocalDate.now(ZoneOffset.UTC).plusDays(1), null))).isInstanceOfSatisfying(ReturnRuleViolation.class,
                 ex -> assertThat(ex.fields()).containsExactlyInAnyOrder("jurisdiction", "salesThresholdMinor",
                         "transactionsThreshold", "registeredOn", "registrationNumber"));
 

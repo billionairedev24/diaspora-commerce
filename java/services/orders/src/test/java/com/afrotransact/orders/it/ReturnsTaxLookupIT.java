@@ -74,9 +74,10 @@ class ReturnsTaxLookupIT extends OrdersIntegrationTest {
         UPSTREAMS.reservation(fbaAtin, "EWR-FC", 2);
         UPSTREAMS.paymentIntent(customer, paymentId);
         TestSupport.as(TestSupport.customer(customer));
+        sellerSelfShipping(sellerOrg, 0);
         String request = """
                 {"addressId":"addr-ny","deliverySelections":[
-                  {"packageId":"%s","option":"afrotransact_delivery"},{"packageId":"%s","option":"carrier"}]}
+                  {"packageId":"%s","option":"afrotransact_delivery"},{"packageId":"%s","option":"seller_ships"}]}
                 """.formatted(fbaOrg + ":AFROTRANSACT", sellerOrg + ":SELLER");
 
         JsonNode created = ok(send("POST", "/v1/checkout", request, "Idempotency-Key", "idem-" + customer,
@@ -136,8 +137,9 @@ class ReturnsTaxLookupIT extends OrdersIntegrationTest {
         UPSTREAMS.addresses(bearer, "addr-nj", "NJ");
         UPSTREAMS.paymentIntent(customer, UUID.randomUUID().toString());
         TestSupport.as(TestSupport.customer(customer));
+        sellerSelfShipping(sellerOrg, 0);
         JsonNode p = problem(send("POST", "/v1/checkout", """
-                {"addressId":"addr-nj","deliverySelections":[{"packageId":"%s","option":"carrier"}]}
+                {"addressId":"addr-nj","deliverySelections":[{"packageId":"%s","option":"seller_ships"}]}
                 """.formatted(sellerOrg + ":SELLER"), "Idempotency-Key", "idem-" + customer,
                 "Authorization", "Bearer " + bearer), 422, "orders.tax-line-blocked");
         // Plain words: names the item the shopper put in the cart, never a status code, tax term or the reviewer's note.

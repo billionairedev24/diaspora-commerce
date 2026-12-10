@@ -120,7 +120,7 @@ class ComplianceWebhookIT extends SellerIntegrationTest {
         assertThat(lastEvent(SellerEvents.COMPLIANCE_CHANGED, org).path("trigger").asString())
                 .isEqualTo("external_account.errored");
         // Account health shows the payout account Stripe holds (bank name, last 4, status; never the numbers).
-        TestActors.as(TestActors.member(unique("fin"), org, "seller.finance"));
+        TestActors.as(liveMember(unique("fin"), org, "seller.finance"));
         Response health = get("/v1/orgs/" + org + "/account-health");
         assertThat(health.text("/payoutBank/last4")).isEqualTo("6789");
         assertThat(health.text("/payoutBank/status")).isEqualTo("errored");
@@ -171,7 +171,7 @@ class ComplianceWebhookIT extends SellerIntegrationTest {
 
         TestActors.as(TestActors.member(unique("cat"), org, "seller.catalog"));
         assertThat(get("/v1/orgs/" + org + "/account-health").status()).isEqualTo(403);
-        TestActors.as(TestActors.member(unique("fin"), org, "seller.finance"));
+        TestActors.as(liveMember(unique("fin"), org, "seller.finance"));
         assertThat(get("/v1/orgs/" + org + "/account-health").status()).isEqualTo(200);
         TestActors.as(TestActors.applicant(owner));
         Response health = get("/v1/orgs/" + org + "/account-health");

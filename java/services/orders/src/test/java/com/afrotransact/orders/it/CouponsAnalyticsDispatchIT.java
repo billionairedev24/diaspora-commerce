@@ -43,8 +43,9 @@ class CouponsAnalyticsDispatchIT extends OrdersIntegrationTest {
                 + ",\"unavailable\":false}";
     }
 
-    private String couponCheckout(String customer, String coupon) {
-        return "{\"addressId\":\"addr-1\",\"couponCode\":\"" + coupon + "\"}";
+    private String couponCheckout(String org, String coupon) {
+        return "{\"addressId\":\"addr-1\",\"couponCode\":\"" + coupon + "\",\"deliverySelections\":[{\"packageId\":\""
+                + org + ":SELLER\",\"option\":\"seller_ships\"}]}";
     }
 
     @Test
@@ -72,8 +73,9 @@ class CouponsAnalyticsDispatchIT extends OrdersIntegrationTest {
         UPSTREAMS.json(WireMock.post(WireMock.urlPathEqualTo("/v1/coupons/redemptions/" + redemption + "/release")),
                 200, "{\"id\":\"" + redemption + "\",\"status\":\"RELEASED\"}");
         TestSupport.as(TestSupport.customer(customer));
+        sellerSelfShipping(org, 0);
 
-        JsonNode created = ok(send("POST", "/v1/checkout", couponCheckout(customer, code), "Idempotency-Key",
+        JsonNode created = ok(send("POST", "/v1/checkout", couponCheckout(org, code), "Idempotency-Key",
                 "k-" + customer, "Authorization", "Bearer " + bearer), 201);
         String orderId = created.path("orderId").asString();
         // items 40.00 − 4.00; tax 8.25 % of 36.00 (330 scaled to 297); carrier standard free above 35.00.
@@ -110,7 +112,8 @@ class CouponsAnalyticsDispatchIT extends OrdersIntegrationTest {
                 "{\"code\":\"EXPIRED1\",\"applicable\":false,\"rejection\":\"EXPIRED\","
                         + "\"message\":\"This coupon has expired\"}");
         TestSupport.as(TestSupport.customer(customer));
-        problem(send("POST", "/v1/checkout", couponCheckout(customer, "EXPIRED1"), "Idempotency-Key", "k-" + customer,
+        sellerSelfShipping(org, 0);
+        problem(send("POST", "/v1/checkout", couponCheckout(org, "EXPIRED1"), "Idempotency-Key", "k-" + customer,
                 "Authorization", "Bearer " + bearer), 422, "orders.coupon-not-applicable");
         WIREMOCK.verify(0, WireMock.postRequestedFor(WireMock.urlPathEqualTo("/v1/payments"))
                 .withRequestBody(WireMock.matchingJsonPath("$.metadata.customer_id", WireMock.equalTo(customer))));

@@ -86,7 +86,7 @@ class LabelChargesIT extends PaymentsIntegrationTest {
     }
 
     private JsonNode balanceOf(String org) {
-        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:request"));
+        TestSupport.as(TestSupport.seller(org, "seller.owner", "payouts:read", "payouts:request"));
         return ok(send("GET", "/v1/payouts/balance", null, null));
     }
 
@@ -143,7 +143,7 @@ class LabelChargesIT extends PaymentsIntegrationTest {
         assertThat(ok(send("GET", "/v1/payouts/statement?kind=LABEL_CHARGE&kind=LABEL_CREDIT", null, null)).size())
                 .isEqualTo(1);
 
-        TestSupport.as(TestSupport.seller(org("org_other"), "seller.owner"));
+        TestSupport.as(TestSupport.seller(org("org_other"), "seller.owner", "payouts:read"));
         assertThat(ok(send("GET", "/v1/payouts/label-charges?orgId=" + org, null, null)).size())
                 .as("members only ever see their own organisation").isZero();
         TestSupport.as(TestSupport.FINANCE);

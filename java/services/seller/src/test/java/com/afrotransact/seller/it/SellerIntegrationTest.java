@@ -34,6 +34,7 @@ import com.afrotransact.seller.domain.PaymentMethodKind;
 import com.afrotransact.seller.domain.PlanFeeCollection;
 import com.afrotransact.seller.domain.PlanSection;
 import com.afrotransact.seller.domain.ReviewAction;
+import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.test.PostgresTestContainer;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
@@ -143,6 +144,16 @@ abstract class SellerIntegrationTest {
 
     static String unique(String prefix) {
         return prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    /** Inserts an active org member row so {@code AccessGuard.liveOrgRole} accepts the actor. */
+    Actor liveMember(String userId, String orgId, String role) {
+        jdbc.sql("""
+                insert into org_member (org_id, user_id, role_key, created_at, updated_at)
+                values (:o, :u, :r, now(), now())
+                on conflict (org_id, user_id) do update set role_key = excluded.role_key, updated_at = now()
+                """).param("o", orgId).param("u", userId).param("r", role).update();
+        return TestActors.member(userId, orgId, role);
     }
 
     long events(String type, String aggregateId) {

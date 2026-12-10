@@ -129,8 +129,9 @@ class RunCheckoutIT extends OrdersIntegrationTest {
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"items\":[{\"atin\":\"" + sellerAtin + "\",\"preorder\":false}]}"))));
 
+        sellerSelfShipping(sellerOrg, 0);
         JsonNode created = placeCheckout(customer, bearer, """
-                {"addressId":"addr-1","deliverySelections":[{"packageId":"%s:SELLER","option":"carrier"}]}
+                {"addressId":"addr-1","deliverySelections":[{"packageId":"%s:SELLER","option":"seller_ships"}]}
                 """.formatted(sellerOrg));
         String orderId = created.path("orderId").asString();
         String number = created.path("orderNumber").asString();

@@ -74,7 +74,7 @@ class MeteringIT extends SellerIntegrationTest {
         source("/v1/ads/spend", item("sellerOrgId", paid, d2, "spendMinor", "450", "currency", "\"USD\""));
 
         // Usage statement for owner and finance; other organisations' members are refused.
-        TestActors.as(TestActors.member(unique("fin"), paid, "seller.finance"));
+        TestActors.as(liveMember(unique("fin"), paid, "seller.finance"));
         Response statement = get("/v1/orgs/" + paid + "/billing/usage?from=" + d1 + "&to=" + d2);
         assertThat(statement.status()).as(statement.body().toString()).isEqualTo(200);
         JsonNode fba = meter(statement.body(), "FBA_STORAGE");
@@ -159,7 +159,7 @@ class MeteringIT extends SellerIntegrationTest {
         assertThat(statement.path("estimatedTotalCents").asLong()).isZero();
 
         // No plan or billing for Retail, and Trust and Safety can't suspend it or pause its payouts.
-        TestActors.as(TestActors.member(unique("r-owner"), retail, "seller.owner"));
+        TestActors.as(liveMember(unique("r-owner"), retail, "seller.owner"));
         Response plan = post("/v1/orgs/" + retail + "/billing/plan", Map.of("planCode", "seller_pro",
                 "cadence", "MONTHLY"));
         assertThat(plan.status()).as(plan.body().toString()).isEqualTo(422);
