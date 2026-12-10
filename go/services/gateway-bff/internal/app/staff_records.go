@@ -101,6 +101,10 @@ func (s *staffRecordsImpl) List(ctx context.Context, c *domain.Caller, name stri
 	if q.Size <= 0 || q.Size > 100 {
 		q.Size = 25
 	}
+	// "All" is how a table with a default tab says "no status filter" (an empty value would fall back to the default).
+	if strings.EqualFold(q.Status, "ALL") {
+		q.Status = ""
+	}
 	if q.Status != "" && len(r.facets) > 0 && !slices.ContainsFunc(r.facets, func(f domain.Facet) bool { return f.Value == q.Status }) {
 		return domain.ResourcePage{}, domain.ValidationProblem(map[string]string{"status": "Choose one of the filters"})
 	}
