@@ -23,6 +23,7 @@ import com.afrotransact.catalog.application.GtinPrefillService;
 import com.afrotransact.catalog.application.GtinPrefillService.GtinPrefill;
 import com.afrotransact.catalog.application.LabelService;
 import com.afrotransact.catalog.application.ProductService;
+import com.afrotransact.catalog.application.ProductTaxService;
 import com.afrotransact.catalog.application.RenderedLabel;
 import com.afrotransact.catalog.domain.CatalogRuleViolation;
 import com.afrotransact.catalog.domain.CategoryNode;
@@ -122,14 +123,16 @@ class BarcodeIT {
     private final GtinPrefillService prefill;
     private final LabelService labels;
     private final ProductService products;
+    private final ProductTaxService tax;
     private final CategoryService categories;
     private final JdbcClient jdbc;
     private final int port;
 
     @Autowired
     BarcodeIT(GtinPrefillService prefill, LabelService labels, ProductService products, CategoryService categories,
-              JdbcClient jdbc, @LocalServerPort int port) {
+              JdbcClient jdbc, ProductTaxService tax, @LocalServerPort int port) {
         this.prefill = prefill;
+        this.tax = tax;
         this.labels = labels;
         this.products = products;
         this.categories = categories;
@@ -316,7 +319,7 @@ class BarcodeIT {
                 .isEqualTo(first);
 
         // A seller printing FBA labels for the same (live) page gets their own code, and the vendor GTIN is not used.
-        products.approve(withGtin.id());
+        TaxReview.approveLive(tax, products, withGtin.id());
         CURRENT.set(seller("org_seller_b", "catalog:write"));
         String sellerCode = svgCode(labels.unitLabel(variantAtin, null, LabelFormat.SVG, 1));
         assertThat(sellerCode).matches("ATF[0-9A-Z]{7}").isNotEqualTo(first);

@@ -58,7 +58,8 @@ class SpendTodayIT extends AiGatewayIntegrationTest {
         }
         assertThat(sum).isEqualTo(after.path("spentMicros").asLong());
         assertThat(calls).isEqualTo(after.path("calls").asLong());
-        assertThat(jdbc.sql("select coalesce(sum(cost_micros), 0) from ai_usage where usage_day = current_date at time zone 'utc'")
+        // the ledger's day is the UTC day (current_date follows the connection's time zone: wrong in a US evening)
+        assertThat(jdbc.sql("select coalesce(sum(cost_micros), 0) from ai_usage where usage_day = (now() at time zone 'utc')::date")
                 .query(Long.class).single()).isEqualTo(after.path("spentMicros").asLong());
 
         // nobody else may read it

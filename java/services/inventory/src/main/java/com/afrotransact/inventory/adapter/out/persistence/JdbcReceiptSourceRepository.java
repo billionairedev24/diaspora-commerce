@@ -3,7 +3,7 @@ package com.afrotransact.inventory.adapter.out.persistence;
 import java.sql.Timestamp;
 import java.time.Instant;
 
-import com.afrotransact.inventory.application.ReceiveCommand;
+import com.afrotransact.inventory.domain.ReceiptSource;
 import com.afrotransact.inventory.port.ReceiptSourceRepository;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -18,7 +18,7 @@ class JdbcReceiptSourceRepository implements ReceiptSourceRepository {
     }
 
     @Override
-    public void save(String receiptRef, String ownerOrg, ReceiveCommand.Source source, String recordedBy, Instant at) {
+    public void save(String receiptRef, String ownerOrg, ReceiptSource source, String recordedBy, Instant at) {
         jdbc.sql("""
                 insert into receipt_source (owner_org, receipt_ref, kind, supplier_name, origin_country, recorded_by,
                     recorded_at)

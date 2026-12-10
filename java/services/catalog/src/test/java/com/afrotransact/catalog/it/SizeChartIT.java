@@ -20,6 +20,8 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.afrotransact.catalog.application.ProductImportService;
+import com.afrotransact.catalog.application.ProductService;
+import com.afrotransact.catalog.application.ProductTaxService;
 import com.afrotransact.catalog.domain.imports.SpreadsheetFormat;
 import com.afrotransact.catalog.testsupport.PermissiveRulesConfiguration;
 import com.afrotransact.platform.security.Actor;
@@ -88,14 +90,19 @@ class SizeChartIT {
 
     private final JdbcClient jdbc;
     private final ProductImportService imports;
+    private final ProductService products;
+    private final ProductTaxService tax;
     private final int port;
     private String org;
     private UUID dresses;
 
     @Autowired
-    SizeChartIT(JdbcClient jdbc, ProductImportService imports, @LocalServerPort int port) {
+    SizeChartIT(JdbcClient jdbc, ProductImportService imports, ProductService products, ProductTaxService tax,
+                @LocalServerPort int port) {
         this.jdbc = jdbc;
         this.imports = imports;
+        this.products = products;
+        this.tax = tax;
         this.port = port;
     }
 
@@ -285,6 +292,7 @@ class SizeChartIT {
         assertThat(sizes).containsExactly("S", "UK 12", "Free size");
 
         CURRENT.set(ADMIN);
+        TaxReview.approveTax(tax, products, UUID.fromString(product.get("id").asString()));
         assertThat(call("POST", "/v1/products/" + product.get("id").asString() + "/approve", null, null).status())
                 .isEqualTo(200);
         Reply page = call("GET", "/v1/public/products/" + product.get("atin").asString(), null, null);

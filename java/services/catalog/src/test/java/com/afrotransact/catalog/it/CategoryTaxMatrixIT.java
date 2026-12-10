@@ -393,7 +393,8 @@ class CategoryTaxMatrixIT {
                 case ENUM -> a.options().getFirst();
                 case NUMBER -> "12" + (a.units().isEmpty() ? "" : " " + a.units().getFirst());
                 case BRAND -> a.options().isEmpty() ? "Matrix brand" : a.options().getFirst();
-                default -> "Sample " + a.key();
+                // unique per scenario: the same brand and part number twice would be a duplicate page (PageAlreadyExists)
+                default -> "Sample " + a.key() + " " + title;
             });
         }
         String theme = "";

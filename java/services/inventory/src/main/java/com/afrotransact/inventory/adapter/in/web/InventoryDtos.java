@@ -18,6 +18,7 @@ import com.afrotransact.inventory.domain.Movement;
 import com.afrotransact.inventory.domain.Node;
 import com.afrotransact.inventory.domain.NodeKind;
 import com.afrotransact.inventory.domain.PositionDrift;
+import com.afrotransact.inventory.domain.ReceiptSource;
 import com.afrotransact.inventory.domain.ReconciliationReport;
 import com.afrotransact.inventory.domain.Reservation;
 import com.afrotransact.inventory.domain.ReservationLine;
@@ -180,13 +181,13 @@ final class InventoryDtos {
 
     @Schema(name = "ReceiptSource", description = "Where the units of a receipt came from")
     record ReceiptSourceDto(@Schema(description = "LOCAL_PURCHASE, ON_HAND, IMPORT or OTHER") @NotNull
-                            ReceiveCommand.SourceKind kind,
+                            ReceiptSource.Kind kind,
                             @Schema(description = "Supplier, as free text") @Size(max = 120) String supplierName,
                             @Schema(description = "ISO 3166-1 alpha-2 country of origin; required for IMPORT")
                             @Size(min = 2, max = 2) String originCountry) {
 
-        ReceiveCommand.Source toDomain() {
-            return new ReceiveCommand.Source(kind, supplierName, originCountry);
+        ReceiptSource toDomain() {
+            return new ReceiptSource(kind, supplierName, originCountry);
         }
     }
 

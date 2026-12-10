@@ -25,6 +25,7 @@ import com.afrotransact.catalog.application.ProductReviewService.MyReview;
 import com.afrotransact.catalog.application.ProductReviewService.PublicReviews;
 import com.afrotransact.catalog.application.ProductReviewService.ReportResult;
 import com.afrotransact.catalog.application.ProductService;
+import com.afrotransact.catalog.application.ProductTaxService;
 import com.afrotransact.catalog.application.ReviewModerationService;
 import com.afrotransact.catalog.application.SellerReviewService;
 import com.afrotransact.catalog.domain.CatalogRuleViolation;
@@ -124,6 +125,7 @@ class ProductReviewIT {
     }
 
     private final ProductService products;
+    private final ProductTaxService tax;
     private final CategoryService categories;
     private final ProductReviewService reviews;
     private final SellerReviewService seller;
@@ -133,9 +135,10 @@ class ProductReviewIT {
 
     @Autowired
     ProductReviewIT(ProductService products, CategoryService categories, ProductReviewService reviews,
-                    SellerReviewService seller, ReviewModerationService moderation, JdbcClient jdbc,
+                    SellerReviewService seller, ReviewModerationService moderation, JdbcClient jdbc, ProductTaxService tax,
                     @LocalServerPort int port) {
         this.products = products;
+        this.tax = tax;
         this.categories = categories;
         this.reviews = reviews;
         this.seller = seller;
@@ -174,7 +177,7 @@ class ProductReviewIT {
                         "sleeve", "Short", "occasion", "Wedding / owambe", "care", "Cold wash", "origin", "Nigeria"),
                 List.of(IMAGE), "Size × Color",
                 List.of(new VariantDraft(Map.of("Size", "M", "Color", "Gold"), sku, null, true, 4999, 3)), "USD"));
-        return products.approve(created.id());
+        return TaxReview.approveLive(tax, products, created.id());
     }
 
     private static void delivered(String customer, Product p) {

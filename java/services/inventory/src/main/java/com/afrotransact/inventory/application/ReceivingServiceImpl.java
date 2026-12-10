@@ -25,6 +25,7 @@ import com.afrotransact.inventory.domain.LotStatus;
 import com.afrotransact.inventory.domain.MarkdownFlag;
 import com.afrotransact.inventory.domain.MovementType;
 import com.afrotransact.inventory.domain.Node;
+import com.afrotransact.inventory.domain.ReceiptSource;
 import com.afrotransact.inventory.domain.ShelfLifeDecision;
 import com.afrotransact.inventory.domain.ShelfLifePolicy;
 import com.afrotransact.inventory.domain.StockPosition;
@@ -329,7 +330,7 @@ class ReceivingServiceImpl implements ReceivingService {
                     : l.holdReason().trim(), l.fxRateToUsd(), l.fxRateDate(), l.unitCostUsdMinor(),
                     l.costComponents()));
         }
-        ReceiveCommand.Source source = normaliseSource(cmd.source(), errors);
+        ReceiptSource source = normaliseSource(cmd.source(), errors);
         if (!errors.isEmpty()) {
             throw new InventoryRuleViolation("inventory.invalid-request", "Invalid receipt", errors);
         }
@@ -341,7 +342,7 @@ class ReceivingServiceImpl implements ReceivingService {
     private static final Pattern COUNTRY = Pattern.compile("[A-Z]{2}");
 
     /** The receipt's source with blanks dropped; null when nothing was given. */
-    static ReceiveCommand.Source normaliseSource(ReceiveCommand.Source s, Map<String, String> errors) {
+    static ReceiptSource normaliseSource(ReceiptSource s, Map<String, String> errors) {
         if (s == null) {
             return null;
         }
@@ -358,10 +359,10 @@ class ReceivingServiceImpl implements ReceivingService {
         if (country != null && !COUNTRY.matcher(country).matches()) {
             errors.put("source.originCountry", "Two-letter country code");
         }
-        if (s.kind() == ReceiveCommand.SourceKind.IMPORT && country == null) {
+        if (s.kind() == ReceiptSource.Kind.IMPORT && country == null) {
             errors.put("source.originCountry", "Say which country the shipment came from");
         }
-        return new ReceiveCommand.Source(s.kind(), supplier, country);
+        return new ReceiptSource(s.kind(), supplier, country);
     }
 
     private String owner(String requested) {

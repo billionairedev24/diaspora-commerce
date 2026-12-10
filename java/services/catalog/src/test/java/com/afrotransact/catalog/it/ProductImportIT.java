@@ -275,7 +275,8 @@ class ProductImportIT {
         assertThat(report).contains("Row status", "Duplicate SKU: also on row", "Created", "Failed: Main image");
         List<String> events = jdbc.sql("select type from platform_outbox where aggregate_id = :id")
                 .param("id", u.id().toString()).query(String.class).list();
-        assertThat(events).containsExactly("catalog.import.completed");
+        // A bulk upload records who started which file (catalog.import.started, S393), then its result.
+        assertThat(events).containsExactlyInAnyOrder("catalog.import.started", "catalog.import.completed");
 
         // Starting again is harmless: no row is imported twice.
         imports.start(u.id(), true);

@@ -13,6 +13,7 @@ import com.afrotransact.catalog.application.CategoryService;
 import com.afrotransact.catalog.application.CreateProductCommand;
 import com.afrotransact.catalog.application.ProductDraftService;
 import com.afrotransact.catalog.application.ProductService;
+import com.afrotransact.catalog.application.ProductTaxService;
 import com.afrotransact.catalog.application.UpdateProductCommand;
 import com.afrotransact.catalog.domain.CatalogRuleViolation;
 import com.afrotransact.catalog.domain.CategoryLevel;
@@ -67,13 +68,16 @@ class ProductFormIT {
             "Room temperature", "origin", "Nigeria", "cert", "None");
 
     private final ProductService products;
+    private final ProductTaxService tax;
     private final ProductDraftService drafts;
     private final CategoryService categories;
     private final JdbcClient jdbc;
 
     @Autowired
-    ProductFormIT(ProductService products, ProductDraftService drafts, CategoryService categories, JdbcClient jdbc) {
+    ProductFormIT(ProductService products, ProductDraftService drafts, CategoryService categories, JdbcClient jdbc,
+                  ProductTaxService tax) {
         this.products = products;
+        this.tax = tax;
         this.drafts = drafts;
         this.categories = categories;
         this.jdbc = jdbc;
@@ -159,7 +163,7 @@ class ProductFormIT {
                 List.of(new VariantDraft(Map.of("Net weight", "8 oz"), "CC-8", null, true, 599, 10),
                         new VariantDraft(Map.of("Net weight", "1 lb"), "CC-16", null, true, 999, 10)), "USD"));
         TestActors.reset();
-        Product live = products.approve(created.id());
+        Product live = TaxReview.approveLive(tax, products, created.id());
         seller();
         assertThatThrownBy(() -> products.update(live.id(), new UpdateProductCommand(null, live.title(), SUYA,
                 List.of(IMAGE), "Net weight", List.of(new VariantDraft(Map.of("Net weight", "8 oz"), "CC-8", null, true,

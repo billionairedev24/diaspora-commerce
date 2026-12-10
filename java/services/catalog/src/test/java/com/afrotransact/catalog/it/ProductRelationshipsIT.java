@@ -21,6 +21,7 @@ import com.afrotransact.catalog.application.CatalogRelations;
 import com.afrotransact.catalog.application.CategoryService;
 import com.afrotransact.catalog.application.CreateProductCommand;
 import com.afrotransact.catalog.application.ProductService;
+import com.afrotransact.catalog.application.ProductTaxService;
 import com.afrotransact.catalog.domain.CategoryNode;
 import com.afrotransact.catalog.domain.Product;
 import com.afrotransact.catalog.domain.ProductImage;
@@ -79,6 +80,7 @@ class ProductRelationshipsIT {
     }
 
     private final ProductService products;
+    private final ProductTaxService tax;
     private final CategoryService categories;
     private final RelationshipWriter tuples;
     private final ResourceAccessChecker access;
@@ -87,8 +89,10 @@ class ProductRelationshipsIT {
 
     @Autowired
     ProductRelationshipsIT(ProductService products, CategoryService categories, RelationshipWriter tuples,
-                           ResourceAccessChecker access, PermissionChecker permissions, @LocalServerPort int port) {
+                           ResourceAccessChecker access, PermissionChecker permissions, ProductTaxService tax,
+                           @LocalServerPort int port) {
         this.products = products;
+        this.tax = tax;
         this.categories = categories;
         this.tuples = tuples;
         this.access = access;
@@ -242,7 +246,7 @@ class ProductRelationshipsIT {
 
     private Product live(Product p) {
         TestActors.reset();
-        return products.approve(p.id());
+        return TaxReview.approveLive(tax, products, p.id());
     }
 
     private static CreateProductCommand command(CategoryNode leaf, String sku) {

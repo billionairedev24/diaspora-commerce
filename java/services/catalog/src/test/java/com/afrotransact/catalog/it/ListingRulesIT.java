@@ -207,10 +207,11 @@ class ListingRulesIT {
                 "Ofada Rice, Destoned, Long Grain", Map.of(), List.of(PHOTO), "",
                 List.of(new VariantDraft(Map.of(), "RICE-1", null, false, 899, 10)), "USD");
 
+        // Groceries need no brand (docs/engineering/listing-rules.md D23): the matrix makes it optional for packaged food.
         assertThatThrownBy(() -> products.create(empty)).isInstanceOfSatisfying(CatalogRuleViolation.class,
                 ex -> assertThat(ex.fieldErrors()).containsKeys("description",
                         "attributes.net_weight", "attributes.servings", "attributes.shelf",
-                        "variants[0].packaging", "attributes.brand"));
+                        "variants[0].packaging").doesNotContainKey("attributes.brand"));
     }
 
     @Test

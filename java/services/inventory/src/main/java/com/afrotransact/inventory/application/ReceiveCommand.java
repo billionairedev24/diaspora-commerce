@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.afrotransact.inventory.domain.CostComponents;
+import com.afrotransact.inventory.domain.ReceiptSource;
 
 /**
  * Lots from a completed goods receipt (sent by retail-service, or an FC receiver for FBA stock).
@@ -18,7 +19,7 @@ import com.afrotransact.inventory.domain.CostComponents;
  *                   recorded (retail-service and FC receipts)
  */
 public record ReceiveCommand(String receiptRef, String nodeId, String ownerOrg, String inboundRef, List<Line> lines,
-                             Source source) {
+                             ReceiptSource source) {
 
     public ReceiveCommand {
         lines = lines == null ? List.of() : List.copyOf(lines);
@@ -32,26 +33,6 @@ public record ReceiveCommand(String receiptRef, String nodeId, String ownerOrg, 
     /** A receipt without inbound shipment. */
     public ReceiveCommand(String receiptRef, String nodeId, String ownerOrg, List<Line> lines) {
         this(receiptRef, nodeId, ownerOrg, null, lines);
-    }
-
-    /** How the stock reached AfroTransact. */
-    public enum SourceKind {
-        /** Bought from a supplier in the market where it is sold. */
-        LOCAL_PURCHASE,
-        /** Stock AfroTransact already held (opening stock). */
-        ON_HAND,
-        /** Shipped in from another country. */
-        IMPORT,
-        OTHER
-    }
-
-    /**
-     * Where the units of a receipt came from.
-     *
-     * @param supplierName   who supplied them, as free text until suppliers are set up (may be null)
-     * @param originCountry  ISO 3166-1 alpha-2 country the goods came from (may be null)
-     */
-    public record Source(SourceKind kind, String supplierName, String originCountry) {
     }
 
     /**

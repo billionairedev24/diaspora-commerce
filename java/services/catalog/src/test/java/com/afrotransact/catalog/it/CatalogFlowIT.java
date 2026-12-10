@@ -14,10 +14,12 @@ import com.afrotransact.catalog.application.CreateProductCommand;
 import com.afrotransact.catalog.application.ListingEnforcement;
 import com.afrotransact.catalog.application.ListingVisibilityService;
 import com.afrotransact.catalog.application.ProductService;
+import com.afrotransact.catalog.application.ProductTaxService;
 import com.afrotransact.catalog.application.PublicCatalogService;
 import com.afrotransact.catalog.domain.CategoryLevel;
 import com.afrotransact.catalog.domain.CategoryNode;
 import com.afrotransact.catalog.domain.CategoryRequest;
+import com.afrotransact.catalog.domain.GtinAlreadyUsed;
 import com.afrotransact.catalog.domain.ListingOwnerKind;
 import com.afrotransact.catalog.domain.Product;
 import com.afrotransact.catalog.domain.ProductImage;
@@ -25,7 +27,6 @@ import com.afrotransact.catalog.domain.ProductStatus;
 import com.afrotransact.catalog.domain.VariantDraft;
 import com.afrotransact.catalog.testsupport.PermissiveRulesConfiguration;
 import com.afrotransact.platform.test.PostgresTestContainer;
-import com.afrotransact.platform.web.error.ConflictException;
 import com.afrotransact.platform.web.error.NotFoundException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,6 +55,7 @@ class CatalogFlowIT {
             "image/jpeg");
 
     private final ProductService products;
+    private final ProductTaxService tax;
     private final CategoryService categories;
     private final PublicCatalogService publicCatalog;
     private final ListingVisibilityService visibility;
@@ -61,8 +63,9 @@ class CatalogFlowIT {
 
     @Autowired
     CatalogFlowIT(ProductService products, CategoryService categories, PublicCatalogService publicCatalog,
-                  ListingVisibilityService visibility, JdbcClient jdbc) {
+                  ListingVisibilityService visibility, JdbcClient jdbc, ProductTaxService tax) {
         this.products = products;
+        this.tax = tax;
         this.categories = categories;
         this.publicCatalog = publicCatalog;
         this.visibility = visibility;
@@ -90,7 +93,7 @@ class CatalogFlowIT {
         assertThatThrownBy(() -> publicCatalog.liveProduct(created.atin().value()))
                 .isInstanceOf(NotFoundException.class);
 
-        Product live = products.approve(created.id());
+        Product live = TaxReview.approveLive(tax, products, created.id());
         assertThat(live.status()).isEqualTo(ProductStatus.LIVE);
         assertThat(live.version()).isEqualTo(1);
 
@@ -142,7 +145,7 @@ class CatalogFlowIT {
                 List.of(IMAGE), "Size × Color",
                 List.of(new VariantDraft(Map.of("Size", "M", "Color", "Indigo"), "ADM-M-IND", null, true, 7999, 4)),
                 "USD"));
-        Product live = products.approve(created.id());
+        Product live = TaxReview.approveLive(tax, products, created.id());
         String org = live.owner().orgId();
         String atin = live.atin().value();
         String variantAtin = live.variants().getFirst().atin().value();
@@ -197,7 +200,7 @@ class CatalogFlowIT {
                 "Jollof Seasoning Blend Copy", attrs, List.of(IMAGE), "Net weight",
                 List.of(new VariantDraft(Map.of("Net weight", "8 oz"), "JOL-8-B", "4006381333931", false, 799, 4)),
                 "USD")))
-                .isInstanceOf(ConflictException.class)
+                .isInstanceOf(GtinAlreadyUsed.class)
                 .hasMessageContaining("already has a product page");
     }
 

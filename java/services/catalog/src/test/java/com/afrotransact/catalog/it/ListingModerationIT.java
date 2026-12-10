@@ -17,6 +17,7 @@ import com.afrotransact.catalog.application.IdentifierService;
 import com.afrotransact.catalog.application.ListingModerationService;
 import com.afrotransact.catalog.application.ListingModerationService.ReportResult;
 import com.afrotransact.catalog.application.ProductService;
+import com.afrotransact.catalog.application.ProductTaxService;
 import com.afrotransact.catalog.application.PublicCatalogService;
 import com.afrotransact.catalog.domain.CatalogRuleViolation;
 import com.afrotransact.catalog.domain.CategoryNode;
@@ -80,6 +81,7 @@ class ListingModerationIT {
     }
 
     private final ProductService products;
+    private final ProductTaxService tax;
     private final CategoryService categories;
     private final PublicCatalogService publicCatalog;
     private final ListingModerationService listings;
@@ -88,8 +90,10 @@ class ListingModerationIT {
 
     @Autowired
     ListingModerationIT(ProductService products, CategoryService categories, PublicCatalogService publicCatalog,
-                        ListingModerationService listings, IdentifierService identifiers, JdbcClient jdbc) {
+                        ListingModerationService listings, IdentifierService identifiers, JdbcClient jdbc,
+                        ProductTaxService tax) {
         this.products = products;
+        this.tax = tax;
         this.categories = categories;
         this.publicCatalog = publicCatalog;
         this.listings = listings;
@@ -214,7 +218,7 @@ class ListingModerationIT {
     }
 
     private Product liveProduct(String title) {
-        return products.approve(create(title).id());
+        return TaxReview.approveLive(tax, products, create(title).id());
     }
 
     private Product create(String title) {
