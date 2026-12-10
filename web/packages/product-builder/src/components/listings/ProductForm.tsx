@@ -442,7 +442,7 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
               </div>
             ) : null}
             <DescriptionEditor required={descriptionRequired} value={s.description} onChange={(v) => patch({ description: v })} error={err(fieldId.description)} ai={aiState} canWrite={s.title.trim().length >= 3}
-              write={() => api.writeListing({ productType: s.productType ?? 'custom', title: s.title.trim(), attributes: Object.fromEntries(Object.entries(s.attrs).filter(([, v]) => v.trim())) })}
+              write={() => api.writeListing({ productType: s.productType ?? 'custom', title: s.title.trim(), attributes: { ...Object.fromEntries(Object.entries(s.attrs).filter(([k, v]) => v.trim() && !k.endsWith('_id') && k !== 'brand_reason')), ...(s.keywords.trim() ? { keywords: s.keywords.trim() } : {}) } })}
               onFailure={(e) => toast.show(problemMessage(e), 'error')} />
             <Disclosure title={t('sc.pf.moreBasics')} force={Boolean(s.keywords.trim() || err(fieldId.keywords))}>
               <TextField id={fieldId.keywords} label={t('sc.pf.field.keywords')} help={t('sc.pf.keywordsHelp')} value={s.keywords} error={err(fieldId.keywords)} onChange={(e) => patch({ keywords: e.target.value })} />

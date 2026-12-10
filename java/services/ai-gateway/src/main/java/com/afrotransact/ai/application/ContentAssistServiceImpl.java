@@ -56,28 +56,40 @@ class ContentAssistServiceImpl implements ContentAssistService {
         input.put("attributes", safe);
         Redaction r = redactor.redact(json.writeValueAsString(input));
         String language = blank(request.language()) ? "en" : request.language().trim();
-        ModelReply reply = models.chat(caller, AiFeature.LISTING_WRITER, new ModelRequest(TaskType.LISTING_WRITER,
-                List.of(ChatMessage.system("""
-                        You write marketplace listings for AfroTransact, a diaspora marketplace. Using only the \
-                        facts given, write a clear title (max 200 characters, brand first when known), a \
-                        description of 80-160 words and up to five short bullets. Do not invent certifications, \
-                        health claims, awards or prices. Answer with JSON only: \
-                        {"title":"...","description":"...","bullets":["..."]}. """ + UNTRUSTED_NOTE
-                                + " Write in language '" + language + "'"
-                                + (blank(request.tone()) ? "." : " with a " + sanitize(request.tone(), 40) + " tone.")),
-                        ChatMessage.user(injection.quote("seller-listing", r.text()))),
-                List.of(), false, 900, 0.4));
-        Optional<JsonNode> parsed = JsonReplies.parse(json, reply.text(), '{', '}');
-        JsonNode node = parsed.orElse(json.createObjectNode());
-        String title = truncate(JsonReplies.text(node, "title"), 200);
-        String description = JsonReplies.text(node, "description");
-        if (title.isEmpty() && description.isEmpty()) {
-            if (parsed.isPresent() || reply.text() == null || reply.text().isBlank()) {
-                // The model answered with an empty draft (or nothing): say so instead of putting its JSON in the description.
-                throw new AiRuleViolation("ai.empty-draft",
-                        "The writer could not draft a description from what it was given. Add a title and a few details (brand, size, what it is), then try again.");
+        String system = """
+                You write marketplace listings for AfroTransact, a diaspora marketplace. Write the best listing you can \
+                from the title, product type, brand and details given: a clear title (max 200 characters, brand first \
+                when known), a description of 60-160 words and up to five short bullets. What the product ordinarily \
+                is or how it is ordinarily used (for example what basmati rice is) may be said in general terms. Do not \
+                invent certifications, health claims, awards, prices, origins, quantities or sizes that were not given. \
+                When the facts are thin, write a short, honest description from the title instead of declining. Never \
+                leave title or description empty. Answer with JSON only: \
+                {"title":"...","description":"...","bullets":["..."]}. """ + UNTRUSTED_NOTE
+                + " Write in language '" + language + "'"
+                + (blank(request.tone()) ? "." : " with a " + sanitize(request.tone(), 40) + " tone.");
+        String title = "";
+        String description = "";
+        JsonNode node = json.createObjectNode();
+        ModelReply reply = null;
+        // A model sometimes answers with empty fields: ask once more, plainly, before telling the seller anything.
+        for (int attempt = 0; attempt < 2 && title.isEmpty() && description.isEmpty(); attempt++) {
+            String nudge = attempt == 0 ? "" : " Your last answer left the fields empty. Fill in the title and the description now from the title given.";
+            reply = models.chat(caller, AiFeature.LISTING_WRITER, new ModelRequest(TaskType.LISTING_WRITER,
+                    List.of(ChatMessage.system(system + nudge),
+                            ChatMessage.user(injection.quote("seller-listing", r.text()))),
+                    List.of(), false, 900, 0.4));
+            Optional<JsonNode> parsed = JsonReplies.parse(json, reply.text(), '{', '}');
+            node = parsed.orElse(json.createObjectNode());
+            title = truncate(JsonReplies.text(node, "title"), 200);
+            description = JsonReplies.text(node, "description");
+            if (title.isEmpty() && description.isEmpty() && parsed.isEmpty() && reply.text() != null && !reply.text().isBlank()) {
+                description = reply.text().trim();
             }
-            description = reply.text().trim();
+        }
+        if (title.isEmpty() && description.isEmpty()) {
+            // Still nothing after a second ask: say so instead of putting JSON in the description.
+            throw new AiRuleViolation("ai.empty-draft",
+                    "The writer could not draft a description right now. Try again in a moment, or write it yourself.");
         }
         List<String> bullets = new ArrayList<>();
         node.path("bullets").forEach(b -> {
