@@ -56,6 +56,8 @@ type ExportMeta struct {
 	// Scope says which rows are in the file ("Search “ada” · sorted by Total ↓", "12 selected rows").
 	Scope       string
 	GeneratedAt time.Time
+	// Summary replaces the figures and charts worked out from the rows when the report computes its own (the ledger statement).
+	Summary *ExportSummary
 }
 
 // ExportTotal is one key figure of the summary.

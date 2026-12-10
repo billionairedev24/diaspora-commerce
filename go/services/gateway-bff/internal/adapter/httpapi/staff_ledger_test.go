@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/xuri/excelize/v2"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/httpapi"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/httpclient"
@@ -119,6 +121,42 @@ func TestStaffLedgerConformance(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "org-1\"") && first["seller"] == "org-1" {
 		t.Fatalf("a bare seller id leaked as the name")
 	}
+
+	// The report: the journal as rows, the statement and its charts computed by the ledger, in all three formats; refused without access.
+	post := func(body map[string]any, want int) map[string]any {
+		rec := raw("admin", "POST", "/v1/staff/exports", body)
+		if rec.Code != want {
+			t.Fatalf("export %v = %d: %s", body, rec.Code, rec.Body.String())
+		}
+		return jsonOf(t, rec)
+	}
+	csv := post(map[string]any{"resource": "ledger", "format": "csv", "from": "2026-12-01", "to": "2026-12-09"}, 201)
+	text := string(download(t, raw, csv["id"].(string)))
+	if !strings.Contains(text, "Date,What happened,Store,Order,Stripe id,Account,Code,Debit,Credit") || !strings.Contains(text, "ch_1AbCdEfGh") ||
+		!strings.Contains(text, "Kente") && !strings.Contains(text, "Unknown seller") {
+		t.Fatalf("csv = %s", text)
+	}
+	x := post(map[string]any{"resource": "ledger", "format": "xlsx", "from": "2026-12-01", "to": "2026-12-09"}, 201)
+	xl := download(t, raw, x["id"].(string))
+	if charts := chartParts(t, xl); charts < 3 {
+		t.Fatalf("ledger charts = %d", charts)
+	}
+	wb, err := excelize.OpenReader(bytes.NewReader(xl))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = wb.Close() }()
+	if scope, _ := wb.GetCellValue("Summary", "A2"); !strings.Contains(scope, "add up exactly") {
+		t.Fatalf("scope = %q", scope)
+	}
+	pdf := post(map[string]any{"resource": "ledger", "format": "pdf", "from": "2026-12-01", "to": "2026-12-09"}, 201)
+	if !bytes.HasPrefix(download(t, raw, pdf["id"].(string)), []byte("%PDF-")) {
+		t.Fatal("not a pdf")
+	}
+	if rec := raw("customer", "POST", "/v1/staff/exports", map[string]any{"resource": "ledger", "format": "csv"}); rec.Code != 403 {
+		t.Errorf("customer report = %d", rec.Code)
+	}
+	post(map[string]any{"resource": "ledger", "format": "csv", "from": "2026-12-09", "to": "2026-12-01"}, 422)
 
 	// Bad input is refused before payments is asked.
 	before := len(asked)

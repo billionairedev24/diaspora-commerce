@@ -1,14 +1,15 @@
 'use client';
 
 import { type LedgerCollected, type LedgerLine, type LedgerSummary, type LedgerSummaryRow, staffLedgerQueries } from '@afrotransact/api-client';
-import { Button, Select, TextField, Toolbar } from '@afrotransact/ui';
+import { Button, Select, TextField, Toolbar, useToast } from '@afrotransact/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 
 import { ErrorState, Spinner } from '@/components/ui/States';
 import { staffApi } from '@/lib/api';
-import { dateTime, money } from '@/lib/format';
+import { dateTime, idempotencyKey, money } from '@/lib/format';
 
 const ACCOUNT_CODES = /^[0-9]{4}$/;
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -83,6 +84,7 @@ export function LedgerView() {
           ))}
         </div>
       </Toolbar>
+      <ReportDownloads from={from} to={to} disabled={!ok} />
       {summary.isPending && ok ? <Spinner /> : null}
       {summary.isError ? <ErrorState error={summary.error} onRetry={() => void summary.refetch()} /> : null}
       {summary.data ? <Summary d={summary.data} /> : null}
@@ -112,6 +114,57 @@ export function LedgerView() {
         ) : null}
       </section>
     </div>
+  );
+}
+
+const FORMATS = [
+  { format: 'pdf', label: 'PDF with charts' },
+  { format: 'xlsx', label: 'Excel with charts' },
+  { format: 'csv', label: 'CSV (every line)' }
+] as const;
+
+/** Builds the finance report on the server for the days chosen (the statement, charts and every journal line) and downloads it. */
+function ReportDownloads({ from, to, disabled }: { from: string; to: string; disabled: boolean }) {
+  const api = staffApi();
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = async (format: (typeof FORMATS)[number]['format']) => {
+    setBusy(format);
+    try {
+      let job = await api.createExport({ resource: 'ledger', format, from, to }, idempotencyKey());
+      if (job.status === 'QUEUED' || job.status === 'RUNNING') {
+        toast.show('Building the report… it downloads when ready.');
+        for (let i = 0; i < 150 && (job.status === 'QUEUED' || job.status === 'RUNNING'); i++) {
+          await new Promise((r) => setTimeout(r, 2000));
+          job = await api.getExport(job.id);
+        }
+      }
+      if (job.status === 'READY' && job.downloadUrl) {
+        const a = document.createElement('a');
+        a.href = job.downloadUrl;
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        toast.show(`Report ready · ${job.fileName}`);
+      } else {
+        toast.show(job.error ?? 'The report could not be built. Please try again.', 'error');
+      }
+    } catch (e) {
+      toast.show(e instanceof Error && e.message ? e.message : 'The report could not be built. Please try again.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section aria-label="Download a report" className="flex flex-wrap items-center gap-2">
+      <span className="text-sm font-semibold">Download a report for these days:</span>
+      {FORMATS.map((f) => (
+        <Button key={f.format} size="sm" variant="neutral" disabled={disabled || busy !== null} onClick={() => void run(f.format)}>
+          {busy === f.format ? 'Building…' : f.label}
+        </Button>
+      ))}
+    </section>
   );
 }
 

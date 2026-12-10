@@ -38,6 +38,9 @@ type ExportRequest struct {
 	IDs     []string       `json:"ids"`
 	Columns []string       `json:"columns"`
 	Dataset *ExportDataset `json:"dataset"`
+	// From and To (YYYY-MM-DD) are the days of the ledger report (resource "ledger").
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // ExportDataset is a client-side table: its columns and rows (money in currency units, dates as ISO strings).

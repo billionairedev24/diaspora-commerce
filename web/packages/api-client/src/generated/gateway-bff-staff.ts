@@ -9391,7 +9391,7 @@ export interface components {
             empty?: components["schemas"]["ModuleEmpty"] | null;
         };
         /** @enum {string} */
-        ResourceKey: "users" | "customers" | "roles" | "applications" | "organisations" | "connect-accounts" | "orders" | "products" | "category-requests" | "moderation" | "product-reviews" | "claims" | "returns" | "payouts" | "inventory" | "purchase-orders" | "routes" | "support-cases" | "audit" | "markets" | "service-area-rules" | "service-zones" | "site-settings" | "legal-documents" | "help-articles" | "careers-jobs" | "cookie-definitions" | "privacy-requests" | "announcements" | "placements" | "home-layout" | "identity-providers" | "fee-schedules" | "tax-rates" | "dispatch-shipments" | "sos-alerts" | "vehicle-defects" | "driver-events" | "pickup-locations" | "coupons" | "reconciliation" | "reconciliation-runs" | "ledger-adjustments" | "recoveries" | "credit-adjustments" | "gift-cards" | "credit-liabilities" | "money-settings" | "membership-tiers" | "memberships" | "membership-settings" | "membership-report" | "referrals" | "referral-settings" | "stripe-lookup" | "payment-settings" | "maintenance" | "tax-filings" | "tax-nexus" | "oauth-clients" | "identity-sessions" | "signing-keys" | "auth-settings" | "session-policy" | "exchange-rates" | "application-review-settings" | "delivery-quotes" | "delivery-quote-settings" | "shipping-settings" | "selling-approvals" | "seller-approvals" | "selling-rules" | "change-requests" | "wrong-matches" | "duplicate-pages" | "gtin-exemptions" | "held-images";
+        ResourceKey: "users" | "customers" | "roles" | "applications" | "organisations" | "connect-accounts" | "orders" | "products" | "category-requests" | "moderation" | "product-reviews" | "claims" | "returns" | "payouts" | "inventory" | "purchase-orders" | "routes" | "support-cases" | "audit" | "markets" | "service-area-rules" | "service-zones" | "site-settings" | "legal-documents" | "help-articles" | "careers-jobs" | "cookie-definitions" | "privacy-requests" | "announcements" | "placements" | "home-layout" | "identity-providers" | "fee-schedules" | "tax-rates" | "dispatch-shipments" | "sos-alerts" | "vehicle-defects" | "driver-events" | "pickup-locations" | "coupons" | "reconciliation" | "reconciliation-runs" | "ledger-adjustments" | "recoveries" | "credit-adjustments" | "gift-cards" | "credit-liabilities" | "money-settings" | "membership-tiers" | "memberships" | "membership-settings" | "membership-report" | "referrals" | "referral-settings" | "stripe-lookup" | "ledger" | "payment-settings" | "maintenance" | "tax-filings" | "tax-nexus" | "oauth-clients" | "identity-sessions" | "signing-keys" | "auth-settings" | "session-policy" | "exchange-rates" | "application-review-settings" | "delivery-quotes" | "delivery-quote-settings" | "shipping-settings" | "selling-approvals" | "seller-approvals" | "selling-rules" | "change-requests" | "wrong-matches" | "duplicate-pages" | "gtin-exemptions" | "held-images";
         /** @enum {string} */
         Tone: "good" | "warn" | "bad" | "info" | "brand";
         CellValue: string | number | null;
@@ -9717,6 +9717,16 @@ export interface components {
             /** @description The visible columns in order (default every column) */
             columns?: string[];
             dataset?: components["schemas"]["ExportDataset"];
+            /**
+             * Format: date
+             * @description First day of the ledger report (`resource` ledger)
+             */
+            from?: string;
+            /**
+             * Format: date
+             * @description Last day of the ledger report (`resource` ledger)
+             */
+            to?: string;
         };
         ExportJob: {
             id: string;

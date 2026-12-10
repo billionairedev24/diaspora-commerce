@@ -199,7 +199,7 @@ func (x *xlsxWriter) Close() error {
 	if err := x.sw.Flush(); err != nil {
 		return fmt.Errorf("export: xlsx flush: %w", err)
 	}
-	if err := x.writeSummary(x.analyzer.Summary()); err != nil {
+	if err := x.writeSummary(x.summaryOf()); err != nil {
 		return err
 	}
 	x.f.SetActiveSheet(0)
@@ -354,3 +354,11 @@ func (x *xlsxWriter) chartBlock(row, index int, c domain.ExportChart, set func(s
 }
 
 func boolPtr(b bool) *bool { return &b }
+
+// summaryOf is the report's own statement when it brought one, else the figures worked out from the rows.
+func (x *xlsxWriter) summaryOf() domain.ExportSummary {
+	if x.meta.Summary != nil {
+		return *x.meta.Summary
+	}
+	return x.analyzer.Summary()
+}

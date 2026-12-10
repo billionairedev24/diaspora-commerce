@@ -31,6 +31,12 @@ describe('Payouts & ledger > Ledger', () => {
     expect(within(held).getByText(/Gift cards sold, not yet redeemed/)).toBeInTheDocument();
   });
 
+  it('offers the server-built report as PDF, Excel and CSV', async () => {
+    await renderScreen(<ModuleView module="payouts" />);
+    const box = await screen.findByRole('region', { name: 'Download a report' });
+    for (const name of ['PDF with charts', 'Excel with charts', 'CSV (every line)']) expect(within(box).getByRole('button', { name })).toBeEnabled();
+  });
+
   it('has no separate Stripe lookup tab', async () => {
     await renderScreen(<ModuleView module="payouts" />);
     await screen.findByRole('tab', { name: 'Ledger' });

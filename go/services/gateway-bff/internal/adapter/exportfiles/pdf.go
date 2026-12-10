@@ -118,7 +118,7 @@ func (p *pdfWriter) Close() error {
 		d.CellFormat(d.inner/2, 4, d.fit(p.meta.Title, d.inner/2), "", 0, "L", false, 0, "")
 		d.CellFormat(d.inner/2, 4, d.tr(fmt.Sprintf("Page %d of {nb}", d.PageNo())), "", 0, "R", false, 0, "")
 	})
-	p.summaryPage(d, p.analyzer.Summary())
+	p.summaryPage(d, p.summaryOf())
 	p.table(d)
 	if err := f.Error(); err != nil {
 		return fmt.Errorf("export: pdf: %w", err)
@@ -430,4 +430,12 @@ func niceCeil(v float64) float64 {
 		}
 	}
 	return 10 * exp
+}
+
+// summaryOf is the report's own statement when it brought one, else the figures worked out from the rows.
+func (p *pdfWriter) summaryOf() domain.ExportSummary {
+	if p.meta.Summary != nil {
+		return *p.meta.Summary
+	}
+	return p.analyzer.Summary()
 }

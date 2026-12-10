@@ -56,6 +56,9 @@ func (s *staffExportsImpl) Create(ctx context.Context, c *domain.Caller, req Exp
 	if req.Table == "preorder-orders" {
 		return s.preorderOrders(ctx, c, req, errs)
 	}
+	if req.Resource == ledgerReportKey {
+		return s.ledgerReport(ctx, c, req, errs)
+	}
 	r, ok := s.res[req.Resource]
 	if !ok {
 		errs["resource"] = "Choose a table to export"

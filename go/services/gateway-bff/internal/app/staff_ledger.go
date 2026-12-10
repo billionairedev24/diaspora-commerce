@@ -155,6 +155,10 @@ func (s *staffLedgerImpl) Summary(ctx context.Context, c *domain.Caller, from, t
 	if err != nil {
 		return nil, err
 	}
+	return s.summary(ctx, sc, from, to)
+}
+
+func (s *staffLedgerImpl) summary(ctx context.Context, sc staffCtx, from, to string) (map[string]any, error) {
 	f, t, err := ledgerRange(from, to)
 	if err != nil {
 		return nil, err
@@ -273,6 +277,10 @@ func (s *staffLedgerImpl) Lines(ctx context.Context, c *domain.Caller, in url.Va
 	if err != nil {
 		return nil, err
 	}
+	return s.lines(ctx, sc, in)
+}
+
+func (s *staffLedgerImpl) lines(ctx context.Context, sc staffCtx, in url.Values) (map[string]any, error) {
 	f, t, err := ledgerRange(in.Get("from"), in.Get("to"))
 	if err != nil {
 		return nil, err

@@ -308,7 +308,10 @@ export type IdentityDocuments = z.infer<typeof IdentityDocumentsSchema>;
 /** POST /v1/staff/exports: a resource (or `table` + `parent`) with the table's search, sort, columns and selection, or a client-side dataset. */
 export interface ExportRequest extends Partial<TableExportQuery> {
   format: ExportFormat;
-  resource?: ResourceKey;
+  /** `ledger` is the finance report of the days `from`..`to` (YYYY-MM-DD). */
+  resource?: ResourceKey | 'ledger';
+  from?: string;
+  to?: string;
   table?: 'preorder-orders';
   parent?: string;
   dataset?: ExportDataset;
