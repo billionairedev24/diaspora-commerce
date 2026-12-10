@@ -2,10 +2,11 @@
 
 import { staffQueries } from '@afrotransact/api-client';
 import { Button } from '@afrotransact/ui';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 import { ResourceTable } from '@/components/resources/ResourceTable';
+import { Spinner } from '@/components/ui/States';
 import { staffApi } from '@/lib/api';
 
 /** What waits for a person in the catalog, as one queue: pick the kind of item, each with how many are waiting. */
@@ -19,23 +20,21 @@ export const REVIEW_TYPES = [
 
 type ReviewType = (typeof REVIEW_TYPES)[number];
 
-function useWaiting(t: ReviewType): number | null {
-  const api = staffApi();
-  const q = useQuery({ ...staffQueries.page(api, t.resource, { status: t.status, page: 0, size: 1 }), staleTime: 30_000 });
-  return q.data ? q.data.total : null;
-}
-
-/** The total over every kind (the tab's number). */
-export function useReviewTotal(enabled: boolean): number {
+/** How many of each kind wait (null while loading), in REVIEW_TYPES order. */
+export function useReviewCounts(enabled: boolean): (number | null)[] {
   const api = staffApi();
   const results = useQueries({
     queries: REVIEW_TYPES.map((t) => ({ ...staffQueries.page(api, t.resource, { status: t.status, page: 0, size: 1 }), staleTime: 30_000, enabled }))
   });
-  return results.reduce((n, r) => n + (r.data?.total ?? 0), 0);
+  return results.map((r) => (r.data ? r.data.total : r.isError ? 0 : null));
 }
 
-function TypeButton({ type, active, onPick }: { type: ReviewType; active: boolean; onPick: () => void }) {
-  const n = useWaiting(type);
+/** The total over every kind (the tab's number). */
+export function useReviewTotal(enabled: boolean): number {
+  return useReviewCounts(enabled).reduce<number>((n, c) => n + (c ?? 0), 0);
+}
+
+function TypeButton({ type, n, active, onPick }: { type: ReviewType; n: number | null; active: boolean; onPick: () => void }) {
   return (
     <Button size="sm" variant={active ? 'secondary' : 'neutral'} aria-pressed={active} onClick={onPick}>
       {type.label}
@@ -48,8 +47,12 @@ export function ReviewQueue({ initial }: { initial?: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const counts = useReviewCounts(true);
   const requested = params.get('type') ?? initial;
-  const current = REVIEW_TYPES.find((t) => t.resource === requested) ?? REVIEW_TYPES[0];
+  // Opens on the kind that has something waiting (the tab's number is those items), the first kind when none does.
+  const loading = !requested && counts.some((c) => c === null);
+  const firstWaiting = REVIEW_TYPES[counts.findIndex((c) => (c ?? 0) > 0)] ?? REVIEW_TYPES[0];
+  const current = REVIEW_TYPES.find((t) => t.resource === requested) ?? firstWaiting;
   const pick = (resource: string) => {
     const next = new URLSearchParams(params.toString());
     next.set('tab', 'review');
@@ -59,11 +62,11 @@ export function ReviewQueue({ initial }: { initial?: string }) {
   return (
     <div className="flex flex-col gap-3">
       <div role="group" aria-label="Kind of item" className="flex flex-wrap gap-1.5">
-        {REVIEW_TYPES.map((t) => (
-          <TypeButton key={t.resource} type={t} active={t.resource === current.resource} onPick={() => pick(t.resource)} />
+        {REVIEW_TYPES.map((t, i) => (
+          <TypeButton key={t.resource} type={t} n={counts[i] ?? null} active={t.resource === current.resource} onPick={() => pick(t.resource)} />
         ))}
       </div>
-      <ResourceTable key={current.resource} resource={current.resource} urlPrefix={current.resource} statusFilter={current.resource !== 'held-images'} defaultStatus={current.status} />
+      {loading ? <Spinner /> : <ResourceTable key={current.resource} resource={current.resource} urlPrefix={current.resource} statusFilter={current.resource !== 'held-images'} defaultStatus={current.status} />}
     </div>
   );
 }

@@ -298,6 +298,8 @@ func (s *staffShellImpl) badges(ctx context.Context, sc staffCtx) map[string]int
 		// Catalog review: what waits for a person is the moderation queue plus the sellers' change requests (counted together).
 		{"catalog", "catalog:moderate", sc.up.TrustOps, "/v1/moderation/items", url.Values{"status": {"PENDING"}, "size": {"1"}}},
 		{"catalog", "catalog:moderate", sc.up.Catalog, "/v1/change-requests", url.Values{"status": {"PENDING"}, "size": {"1"}}},
+		// Held pictures wait in media-service (listed whole, not paged): counted by the length of the list.
+		{"catalog", "catalog:moderate", sc.up.Media, "/v1/assets/held", url.Values{"limit": {"100"}}},
 		{"tax", domain.PermTaxRead, sc.up.TaxReturns, "/v1/tax/variant-classifications", url.Values{"status": {"PENDING_REVIEW"}, "size": {"1"}}},
 	}
 	out := map[string]int{}
@@ -328,6 +330,8 @@ func (s *staffShellImpl) badges(ctx context.Context, sc staffCtx) map[string]int
 			case map[string]any:
 				if t, ok := v["total"].(float64); ok {
 					count = int(t)
+				} else if a, ok := v["assets"].([]any); ok {
+					count = len(a)
 				}
 			}
 			mu.Lock()
