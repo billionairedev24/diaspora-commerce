@@ -47,6 +47,8 @@ export interface FormImage {
   contentType: string;
   /** `rejected`: the image rules did not accept it (deleted by media, no URL); `held`: waiting for our review; `low`: under the main image size. */
   status: 'uploading' | 'ready' | 'low' | 'error' | 'rejected' | 'held';
+  /** Why an upload failed, in plain words (which step, and what the browser or server said). */
+  errorDetail?: string;
   /** Optional alternative text (what the picture shows), stored with the image. */
   alt: string;
   /** The slot media judged it for (MAIN is strict) and what the image rules found, by code (S388). Absent for images stored before the rules. */

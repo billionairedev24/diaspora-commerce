@@ -83,12 +83,15 @@ export function ImagesField({ images, update, error, context }: Props) {
       const id = `${Date.now()}-${count}-${file.name}`;
       const { w, h } = await dims(file);
       update((list) => [...list, { id, previewUrl: URL.createObjectURL(file), url: null, width: w, height: h, bytes: file.size, contentType: file.type, status: 'uploading', alt: '', slot }]);
+      let step = 'asking for an upload link';
       try {
         const ticket = await api.requestUpload({ purpose: 'product-image', fileName: file.name, contentType: file.type as (typeof IMAGE_TYPES)[number], size: file.size, slot,
           ...(context?.title?.trim() ? { title: context.title.trim().slice(0, 200) } : {}), ...(context?.brand?.trim() ? { brand: context.brand.trim().slice(0, 80) } : {}),
           ...(context?.productTypeCode ? { productTypeCode: context.productTypeCode } : {}) });
+        step = 'sending the file to storage';
         const put = await fetch(ticket.url, { method: ticket.method, headers: ticket.headers, body: file });
-        if (!put.ok) throw new Error('upload failed');
+        if (!put.ok) throw new Error(`storage answered ${put.status}`);
+        step = 'checking the picture';
         const asset = await api.completeUpload(ticket.assetId);
         const verdict = asset.verdict ?? null;
         const width = asset.width ?? w;
@@ -102,8 +105,12 @@ export function ImagesField({ images, update, error, context }: Props) {
           status: rejected ? 'rejected' : held ? 'held' : small ? 'low' : 'ready', slot, verdict, checks: asset.checks });
         // A photo that is not fully accepted opens its details, so the whole finding is read out without a hunt for it.
         if (rejected || held || small || verdict === 'WARN') setSelected(id);
-      } catch {
-        patch(id, { status: 'error' });
+      } catch (e) {
+        // Say which step failed and what came back: a bare "Upload failed" cannot be fixed by anyone. A fetch that never got an
+        // answer (TypeError) is the browser refusing the request: the page's security policy or the bucket's CORS rules.
+        const why = e instanceof TypeError ? 'the browser blocked the request to storage (security policy or bucket CORS)' : e instanceof Error ? e.message : 'unknown error';
+        console.error(`Photo upload failed while ${step}:`, e);
+        patch(id, { status: 'error', errorDetail: `while ${step}: ${why}` });
         setSelected(id);
       }
     }

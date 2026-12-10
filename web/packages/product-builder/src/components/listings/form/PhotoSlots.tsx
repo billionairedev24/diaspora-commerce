@@ -28,7 +28,7 @@ const SHORT: Record<string, MessageKey> = {
 export function useShortReason(im: FormImage): string | null {
   const t = useT();
   const pictures = usePictureRules();
-  if (im.status === 'error') return t('sc.pf.images.failed');
+  if (im.status === 'error') return im.errorDetail ? `${t('sc.pf.images.failed')}: ${im.errorDetail}` : t('sc.pf.images.failed');
   const verdict = verdictOf(im);
   if (!verdict || verdict === 'PASS') return null;
   const first = visibleChecks(im)[0];
