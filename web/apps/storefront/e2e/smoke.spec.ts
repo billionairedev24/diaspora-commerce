@@ -47,7 +47,7 @@ test('search results filter by fulfilment and sync to the URL', async ({ page })
   await expect(page).toHaveURL(/fulfilment=seller/);
   const cards = page.getByTestId('results-grid').getByRole('article');
   await expect(cards.first()).toBeVisible();
-  for (const card of await cards.all()) await expect(card.getByText('Fulfilled by AfroTransact')).toHaveCount(0);
+  for (const card of await cards.all()) await expect(card.getByText('Delivered by AfroTransact')).toHaveCount(0);
   await filters.getByRole('link', { name: /Somali/ }).click();
   await expect(page).toHaveURL(/community=Somali/);
   await expect(page.getByText(/results for/)).toContainText('"spice"');
@@ -77,7 +77,7 @@ test('PDP add to cart becomes a stepper and stops at stock', async ({ page }) =>
   await page.goto('/p/AT00000P18');
   const box = page.getByRole('complementary', { name: 'Buy box' });
   await expect(box.getByTestId('stock-label')).toHaveText('Only 3 left in stock — order soon.');
-  await expect(box.getByText('Fulfilled by AfroTransact')).toBeVisible();
+  await expect(box.getByText('Delivered by AfroTransact')).toBeVisible();
   await box.getByRole('button', { name: 'Add to Cart' }).click();
   await expect(box.getByText('1 in cart')).toBeVisible();
   const plus = box.getByRole('button', { name: /Increase quantity/ });

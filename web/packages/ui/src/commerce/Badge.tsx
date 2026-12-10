@@ -32,13 +32,13 @@ export interface FulfilmentBadgeProps {
   localDeliveryLabel?: (city: string | undefined) => string;
 }
 
-/** "Fulfilled by AfroTransact" (green), "Delivery from <city>" (green, truck) or "Ships from seller" (grey). */
+/** "Delivered by AfroTransact" (green, both when AfroTransact delivers from the seller or from its own stock) or "Ships from seller" (grey). */
 export function FulfilmentBadge({
   fulfilment,
   shipsFrom,
-  fulfilledLabel = 'Fulfilled by AfroTransact',
+  fulfilledLabel = 'Delivered by AfroTransact',
   shipsFromLabel = (c) => `Ships from ${c}`,
-  localDeliveryLabel = (c) => (c ? `Delivery from ${c}` : 'Delivery')
+  localDeliveryLabel = () => 'Delivered by AfroTransact'
 }: FulfilmentBadgeProps) {
   if (fulfilment === 'AFROTRANSACT_DELIVERY') {
     return (
