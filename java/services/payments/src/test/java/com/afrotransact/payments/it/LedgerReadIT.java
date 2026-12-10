@@ -25,14 +25,13 @@ class LedgerReadIT extends PaymentsIntegrationTest {
     private static final Instant FROM = Instant.parse("2031-03-01T00:00:00Z");
     private static final Instant TO = Instant.parse("2031-04-01T00:00:00Z");
 
-    @Autowired
     private LedgerRepository ledger;
-
     private TransactionTemplate tx;
 
     @BeforeEach
-    void wire(@Autowired PlatformTransactionManager transactionManager) {
+    void wire(@Autowired PlatformTransactionManager transactionManager, @Autowired LedgerRepository repository) {
         this.tx = new TransactionTemplate(transactionManager);
+        this.ledger = repository;
     }
 
     @Test
