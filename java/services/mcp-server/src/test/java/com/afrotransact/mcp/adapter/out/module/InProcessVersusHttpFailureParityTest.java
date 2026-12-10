@@ -136,6 +136,9 @@ class InProcessVersusHttpFailureParityTest {
         server.setExecutor(Executors.newCachedThreadPool());
         server.start();
         url = "http://127.0.0.1:" + server.getAddress().getPort();
+        // The first HTTP call of a fresh JVM (client set-up, class loading) can take longer than TIMEOUT on a busy machine;
+        // one call before the tests keeps every assertion about the callee, not about start-up time.
+        operations().findFirst().orElseThrow().call().apply(new Wiring(true, url, () -> null));
     }
 
     @AfterAll
