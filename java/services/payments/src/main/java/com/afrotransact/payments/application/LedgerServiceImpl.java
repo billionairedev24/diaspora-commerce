@@ -1,5 +1,6 @@
 package com.afrotransact.payments.application;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,5 +36,21 @@ class LedgerServiceImpl implements LedgerService {
     public List<Journal> journalsOfOrder(String orderId) {
         access.reader();
         return ledger.journalsOfOrder(orderId);
+    }
+
+    @Override
+    public List<AccountBalance> activity(Instant from, Instant to) {
+        access.reader();
+        return ledger.balancesBetween(from, to);
+    }
+
+    @Override
+    public LinesPage lines(Instant from, Instant to, String accountCode, String orgId, String orderId, int page,
+                           int size) {
+        access.reader();
+        int s = Math.max(1, Math.min(size, 100));
+        int p = Math.max(0, page);
+        return new LinesPage(ledger.lines(from, to, accountCode, orgId, orderId, s, p * s),
+                ledger.countLines(from, to, accountCode, orgId, orderId), p, s);
     }
 }

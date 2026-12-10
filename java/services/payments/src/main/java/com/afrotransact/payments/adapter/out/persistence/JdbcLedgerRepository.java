@@ -16,6 +16,7 @@ import com.afrotransact.payments.domain.Journal;
 import com.afrotransact.payments.domain.JournalLine;
 import com.afrotransact.payments.domain.JournalType;
 import com.afrotransact.payments.domain.LedgerAccount;
+import com.afrotransact.payments.domain.LedgerLineView;
 import com.afrotransact.payments.domain.Money;
 import com.afrotransact.payments.domain.StatementLine;
 import com.afrotransact.payments.port.LedgerRepository;
@@ -128,6 +129,57 @@ class JdbcLedgerRepository implements LedgerRepository {
                         rs.getString("account_key")), rs.getString("currency"), rs.getLong("debits"),
                         rs.getLong("credits")))
                 .list();
+    }
+
+    @Override
+    public List<AccountBalance> balancesBetween(Instant from, Instant to) {
+        return jdbc.sql("""
+                select l.account_code, l.account_key, l.currency,
+                       sum(case l.side when 'D' then l.amount_minor else 0 end) as debits,
+                       sum(case l.side when 'C' then l.amount_minor else 0 end) as credits
+                from journal_line l join journal_entry e on e.id = l.journal_id
+                where e.occurred_at >= :from and e.occurred_at < :to
+                group by l.account_code, l.account_key, l.currency
+                order by l.account_code, l.account_key, l.currency
+                """).param("from", Sql.ts(from)).param("to", Sql.ts(to))
+                .query((rs, n) -> new AccountBalance(new LedgerAccount(Chart.ofCode(rs.getString("account_code")),
+                        rs.getString("account_key")), rs.getString("currency"), rs.getLong("debits"),
+                        rs.getLong("credits")))
+                .list();
+    }
+
+    private static final String LINE_FILTER = """
+            where e.occurred_at >= :from and e.occurred_at < :to
+              and (cast(:code as varchar) is null or l.account_code = :code)
+              and (cast(:org as varchar) is null or l.org_id = :org)
+              and (cast(:orderId as varchar) is null or coalesce(l.order_id, e.order_id) = :orderId)
+            """;
+
+    @Override
+    public List<LedgerLineView> lines(Instant from, Instant to, String accountCode, String orgId, String orderId,
+                                      int limit, int offset) {
+        return jdbc.sql("""
+                select e.id, e.journal_key, e.type, e.occurred_at, coalesce(l.order_id, e.order_id) as order_id,
+                       e.stripe_ref, e.description, l.account_code, l.account_key, l.side, l.amount_minor, l.currency,
+                       l.org_id
+                from journal_line l join journal_entry e on e.id = l.journal_id
+                """ + LINE_FILTER + " order by e.occurred_at desc, e.id, l.line_no limit :limit offset :offset")
+                .param("from", Sql.ts(from)).param("to", Sql.ts(to)).param("code", accountCode).param("org", orgId)
+                .param("orderId", orderId).param("limit", limit).param("offset", offset)
+                .query((rs, n) -> new LedgerLineView(rs.getObject("id", UUID.class), rs.getString("journal_key"),
+                        JournalType.valueOf(rs.getString("type")), Sql.instant(rs, "occurred_at"),
+                        rs.getString("order_id"), rs.getString("stripe_ref"), rs.getString("description"),
+                        rs.getString("account_code"), rs.getString("account_key"), rs.getString("side"),
+                        rs.getLong("amount_minor"), rs.getString("currency"), rs.getString("org_id")))
+                .list();
+    }
+
+    @Override
+    public long countLines(Instant from, Instant to, String accountCode, String orgId, String orderId) {
+        return jdbc.sql("select count(*) from journal_line l join journal_entry e on e.id = l.journal_id "
+                        + LINE_FILTER)
+                .param("from", Sql.ts(from)).param("to", Sql.ts(to)).param("code", accountCode).param("org", orgId)
+                .param("orderId", orderId).query(Long.class).single();
     }
 
     @Override

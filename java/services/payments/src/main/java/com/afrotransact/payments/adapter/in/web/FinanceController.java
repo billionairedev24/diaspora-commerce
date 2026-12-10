@@ -2,6 +2,8 @@ package com.afrotransact.payments.adapter.in.web;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,12 +26,15 @@ import com.afrotransact.payments.application.ConnectedAccountService;
 import com.afrotransact.payments.application.FeeScheduleService;
 import com.afrotransact.payments.application.LedgerService;
 import com.afrotransact.payments.application.NewFeeScheduleCommand;
+import com.afrotransact.payments.application.StripeDashboard;
 import com.afrotransact.payments.application.ReconciliationService;
 import com.afrotransact.payments.application.SplitService;
 import com.afrotransact.payments.domain.FeeKind;
+import com.afrotransact.payments.domain.LedgerLineView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -51,15 +56,18 @@ class FinanceController {
     private final ReconciliationService reconciliation;
     private final ConnectedAccountService accounts;
     private final Clock clock;
+    private final StripeDashboard dashboard;
 
     FinanceController(SplitService splits, FeeScheduleService fees, LedgerService ledger,
-                      ReconciliationService reconciliation, ConnectedAccountService accounts, Clock clock) {
+                      ReconciliationService reconciliation, ConnectedAccountService accounts, Clock clock,
+                      StripeDashboard dashboard) {
         this.splits = splits;
         this.fees = fees;
         this.ledger = ledger;
         this.reconciliation = reconciliation;
         this.accounts = accounts;
         this.clock = clock;
+        this.dashboard = dashboard;
     }
 
     @Operation(summary = "Payment split of an order (staff, payments:read)",
@@ -162,6 +170,59 @@ class FinanceController {
     @GetMapping("/v1/ledger/orgs/{orgId}/balances")
     List<BalanceResponse> orgBalances(@PathVariable String orgId) {
         return ledger.balancesOfOrg(orgId).stream().map(BalanceResponse::of).toList();
+    }
+
+    @Operation(summary = "Ledger activity of every account in a date range (payments:read)",
+            description = "Debits, credits and balance of the lines of journals that occurred from `from` to `to` "
+                    + "(both inclusive, UTC dates; default the last 30 days).")
+    @GetMapping("/v1/ledger/summary")
+    List<BalanceResponse> summary(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        LocalDate end = to == null ? LocalDate.now(ZoneOffset.UTC) : to;
+        LocalDate start = from == null ? end.minusDays(30) : from;
+        return ledger.activity(start.atStartOfDay().toInstant(ZoneOffset.UTC),
+                end.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC)).stream().map(BalanceResponse::of).toList();
+    }
+
+    @Operation(summary = "Ledger lines in a date range, newest first (payments:read)")
+    @GetMapping("/v1/ledger/lines")
+    LinesPageResponse lines(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String account, @RequestParam(required = false) String orgId,
+            @RequestParam(required = false) String orderId, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+        LocalDate end = to == null ? LocalDate.now(ZoneOffset.UTC) : to;
+        LocalDate start = from == null ? end.minusDays(30) : from;
+        LedgerService.LinesPage found = ledger.lines(start.atStartOfDay().toInstant(ZoneOffset.UTC),
+                end.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC), blank(account), blank(orgId), blank(orderId),
+                page, size);
+        return new LinesPageResponse(found.items().stream().map(l -> LedgerLineResponse.of(l, stripeUrl(l.stripeRef())))
+                .toList(), found.total(), found.page(), found.size());
+    }
+
+    /** A dashboard link only for a well-formed Stripe id (letters, digits and underscores): never for anything else. */
+    private String stripeUrl(String ref) {
+        return ref != null && ref.matches("^[a-z]{1,10}_[A-Za-z0-9_]{4,120}$") ? dashboard.url(ref) : null;
+    }
+
+    record LedgerLineResponse(String journalId, String journalKey, String type, Instant occurredAt, String orderId,
+                              String stripeRef, String stripeUrl, String description, String accountCode,
+                              String accountKey, String side, long amountMinor, String currency, String orgId) {
+
+        static LedgerLineResponse of(LedgerLineView l, String stripeUrl) {
+            return new LedgerLineResponse(l.journalId().toString(), l.journalKey(), l.type().name(), l.occurredAt(),
+                    l.orderId(), l.stripeRef(), stripeUrl, l.description(), l.accountCode(), l.accountKey(), l.side(),
+                    l.amountMinor(), l.currency(), l.orgId());
+        }
+    }
+
+    record LinesPageResponse(List<LedgerLineResponse> items, long total, int page, int size) {
+    }
+
+    private static String blank(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
     @Operation(summary = "Journals of an order (payments:read)")

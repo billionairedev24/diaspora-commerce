@@ -96,6 +96,7 @@ import { createStaffContentApi } from './staff-content';
 import { createStaffDeliveryFeesApi } from './staff-delivery-fees';
 import { createStaffDepartmentsApi } from './staff-departments';
 import { createStaffHomeApi } from './staff-home';
+import { createStaffLedgerApi } from './staff-ledger';
 import { createStaffMarketsApi } from './staff-markets';
 import { createStaffPlansApi } from './staff-plans';
 import { createStaffPreordersApi } from './staff-preorders';
@@ -283,6 +284,7 @@ export function createStaffApiClient(options: ApiClientOptions) {
     markets: createStaffMarketsApi(request),
     access: createStaffAccessApi(request),
     aiSpend: createStaffAiSpendApi(request),
+    ledger: createStaffLedgerApi(request),
     pictureRules: createStaffPictureRulesApi(request),
     /* Fees & commissions → Sales tax: /v1/staff/tax/** (category profiles, review queue, provider code maps, method, shadow report) */
     tax: createStaffTaxApi(request),

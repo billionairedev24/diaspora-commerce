@@ -4,11 +4,13 @@ import { type StaffModuleKey } from '@afrotransact/api-client';
 import { Tabs } from '@afrotransact/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
+import { LedgerView } from '@/components/ledger/LedgerView';
 import { PublishedPagesView } from '@/components/pages/PublishedPagesView';
 import { ResourceTable } from '@/components/resources/ResourceTable';
 import { useT } from '@/i18n/t';
 import { MODULE_TABLES } from '@/lib/modules';
 import { useFeatures } from '@/lib/runtime-config';
+import { useStaff } from '@/lib/session';
 
 import { ModulePage } from './ModulePage';
 
@@ -16,6 +18,9 @@ import { ModulePage } from './ModulePage';
 export function ModuleView({ module }: { module: StaffModuleKey }) {
   const t = useT();
   const launched = useFeatures();
+  const { hasPermission } = useStaff();
+  // Payouts & ledger opens on the ledger for staff who may read it (payments:read); the other tabs are the exception queues.
+  const ledgerTab = module === 'payouts' && hasPermission('payments:read');
   // A tab of a feature that is not launched is not shown.
   const tables = (MODULE_TABLES[module] ?? []).filter((x) => !x.feature || launched[x.feature]);
   const router = useRouter();
@@ -23,8 +28,8 @@ export function ModuleView({ module }: { module: StaffModuleKey }) {
   const params = useSearchParams();
   // Site content & legal opens on the index of every public page; its other tables are the records behind them.
   const pagesTab = module === 'siteCfg';
-  const tab = params.get('tab') ?? (pagesTab ? 'published-pages' : (tables[0]?.resource ?? ''));
-  const only = tables.length === 1 ? tables[0] : undefined;
+  const tab = params.get('tab') ?? (pagesTab ? 'published-pages' : ledgerTab ? 'ledger' : (tables[0]?.resource ?? ''));
+  const only = tables.length === 1 && !ledgerTab ? tables[0] : undefined;
   return (
     <ModulePage module={module}>
       {only ? (
@@ -34,7 +39,7 @@ export function ModuleView({ module }: { module: StaffModuleKey }) {
           label={t('st.moduleView.tables')}
           value={tab}
           onValueChange={(v) => router.replace(`${pathname}?${new URLSearchParams([...params.entries()].filter(([k]) => k === 'section').concat([['tab', v]])).toString()}`, { scroll: false })}
-          items={[...(pagesTab ? [{ value: 'published-pages', label: t('st.settings.pages.label'), content: <PublishedPagesView /> }] : []), ...tables.map((table) => ({ value: table.resource, label: table.labelKey ? t(table.labelKey) : table.label, content: <ResourceTable resource={table.resource} urlPrefix={table.resource} statusFilter={table.statusFilter} fixedStatus={table.fixedStatus} /> }))]}
+          items={[...(pagesTab ? [{ value: 'published-pages', label: t('st.settings.pages.label'), content: <PublishedPagesView /> }] : []), ...(ledgerTab ? [{ value: 'ledger', label: 'Ledger', content: <LedgerView /> }] : []), ...tables.map((table) => ({ value: table.resource, label: table.labelKey ? t(table.labelKey) : table.label, content: <ResourceTable resource={table.resource} urlPrefix={table.resource} statusFilter={table.statusFilter} fixedStatus={table.fixedStatus} /> }))]}
         />
       )}
     </ModulePage>

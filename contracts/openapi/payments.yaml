@@ -400,6 +400,61 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/JournalResponse'
+  /v1/ledger/lines:
+    get:
+      tags:
+      - Finance
+      summary: Ledger lines in a date range, newest first (payments:read)
+      operationId: lines
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: account
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: orgId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: orderId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/LinesPageResponse'
   /v1/ledger/orgs/{orgId}/balances:
     get:
       tags:
@@ -412,6 +467,36 @@ paths:
         required: true
         schema:
           type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BalanceResponse'
+  /v1/ledger/summary:
+    get:
+      tags:
+      - Finance
+      summary: Ledger activity of every account in a date range (payments:read)
+      description: Debits, credits and balance of the lines of journals that occurred from `from` to `to` (both inclusive,
+        UTC dates; default the last 30 days).
+      operationId: summary
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
       responses:
         '200':
           description: OK
@@ -5619,6 +5704,56 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LineSplitResponse'
+    LedgerLineResponse:
+      type: object
+      properties:
+        journalId:
+          type: string
+        journalKey:
+          type: string
+        type:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        orderId:
+          type: string
+        stripeRef:
+          type: string
+        stripeUrl:
+          type: string
+          description: Stripe dashboard page of stripeRef (test or live to match the key); null when there is none.
+        description:
+          type: string
+        accountCode:
+          type: string
+        accountKey:
+          type: string
+        side:
+          type: string
+        amountMinor:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        orgId:
+          type: string
+    LinesPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LedgerLineResponse'
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
     BalanceResponse:
       type: object
       properties:

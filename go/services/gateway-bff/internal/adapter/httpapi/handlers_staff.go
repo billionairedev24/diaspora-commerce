@@ -62,6 +62,9 @@ type StaffServices struct {
 	// AISpend serves Settings > AI and MCP spend cap: today's spend against the daily cap, by feature, and the cap itself (read, and
 	// changed with ai:cap.manage); routes are registered when set.
 	AISpend app.StaffAISpendService
+	// Ledger serves Finance > Ledger: the period's money in, money held for others and costs, and the journal lines behind them,
+	// read from payments-service (payments:read); routes are registered when set.
+	Ledger app.StaffLedgerService
 	// PictureRules serves Settings > Picture rules: the picture-rules profile and knobs (read, and changed with
 	// catalog:picture-rules.manage); routes are registered when set.
 	PictureRules app.StaffPictureRulesService
@@ -167,6 +170,10 @@ func (h *handlersImpl) registerStaff(route func(pattern string, fn http.HandlerF
 	if s.Identity != nil {
 		route("POST /v1/staff/identity/token-inspector", h.staffInspectToken)
 		route("GET /v1/staff/identity/documents", h.staffIdentityDocuments)
+	}
+	if s.Ledger != nil {
+		route("GET /v1/staff/finance/ledger/summary", h.staffLedgerSummary)
+		route("GET /v1/staff/finance/ledger/lines", h.staffLedgerLines)
 	}
 	if s.AISpend != nil {
 		route("GET /v1/staff/ai/spend-today", h.staffAISpendToday)

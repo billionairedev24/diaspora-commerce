@@ -2283,6 +2283,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/staff/finance/ledger/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The period's money in, money held for others, costs and cash, from the ledger
+         * @description payments `GET /v1/ledger/summary`. Needs payments:read and View on Payouts & ledger. `from` and `to` are UTC dates, both included (default the last 30 days). Money in is grouped by where it came from (own products, sellers' orders, delivery by AfroTransact, subscriptions and memberships). Held for others is owed onward and is not revenue. Not cached.
+         */
+        get: operations["getLedgerSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/finance/ledger/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ledger lines behind the summary, newest first, with store names and Stripe links
+         * @description payments `GET /v1/ledger/lines`. Needs payments:read and View on Payouts & ledger. Filter by account code (four digits), seller id and order id. Every seller is named (never a bare id) and every order shows its number and opens its sheet; a Stripe reference links to the Stripe dashboard (test or live to match the key) and only ever to dashboard.stripe.com. Not cached.
+         */
+        get: operations["getLedgerLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/staff/ai/spend-today": {
         parameters: {
             query?: never;
@@ -7727,6 +7767,73 @@ export interface components {
             total: number;
             page: number;
             size: number;
+        };
+        LedgerSummaryRow: {
+            code: string;
+            title: string;
+            currency: string;
+            /** Format: int64 */
+            debitsMinor: number;
+            /** Format: int64 */
+            creditsMinor: number;
+            /**
+             * Format: int64
+             * @description The movement on the account's normal side (money in for revenue, owed for a liability)
+             */
+            netMinor: number;
+        };
+        LedgerSummary: {
+            from: string;
+            to: string;
+            currency: string;
+            moneyIn: components["schemas"]["LedgerSummaryRow"][];
+            bySource: {
+                /** @enum {string} */
+                key: "own" | "sellers" | "delivery" | "subscriptions";
+                label: string;
+                currency: string;
+                /** Format: int64 */
+                netMinor: number;
+            }[];
+            heldForOthers: components["schemas"]["LedgerSummaryRow"][];
+            costs: components["schemas"]["LedgerSummaryRow"][];
+            cash: components["schemas"]["LedgerSummaryRow"][];
+            note: string;
+        };
+        LedgerLine: {
+            journalId: string;
+            /** Format: date-time */
+            occurredAt: string;
+            type: string;
+            description?: string;
+            orderId?: string;
+            /** @description The order number; empty when the line has no order */
+            orderNumber?: string;
+            /** @description Opens the order's sheet in this console */
+            orderHref?: string;
+            stripeRef?: string;
+            /** @description Stripe dashboard page of stripeRef; empty when there is none or it is not a Stripe address */
+            stripeUrl?: string;
+            accountCode: string;
+            /** @description The account in words, with the store for seller accounts */
+            account: string;
+            /** Format: int64 */
+            debitMinor: number;
+            /** Format: int64 */
+            creditMinor: number;
+            currency: string;
+            orgId?: string;
+            /** @description The store the line is about; Unknown seller when it cannot be named; empty when none */
+            seller?: string;
+        };
+        LedgerLines: {
+            items: components["schemas"]["LedgerLine"][];
+            /** Format: int64 */
+            total: number;
+            page: number;
+            size: number;
+            from: string;
+            to: string;
         };
         AiSpendToday: {
             /**
@@ -16211,6 +16318,67 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getLedgerSummary: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSummary"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getLedgerLines: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                account?: string;
+                orgId?: string;
+                orderId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerLines"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             422: components["responses"]["ValidationProblem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];

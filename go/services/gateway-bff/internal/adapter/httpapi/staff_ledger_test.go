@@ -1,0 +1,125 @@
+package httpapi_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/httpapi"
+	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/httpclient"
+	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/upstreams"
+	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/app"
+)
+
+// TestStaffLedgerConformance: Finance > Ledger reads payments' ledger and nowhere else. Money in is grouped by where it came from and
+// held-for-others stays apart from revenue; every seller is a store name (never a bare id), every order shows its number and opens
+// its sheet, a Stripe reference links only to the Stripe dashboard, and a bad filter is refused before payments is asked.
+func TestStaffLedgerConformance(t *testing.T) {
+	var asked []string
+	f := &fakePlatform{payoutSt: "REQUESTED"}
+	f.override = func(w http.ResponseWriter, r *http.Request, _ map[string]any) bool {
+		switch r.URL.Path {
+		case "/v1/ledger/summary":
+			asked = append(asked, r.URL.RawQuery)
+			writeJ(w, 200, []any{
+				map[string]any{"code": "4000", "currency": "USD", "debitsMinor": 0, "creditsMinor": 1200, "balanceMinor": 1200},
+				map[string]any{"code": "4400", "currency": "USD", "debitsMinor": 0, "creditsMinor": 5000, "balanceMinor": 5000},
+				map[string]any{"code": "4700", "currency": "USD", "debitsMinor": 0, "creditsMinor": 900, "balanceMinor": 900},
+				map[string]any{"code": "2000", "key": "org-1", "currency": "USD", "debitsMinor": 0, "creditsMinor": 7000, "balanceMinor": 7000},
+				map[string]any{"code": "2000", "key": "org-2", "currency": "USD", "debitsMinor": 0, "creditsMinor": 3000, "balanceMinor": 3000},
+				map[string]any{"code": "2650", "currency": "USD", "debitsMinor": 0, "creditsMinor": 2500, "balanceMinor": 2500},
+				map[string]any{"code": "5000", "currency": "USD", "debitsMinor": 300, "creditsMinor": 0, "balanceMinor": 300}})
+			return true
+		case "/v1/ledger/lines":
+			asked = append(asked, r.URL.RawQuery)
+			writeJ(w, 200, map[string]any{"total": 2, "page": 0, "size": 25, "items": []any{
+				map[string]any{"journalId": "j-1", "journalKey": "capture:1", "type": "CAPTURE", "occurredAt": time.Now().UTC().Format(time.RFC3339), "orderId": "ord-1",
+					"stripeRef": "ch_1AbCdEfGh", "stripeUrl": "https://dashboard.stripe.com/test/payments/ch_1AbCdEfGh", "description": "Order paid",
+					"accountCode": "2000", "accountKey": "org-1", "side": "C", "amountMinor": 7000, "currency": "USD", "orgId": "org-1"},
+				map[string]any{"journalId": "j-2", "journalKey": "capture:2", "type": "CAPTURE", "occurredAt": time.Now().UTC().Format(time.RFC3339), "orderId": "",
+					"stripeRef": "ch_Evil", "stripeUrl": "https://evil.example/steal", "description": "Strange link",
+					"accountCode": "4000", "accountKey": "", "side": "C", "amountMinor": 100, "currency": "USD", "orgId": ""}}})
+			return true
+		}
+		return false
+	}
+	raw := staffBFFWith(t, f, func(d app.StaffDeps, staff *httpapi.StaffServices) {
+		srv := httptest.NewServer(f)
+		t.Cleanup(srv.Close)
+		d.Up.Payments = upstreams.NewStaffUpstream(httpclient.New(httpclient.Options{Name: "payments", BaseURL: srv.URL, Timeout: 3 * time.Second,
+			Metrics: httpclient.NewMetrics(prometheus.NewRegistry()), Transport: http.DefaultTransport}))
+		staff.Ledger = app.NewStaffLedgerService(d)
+	})
+
+	// Summary: money in by source, liabilities apart from revenue, costs apart again.
+	rec := raw("admin", "GET", "/v1/staff/finance/ledger/summary?from=2026-12-01&to=2026-12-09", nil)
+	if rec.Code != 200 {
+		t.Fatalf("summary = %d: %s", rec.Code, rec.Body.String())
+	}
+	got := jsonOf(t, rec)
+	bySource := map[string]float64{}
+	for _, s := range got["bySource"].([]any) {
+		m := s.(map[string]any)
+		bySource[m["key"].(string)] = m["netMinor"].(float64)
+	}
+	if bySource["own"] != 5000 || bySource["sellers"] != 1200 || bySource["subscriptions"] != 900 {
+		t.Fatalf("money in by source = %v", bySource)
+	}
+	if len(got["moneyIn"].([]any)) != 3 || len(got["costs"].([]any)) != 1 {
+		t.Fatalf("sections = %v", got)
+	}
+	var held float64
+	for _, h := range got["heldForOthers"].([]any) {
+		held += h.(map[string]any)["netMinor"].(float64)
+	}
+	if held != 12500 { // sellers 7000 + 3000 added up under one account, gift cards 2500: owed onward, never revenue
+		t.Fatalf("held for others = %v", held)
+	}
+	if len(asked) != 1 || !strings.Contains(asked[0], "from=2026-12-01") || !strings.Contains(asked[0], "to=2026-12-09") {
+		t.Fatalf("payments asked %v", asked)
+	}
+
+	// Lines: the store is named, the order opens its sheet, a Stripe link is only ever a Stripe dashboard address.
+	rec = raw("admin", "GET", "/v1/staff/finance/ledger/lines?from=2026-12-01&to=2026-12-09&account=2000", nil)
+	if rec.Code != 200 {
+		t.Fatalf("lines = %d: %s", rec.Code, rec.Body.String())
+	}
+	lines := jsonOf(t, rec)["items"].([]any)
+	first, second := lines[0].(map[string]any), lines[1].(map[string]any)
+	if first["seller"] != "Kente Naturals" || !strings.Contains(first["account"].(string), "Kente Naturals") {
+		t.Fatalf("the store should be named, not its id: %v", first)
+	}
+	if first["orderHref"] != "/orders?open=ord-1" || first["stripeUrl"] != "https://dashboard.stripe.com/test/payments/ch_1AbCdEfGh" || first["creditMinor"].(float64) != 7000 {
+		t.Fatalf("first line = %v", first)
+	}
+	if second["stripeUrl"] != "" {
+		t.Fatalf("a link that is not a Stripe address must never be passed on: %v", second["stripeUrl"])
+	}
+	if strings.Contains(rec.Body.String(), "org-1\"") && first["seller"] == "org-1" {
+		t.Fatalf("a bare seller id leaked as the name")
+	}
+
+	// Bad input is refused before payments is asked.
+	before := len(asked)
+	for _, bad := range []string{"/v1/staff/finance/ledger/lines?account=40a0", "/v1/staff/finance/ledger/lines?orgId=x%20y", "/v1/staff/finance/ledger/lines?orderId=" + strings.Repeat("a", 90),
+		"/v1/staff/finance/ledger/summary?from=2026-13-40", "/v1/staff/finance/ledger/summary?from=2026-12-09&to=2026-12-01"} {
+		if rec := raw("admin", "GET", bad, nil); rec.Code != 422 {
+			t.Errorf("%s = %d, want 422", bad, rec.Code)
+		}
+	}
+	if len(asked) != before {
+		t.Fatalf("a refused request reached payments: %v", asked[before:])
+	}
+
+	// Who may: staff with payments:read; a shopper is refused as not staff and a guest is signed out.
+	if rec := raw("customer", "GET", "/v1/staff/finance/ledger/summary", nil); rec.Code != 403 {
+		t.Errorf("customer = %d", rec.Code)
+	}
+	if rec := raw("", "GET", "/v1/staff/finance/ledger/lines", nil); rec.Code != 401 {
+		t.Errorf("guest = %d", rec.Code)
+	}
+}

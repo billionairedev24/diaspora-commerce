@@ -83,6 +83,7 @@ export { createStaffApiClient, type ResourceQuery, type StaffApiClient } from '.
 export * from './staff-content';
 export { createStaffDeliveryFeesApi, staffDeliveryFeeKeys, staffDeliveryFeeQueries, type StaffDeliveryFeesApi } from './staff-delivery-fees';
 export * from './staff-departments';
+export * from './staff-ledger';
 export {
   createStaffMarketsApi,
   staffMarketKeys,

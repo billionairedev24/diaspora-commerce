@@ -9,6 +9,7 @@ import java.util.Set;
 import com.afrotransact.payments.domain.AccountBalance;
 import com.afrotransact.payments.domain.Journal;
 import com.afrotransact.payments.domain.JournalType;
+import com.afrotransact.payments.domain.LedgerLineView;
 import com.afrotransact.payments.domain.StatementLine;
 
 /** Append-only journal store (UPDATE / DELETE are rejected by database triggers). */
@@ -55,4 +56,14 @@ public interface LedgerRepository {
 
     /** Net movement (debit positive) on 1000 Stripe clearing per Stripe reference for journals posted in [from, to). */
     Map<String, Long> clearingByRef(Instant from, Instant to, String currency);
+
+    /** Debits, credits and balance of every (sub-)account for the lines of journals that occurred in [from, to). */
+    List<AccountBalance> balancesBetween(Instant from, Instant to);
+
+    /** Ledger lines of journals that occurred in [from, to), newest first; any filter may be null. */
+    List<LedgerLineView> lines(Instant from, Instant to, String accountCode, String orgId, String orderId, int limit,
+                               int offset);
+
+    /** How many lines {@link #lines} would return without paging. */
+    long countLines(Instant from, Instant to, String accountCode, String orgId, String orderId);
 }

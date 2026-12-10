@@ -150,3 +150,16 @@ func versionOfRules(v map[string]any) map[string]any {
 	}
 	return map[string]any{"version": rules["version"]}
 }
+
+func (h *handlersImpl) staffLedgerSummary(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	v, err := h.s.Staff.Ledger.Summary(r.Context(), callerFrom(r.Context()), q.Get("from"), q.Get("to"))
+	w.Header().Set("Cache-Control", "no-store")
+	h.reply(w, r, http.StatusOK, v, err)
+}
+
+func (h *handlersImpl) staffLedgerLines(w http.ResponseWriter, r *http.Request) {
+	v, err := h.s.Staff.Ledger.Lines(r.Context(), callerFrom(r.Context()), r.URL.Query())
+	w.Header().Set("Cache-Control", "no-store")
+	h.reply(w, r, http.StatusOK, v, err)
+}

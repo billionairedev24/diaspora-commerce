@@ -2529,6 +2529,45 @@ paths:
         '422': {$ref: '#/components/responses/ValidationProblem'}
         '502': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/finance/ledger/summary:
+    get:
+      tags: [Finance]
+      operationId: getLedgerSummary
+      security: [{sessionCookie: []}]
+      summary: The period's money in, money held for others, costs and cash, from the ledger
+      description: payments `GET /v1/ledger/summary`. Needs payments:read and View on Payouts & ledger. `from` and `to` are UTC dates, both included (default the last 30 days). Money in is grouped by where it came from (own products, sellers' orders, delivery by AfroTransact, subscriptions and memberships). Held for others is owed onward and is not revenue. Not cached.
+      parameters:
+        - {name: from, in: query, required: false, schema: {type: string, format: date}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The summary, content: {application/json: {schema: {$ref: '#/components/schemas/LedgerSummary'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/finance/ledger/lines:
+    get:
+      tags: [Finance]
+      operationId: getLedgerLines
+      security: [{sessionCookie: []}]
+      summary: The ledger lines behind the summary, newest first, with store names and Stripe links
+      description: payments `GET /v1/ledger/lines`. Needs payments:read and View on Payouts & ledger. Filter by account code (four digits), seller id and order id. Every seller is named (never a bare id) and every order shows its number and opens its sheet; a Stripe reference links to the Stripe dashboard (test or live to match the key) and only ever to dashboard.stripe.com. Not cached.
+      parameters:
+        - {name: from, in: query, required: false, schema: {type: string, format: date}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date}}
+        - {name: account, in: query, required: false, schema: {type: string, pattern: '^[0-9]{4}$'}}
+        - {name: orgId, in: query, required: false, schema: {type: string, maxLength: 80}}
+        - {name: orderId, in: query, required: false, schema: {type: string, maxLength: 80}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
+      responses:
+        '200': {description: One page, content: {application/json: {schema: {$ref: '#/components/schemas/LedgerLines'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
   /v1/staff/ai/spend-today:
     get:
       tags: [AI spend]
@@ -8489,6 +8528,68 @@ components:
         total: {type: integer, format: int64}
         page: {type: integer}
         size: {type: integer}
+    LedgerSummaryRow:
+      type: object
+      required: [code, title, currency, debitsMinor, creditsMinor, netMinor]
+      properties:
+        code: {type: string}
+        title: {type: string}
+        currency: {type: string}
+        debitsMinor: {type: integer, format: int64}
+        creditsMinor: {type: integer, format: int64}
+        netMinor: {type: integer, format: int64, description: 'The movement on the account''s normal side (money in for revenue, owed for a liability)'}
+    LedgerSummary:
+      type: object
+      required: [from, to, currency, moneyIn, bySource, heldForOthers, costs, cash, note]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        currency: {type: string}
+        moneyIn: {type: array, items: {$ref: '#/components/schemas/LedgerSummaryRow'}}
+        bySource:
+          type: array
+          items:
+            type: object
+            required: [key, label, currency, netMinor]
+            properties:
+              key: {type: string, enum: [own, sellers, delivery, subscriptions]}
+              label: {type: string}
+              currency: {type: string}
+              netMinor: {type: integer, format: int64}
+        heldForOthers: {type: array, items: {$ref: '#/components/schemas/LedgerSummaryRow'}}
+        costs: {type: array, items: {$ref: '#/components/schemas/LedgerSummaryRow'}}
+        cash: {type: array, items: {$ref: '#/components/schemas/LedgerSummaryRow'}}
+        note: {type: string}
+    LedgerLine:
+      type: object
+      required: [journalId, occurredAt, type, accountCode, account, debitMinor, creditMinor, currency]
+      properties:
+        journalId: {type: string}
+        occurredAt: {type: string, format: date-time}
+        type: {type: string}
+        description: {type: string}
+        orderId: {type: string}
+        orderNumber: {type: string, description: 'The order number; empty when the line has no order'}
+        orderHref: {type: string, description: Opens the order's sheet in this console}
+        stripeRef: {type: string}
+        stripeUrl: {type: string, description: 'Stripe dashboard page of stripeRef; empty when there is none or it is not a Stripe address'}
+        accountCode: {type: string}
+        account: {type: string, description: 'The account in words, with the store for seller accounts'}
+        debitMinor: {type: integer, format: int64}
+        creditMinor: {type: integer, format: int64}
+        currency: {type: string}
+        orgId: {type: string}
+        seller: {type: string, description: 'The store the line is about; Unknown seller when it cannot be named; empty when none'}
+    LedgerLines:
+      type: object
+      required: [items, total, page, size, from, to]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/LedgerLine'}}
+        total: {type: integer, format: int64}
+        page: {type: integer}
+        size: {type: integer}
+        from: {type: string}
+        to: {type: string}
     AiSpendToday:
       type: object
       required: [day, capMicros, callerCapMicros, spentMicros, calls, tokens, hasData, resetsAt, byFeature]
