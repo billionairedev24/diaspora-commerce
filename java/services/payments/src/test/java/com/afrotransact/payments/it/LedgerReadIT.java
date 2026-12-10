@@ -18,7 +18,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The ledger read side behind Finance > Ledger: activity of every account in a date range, and the lines behind it with
- * filters and paging. The journals sit in September 2077 so no other test's postings (the reconciliation tests use 2031) fall inside the window.
+ * filters and paging. The journals sit in September 2077 so no other test's postings fall inside the window (the
+ * reconciliation tests use 2031).
  */
 class LedgerReadIT extends PaymentsIntegrationTest {
 
