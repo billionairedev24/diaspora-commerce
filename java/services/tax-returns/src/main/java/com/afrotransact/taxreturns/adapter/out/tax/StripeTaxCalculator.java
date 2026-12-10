@@ -134,11 +134,16 @@ class StripeTaxCalculator implements ProviderTaxCalculator {
         // with "Stripe returned no line items".
         f.add("expand[]", "line_items");
         int i = 0;
+        long shipping = 0;
         for (TaxLineInput l : lines) {
             line(f, i++, l.lineId(), l.taxableItemsMinor(), l.quantity(), l.codeFor(TaxProviderId.STRIPE));
-            if (l.shippingMinor() > 0) {
-                line(f, i++, "ship:" + l.lineId(), l.shippingMinor(), 1, shippingTaxCode);
-            }
+            shipping += l.shippingMinor();
+        }
+        // Stripe refuses the shipping tax code on a line item: shipping goes in shipping_cost, one amount for the whole order.
+        if (shipping > 0) {
+            f.add("shipping_cost[amount]", Long.toString(shipping));
+            f.add("shipping_cost[tax_code]", shippingTaxCode);
+            f.add("shipping_cost[tax_behavior]", "exclusive");
         }
         return f;
     }
@@ -153,7 +158,33 @@ class StripeTaxCalculator implements ProviderTaxCalculator {
         f.add(p + "[tax_behavior]", "exclusive");
     }
 
-    /** Reads Stripe's calculation: tax per line item (the shipping item's tax is folded into its line). */
+    /** The order's shipping tax split over the lines by their own shipping amounts (largest remainder, so the shares add up exactly). */
+    static Map<String, Long> shippingShares(List<TaxLineInput> lines, long totalTax) {
+        Map<String, Long> out = new HashMap<>();
+        long base = lines.stream().mapToLong(TaxLineInput::shippingMinor).sum();
+        if (totalTax <= 0 || base <= 0) {
+            return out;
+        }
+        long given = 0;
+        List<Map.Entry<String, Long>> remainders = new ArrayList<>();
+        for (TaxLineInput l : lines) {
+            if (l.shippingMinor() <= 0) {
+                continue;
+            }
+            long exact = totalTax * l.shippingMinor();
+            long share = exact / base;
+            out.put(l.lineId(), share);
+            given += share;
+            remainders.add(Map.entry(l.lineId(), exact % base));
+        }
+        remainders.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+        for (int k = 0; given < totalTax && k < remainders.size(); k++, given++) {
+            out.merge(remainders.get(k).getKey(), 1L, Long::sum);
+        }
+        return out;
+    }
+
+    /** Reads Stripe's calculation: tax per line item, and the order's shipping tax shared out to the lines that carried shipping. */
     TaxQuote parse(JsonNode response, TaxAddress shipTo, String currency, List<TaxLineInput> lines) {
         Map<String, Long> tax = new HashMap<>();
         Map<String, BigDecimal> percent = new HashMap<>();
@@ -170,11 +201,12 @@ class StripeTaxCalculator implements ProviderTaxCalculator {
         if (tax.isEmpty() && !lines.isEmpty()) {
             throw new IllegalStateException("Stripe returned no line items");
         }
+        Map<String, Long> shipShare = shippingShares(lines, response.path("shipping_cost").path("amount_tax").asLong(0));
         List<TaxLineResult> out = new ArrayList<>(lines.size());
         boolean collected = false;
         for (TaxLineInput l : lines) {
             long itemTax = tax.getOrDefault(l.lineId(), 0L);
-            long shipTax = tax.getOrDefault("ship:" + l.lineId(), 0L);
+            long shipTax = shipShare.getOrDefault(l.lineId(), 0L);
             long total = Math.addExact(itemTax, shipTax);
             collected |= total > 0;
             BigDecimal rate = percent.getOrDefault(l.lineId(), BigDecimal.ZERO)

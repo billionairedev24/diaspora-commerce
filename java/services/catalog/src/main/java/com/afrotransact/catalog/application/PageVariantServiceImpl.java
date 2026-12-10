@@ -86,7 +86,7 @@ class PageVariantServiceImpl implements PageVariantService {
         ProductImage[] pictures = variantPictures(r, page);
 
         TaxGateEvaluator.Evaluation tax = taxGate.evaluate(type, node, List.of(template.tax().facts()),
-                Collections.nCopies(1, null), page.details().sellerBehaviour());
+                List.of(template.tax()), page.details().sellerBehaviour());
         if (!tax.errors().isEmpty()) {
             throw new BusinessRuleException(ChangeRequestApplierImpl.NEEDS_TAX_REVIEW,
                     "The tax questions of this kind of product are not answered for the new variant: "

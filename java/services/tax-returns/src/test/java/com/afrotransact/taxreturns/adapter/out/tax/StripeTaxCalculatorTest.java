@@ -49,7 +49,7 @@ class StripeTaxCalculatorTest {
     }
 
     @Test
-    void sendsEachLineWithTheCodeOfItsOutcomeAndShippingAsItsOwnLine() {
+    void sendsEachLineWithTheCodeOfItsOutcomeAndShippingAsShippingCost() {
         MultiValueMap<String, String> f = calculator.form(SHIP_TO, "USD", List.of(line("l1", "txcd_40010002", 599)));
         assertThat(f.getFirst("currency")).isEqualTo("usd");
         assertThat(f.getFirst("customer_details[address][postal_code]")).isEqualTo("77002");
@@ -58,9 +58,11 @@ class StripeTaxCalculatorTest {
         assertThat(f.getFirst("line_items[0][amount]")).isEqualTo("1800");
         assertThat(f.getFirst("line_items[0][tax_code]")).isEqualTo("txcd_40010002");
         assertThat(f.getFirst("line_items[0][reference]")).isEqualTo("l1");
-        assertThat(f.getFirst("line_items[1][reference]")).isEqualTo("ship:l1");
-        assertThat(f.getFirst("line_items[1][amount]")).isEqualTo("599");
-        assertThat(f.getFirst("line_items[1][tax_code]")).isEqualTo("txcd_92010001");
+        // Stripe refuses the shipping tax code on a line item: shipping is shipping_cost, never a line.
+        assertThat(f.getFirst("line_items[1][reference]")).isNull();
+        assertThat(f.getFirst("shipping_cost[amount]")).isEqualTo("599");
+        assertThat(f.getFirst("shipping_cost[tax_code]")).isEqualTo("txcd_92010001");
+        assertThat(f.getFirst("shipping_cost[tax_behavior]")).isEqualTo("exclusive");
     }
 
     @Test
@@ -76,12 +78,12 @@ class StripeTaxCalculatorTest {
     }
 
     @Test
-    void readsTaxPerLineAndFoldsShippingTaxIntoItsLine() {
+    void readsTaxPerLineAndSharesTheShippingTaxOutToItsLines() {
         String body = """
                 {"line_items":{"data":[
                   {"reference":"l1","amount_tax":148,"tax_breakdown":[{"tax_rate_details":{"percentage_decimal":"6.25"}},
-                                                                      {"tax_rate_details":{"percentage_decimal":"2.00"}}]},
-                  {"reference":"ship:l1","amount_tax":49,"tax_breakdown":[]}]}}
+                                                                      {"tax_rate_details":{"percentage_decimal":"2.00"}}]}
+                ]},"shipping_cost":{"amount_tax":49}}
                 """;
         TaxQuote q = calculator.parse(JsonMapper.builder().build().readTree(body), SHIP_TO, "USD",
                 List.of(line("l1", "txcd_40010002", 599)));

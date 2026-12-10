@@ -114,6 +114,19 @@ class TaxGateEvaluator {
             }
             out.add(stable(before, gateOrResolve(type, profile, gate, split.get(0), split.get(1), r.missing())));
         }
+        // A size is not a tax fact: a new variant whose facts and outcome match a variant of the same product that the tax review
+        // already approved is approved with it, so adding a size never sends the product back to review.
+        List<VariantTax> approved = previous.stream().filter(v -> v != null && v.ready() && v.decision() != null).toList();
+        for (int i = 0; i < out.size(); i++) {
+            VariantTax now = out.get(i);
+            if (previous.get(i) == null && now.status() == TaxStatus.PENDING_REVIEW && now.decision() != null) {
+                VariantTax like = approved.stream().filter(a -> Objects.equals(a.decision().internalTaxCode(), now.decision().internalTaxCode())
+                        && sameFacts(a.facts(), now.facts())).findFirst().orElse(null);
+                if (like != null) {
+                    out.set(i, now.withStatus(TaxStatus.READY));
+                }
+            }
+        }
         return new Evaluation(List.copyOf(out), behaviourUnion, errors);
     }
 
