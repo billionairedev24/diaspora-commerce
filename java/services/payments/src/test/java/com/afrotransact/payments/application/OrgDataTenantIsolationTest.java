@@ -288,7 +288,7 @@ class OrgDataTenantIsolationTest {
     void sellerACannotReadSellerBsRateCardOrLedger() {
         FeeScheduleService fees = new FeeScheduleServiceImpl(mock(FeeScheduleRepository.class), rates,
                 mock(OrgPlanService.class), tx, access, settings, clock);
-        LedgerService ledgerService = new LedgerServiceImpl(ledger, access);
+        LedgerService ledgerService = new LedgerServiceImpl(ledger, access, settings);
         tenants.as(TenantFixture.sellerOf(ORG_A, "payouts:read", "payments:read", "payments:fees.read"));
 
         CrossTenant.assertDenied(() -> fees.rateCard(ORG_B, null, null));
