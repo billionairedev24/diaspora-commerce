@@ -101,7 +101,7 @@ function directives(app: CspApp, nonce: string, env: CspEnv): Record<string, str
     // 'unsafe-eval' only for `next dev` (React refresh / HMR); never in a production build.
     'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...stripeHosts, ...(dev ? ["'unsafe-eval'"] : [])],
     'style-src': ["'self'", "'unsafe-inline'"],
-    'img-src': ["'self'", 'data:', 'blob:', ...media, ...(stripe ? ['https://*.stripe.com'] : [])],
+    'img-src': ["'self'", 'data:', 'blob:', ...media, ...R2_UPLOAD_HOSTS, ...(stripe ? ['https://*.stripe.com'] : [])],
     'media-src': ["'self'", 'blob:', ...media],
     'font-src': ["'self'"],
     // The browser talks to its own origin (/api/bff proxies the BFF), telemetry (OTLP, Sentry), Stripe, and the object store for direct uploads.

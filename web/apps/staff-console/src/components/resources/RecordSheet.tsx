@@ -104,6 +104,15 @@ export function Details({ record }: { record: RecordDetail }) {
                 <dd className="m-0 [overflow-wrap:anywhere]">
                   {f.kind === 'status' ? (
                     <StatusPill tone={record.tone}>{humanize(f.value)}</StatusPill>
+                  ) : f.kind === 'image' && f.value.startsWith('http') ? (
+                    // A picture is shown, never printed as a link: the signed address is short-lived and meaningless to read.
+                    <img
+                      src={f.value}
+                      alt={f.label}
+                      loading="lazy"
+                      onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.insertAdjacentText('afterend', 'The picture could not be loaded. Close and reopen this order to get a fresh link.'); }}
+                      className="max-h-72 max-w-full rounded-sm border border-border object-contain"
+                    />
                   ) : f.kind === 'link' && f.href?.startsWith('https://') ? (
                     <a href={f.href} target="_blank" rel="noreferrer">
                       {f.value}
