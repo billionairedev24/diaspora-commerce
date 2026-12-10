@@ -42,6 +42,7 @@
   },
   "pnpm": {
     "overrides": {
+      "@types/react": "19.3.3",
       "tinypool@<2.2.0": "2.2.0",
       "serialize-javascript@<7.0.5": "7.1.2",
       "storybook@>=10.0.0 <10.6.2": "10.6.2",
