@@ -13,11 +13,13 @@ import { hrefOf } from '@/lib/routes';
 
 /** Modules that live under Settings now (shown there, not in the sidebar). */
 const SETTINGS_MODULES = new Set<ModuleKey>(['team']);
+/** Sellers keep their own stock: AfroTransact never holds it, so there is no Inventory page. Quantity is edited in Listings. */
+const HIDDEN_MODULES = new Set<ModuleKey>(['inventory']);
 
 /** The sidebar's groups without the modules that moved into Settings; a group left empty is dropped. */
 export function sidebarGroups(session: SellerSession): NavGroup[] {
-  if (!session.approved) return session.navGroups;
-  return session.navGroups.map((g) => ({ ...g, modules: g.modules.filter((m) => !SETTINGS_MODULES.has(m.key)) })).filter((g) => g.modules.length > 0);
+  const hide = session.approved ? new Set([...SETTINGS_MODULES, ...HIDDEN_MODULES]) : HIDDEN_MODULES;
+  return session.navGroups.map((g) => ({ ...g, modules: g.modules.filter((m) => !hide.has(m.key)) })).filter((g) => g.modules.length > 0);
 }
 
 function SettingsLink({ session, rail = false }: { session: SellerSession; rail?: boolean }) {

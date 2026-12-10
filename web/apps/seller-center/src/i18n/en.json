@@ -1449,6 +1449,7 @@
   "sc.rows.save": "Save",
   "sc.listings.tabs": "Listings and drafts",
   "sc.listings.tab.listings": "Listings",
+  "sc.listings.tab.needs": "Needs you ({count})",
   "sc.listings.tab.drafts": "Drafts ({count})",
   "sc.listings.add": "Add a product",
   "sc.listings.col.product": "Product",

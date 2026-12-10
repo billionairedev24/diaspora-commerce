@@ -1456,6 +1456,7 @@
   "sc.rows.save": "Guardar",
   "sc.listings.tabs": "Anuncios y borradores",
   "sc.listings.tab.listings": "Anuncios",
+  "sc.listings.tab.needs": "Needs you ({count})",
   "sc.listings.tab.drafts": "Borradores ({count})",
   "sc.listings.add": "Añadir un producto",
   "sc.listings.col.product": "Producto",

@@ -31,6 +31,8 @@ const MAX_STOCK = 100_000;
 /** A row that is the organisation's offer on another seller's page: it has no page of its own to open, pause or edit. */
 const isOffer = (r: ListingRow): boolean => r.kind === 'OFFER' && !!r.offerId;
 /** Statuses that read as news next to the name; a live listing needs no chip there (the Status column says it). */
+/** A listing only the seller can act on. */
+const isNeedsYou = (r: ListingRow): boolean => r.status === 'REJECTED' || r.status === 'TAKEN_DOWN';
 const ATTENTION = new Set(['IN_REVIEW', 'REJECTED', 'TAKEN_DOWN', 'PENDING_CATEGORY_APPROVAL', 'PAUSED']);
 
 /** Listings: two server-driven tables on tabs, "Listings" (search, sort, pages, selection, exports, click-to-edit price
@@ -43,7 +45,11 @@ export function ListingsView() {
   const { orgId, can, has } = useSeller();
   const editable = can('listings');
   const api = sellerApi();
-  const tab = editable && params.get('tab') === 'drafts' ? 'drafts' : 'listings';
+  const tabParam = params.get('tab');
+  const tab = editable && tabParam === 'drafts' ? 'drafts' : editable && tabParam === 'needs' ? 'needs' : 'listings';
+  // What only the seller can fix (a refused or taken-down listing). A listing waiting for AfroTransact is not counted.
+  const needsPage = useQuery({ ...sellerQueries.listings(api, orgId, { sort: undefined, page: 0, size: 100 }), enabled: editable });
+  const needsCount = (needsPage.data?.items ?? []).filter(isNeedsYou).length;
   // The tab's count comes from the API total (a page of one row is enough to read it).
   const draftCount = useQuery({ ...sellerQueries.productDraftPage(api, orgId, { kind: 'new', page: 0, size: 1 }), enabled: editable });
   return (
@@ -72,9 +78,12 @@ export function ListingsView() {
         <Tabs
           label={t('sc.listings.tabs')}
           value={tab}
-          onValueChange={(v) => router.replace(v === 'drafts' ? `${pathname}?tab=drafts` : pathname, { scroll: false })}
+          onValueChange={(v) => router.replace(v === 'drafts' || v === 'needs' ? `${pathname}?tab=${v}` : pathname, { scroll: false })}
           items={[
             { value: 'listings', label: t('sc.listings.tab.listings'), content: tab === 'listings' ? <ListingsTable /> : null },
+            ...(needsCount > 0 || tab === 'needs'
+              ? [{ value: 'needs', label: t('sc.listings.tab.needs', { count: String(needsCount) }), content: tab === 'needs' ? <ListingsTable onlyNeedsYou /> : null }]
+              : []),
             {
               value: 'drafts',
               label: draftCount.data ? t('sc.listings.tab.drafts', { count: draftCount.data.total.toLocaleString() }) : t('sc.listings.tab.drafts', { count: '…' }),
@@ -89,7 +98,7 @@ export function ListingsView() {
   );
 }
 
-function ListingsTable() {
+function ListingsTable({ onlyNeedsYou = false }: { onlyNeedsYou?: boolean } = {}) {
   const api = sellerApi();
   const t = useT();
   const qc = useQueryClient();
@@ -274,7 +283,7 @@ function ListingsTable() {
         id="seller.listings"
         label={t('sc.listings.tab.listings')}
         columns={columns}
-        data={q.data?.items ?? []}
+        data={onlyNeedsYou ? (q.data?.items ?? []).filter(isNeedsYou) : (q.data?.items ?? [])}
         getRowId={(r) => (r.offerId ? `offer:${r.offerId}` : r.productId)}
         rowLabel={(r) => r.title}
         onRowClick={editable ? (r) => (r.status === 'TAKEN_DOWN' || isOffer(r) ? undefined : go(`/listings/${encodeURIComponent(r.productId)}/edit`)) : undefined}

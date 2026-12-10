@@ -1,9 +1,6 @@
-import { type Metadata } from 'next';
+import { redirect } from 'next/navigation';
 
-import { InventoryView } from '@/components/inventory/InventoryView';
-
-export const metadata: Metadata = { title: 'Inventory' };
-
+/** Sellers keep their own stock: quantity is a column in Listings, so the old Inventory page leads there. */
 export default function InventoryPage() {
-  return <InventoryView />;
+  redirect('/listings');
 }

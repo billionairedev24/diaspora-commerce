@@ -1456,6 +1456,7 @@
   "sc.rows.save": "Fipamọ́",
   "sc.listings.tabs": "Àwọn àtòkọ àti àwọn àkọsílẹ̀",
   "sc.listings.tab.listings": "Àwọn àtòkọ",
+  "sc.listings.tab.needs": "Needs you ({count})",
   "sc.listings.tab.drafts": "Àwọn àkọsílẹ̀ ({count})",
   "sc.listings.add": "Fi ọjà kún",
   "sc.listings.col.product": "Ọjà",

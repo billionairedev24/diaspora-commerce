@@ -27,7 +27,7 @@ describe('portal shell', () => {
 
   it('shows the owner every seller module, grouped, with the payouts-paused banner', async () => {
     renderWithProviders(<PortalShell><p>page body</p></PortalShell>);
-    await waitFor(async () => expect(await navHrefs()).toEqual(['/', '/orders', '/returns', '/disputes', '/listings', '/reviews', '/inventory', '/coupons', '/payouts', '/fees', '/billing', '/account-health', '/settings']));
+    await waitFor(async () => expect(await navHrefs()).toEqual(['/', '/orders', '/returns', '/disputes', '/listings', '/reviews', '/coupons', '/payouts', '/fees', '/billing', '/account-health', '/settings']));
     expect(screen.getByRole('button', { name: /commerce/i })).toHaveAttribute('aria-expanded', 'false');
     expect(await screen.findByText('Payouts are paused.')).toBeInTheDocument();
     expect(screen.getByText('page body')).toBeInTheDocument();

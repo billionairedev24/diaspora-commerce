@@ -1456,6 +1456,7 @@
   "sc.rows.save": "Enregistrer",
   "sc.listings.tabs": "Annonces et brouillons",
   "sc.listings.tab.listings": "Annonces",
+  "sc.listings.tab.needs": "Needs you ({count})",
   "sc.listings.tab.drafts": "Brouillons ({count})",
   "sc.listings.add": "Ajouter un produit",
   "sc.listings.col.product": "Produit",

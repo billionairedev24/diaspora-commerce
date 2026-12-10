@@ -1456,6 +1456,7 @@
   "sc.rows.save": "حفظ",
   "sc.listings.tabs": "القوائم والمسودات",
   "sc.listings.tab.listings": "القوائم",
+  "sc.listings.tab.needs": "Needs you ({count})",
   "sc.listings.tab.drafts": "المسودات ({count})",
   "sc.listings.add": "إضافة منتج",
   "sc.listings.col.product": "المنتج",
