@@ -119,8 +119,7 @@ export const MODULE_TABLES: Partial<Record<StaffModuleKey, { resource: ResourceK
     { resource: 'credit-adjustments', label: 'Credit adjustments', feature: 'credit' },
     { resource: 'gift-cards', label: 'Gift cards', feature: 'credit' },
     { resource: 'credit-liabilities', label: 'Credit & gift card liability', feature: 'credit' },
-    { resource: 'reconciliation-runs', label: 'Daily runs' },
-    { resource: 'stripe-lookup', label: 'Stripe lookup' }
+    { resource: 'reconciliation-runs', label: 'Daily runs' }
   ],
   fees: [{ resource: 'fee-schedules', label: 'Fee schedules' }],
   // Sales tax has its own screen (tabs); the list lets recordHref find the right tab of a filing, a state or a rate.

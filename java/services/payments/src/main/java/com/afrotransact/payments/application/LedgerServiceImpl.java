@@ -39,18 +39,18 @@ class LedgerServiceImpl implements LedgerService {
     }
 
     @Override
-    public List<AccountBalance> activity(Instant from, Instant to) {
+    public List<AccountBalance> activity(Instant from, Instant to, String types) {
         access.reader();
-        return ledger.balancesBetween(from, to);
+        return ledger.balancesBetween(from, to, types);
     }
 
     @Override
-    public LinesPage lines(Instant from, Instant to, String accountCode, String orgId, String orderId, int page,
-                           int size) {
+    public LinesPage lines(Instant from, Instant to, String accountCode, String orgId, String orderId,
+                           String stripeRefs, int page, int size) {
         access.reader();
         int s = Math.max(1, Math.min(size, 100));
         int p = Math.max(0, page);
-        return new LinesPage(ledger.lines(from, to, accountCode, orgId, orderId, s, p * s),
-                ledger.countLines(from, to, accountCode, orgId, orderId), p, s);
+        return new LinesPage(ledger.lines(from, to, accountCode, orgId, orderId, stripeRefs, s, p * s),
+                ledger.countLines(from, to, accountCode, orgId, orderId, stripeRefs), p, s);
     }
 }

@@ -18,31 +18,38 @@ beforeEach(() => {
 });
 
 describe('Payouts & ledger > Ledger', () => {
-  it('opens on the ledger with money in by source and what is held for others apart from revenue', async () => {
+  it('shows what customers paid, adds up to where it went, and keeps held money apart from revenue', async () => {
     await renderScreen(<ModuleView module="payouts" />);
     expect(await screen.findByRole('tab', { name: 'Ledger' })).toHaveAttribute('aria-selected', 'true');
-    const own = await screen.findByTestId('ledger-source-own');
-    expect(within(own).getByText('$50.00')).toBeInTheDocument();
-    expect(within(await screen.findByTestId('ledger-source-sellers')).getByText('$12.00')).toBeInTheDocument();
-    const held = await screen.findByRole('region', { name: 'Held for others' });
+    const box = await screen.findByTestId('ledger-collected');
+    expect(within(box).getByTestId('ledger-gross')).toHaveTextContent('$80.00');
+    expect(within(box).getByTestId('ledger-fees')).toHaveTextContent('$3.00');
+    expect(within(box).getByText('Shipping charged')).toBeInTheDocument();
+    expect(within(box).getByTestId('ledger-check')).toHaveTextContent('add up exactly');
+    const held = await screen.findByRole('region', { name: /Money we hold for others/ });
     expect(within(held).getByText(/Owed to sellers and providers/)).toBeInTheDocument();
     expect(within(held).getByText(/Gift cards sold, not yet redeemed/)).toBeInTheDocument();
-    expect(screen.getByText('Held for others (not revenue)')).toBeInTheDocument();
   });
 
-  it('names the store, opens the order and links Stripe in the journal', async () => {
+  it('has no separate Stripe lookup tab', async () => {
     await renderScreen(<ModuleView module="payouts" />);
-    const journal = await screen.findByRole('region', { name: 'Journal' });
-    const rows = await within(journal).findAllByRole('row');
-    const first = rows.find((r) => within(r).queryByText('ch_3PabCdEfGh'));
+    await screen.findByRole('tab', { name: 'Ledger' });
+    expect(screen.queryByRole('tab', { name: 'Stripe lookup' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Daily runs' })).toBeInTheDocument();
+  });
+
+  it('names the store, opens the order and links Stripe in each entry', async () => {
+    await renderScreen(<ModuleView module="payouts" />);
+    const entries = await screen.findAllByTestId('ledger-entry');
+    const first = entries.find((e) => within(e).queryByText('ch_3PabCdEfGh'));
     expect(first).toBeDefined();
-    expect(within(first as HTMLElement).getAllByText('Kente Naturals').length).toBeGreaterThan(0);
-    expect(within(first as HTMLElement).getByRole('link', { name: 'AT-2026-DUUWNP' })).toHaveAttribute('href', '/orders?open=ord-1');
-    const stripe = within(first as HTMLElement).getByRole('link', { name: /ch_3PabCdEfGh/ });
+    const e = first as HTMLElement;
+    expect(within(e).getAllByText('Kente Naturals').length).toBeGreaterThan(0);
+    expect(within(e).getByRole('link', { name: 'AT-2026-DUUWNP' })).toHaveAttribute('href', '/orders?open=ord-1');
+    const stripe = within(e).getByRole('link', { name: /ch_3PabCdEfGh/ });
     expect(stripe).toHaveAttribute('href', 'https://dashboard.stripe.com/test/payments/ch_3PabCdEfGh');
     expect(stripe).toHaveAttribute('rel', expect.stringContaining('noopener'));
     expect(stripe).toHaveAttribute('target', '_blank');
-    // No row shows a bare organisation id in place of a name.
-    expect(journal.textContent).not.toMatch(/\borg-1\b/);
+    expect(document.body.textContent).not.toMatch(/\borg-1\b/);
   });
 });

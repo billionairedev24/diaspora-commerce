@@ -119,13 +119,30 @@ func reconciliationResource() *staffResource {
 			return nil, err
 		}
 		rows := jpage(raw).items
+		refs := make([]string, 0, len(rows))
+		for _, r := range rows {
+			refs = append(refs, jstr(r, "stripeRef"))
+		}
+		// Who and what each Stripe object is about, so a difference is never just an id.
+		owners := ledgerOwners(ctx, sc, refs)
+		for _, r := range rows {
+			o := owners[jstr(r, "stripeRef")]
+			if o == nil {
+				r["storeName"], r["orderNumber"] = "Not in our ledger", ""
+				continue
+			}
+			r["storeName"], r["orderNumber"] = strings.Join(o.stores, ", "), strings.Join(o.orders, ", ")
+			if len(o.orderIDs) == 1 {
+				r["orderId"] = o.orderIDs[0]
+			}
+		}
 		return rows, nil
 	}
 	list := listAll(load)
 	return &staffResource{
 		key: "reconciliation", module: "payouts", title: "Differences", statusKey: "status", exportable: true,
-		columns: []domain.Column{col("stripeRef", "Stripe object", "mono", 20), col("windowStart", "Day", "date", 11), col("ledgerMinor", "Ledger", "money", 12),
-			col("stripeMinor", "Stripe", "money", 12), col("differenceMinor", "Difference", "money", 12), col("note", "Why", "text", 21), col("status", "Status", "status", 12)},
+		columns: []domain.Column{col("stripeRef", "Stripe object", "mono", 18), col("storeName", "Store", "strong", 16), col("orderNumber", "Order", "text", 12), col("windowStart", "Day", "date", 9),
+			col("ledgerMinor", "Ledger", "money", 10), col("stripeMinor", "Stripe", "money", 10), col("differenceMinor", "Difference", "money", 10), col("note", "Why", "text", 12), col("status", "Status", "status", 9)},
 		facets: domain.StaffFacets("OPEN", "EXPLAINED", "ADJUSTED", "SUPERSEDED"),
 		list:   list,
 		get: func(ctx context.Context, sc staffCtx, id string) (jobj, error) {
@@ -155,6 +172,8 @@ func reconciliationResource() *staffResource {
 			}
 			secs := []domain.DetailSection{{Title: "The difference", Fields: []domain.DetailField{
 				fieldOf("Stripe object", jstr(o, "stripeRef"), "mono"),
+				fieldOf("Store", jstr(o, "storeName"), "text"),
+				fieldOf("Order", jstr(o, "orderNumber"), "text"),
 				fieldOf("Day checked", jstr(o, "windowStart"), "date"),
 				fieldOf("Ledger net", jstr(o, "ledgerMinor"), "money"),
 				fieldOf("Stripe net", jstr(o, "stripeMinor"), "money"),
@@ -180,7 +199,10 @@ func reconciliationResource() *staffResource {
 			return tables
 		},
 		links: func(o jobj) []domain.RecordLink {
-			links := []domain.RecordLink{{Label: "Look up in Stripe", Href: "/payouts?tab=stripe-lookup&open=" + url.QueryEscape(jstr(o, "stripeRef"))}}
+			links := []domain.RecordLink{{Label: "Look up in Stripe", Href: "/payouts?tab=reconciliation-runs&lookup=" + url.QueryEscape(jstr(o, "stripeRef"))}}
+			if id := jstr(o, "orderId"); id != "" {
+				links = append(links, domain.RecordLink{Label: "Open order " + firstNonEmpty(jstr(o, "orderNumber"), ""), Href: "/orders?open=" + url.QueryEscape(id)})
+			}
 			if st, ok := o["stripe"].(map[string]any); ok && jstr(st, "dashboardUrl") != "" {
 				links = append(links, domain.RecordLink{Label: "Open in the Stripe dashboard", Href: jstr(st, "dashboardUrl")})
 			}

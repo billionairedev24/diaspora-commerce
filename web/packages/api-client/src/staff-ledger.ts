@@ -17,10 +17,26 @@ export type LedgerSummaryRow = z.infer<typeof LedgerSummaryRowSchema>;
 
 export const LedgerSourceKeys = ['own', 'sellers', 'delivery', 'subscriptions'] as const;
 
+export const LedgerCollectedSchema = z.object({
+  currency: z.string(),
+  /** What customers paid: received in Stripe after fees + Stripe fees + store credit used. */
+  grossMinor: z.number().int(),
+  receivedMinor: z.number().int(),
+  feesMinor: z.number().int(),
+  creditUsedMinor: z.number().int(),
+  allocation: z.array(z.object({ code: z.string(), label: z.string(), group: z.enum(['earned', 'delivery', 'others']), amountMinor: z.number().int() })),
+  allocatedMinor: z.number().int(),
+  /** gross − allocated: a check that is zero when the ledger is consistent. */
+  differenceMinor: z.number().int(),
+  otherCurrencies: z.boolean()
+});
+export type LedgerCollected = z.infer<typeof LedgerCollectedSchema>;
+
 export const LedgerSummarySchema = z.object({
   from: z.string(),
   to: z.string(),
   currency: z.string(),
+  collected: LedgerCollectedSchema,
   moneyIn: z.array(LedgerSummaryRowSchema),
   bySource: z.array(z.object({ key: z.enum(LedgerSourceKeys), label: z.string(), currency: z.string(), netMinor: z.number().int() })),
   heldForOthers: z.array(LedgerSummaryRowSchema),

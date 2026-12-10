@@ -132,16 +132,17 @@ class JdbcLedgerRepository implements LedgerRepository {
     }
 
     @Override
-    public List<AccountBalance> balancesBetween(Instant from, Instant to) {
+    public List<AccountBalance> balancesBetween(Instant from, Instant to, String types) {
         return jdbc.sql("""
                 select l.account_code, l.account_key, l.currency,
                        sum(case l.side when 'D' then l.amount_minor else 0 end) as debits,
                        sum(case l.side when 'C' then l.amount_minor else 0 end) as credits
                 from journal_line l join journal_entry e on e.id = l.journal_id
                 where e.occurred_at >= :from and e.occurred_at < :to
+                  and (cast(:types as varchar) is null or e.type = any(string_to_array(:types, ',')))
                 group by l.account_code, l.account_key, l.currency
                 order by l.account_code, l.account_key, l.currency
-                """).param("from", Sql.ts(from)).param("to", Sql.ts(to))
+                """).param("from", Sql.ts(from)).param("to", Sql.ts(to)).param("types", types)
                 .query((rs, n) -> new AccountBalance(new LedgerAccount(Chart.ofCode(rs.getString("account_code")),
                         rs.getString("account_key")), rs.getString("currency"), rs.getLong("debits"),
                         rs.getLong("credits")))
@@ -153,11 +154,12 @@ class JdbcLedgerRepository implements LedgerRepository {
               and (cast(:code as varchar) is null or l.account_code = :code)
               and (cast(:org as varchar) is null or l.org_id = :org)
               and (cast(:orderId as varchar) is null or coalesce(l.order_id, e.order_id) = :orderId)
+              and (cast(:refs as varchar) is null or e.stripe_ref = any(string_to_array(:refs, ',')))
             """;
 
     @Override
     public List<LedgerLineView> lines(Instant from, Instant to, String accountCode, String orgId, String orderId,
-                                      int limit, int offset) {
+                                      String stripeRefs, int limit, int offset) {
         return jdbc.sql("""
                 select e.id, e.journal_key, e.type, e.occurred_at, coalesce(l.order_id, e.order_id) as order_id,
                        e.stripe_ref, e.description, l.account_code, l.account_key, l.side, l.amount_minor, l.currency,
@@ -165,7 +167,7 @@ class JdbcLedgerRepository implements LedgerRepository {
                 from journal_line l join journal_entry e on e.id = l.journal_id
                 """ + LINE_FILTER + " order by e.occurred_at desc, e.id, l.line_no limit :limit offset :offset")
                 .param("from", Sql.ts(from)).param("to", Sql.ts(to)).param("code", accountCode).param("org", orgId)
-                .param("orderId", orderId).param("limit", limit).param("offset", offset)
+                .param("orderId", orderId).param("refs", stripeRefs).param("limit", limit).param("offset", offset)
                 .query((rs, n) -> new LedgerLineView(rs.getObject("id", UUID.class), rs.getString("journal_key"),
                         JournalType.valueOf(rs.getString("type")), Sql.instant(rs, "occurred_at"),
                         rs.getString("order_id"), rs.getString("stripe_ref"), rs.getString("description"),
@@ -175,11 +177,12 @@ class JdbcLedgerRepository implements LedgerRepository {
     }
 
     @Override
-    public long countLines(Instant from, Instant to, String accountCode, String orgId, String orderId) {
+    public long countLines(Instant from, Instant to, String accountCode, String orgId, String orderId,
+                           String stripeRefs) {
         return jdbc.sql("select count(*) from journal_line l join journal_entry e on e.id = l.journal_id "
                         + LINE_FILTER)
                 .param("from", Sql.ts(from)).param("to", Sql.ts(to)).param("code", accountCode).param("org", orgId)
-                .param("orderId", orderId).query(Long.class).single();
+                .param("orderId", orderId).param("refs", stripeRefs).query(Long.class).single();
     }
 
     @Override

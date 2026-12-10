@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,6 +31,7 @@ import com.afrotransact.payments.application.StripeDashboard;
 import com.afrotransact.payments.application.ReconciliationService;
 import com.afrotransact.payments.application.SplitService;
 import com.afrotransact.payments.domain.FeeKind;
+import com.afrotransact.payments.domain.JournalType;
 import com.afrotransact.payments.domain.LedgerLineView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -178,11 +180,13 @@ class FinanceController {
     @GetMapping("/v1/ledger/summary")
     List<BalanceResponse> summary(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String types) {
         LocalDate end = to == null ? LocalDate.now(ZoneOffset.UTC) : to;
         LocalDate start = from == null ? end.minusDays(30) : from;
         return ledger.activity(start.atStartOfDay().toInstant(ZoneOffset.UTC),
-                end.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC)).stream().map(BalanceResponse::of).toList();
+                end.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC), journalTypes(types)).stream()
+                .map(BalanceResponse::of).toList();
     }
 
     @Operation(summary = "Ledger lines in a date range, newest first (payments:read)")
@@ -191,13 +195,14 @@ class FinanceController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String account, @RequestParam(required = false) String orgId,
-            @RequestParam(required = false) String orderId, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) String orderId, @RequestParam(required = false) String stripeRef,
+            @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
         LocalDate end = to == null ? LocalDate.now(ZoneOffset.UTC) : to;
         LocalDate start = from == null ? end.minusDays(30) : from;
         LedgerService.LinesPage found = ledger.lines(start.atStartOfDay().toInstant(ZoneOffset.UTC),
                 end.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC), blank(account), blank(orgId), blank(orderId),
-                page, size);
+                stripeRefs(stripeRef), page, size);
         return new LinesPageResponse(found.items().stream().map(l -> LedgerLineResponse.of(l, stripeUrl(l.stripeRef())))
                 .toList(), found.total(), found.page(), found.size());
     }
@@ -219,6 +224,32 @@ class FinanceController {
     }
 
     record LinesPageResponse(List<LedgerLineResponse> items, long total, int page, int size) {
+    }
+
+    /** Only real journal types, comma separated; anything else is dropped (never passed to the query). */
+    private static String journalTypes(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        List<String> ok = Arrays.stream(raw.split(",")).map(String::trim).filter(t -> {
+            try {
+                JournalType.valueOf(t);
+                return true;
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+        }).toList();
+        return ok.isEmpty() ? "-" : String.join(",", ok);
+    }
+
+    /** Up to 50 well-formed Stripe ids, comma separated; anything else is ignored (never passed to the query). */
+    private static String stripeRefs(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        List<String> ok = Arrays.stream(raw.split(",")).map(String::trim)
+                .filter(r -> r.matches("^[a-z]{1,10}_[A-Za-z0-9_]{4,120}$")).limit(50).toList();
+        return ok.isEmpty() ? "-" : String.join(",", ok);
     }
 
     private static String blank(String s) {

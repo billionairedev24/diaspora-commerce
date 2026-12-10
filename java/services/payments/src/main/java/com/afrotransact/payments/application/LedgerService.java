@@ -19,11 +19,12 @@ public interface LedgerService {
 
     List<Journal> journalsOfOrder(String orderId);
 
-    /** Activity of every account in [from, to): what came in and went out in the period. */
-    List<AccountBalance> activity(Instant from, Instant to);
+    /** Activity of every account in [from, to), optionally only for some journal types (comma separated). */
+    List<AccountBalance> activity(Instant from, Instant to, String types);
 
     /** One page of ledger lines in [from, to), newest first, with the total; any filter may be null. */
-    LinesPage lines(Instant from, Instant to, String accountCode, String orgId, String orderId, int page, int size);
+    LinesPage lines(Instant from, Instant to, String accountCode, String orgId, String orderId, String stripeRefs,
+                    int page, int size);
 
     record LinesPage(List<LedgerLineView> items, long total, int page, int size) {
     }

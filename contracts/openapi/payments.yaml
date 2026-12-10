@@ -434,6 +434,11 @@ paths:
         required: false
         schema:
           type: string
+      - name: stripeRef
+        in: query
+        required: false
+        schema:
+          type: string
       - name: page
         in: query
         required: false
@@ -497,6 +502,12 @@ paths:
         schema:
           type: string
           format: date
+      - name: types
+        in: query
+        required: false
+        description: Comma-separated journal types to count (default every type).
+        schema:
+          type: string
       responses:
         '200':
           description: OK

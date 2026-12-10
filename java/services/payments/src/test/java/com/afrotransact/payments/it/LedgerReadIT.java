@@ -44,7 +44,7 @@ class LedgerReadIT extends PaymentsIntegrationTest {
         journal("lr-in-" + suffix, "2077-09-10T10:00:00Z", order, org, "ch_lr_" + suffix, 700);
         journal("lr-out-" + suffix, "2077-10-02T10:00:00Z", order, org, "ch_lr2_" + suffix, 900);
 
-        List<AccountBalance> activity = ledger.balancesBetween(FROM, TO);
+        List<AccountBalance> activity = ledger.balancesBetween(FROM, TO, null);
         assertThat(activity).anySatisfy(b -> {
             assertThat(b.account().chart().code()).isEqualTo("4000");
             assertThat(b.credits()).isEqualTo(700);
@@ -55,13 +55,16 @@ class LedgerReadIT extends PaymentsIntegrationTest {
             assertThat(b.debits()).isEqualTo(700);
         });
 
-        assertThat(ledger.countLines(FROM, TO, null, null, null)).isEqualTo(2);
-        assertThat(ledger.countLines(FROM, TO, "4000", null, null)).isEqualTo(1);
-        assertThat(ledger.countLines(FROM, TO, null, org, null)).isEqualTo(2);
-        assertThat(ledger.countLines(FROM, TO, null, null, order)).isEqualTo(2);
-        assertThat(ledger.countLines(FROM, TO, null, "org_nobody", null)).isZero();
+        // Only some journal types: the capture is counted, a type with no journal in the window is not.
+        assertThat(ledger.balancesBetween(FROM, TO, "CAPTURE")).anySatisfy(b -> assertThat(b.credits()).isEqualTo(700));
+        assertThat(ledger.balancesBetween(FROM, TO, "REFUND")).isEmpty();
+        assertThat(ledger.countLines(FROM, TO, null, null, null, null)).isEqualTo(2);
+        assertThat(ledger.countLines(FROM, TO, "4000", null, null, null)).isEqualTo(1);
+        assertThat(ledger.countLines(FROM, TO, null, org, null, null)).isEqualTo(2);
+        assertThat(ledger.countLines(FROM, TO, null, null, order, null)).isEqualTo(2);
+        assertThat(ledger.countLines(FROM, TO, null, "org_nobody", null, null)).isZero();
 
-        List<LedgerLineView> page = ledger.lines(FROM, TO, null, null, null, 25, 0);
+        List<LedgerLineView> page = ledger.lines(FROM, TO, null, null, null, null, 25, 0);
         assertThat(page).hasSize(2).allSatisfy(l -> {
             assertThat(l.orgId()).isEqualTo(org);
             assertThat(l.orderId()).isEqualTo(order);
@@ -70,10 +73,13 @@ class LedgerReadIT extends PaymentsIntegrationTest {
             assertThat(l.currency()).isEqualTo("USD");
         });
         assertThat(page).extracting(LedgerLineView::side).containsExactlyInAnyOrder("D", "C");
-        assertThat(ledger.lines(FROM, TO, null, null, null, 1, 0)).hasSize(1);
-        assertThat(ledger.lines(FROM, TO, null, null, null, 1, 1)).hasSize(1);
-        assertThat(ledger.lines(FROM, TO, null, null, null, 1, 2)).isEmpty();
-        assertThat(ledger.lines(FROM, TO, "4000", null, null, 25, 0)).singleElement()
+        assertThat(ledger.lines(FROM, TO, null, null, null, null, 1, 0)).hasSize(1);
+        assertThat(ledger.lines(FROM, TO, null, null, null, null, 1, 1)).hasSize(1);
+        assertThat(ledger.lines(FROM, TO, null, null, null, null, 1, 2)).isEmpty();
+        // By Stripe reference: only the journal booked against it, and nothing for an id that has no journal.
+        assertThat(ledger.countLines(FROM, TO, null, null, null, "ch_lr_" + suffix + ",ch_none")).isEqualTo(2);
+        assertThat(ledger.lines(FROM, TO, null, null, null, "ch_none", 25, 0)).isEmpty();
+        assertThat(ledger.lines(FROM, TO, "4000", null, null, null, 25, 0)).singleElement()
                 .satisfies(l -> assertThat(l.side()).isEqualTo("C"));
     }
 

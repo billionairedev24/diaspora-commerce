@@ -21,6 +21,22 @@ const SUMMARY: LedgerSummary = {
   from: '2026-12-01',
   to: '2026-12-09',
   currency: 'USD',
+  collected: {
+    currency: 'USD',
+    grossMinor: 8000,
+    receivedMinor: 7700,
+    feesMinor: 300,
+    creditUsedMinor: 0,
+    allocation: [
+      { code: '4400', label: 'Own products sold', group: 'earned', amountMinor: 5000 },
+      { code: '4000', label: 'Commission on sellers’ orders', group: 'earned', amountMinor: 1200 },
+      { code: '4200', label: 'Shipping charged', group: 'delivery', amountMinor: 500 },
+      { code: '2000', label: 'Owed to sellers', group: 'others', amountMinor: 1300 }
+    ],
+    allocatedMinor: 8000,
+    differenceMinor: 0,
+    otherCurrencies: false
+  },
   moneyIn: [
     { code: '4000', title: 'Commission on sellers’ orders', currency: 'USD', debitsMinor: 0, creditsMinor: 1200, netMinor: 1200 },
     { code: '4400', title: 'Own products sold (AfroTransact Retail)', currency: 'USD', debitsMinor: 0, creditsMinor: 5000, netMinor: 5000 },

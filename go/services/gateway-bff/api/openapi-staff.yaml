@@ -8540,11 +8540,34 @@ components:
         netMinor: {type: integer, format: int64, description: 'The movement on the account''s normal side (money in for revenue, owed for a liability)'}
     LedgerSummary:
       type: object
-      required: [from, to, currency, moneyIn, bySource, heldForOthers, costs, cash, note]
+      required: [from, to, currency, collected, moneyIn, bySource, heldForOthers, costs, cash, note]
       properties:
         from: {type: string}
         to: {type: string}
         currency: {type: string}
+        collected:
+          type: object
+          required: [currency, grossMinor, receivedMinor, feesMinor, creditUsedMinor, allocation, allocatedMinor, differenceMinor, otherCurrencies]
+          description: What customers paid in the period (only the journals where their money arrives) and where every dollar of it went. The two sides come from the same journals, so the difference is a check that should be zero.
+          properties:
+            currency: {type: string}
+            grossMinor: {type: integer, format: int64, description: 'Received in Stripe after fees + Stripe fees + store credit used'}
+            receivedMinor: {type: integer, format: int64}
+            feesMinor: {type: integer, format: int64}
+            creditUsedMinor: {type: integer, format: int64}
+            allocation:
+              type: array
+              items:
+                type: object
+                required: [code, label, group, amountMinor]
+                properties:
+                  code: {type: string}
+                  label: {type: string}
+                  group: {type: string, enum: [earned, delivery, others]}
+                  amountMinor: {type: integer, format: int64}
+            allocatedMinor: {type: integer, format: int64}
+            differenceMinor: {type: integer, format: int64, description: grossMinor minus allocatedMinor; zero when the ledger is consistent}
+            otherCurrencies: {type: boolean, description: True when the period also has money in another currency (not counted here)}
         moneyIn: {type: array, items: {$ref: '#/components/schemas/LedgerSummaryRow'}}
         bySource:
           type: array

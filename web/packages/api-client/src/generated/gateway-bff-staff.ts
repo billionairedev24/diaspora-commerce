@@ -7786,6 +7786,38 @@ export interface components {
             from: string;
             to: string;
             currency: string;
+            /** @description What customers paid in the period (only the journals where their money arrives) and where every dollar of it went. The two sides come from the same journals, so the difference is a check that should be zero. */
+            collected: {
+                currency: string;
+                /**
+                 * Format: int64
+                 * @description Received in Stripe after fees + Stripe fees + store credit used
+                 */
+                grossMinor: number;
+                /** Format: int64 */
+                receivedMinor: number;
+                /** Format: int64 */
+                feesMinor: number;
+                /** Format: int64 */
+                creditUsedMinor: number;
+                allocation: {
+                    code: string;
+                    label: string;
+                    /** @enum {string} */
+                    group: "earned" | "delivery" | "others";
+                    /** Format: int64 */
+                    amountMinor: number;
+                }[];
+                /** Format: int64 */
+                allocatedMinor: number;
+                /**
+                 * Format: int64
+                 * @description grossMinor minus allocatedMinor; zero when the ledger is consistent
+                 */
+                differenceMinor: number;
+                /** @description True when the period also has money in another currency (not counted here) */
+                otherCurrencies: boolean;
+            };
             moneyIn: components["schemas"]["LedgerSummaryRow"][];
             bySource: {
                 /** @enum {string} */

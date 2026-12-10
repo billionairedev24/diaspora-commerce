@@ -25,6 +25,17 @@ func TestStaffLedgerConformance(t *testing.T) {
 		switch r.URL.Path {
 		case "/v1/ledger/summary":
 			asked = append(asked, r.URL.RawQuery)
+			if r.URL.Query().Get("types") != "" {
+				// Only the journals where a customer's money arrives: 5,175 reached us (5,000 after Stripe's 175 fee ... plus the fee itself),
+				// and every dollar of it is a credit: own products 4,000, sales tax 175, shipping 1,000.
+				writeJ(w, 200, []any{
+					map[string]any{"code": "1000", "currency": "USD", "debitsMinor": 5000, "creditsMinor": 0, "balanceMinor": 5000},
+					map[string]any{"code": "5000", "currency": "USD", "debitsMinor": 175, "creditsMinor": 0, "balanceMinor": 175},
+					map[string]any{"code": "4400", "currency": "USD", "debitsMinor": 0, "creditsMinor": 4000, "balanceMinor": 4000},
+					map[string]any{"code": "2100", "key": "TX", "currency": "USD", "debitsMinor": 0, "creditsMinor": 175, "balanceMinor": 175},
+					map[string]any{"code": "4200", "currency": "USD", "debitsMinor": 0, "creditsMinor": 1000, "balanceMinor": 1000}})
+				return true
+			}
 			writeJ(w, 200, []any{
 				map[string]any{"code": "4000", "currency": "USD", "debitsMinor": 0, "creditsMinor": 1200, "balanceMinor": 1200},
 				map[string]any{"code": "4400", "currency": "USD", "debitsMinor": 0, "creditsMinor": 5000, "balanceMinor": 5000},
@@ -79,8 +90,14 @@ func TestStaffLedgerConformance(t *testing.T) {
 	if held != 12500 { // sellers 7000 + 3000 added up under one account, gift cards 2500: owed onward, never revenue
 		t.Fatalf("held for others = %v", held)
 	}
-	if len(asked) != 1 || !strings.Contains(asked[0], "from=2026-12-01") || !strings.Contains(asked[0], "to=2026-12-09") {
+	if len(asked) != 2 || !strings.Contains(asked[0], "from=2026-12-01") || !strings.Contains(asked[0], "to=2026-12-09") || !strings.Contains(asked[1], "types=CAPTURE") {
 		t.Fatalf("payments asked %v", asked)
+	}
+	// What customers paid and where it went add up exactly: received 5,000 + Stripe fees 175 = own products + tax + shipping.
+	col := got["collected"].(map[string]any)
+	if col["grossMinor"].(float64) != 5175 || col["receivedMinor"].(float64) != 5000 || col["feesMinor"].(float64) != 175 ||
+		col["allocatedMinor"].(float64) != 5175 || col["differenceMinor"].(float64) != 0 || len(col["allocation"].([]any)) != 3 {
+		t.Fatalf("collected = %v", col)
 	}
 
 	// Lines: the store is named, the order opens its sheet, a Stripe link is only ever a Stripe dashboard address.

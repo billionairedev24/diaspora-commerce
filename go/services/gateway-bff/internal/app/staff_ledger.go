@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/url"
 	"regexp"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -75,6 +77,34 @@ var ledgerAccounts = map[string]ledgerAccount{
 	"5300": {"Refunds not recovered from sellers", "cost", ""},
 }
 
+// ledgerTypes says what each journal type is in plain words (payments' JournalType).
+var ledgerTypes = map[string]string{
+	"CAPTURE": "Customer paid for an order", "REFUND": "Refund to a customer", "REFUND_SETTLED": "Refund paid out by Stripe",
+	"TRANSFER": "Paid out to a seller", "TRANSFER_REVERSAL": "Seller payout taken back", "DISPUTE_OPENED": "Chargeback opened",
+	"DISPUTE_WON": "Chargeback won", "DISPUTE_LOST": "Chargeback lost", "PROVIDER_FEE": "Provider fee charged",
+	"PROVIDER_FEE_COLLECTED": "Provider fee collected", "LABEL_CHARGE": "Shipping label bought for a seller", "LABEL_CREDIT": "Shipping label credited back",
+	"LABEL_RECOVERY": "Label cost recovered", "PLAN_FEE_WITHHELD": "Seller plan fee taken from earnings", "PLAN_FEE_RELEASED": "Seller plan fee given back",
+	"PLAN_FEE_SETTLED": "Seller plan fee settled", "SUPPLIER_PAYABLE": "Retail supplier invoice released", "SUPPLIER_PAYMENT": "Retail supplier paid",
+	"ADJUSTMENT": "Correction by Finance", "CREDIT_GRANT": "Store credit given", "CREDIT_ADJUSTMENT": "Store credit corrected",
+	"GIFT_CARD_SOLD": "Gift card sold", "GIFT_CARD_ISSUED": "Gift card issued", "GIFT_CARD_REDEEMED": "Gift card redeemed", "GIFT_CARD_VOIDED": "Gift card voided",
+	"MEMBERSHIP_CHARGE": "Shopper membership paid", "MEMBERSHIP_REFUND": "Shopper membership refunded", "TRANSFER_RECOVERY_OPENED": "Seller payout could not be taken back",
+}
+
+// ledgerInflow are the journal types where a customer's money arrives: the "what customers paid" statement counts only these.
+const ledgerInflow = "CAPTURE,MEMBERSHIP_CHARGE,GIFT_CARD_SOLD"
+
+// allocation says which line of the statement each account's credits fall under (credits of an inflow journal are where the money went).
+type ledgerAllocation struct{ label, group string }
+
+var ledgerAllocations = map[string]ledgerAllocation{
+	"2000": {"Owed to sellers and providers", "others"}, "2100": {"Sales tax to remit", "others"}, "2650": {"Gift cards sold (not yet redeemed)", "others"},
+	"2600": {"Customer credit", "others"}, "2200": {"Customer refunds owed", "others"},
+	"4400": {"Own products sold (AfroTransact Retail)", "earned"}, "4000": {"Commission on sellers' orders", "earned"}, "4050": {"Service connection fees", "earned"},
+	"4300": {"Provider late-cancellation fees", "earned"}, "4600": {"Seller plan fees", "earned"}, "4700": {"Shopper memberships", "earned"},
+	"4100": {"Fulfilled by AfroTransact fees", "delivery"}, "4200": {"Shipping charged to customers", "delivery"},
+	"4250": {"Local delivery fees (AfroTransact delivers)", "delivery"}, "4500": {"Shipping label handling", "delivery"},
+}
+
 var ledgerSources = []struct{ key, label string }{
 	{"own", "Own products (AfroTransact Retail)"},
 	{"sellers", "Sellers' orders (commission and fees)"},
@@ -140,6 +170,15 @@ func (s *staffLedgerImpl) Summary(ctx context.Context, c *domain.Caller, from, t
 	if err := sc.get(ctx, sc.up.Payments, "/v1/ledger/summary", q, &raw); err != nil {
 		return nil, err
 	}
+	// What customers paid in the period (only the journals where their money arrives) and where every dollar of it went.
+	qi := url.Values{"types": {ledgerInflow}}
+	for k, v := range q {
+		qi[k] = v
+	}
+	var inflow []any
+	if err := sc.get(ctx, sc.up.Payments, "/v1/ledger/summary", qi, &inflow); err != nil {
+		return nil, err
+	}
 	// One row per account code and currency (sub-accounts of a seller, a jurisdiction or a supplier are added up).
 	type key struct{ code, currency string }
 	acc := map[key]*ledgerTotals{}
@@ -180,9 +219,53 @@ func (s *staffLedgerImpl) Summary(ctx context.Context, c *domain.Caller, from, t
 			bySource = append(bySource, jobj{"key": src.key, "label": src.label, "currency": cur, "netMinor": minor})
 		}
 	}
-	return jobj{"from": f, "to": t, "currency": currency, "moneyIn": sections["in"], "bySource": bySource, "heldForOthers": sections["held"],
+	return jobj{"from": f, "to": t, "currency": currency, "collected": ledgerCollected(inflow, currency), "moneyIn": sections["in"], "bySource": bySource, "heldForOthers": sections["held"],
 		"costs": sections["cost"], "cash": sections["cash"],
 		"note": "Money in is what AfroTransact earned in the period (by when each movement happened). Held for others is owed onward (sellers, tax, customer credit, gift cards) and is not revenue."}, nil
+}
+
+// ledgerCollected is the statement "what customers paid, and where it went". Gross = what reached Stripe after fees (debits of 1000) +
+// the Stripe fees (debits of 5000) + store credit used (debits of 2600) over the inflow journals; every line of the allocation is a credit of
+// the same journals, so the two sides add up exactly and the difference shown is a check, not an estimate.
+func ledgerCollected(inflow []any, currency string) jobj {
+	var received, fees, credit int64
+	alloc := map[string]int64{}
+	order := []string{}
+	other := false
+	for _, it := range inflow {
+		o, _ := it.(map[string]any)
+		if jstr(o, "currency") != currency {
+			other = true
+			continue
+		}
+		code := jstr(o, "code")
+		deb, cred := int64(numberOf(o, "debitsMinor")), int64(numberOf(o, "creditsMinor"))
+		switch code {
+		case "1000":
+			received += deb
+		case "5000":
+			fees += deb
+		case "2600":
+			credit += deb
+		}
+		if _, ok := ledgerAllocations[code]; ok && cred-deb != 0 && code != "2600" && code != "2200" {
+			if _, seen := alloc[code]; !seen {
+				order = append(order, code)
+			}
+			alloc[code] += cred - deb
+		}
+	}
+	sort.Strings(order)
+	rows := []any{}
+	var allocated int64
+	for _, code := range order {
+		a := ledgerAllocations[code]
+		rows = append(rows, jobj{"code": code, "label": a.label, "group": a.group, "amountMinor": alloc[code]})
+		allocated += alloc[code]
+	}
+	gross := received + fees + credit
+	return jobj{"currency": currency, "grossMinor": gross, "receivedMinor": received, "feesMinor": fees, "creditUsedMinor": credit, "allocation": rows,
+		"allocatedMinor": allocated, "differenceMinor": gross - allocated, "otherCurrencies": other}
 }
 
 func (s *staffLedgerImpl) Lines(ctx context.Context, c *domain.Caller, in url.Values) (map[string]any, error) {
@@ -282,7 +365,13 @@ func (s *staffLedgerImpl) Lines(ctx context.Context, c *domain.Caller, in url.Va
 		if !strings.HasPrefix(stripeURL, stripeURLPrefix) {
 			stripeURL = ""
 		}
-		items = append(items, jobj{"journalId": jstr(l, "journalId"), "occurredAt": jstr(l, "occurredAt"), "type": domain.Humanize(jstr(l, "type")), "description": jstr(l, "description"),
+		typeLabel := firstNonEmpty(ledgerTypes[jstr(l, "type")], domain.Humanize(jstr(l, "type")))
+		desc := jstr(l, "description")
+		if orderID != "" && orderNo != "" && orderNo != "Order" {
+			// The order number, never the internal id the ledger wrote into its own description.
+			desc = strings.ReplaceAll(desc, orderID, orderNo)
+		}
+		items = append(items, jobj{"journalId": jstr(l, "journalId"), "occurredAt": jstr(l, "occurredAt"), "type": typeLabel, "description": desc,
 			"orderId": orderID, "orderNumber": orderNo, "orderHref": orderHref, "stripeRef": jstr(l, "stripeRef"), "stripeUrl": stripeURL,
 			"accountCode": jstr(l, "accountCode"), "account": account, "debitMinor": debit, "creditMinor": credit, "currency": jstr(l, "currency"),
 			"orgId": jstr(l, "orgId"), "seller": orgName(jstr(l, "orgId"))})
@@ -292,3 +381,83 @@ func (s *staffLedgerImpl) Lines(ctx context.Context, c *domain.Caller, in url.Va
 
 // scopedToOrg is true for the accounts whose key is a seller or provider organisation (payable, provider fees, chargeback reserve).
 func scopedToOrg(code string) bool { return code == "2000" || code == "1200" || code == "2300" }
+
+// ledgerOwner is who and what a Stripe object is about, read from the ledger entries booked against it.
+type ledgerOwner struct {
+	stores, orders []string
+	orderIDs       []string
+}
+
+// ledgerOwners names the store(s) and order(s) behind each Stripe reference. A reference the ledger has never booked is absent from the
+// answer (the caller says so in words); this never fails a request: when payments cannot be asked, nothing is named.
+func ledgerOwners(ctx context.Context, sc staffCtx, refs []string) map[string]*ledgerOwner {
+	out := map[string]*ledgerOwner{}
+	clean := []string{}
+	seen := map[string]bool{}
+	for _, r := range refs {
+		if r = strings.TrimSpace(r); stripeRefRE.MatchString(r) && !seen[r] {
+			seen[r] = true
+			clean = append(clean, r)
+		}
+	}
+	type line struct{ ref, org, order string }
+	var lines []line
+	orgSeen, ordSeen := map[string]bool{}, map[string]bool{}
+	var orgIDs, orderIDs []string
+	for i := 0; i < len(clean); i += 40 {
+		batch := clean[i:min(i+40, len(clean))]
+		for page := 0; page < 10; page++ {
+			var raw jobj
+			q := url.Values{"stripeRef": {strings.Join(batch, ",")}, "from": {"2020-01-01"}, "to": {time.Now().UTC().Format("2006-01-02")}, "size": {"100"}, "page": {strconv.Itoa(page)}}
+			if err := sc.get(ctx, sc.up.Payments, "/v1/ledger/lines", q, &raw); err != nil {
+				return out
+			}
+			items := objs(raw, "items")
+			for _, l := range items {
+				org := jstr(l, "orgId")
+				if org == "" && scopedToOrg(jstr(l, "accountCode")) {
+					org = jstr(l, "accountKey")
+				}
+				ord := jstr(l, "orderId")
+				lines = append(lines, line{jstr(l, "stripeRef"), org, ord})
+				if org != "" && ledgerIDRE.MatchString(org) && !orgSeen[org] {
+					orgSeen[org] = true
+					orgIDs = append(orgIDs, org)
+				}
+				if ord != "" && ledgerIDRE.MatchString(ord) && !ordSeen[ord] {
+					ordSeen[ord] = true
+					orderIDs = append(orderIDs, ord)
+				}
+			}
+			if len(items) < 100 || int64((page+1)*100) >= int64(numberOf(raw, "total")) {
+				break
+			}
+		}
+	}
+	orgNames := sc.names.resolve(ctx, sc, nameOrg, orgIDs)
+	orderNames := sc.names.resolve(ctx, sc, nameOrder, orderIDs)
+	add := func(list []string, v string) []string {
+		if v == "" || slices.Contains(list, v) {
+			return list
+		}
+		return append(list, v)
+	}
+	for _, l := range lines {
+		o := out[l.ref]
+		if o == nil {
+			o = &ledgerOwner{}
+			out[l.ref] = o
+		}
+		if l.org != "" {
+			o.stores = add(o.stores, firstNonEmpty(orgNames[l.org], "Unknown seller"))
+		}
+		if l.order != "" {
+			o.orders = add(o.orders, firstNonEmpty(orderNames[l.order], "Order"))
+			o.orderIDs = add(o.orderIDs, l.order)
+		}
+	}
+	return out
+}
+
+// stripeRefRE is the shape of a Stripe id: a short lowercase prefix, an underscore and letters, digits or underscores.
+var stripeRefRE = regexp.MustCompile(`^[a-z]{1,10}_[A-Za-z0-9_]{4,120}$`)
