@@ -102,7 +102,7 @@ jobs:
         working-directory: java
         env:
           CORE_IT_DB: localhost:5432
-        run: ./mvnw -B -ntp verify
+        run: ./mvnw -B -ntp -fae verify
       - name: Contract route diff (every default-enabled module against /v3/api-docs of the built jar)
         run: |
           pip install -q -r tools/release/requirements-ci.txt
