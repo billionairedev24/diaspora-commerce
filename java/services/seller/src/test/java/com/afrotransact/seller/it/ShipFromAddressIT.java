@@ -36,12 +36,17 @@ class ShipFromAddressIT extends SellerIntegrationTest {
         String base = "/v1/orgs/" + org + "/ship-from-addresses";
 
         TestActors.as(TestActors.member(unique("ful"), org, "seller.fulfilment"));
+        // An approved seller already has its business address as its default location: nothing to type to start.
+        Response seeded = get(base);
+        assertThat(seeded.body().size()).isEqualTo(1);
+        assertThat(seeded.body().get(0).path("label").asString()).isEqualTo("Business address");
+        assertThat(seeded.body().get(0).path("isDefault").asBoolean()).isTrue();
         Response first = post(base, address("Houston", "77002"));
         assertThat(first.status()).isEqualTo(201);
         assertThat(first.text("/line1")).isEqualTo("4521 Main St");
         assertThat(first.text("/state")).isEqualTo("TX");
         assertThat(first.text("/country")).isEqualTo("US");
-        assertThat(first.body().path("isDefault").asBoolean()).as("first address is the default").isTrue();
+        assertThat(first.body().path("isDefault").asBoolean()).as("the business address stays the default").isFalse();
 
         Response second = post(base, address("Katy", "77494"));
         assertThat(second.body().path("isDefault").asBoolean()).isFalse();
@@ -65,8 +70,12 @@ class ShipFromAddressIT extends SellerIntegrationTest {
 
         Response remaining = delete(base + "/" + secondId);
         assertThat(remaining.status()).isEqualTo(200);
-        assertThat(remaining.body().size()).isEqualTo(1);
-        assertThat(remaining.body().get(0).path("isDefault").asBoolean()).as("default moved").isTrue();
+        assertThat(remaining.body().size()).isEqualTo(2);
+        long defaults = 0;
+        for (var a : remaining.body()) {
+            defaults += a.path("isDefault").asBoolean() ? 1 : 0;
+        }
+        assertThat(defaults).as("exactly one default after the default was deleted").isEqualTo(1);
 
         TestActors.as(TestActors.member(unique("cat"), org, "seller.catalog"));
         assertThat(get(base).status()).isEqualTo(200);
