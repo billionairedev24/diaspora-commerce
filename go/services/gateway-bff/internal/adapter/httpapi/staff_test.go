@@ -719,6 +719,9 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/v1/staff/service-areas/policy":
 		writeJ(w, 200, map[string]any{"byCategory": map[string]any{"hair & beauty": map[string]any{"defaultMiles": 20, "minMiles": 5, "maxMiles": 40}, "catering": map[string]any{"defaultMiles": 40, "minMiles": 10, "maxMiles": 100}},
 			"fallback": map[string]any{"defaultMiles": 25, "minMiles": 5, "maxMiles": 60}})
+	case p == "/v1/zones":
+		writeJ(w, 200, map[string]any{"zones": []any{map[string]any{"id": "zone-austin", "type": "DELIVERY", "ownerId": "platform", "name": "Austin, TX",
+			"centerLat": 30.27, "centerLon": -97.74, "radiusMiles": 30, "active": true}}})
 	case p == "/v1/staff/service-areas/zones":
 		writeJ(w, 200, []any{map[string]any{"key": "greater-austin", "name": "Greater Austin", "cities": []any{map[string]any{"city": "Georgetown", "state": "TX"}, map[string]any{"city": "Round Rock", "state": "TX"}}}})
 	case strings.HasPrefix(p, "/v1/staff/service-areas/"):
@@ -1010,7 +1013,7 @@ func staffBFFWith(t *testing.T, f *fakePlatform, opts ...func(d app.StaffDeps, s
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	d := app.StaffDeps{Up: port.StaffUpstreams{Identity: up("identity"), Seller: up("seller"), Orders: up("orders"), Catalog: up("catalog"), TrustOps: up("trust-ops"),
 		TaxReturns: up("tax-returns"), Payments: up("payments"), Inventory: up("inventory"), Retail: up("retail"), Fulfilment: up("fulfilment"),
-		Content: up("content"), Notifications: up("notifications"), Bookings: up("bookings"), Carrier: up("carrier-gateway"), Offers: up("offers"), Media: up("media")},
+		Content: up("content"), Notifications: up("notifications"), Bookings: up("bookings"), Carrier: up("carrier-gateway"), Offers: up("offers"), Media: up("media"), Geo: up("geo")},
 		Matrix: upstreams.NewOrgAccess(httpclient.New(httpclient.Options{Name: "identity", BaseURL: srv.URL, Metrics: metrics, Transport: http.DefaultTransport})),
 		Jobs:   exportfiles.NewMemoryJobs(), Maintenance: app.NewMaintenanceService(memcache.NewMaintenance(), nil, nil), Blobs: files, Renderer: exportfiles.NewRenderer(), ExportBasePath: "/api/bff", Log: log, Background: func(fn func()) { fn() }, RetailOrgID: "org-retail"}
 	staff := httpapi.StaffServices{Shell: app.NewStaffShellService(d), Records: app.NewStaffRecordsService(d), Dashboard: app.NewStaffDashboardService(d),

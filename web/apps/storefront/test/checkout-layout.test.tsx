@@ -42,7 +42,7 @@ describe('checkout layout', () => {
     expect(Array.from(rail.querySelectorAll('dt')).map((d) => d.textContent)).toEqual(['Items (2)', 'Delivery', 'Estimated tax', 'Order total']);
   });
 
-  it('orders the sections address, payment (Change, promo line under it), items per seller package, then a second Place your order with the total', async () => {
+  it('orders the sections address, payment (Change only once there is one to change), items per seller package, then a second Place your order with the total', async () => {
     await withJollof();
     const user = userEvent.setup();
     renderWithProviders(<CheckoutView />);
@@ -50,9 +50,10 @@ describe('checkout layout', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).slice(0, 3)).toEqual(['Delivery address', 'Payment method', 'Review items and delivery']);
     for (const n of [1, 2, 3]) expect(screen.getByTestId(`checkout-change-${n}`)).toBeInTheDocument();
     expect(screen.getByTestId('checkout-change-3')).toHaveAttribute('href', '/cart');
-    // The promo line sits under the payment section even while it is collapsed to its summary.
+    // The promo code belongs with the totals it changes (the order summary), not under the payment method.
     const pay = screen.getByTestId('checkout-step-2');
-    expect(within(pay).getByTestId('checkout-coupon-open')).toBeVisible();
+    expect(within(pay).queryByTestId('checkout-coupon-open')).toBeNull();
+    expect(screen.getByTestId('checkout-coupon-open')).toBeVisible();
     // Completed sections say so in words, not by colour alone.
     expect(screen.getByTestId('checkout-step-1')).toHaveTextContent('Completed');
 
@@ -65,7 +66,7 @@ describe('checkout layout', () => {
     expect(within(finish).getByRole('link', { name: 'Returns & Refunds' })).toHaveAttribute('href', '/legal/returns');
     expect(within(finish).getByRole('link', { name: 'Help center' })).toHaveAttribute('href', '/help');
     expect(within(finish).getByRole('button', { name: 'About sales tax' })).toBeInTheDocument();
-    await user.click(within(pay).getByTestId('checkout-coupon-open'));
-    expect(within(pay).getByLabelText('Promo code')).toBeInTheDocument();
+    await user.click(screen.getByTestId('checkout-coupon-open'));
+    expect(screen.getByLabelText('Promo code')).toBeInTheDocument();
   });
 });

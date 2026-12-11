@@ -490,6 +490,24 @@ export function CheckoutView() {
   const itemsSummary = [t('co.items', { n: itemCount }), t('co.sellers', { n: s.sellerCount }), firstPromise?.text && !pickupUnconfirmed ? (firstPromise.pickup ? t('co.pickupReady', { ready: firstPromise.text }) : t('cart.arrives', { eta: firstPromise.text })) : ''].filter(Boolean).join(' · ');
   const paymentSummary = creditPaysAll ? t('co.credit.payingAll') : payWith === 'saved' && pm ? `${pm.label}${pm.expires ? ` · ${t('pay.expires', { date: pm.expires })}` : ''}` : t('co.needPayment');
 
+  const promoEl = (
+    <PromoCode
+      coupon={s.coupon}
+      draft={couponDraft}
+      setDraft={setCouponDraft}
+      busy={busy}
+      onApply={() => {
+        setError(null);
+        setAppliedCoupon(couponDraft.trim().toUpperCase());
+      }}
+      onRemove={() => {
+        setError(null);
+        setAppliedCoupon('');
+        setCouponDraft('');
+      }}
+    />
+  );
+
   return (
     <div className={styles.layout}>
       <div className={styles.mainCol}>
@@ -549,23 +567,7 @@ export function CheckoutView() {
           </div>
         </CheckoutStep>
 
-        <CheckoutStep n={2} id="co-payment-title" title={t('co.step.payment')} state={stateOf(2)} onChange={open(2)} keepMounted summary={savedPaymentOk ? <p className={styles.plain}>{paymentSummary}</p> : null} extra={
-          <PromoCode
-            coupon={s.coupon}
-            draft={couponDraft}
-            setDraft={setCouponDraft}
-            busy={busy}
-            onApply={() => {
-              setError(null);
-              setAppliedCoupon(couponDraft.trim().toUpperCase());
-            }}
-            onRemove={() => {
-              setError(null);
-              setAppliedCoupon('');
-              setCouponDraft('');
-            }}
-          />
-          }>
+        <CheckoutStep n={2} id="co-payment-title" title={t('co.step.payment')} state={stateOf(2)} onChange={open(2)} keepMounted summary={savedPaymentOk ? <p className={styles.plain}>{paymentSummary}</p> : null}>
           <PaymentStep
             s={s}
             total={total}
@@ -620,6 +622,7 @@ export function CheckoutView() {
 
       <CheckoutOrderPanel
         s={s}
+        promo={promoEl}
         pickups={pickups}
         shippingMinor={selectedShipping}
         total={total}

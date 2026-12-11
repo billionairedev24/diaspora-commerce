@@ -215,6 +215,19 @@ function ServiceAreaSettings() {
   );
 }
 
+/** Where AfroTransact is present: the places its delivery collects from. A seller location inside one, or within the pickup radius of one, can switch "AfroTransact collects from here" on. */
+function DeliveryZoneSettings() {
+  return (
+    <section aria-label="Where AfroTransact delivers" className="flex flex-col gap-3" data-testid="delivery-zone-settings">
+      <h2 className="m-0 text-lg font-semibold">Where AfroTransact delivers</h2>
+      <p className="m-0 max-w-[80ch] text-sm text-muted">
+        Add every place AfroTransact has people on the ground. A seller whose location is inside one of these, or close to it, can switch on AfroTransact collection. Until a place is added here, sellers there are refused.
+      </p>
+      <ResourceTable resource="delivery-zones" urlPrefix="delivery-zones" />
+    </section>
+  );
+}
+
 /** Settings → Markets & locations. */
 export function MarketsView() {
   const launched = useFeatures();
@@ -224,6 +237,7 @@ export function MarketsView() {
         Only what is live or planned shows: countries, their states and their cities. Change a status, add states and cities, or remove one right in the tree; every change is a draft until you publish it.
       </p>
       <MarketsTree api={staffApi().markets} />
+      <DeliveryZoneSettings />
       {launched.services ? <ServiceAreaSettings /> : null}
     </ModulePage>
   );

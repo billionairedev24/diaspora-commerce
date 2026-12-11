@@ -13,4 +13,8 @@ SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'taxreturns', 'taxreturns') WH
 SELECT 'CREATE DATABASE catalog OWNER catalog' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'catalog') \gexec
 SELECT 'CREATE DATABASE taxreturns OWNER taxreturns' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'taxreturns') \gexec
 SQL
+# A module migrates inside its own schema and its role cannot create schemas (ModuleMigration), so each transitional database
+# gets the schema its module expects, owned by the module's role.
+psql -v ON_ERROR_STOP=1 -q -d catalog -c 'CREATE SCHEMA IF NOT EXISTS catalog AUTHORIZATION catalog'
+psql -v ON_ERROR_STOP=1 -q -d taxreturns -c 'CREATE SCHEMA IF NOT EXISTS tax_returns AUTHORIZATION taxreturns'
 echo "ci databases ready"

@@ -4,6 +4,7 @@ import { type CartPreorder, type CheckoutSummary, legalHref, type TotalChange } 
 import { useFormatters } from '@afrotransact/i18n/react';
 import { Button, CaretLeft, CheckCircle, Circle, CircleNotch, InfoTip } from '@afrotransact/ui';
 import Link from 'next/link';
+import { type ReactNode } from 'react';
 
 import memberStyles from '@/components/membership/Membership.module.css';
 import { MembershipUpsell } from '@/components/membership/MembershipUpsell';
@@ -58,6 +59,8 @@ type Props = {
   totalChange?: TotalChange | null;
   onConfirmTotal?: () => void;
   onDismissTotal?: () => void;
+  /** The promo code line: it belongs with the totals it changes, not under the payment method. */
+  promo?: ReactNode;
 };
 
 /** The one legal line next to Place your order: placing the order means the privacy notice and the conditions of use. */
@@ -337,6 +340,7 @@ export function CheckoutOrderPanel(props: Props) {
               <dd data-testid={estimated ? 'checkout-total' : 'checkout-total-before-tax'}>{fmt.money(estimated ? total : beforeTax)}</dd>
             </div>
           </dl>
+          {props.promo ? <div className={styles.promoWrap}>{props.promo}</div> : null}
           {(s.membership?.cashbackMinor ?? 0) > 0 && (
             <p className={styles.fine} data-testid="checkout-membership-earn">
               {t('co.mem.earn', { amount: fmt.money(s.membership?.cashbackMinor ?? 0) })}

@@ -127,3 +127,24 @@ export const serviceZonesDef: MockResource = {
     }
   }
 };
+
+/* Where AfroTransact delivers (geo's DELIVERY zones): a centre and a radius; a seller location inside one, or within the pickup radius, may switch collection on. */
+export function seedDeliveryZones(now: Date): MockRecord[] {
+  const at = now.toISOString();
+  return [{ id: 'zone-austin', fields: { name: 'Austin, TX', radiusMiles: 30, state: 'On', coverage: '30 miles around Austin, TX' }, activity: [{ at, actor: 'System', text: 'Seeded default' }] }];
+}
+
+export const deliveryZonesDef: MockResource = {
+  title: 'Where AfroTransact delivers',
+  columns: [{ key: 'name', label: 'Place', kind: 'strong', width: 24 }, { key: 'coverage', label: 'Coverage', kind: 'text', width: 36 }, { key: 'state', label: 'Collection', kind: 'status', width: 12 }],
+  facets: [{ value: 'On', label: 'On' }, { value: 'Off', label: 'Off' }],
+  statusKey: 'state',
+  search: ['name'],
+  searchPlaceholder: 'Zone name',
+  sort: (a, b) => str(a.fields.name).localeCompare(str(b.fields.name)),
+  exportable: false,
+  titleOf: (r) => str(r.fields.name),
+  subtitleOf: (r) => str(r.fields.coverage),
+  sections: [['Where', ['name', 'radiusMiles', 'state']]],
+  actions: []
+};

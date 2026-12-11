@@ -12,8 +12,8 @@ export type StepState = 'open' | 'done' | 'pending';
 
 /**
  * One checkout section, a flat block between two rules. The marker shows where the shopper is: a number while the section is
- * to do or open, a check once it is done (and the state is said in words for screen readers). Open: the full body. Done or
- * pending: the heading, a one-line summary and a Change link that opens it. `keepMounted` keeps the body in the page (hidden)
+ * to do or open, a check once it is done (and the state is said in words for screen readers). Open: the full body. Done: the heading, a one-line summary and a Change link that opens it. Pending (not reached yet, nothing chosen to change):
+ * the heading only. `keepMounted` keeps the body in the page (hidden)
  * while collapsed: the Stripe Payment Element has to stay mounted so Place your order can confirm it. `changeHref` makes
  * Change a link to another page (the items section changes in the cart); `extra` is always visible under the section.
  */
@@ -66,6 +66,7 @@ export function CheckoutStep({
           {t('co.change')}
         </Link>
       ) : (
+        state === 'done' &&
         !open &&
         onChange && (
           <button type="button" className={`link-button ${styles.stepChange}`} onClick={onChange} aria-label={aria} data-testid={`checkout-change-${n}`}>
