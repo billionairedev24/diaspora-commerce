@@ -71,6 +71,9 @@ final class CoreRun {
                 "at.modules.delivery-runs.enabled=false",
                 "at.modules.ai-gateway.enabled=false",
                 "at.modules.mcp-server.enabled=false",
+                // Spring Session's JDBC store wants one DataSource; with two modules and no identity module there is none to prefer, and these
+                // tests keep no sessions.
+                "spring.autoconfigure.exclude=org.springframework.boot.session.jdbc.autoconfigure.JdbcSessionAutoConfiguration",
                 "at.catalog.offers.mode=http",
                 "at.catalog.seller.mode=http",
                 "at.catalog.orders.mode=http",
