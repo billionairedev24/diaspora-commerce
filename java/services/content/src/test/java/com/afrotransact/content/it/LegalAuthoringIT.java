@@ -32,7 +32,10 @@ class LegalAuthoringIT extends ContentIntegrationTest {
         assertThat(draft.get("updatedBy").asString()).isEqualTo("editor-a");
         assertThat(draft.get("needsReview").toString()).isEqualTo("[\"fr\"]");
         assertThat(json(get(DOC)).get("version").asString()).isEqualTo(liveBefore);
-        assertThat(json(get(DOC + "/history")).toString()).doesNotContain("9.1");
+        // The draft is not in the public history. The versions are compared (the document's own text may mention a section 9.1).
+        for (JsonNode entry : json(get(DOC + "/history"))) {
+            assertThat(entry.get("version").asString()).isNotEqualTo("9.1");
+        }
         JsonNode overview = json(get("/v1/legal/overview"));
         assertThat(overview.size()).isEqualTo(21);
         JsonNode fees = null;
