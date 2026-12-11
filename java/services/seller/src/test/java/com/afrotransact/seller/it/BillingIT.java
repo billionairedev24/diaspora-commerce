@@ -52,8 +52,10 @@ class BillingIT extends SellerIntegrationTest {
         assertThat(get("/v1/plans").body().valueStream().map(p -> p.path("code").asString()))
                 .contains("seller_essentials", "seller_growth", "seller_pro", "provider_solo", "provider_studio",
                         "provider_business");
-        assertThat(get("/v1/plans?kind=SELLER").body().get(0).at("/prices/0/perMonthLabel").asString())
-                .isEqualTo("Free");
+        // Essentials by its code: other tests add plans to this shared catalogue, so it is not always the first.
+        JsonNode essentials = get("/v1/plans?kind=SELLER").body().valueStream()
+                .filter(p -> "seller_essentials".equals(p.path("code").asString())).findFirst().orElseThrow();
+        assertThat(essentials.at("/prices/0/perMonthLabel").asString()).isEqualTo("Free");
     }
 
     @Test

@@ -634,6 +634,22 @@ export function DataTable<T>(props: DataTableProps<T>) {
             <X size={14} aria-hidden /> Clear selection
           </button>
           <span className="flex-1" />
+          {onExport ? (
+            <span role="group" aria-label="Export the selected rows" className="flex items-center gap-1.5">
+              <span className="text-muted">Export selected as</span>
+              {(['pdf', 'xlsx', 'csv'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  disabled={exporting}
+                  onClick={() => void runExport(f)}
+                  className="h-8 rounded-pill border border-border-strong bg-surface px-3 text-xs font-semibold hover:bg-surface-hover disabled:opacity-60 pointer-coarse:h-11"
+                >
+                  {f === 'xlsx' ? 'Excel' : f.toUpperCase()}
+                </button>
+              ))}
+            </span>
+          ) : null}
           {bulkActions ? bulkActions(selectedIds.map((sid) => seen.current.get(sid)).filter((r): r is T => r !== undefined), clear) : null}
         </div>
       ) : null}

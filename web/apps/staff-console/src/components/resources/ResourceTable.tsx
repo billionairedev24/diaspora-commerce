@@ -18,7 +18,7 @@ import { staffApi } from '@/lib/api';
 import { idempotencyKey } from '@/lib/format';
 import { useSheetUrl } from '@/lib/use-sheet-url';
 
-import { BulkActions } from './BulkActions';
+import { BULK_ACTIONS, BulkActions } from './BulkActions';
 import { Cell, columnLabel, DeviceCell } from './cells';
 import { FormFields } from './FormFields';
 import { RecordSheet } from './RecordSheet';
@@ -149,6 +149,8 @@ export function ResourceTable({
         columns={columns}
         data={data?.rows ?? []}
         getRowId={(r) => r.id}
+        // Ticking rows is offered only when something can be done with them: an action, a delete, or an export of just those rows.
+        enableSelection={Boolean(BULK_ACTIONS[resource]) || Boolean(data?.exportable) || (data?.rows ?? []).some((r) => r.actions?.some((x) => x.key === 'delete'))}
         rowLabel={(r) => String(r.cells[data?.columns[0]?.key ?? ''] ?? r.id)}
         state={state}
         mode="server"
