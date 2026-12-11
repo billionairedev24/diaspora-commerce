@@ -1,6 +1,6 @@
 'use client';
 
-import { type ResourceRow, staffKeys, staffQueries } from '@afrotransact/api-client';
+import { type ResourceRow, staffKeys } from '@afrotransact/api-client';
 import { Button, TextField, useToast } from '@afrotransact/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -8,23 +8,36 @@ import { useState } from 'react';
 import { problemMessage } from '@/components/ui/States';
 import { staffApi } from '@/lib/api';
 
-const QUERY = { page: 0, size: 200 } as const;
+const PAGE = 100;
 
-/** Every place's reach in one read, keyed by the place ("state:US:TX", "city:US:TX:Houston"). */
-export function useReach(): Map<string, ResourceRow> {
-  const q = useQuery({ ...staffQueries.page(staffApi(), 'delivery-reach', QUERY) });
-  return new Map((q.data?.rows ?? []).map((r) => [r.id, r]));
+/** Every place's reach, keyed by the place ("state:US:TX", "city:US:TX:Houston"): read page by page (a page is at most 100 rows). */
+export function useReach(): { rows: Map<string, ResourceRow>; failed: boolean } {
+  const api = staffApi();
+  const q = useQuery({
+    queryKey: [...staffKeys.resource('delivery-reach'), 'all'],
+    staleTime: 15_000,
+    queryFn: async ({ signal }) => {
+      const out: ResourceRow[] = [];
+      for (let page = 0; page < 50; page++) {
+        const p = await api.listResource('delivery-reach', { page, size: PAGE }, signal);
+        out.push(...p.rows);
+        if (p.rows.length < PAGE || out.length >= (p.total ?? out.length)) break;
+      }
+      return out;
+    }
+  });
+  return { rows: new Map((q.data ?? []).map((r) => [r.id, r])), failed: q.isError };
 }
 
 /**
  * How far AfroTransact goes from a place: shown on its row and set there, not in a table of its own. A state that covers every city is measured
  * from our depots, a listed city from itself; beyond it a shopper is offered a quote or a call. Empty means no reach.
  */
-export function ReachControl({ id, place, reach, canEdit }: { id: string; place: string; reach: Map<string, ResourceRow>; canEdit: boolean }) {
+export function ReachControl({ id, place, reach, canEdit }: { id: string; place: string; reach: ReturnType<typeof useReach>; canEdit: boolean }) {
   const api = staffApi();
   const qc = useQueryClient();
   const toast = useToast();
-  const row = reach.get(id);
+  const row = reach.rows.get(id);
   const miles = row ? String(row.cells.miles ?? '') : '';
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
@@ -38,6 +51,7 @@ export function ReachControl({ id, place, reach, canEdit }: { id: string; place:
     },
     onError: (e) => toast.show(problemMessage(e), 'error')
   });
+  if (reach.failed) return <span className="text-xs text-danger">Could not load how far we go. Reload the page to try again.</span>;
   if (!row) return null;
   return (
     <span className="flex flex-wrap items-center gap-2 text-xs" data-testid="reach-control">

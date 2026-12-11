@@ -1,0 +1,130 @@
+# Purges old container images from GHCR. MANUAL ONLY, and a dry run unless `delete` is set to DELETE: the first run only lists what it would remove.
+#
+# Always kept, per image:
+#   - every tag pinned in a values-*.yaml of the repo (what uat and prod run, and what a rollback can go back to);
+#   - the newest KEEP versions;
+#   - anything younger than DAYS days;
+#   - the signature, attestation and SBOM artifacts (sha256-<digest>.sig / .att / .sbom) of every version it keeps.
+# Everything else (untagged leftovers, old build tags, orphaned signatures) goes.
+name: ghcr-cleanup
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Keep anything younger than this many days
+        default: '14'
+      keep:
+        description: Keep at least this many of the newest versions of each image
+        default: '10'
+      delete:
+        description: Type DELETE to really delete; anything else is a dry run that only lists
+        default: 'dry-run'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: ghcr-cleanup
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Purge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+          DAYS: ${{ inputs.days }}
+          KEEP: ${{ inputs.keep }}
+          DELETE: ${{ inputs.delete }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, re, subprocess, sys, urllib.parse
+
+          owner, repo = os.environ["OWNER"].lower(), os.environ["REPO"].lower()
+          days, keep, really = int(os.environ["DAYS"]), int(os.environ["KEEP"]), os.environ["DELETE"] == "DELETE"
+          if days < 1 or keep < 3:
+              sys.exit("days must be at least 1 and keep at least 3")
+
+          def gh(*args, check=True):
+              r = subprocess.run(["gh", "api", *args], capture_output=True, text=True)
+              if r.returncode and check:
+                  sys.exit(f"gh api {' '.join(args)}: {r.stderr.strip()}")
+              return r
+
+          # Every tag the repo pins (helm values of every chart): these are what environments run and roll back to.
+          pinned = set()
+          for root, _, files in os.walk("."):
+              if ".git" in root:
+                  continue
+              for f in files:
+                  if f.startswith("values") and f.endswith((".yaml", ".yml")):
+                      for m in re.finditer(r"^\s*tag:\s*['\"]?([A-Za-z0-9_.\-]+)", open(os.path.join(root, f)).read(), re.M):
+                          pinned.add(m.group(1))
+          print(f"{len(pinned)} pinned tags are never deleted")
+
+          # The images of this repository: ghcr.io/<owner>/<repo>/<service>.
+          names = []
+          page = 1
+          while True:
+              r = gh(f"/users/{owner}/packages?package_type=container&per_page=100&page={page}", check=False)
+              if r.returncode:
+                  r = gh(f"/orgs/{owner}/packages?package_type=container&per_page=100&page={page}")
+              batch = json.loads(r.stdout)
+              names += [p["name"] for p in batch if p["name"].lower().startswith(repo + "/")]
+              if len(batch) < 100:
+                  break
+              page += 1
+          print(f"{len(names)} images")
+
+          cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)
+          total = freed = 0
+          for name in sorted(names):
+              enc = urllib.parse.quote(name, safe="")
+              versions, page = [], 1
+              while True:
+                  r = gh(f"/users/{owner}/packages/container/{enc}/versions?per_page=100&page={page}", check=False)
+                  if r.returncode:
+                      r = gh(f"/orgs/{owner}/packages/container/{enc}/versions?per_page=100&page={page}")
+                  batch = json.loads(r.stdout)
+                  versions += batch
+                  if len(batch) < 100:
+                      break
+                  page += 1
+              versions.sort(key=lambda v: v["created_at"], reverse=True)
+
+              def tags(v):
+                  return v.get("metadata", {}).get("container", {}).get("tags", [])
+
+              artifact = lambda t: re.fullmatch(r"sha256-[0-9a-f]{64}(\.sig|\.att|\.sbom)?", t) is not None
+              images = [v for v in versions if not all(artifact(t) for t in tags(v)) or not tags(v)]
+              keepers, kept_digests = set(), set()
+              for i, v in enumerate(images):
+                  created = datetime.datetime.fromisoformat(v["created_at"].replace("Z", "+00:00"))
+                  if tags(v) and (i < keep or created >= cutoff or any(t in pinned for t in tags(v))):
+                      keepers.add(v["id"])
+                      kept_digests.add(v["name"].removeprefix("sha256:"))
+                  elif not tags(v) and created >= cutoff:
+                      keepers.add(v["id"])  # a fresh untagged version may be a layer of an image being pushed
+              doomed = []
+              for v in versions:
+                  if v["id"] in keepers:
+                      continue
+                  ts = tags(v)
+                  if ts and all(artifact(t) for t in ts):
+                      # A signature or attestation goes only with an image that is gone.
+                      if any(t.removeprefix("sha256-").split(".")[0] in kept_digests for t in ts):
+                          continue
+                  doomed.append(v)
+              total += len(doomed)
+              print(f"{name}: {len(versions)} versions, keeping {len(versions) - len(doomed)}, removing {len(doomed)}")
+              for v in doomed:
+                  print(f"   {'DELETE' if really else 'would delete'} {v['id']} {','.join(tags(v)) or '(untagged)'} {v['created_at'][:10]}")
+                  if really:
+                      d = gh("-X", "DELETE", f"/users/{owner}/packages/container/{enc}/versions/{v['id']}", check=False)
+                      if d.returncode:
+                          gh("-X", "DELETE", f"/orgs/{owner}/packages/container/{enc}/versions/{v['id']}")
+          print(f"{'deleted' if really else 'would delete'} {total} versions")
+          PY
