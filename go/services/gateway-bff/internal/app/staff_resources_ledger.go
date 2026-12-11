@@ -302,7 +302,27 @@ func reconciliationRunsResource() *staffResource {
 			col("driftMinor", "Total difference", "money", 16), col("differences", "Objects that differ", "number", 16), col("state", "Result", "status", 14), col("createdAt", "Run at", "datetime", 8)},
 		facets: domain.StaffFacets("RECONCILED", "DIFFERENCES"),
 		list:   func(ctx context.Context, sc staffCtx, q staffQuery) (staffList, error) { return list(ctx, sc, q) },
-		get:    findIn(list, "id"),
+		get: func(ctx context.Context, sc staffCtx, id string) (jobj, error) {
+			o, err := findIn(list, "id")(ctx, sc, id)
+			if err != nil {
+				return nil, err
+			}
+			// Each Stripe object that differs names its store and order, never just an id.
+			drifts := objs(o, "drifts")
+			refs := make([]string, 0, len(drifts))
+			for _, d := range drifts {
+				refs = append(refs, jstr(d, "stripeRef"))
+			}
+			owners := ledgerOwners(ctx, sc, refs)
+			for _, d := range drifts {
+				if ow := owners[jstr(d, "stripeRef")]; ow != nil {
+					d["storeName"], d["orderNumber"] = strings.Join(ow.stores, ", "), strings.Join(ow.orders, ", ")
+				} else {
+					d["storeName"] = "Not in our ledger"
+				}
+			}
+			return o, nil
+		},
 		titleOf: func(o jobj) string {
 			return "Reconciliation of " + strings.SplitN(jstr(o, "windowStart"), "T", 2)[0]
 		},
@@ -319,11 +339,11 @@ func reconciliationRunsResource() *staffResource {
 		tables: func(o jobj) []domain.DetailTable {
 			rows := []jobj{}
 			for _, d := range objs(o, "drifts") {
-				rows = append(rows, jobj{"stripeRef": jstr(d, "stripeRef"), "ledgerMinor": num(d, "ledgerMinor"), "stripeMinor": num(d, "stripeMinor"),
-					"differenceMinor": num(d, "ledgerMinor") - num(d, "stripeMinor")})
+				rows = append(rows, jobj{"stripeRef": jstr(d, "stripeRef"), "storeName": jstr(d, "storeName"), "orderNumber": jstr(d, "orderNumber"), "ledgerMinor": num(d, "ledgerMinor"),
+					"stripeMinor": num(d, "stripeMinor"), "differenceMinor": num(d, "ledgerMinor") - num(d, "stripeMinor")})
 			}
-			return []domain.DetailTable{tableOf("Stripe objects that differ", rows, []domain.Column{col("stripeRef", "Stripe object", "mono", 34), col("ledgerMinor", "Ledger", "money", 22),
-				col("stripeMinor", "Stripe", "money", 22), col("differenceMinor", "Difference", "money", 22)}, "stripeRef")}
+			return []domain.DetailTable{tableOf("Stripe objects that differ", rows, []domain.Column{col("storeName", "Store", "strong", 20), col("orderNumber", "Order", "text", 14),
+				col("stripeRef", "Stripe object", "mono", 26), col("ledgerMinor", "Ledger", "money", 14), col("stripeMinor", "Stripe", "money", 14), col("differenceMinor", "Difference", "money", 14)}, "stripeRef")}
 		},
 		links: func(jobj) []domain.RecordLink {
 			return []domain.RecordLink{{Label: "Work through the differences", Href: "/payouts?tab=reconciliation"}}
