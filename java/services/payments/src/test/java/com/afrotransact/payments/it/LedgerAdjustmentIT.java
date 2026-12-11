@@ -32,7 +32,10 @@ class LedgerAdjustmentIT extends PaymentsIntegrationTest {
                 FINANCE_PERMISSIONS);
     }
 
-    /** Captures 50.00 with a 1.75 fee in the ledger while Stripe charged 2.00: the ledger holds 0.25 more. */
+    /**
+     * Captures 50.00 with a 1.75 fee in the ledger while Stripe received 49.75 of it (the fee is the same, so no fee
+     * true-up applies): the ledger holds 0.25 more.
+     */
     private JsonNode driftOn(String date) {
         Instant day = Instant.parse(date + "T00:00:00Z");
         String order = id("ORD").replace("-", "");
@@ -41,7 +44,7 @@ class LedgerAdjustmentIT extends PaymentsIntegrationTest {
         STRIPE.chargeFees("ch_" + order, new long[] {5000, 175});
         capture(payment.path("id").asString(), order, "S1", List.of(), 5000, 175, true);
         STRIPE.balanceTransactions(day.getEpochSecond(), StripeStubs.txn("txn_" + order, "charge", "ch_" + order,
-                5000, 200, day.plusSeconds(43_200)));
+                4975, 175, day.plusSeconds(43_200)));
         runReconciliation(date);
         return item("ch_" + order);
     }

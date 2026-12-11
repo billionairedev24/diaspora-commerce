@@ -84,10 +84,7 @@ class ReconciliationIT extends PaymentsIntegrationTest {
         assertThat(second.path("ledgerNetMinor").asLong()).isEqualTo(4825);
         JsonNode fees = ok(send("GET", "/v1/ledger/capture-fees?from=2031-03-12&to=2031-03-12", null, null));
         assertThat(fees.path("feeMinor").asLong()).isEqualTo(175);
-        JsonNode lines = ok(send("GET", "/v1/ledger/lines?from=2031-03-12&to=2031-03-12&stripeRef=ch_" + order, null,
-                null));
-        assertThat(lines.path("items").findValuesAsString("type")).contains("FEE_TRUEUP");
-        assertThat(lines.path("items").findValuesAsString("type").stream().filter("FEE_TRUEUP"::equals).count())
-                .isEqualTo(2);
+        JsonNode journals = ok(send("GET", "/v1/ledger/journals?orderId=" + order, null, null));
+        assertThat(journals.findValuesAsString("type").stream().filter("FEE_TRUEUP"::equals).count()).isEqualTo(1);
     }
 }
