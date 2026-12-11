@@ -232,7 +232,7 @@ func setReach(ctx context.Context, sc staffCtx, row jobj, miles float64) error {
 			return err
 		}
 		if len(depots) == 0 && active {
-			return domain.ValidationProblem(map[string]string{"miles": "Add a fulfilment centre or hub first (Delivery dispatch): a state's distance is measured from them"})
+			return domain.ValidationProblem(map[string]string{"miles": "A state-wide distance is not available yet. Open a city under this state and set its distance there"})
 		}
 		saved := map[string]bool{}
 		if active {
