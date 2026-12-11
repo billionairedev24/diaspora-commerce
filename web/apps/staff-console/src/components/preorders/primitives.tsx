@@ -23,6 +23,9 @@ export function usePreorderAccess(): PreorderAccess {
 /** On/off switch (the design's pill toggle): role="switch" with aria-checked. */
 export function Toggle({ on, label, size = 'md', className, ...rest }: { on: boolean; label: string; size?: 'sm' | 'md' | 'lg' } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'role'>) {
   const dims = size === 'lg' ? 'h-[30px] w-14' : size === 'sm' ? 'h-5 w-[34px]' : 'h-[22px] w-10';
+  // On a touch screen every button is at least 44px (globals.css); a switch keeps its own shape (min-h-0 min-w-0) and gets the tap area from an
+  // invisible box around it, so it never turns into a square with a knob in it.
+  const tap = size === 'lg' ? 'before:-inset-y-[7px] before:-inset-x-1' : size === 'sm' ? 'before:-inset-y-3 before:-inset-x-1.5' : 'before:-inset-y-[11px] before:-inset-x-1';
   const knob = size === 'lg' ? 'top-1 size-[22px]' : size === 'sm' ? 'top-[3px] size-3.5' : 'top-[3px] size-4';
   const left = size === 'lg' ? (on ? 'left-[30px]' : 'left-1') : size === 'sm' ? (on ? 'left-[17px]' : 'left-[3px]') : on ? 'left-[21px]' : 'left-[3px]';
   return (
@@ -31,7 +34,7 @@ export function Toggle({ on, label, size = 'md', className, ...rest }: { on: boo
       role="switch"
       aria-checked={on}
       aria-label={label}
-      className={cx('relative flex-none cursor-pointer rounded-pill border-0 disabled:cursor-not-allowed disabled:opacity-45', dims, on ? 'bg-green-600' : 'bg-ink-300', className)}
+      className={cx("relative min-h-0 min-w-0 flex-none cursor-pointer rounded-pill border-0 before:absolute before:content-[''] disabled:cursor-not-allowed disabled:opacity-45", dims, tap, on ? 'bg-green-600' : 'bg-ink-300', className)}
       {...rest}
     >
       <span aria-hidden className={cx('absolute rounded-pill bg-ink-0 transition-[left]', knob, left)} />
