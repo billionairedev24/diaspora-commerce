@@ -11,7 +11,10 @@ import java.util.UUID;
 import com.afrotransact.platform.events.DomainEventPublisher;
 import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.security.PrincipalType;
+import com.afrotransact.seller.domain.Address;
 import com.afrotransact.seller.domain.AfrotransactPickup;
+import com.afrotransact.seller.domain.ApplicationData;
+import com.afrotransact.seller.domain.BusinessSection;
 import com.afrotransact.seller.domain.GeoPosition;
 import com.afrotransact.seller.domain.OrgStatus;
 import com.afrotransact.seller.domain.PickupWindow;
@@ -31,7 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class ShipFromAddressServiceImpl implements ShipFromAddressService {
+class ShipFromAddressServiceImpl implements ShipFromAddressService, ShipFromSeeding {
 
     private static final Logger LOG = LoggerFactory.getLogger(ShipFromAddressServiceImpl.class);
 
@@ -76,6 +79,35 @@ class ShipFromAddressServiceImpl implements ShipFromAddressService {
     public List<ShipFromAddress> list(String orgId) {
         guard.orgRole(orgId, READERS, STAFF_PERMISSION);
         return addresses.list(orgId);
+    }
+
+    @Override
+    @Transactional
+    public void seedFromBusiness(String orgId, ApplicationData data) {
+        try {
+            Address business = data == null || data.businessDetails() == null ? null : data.businessDetails().address();
+            if (business == null || blank(business.line1()) || blank(business.city()) || blank(business.state())
+                    || blank(business.postalCode()) || !addresses.list(orgId).isEmpty()) {
+                return;
+            }
+            BusinessSection section = data.business();
+            Instant now = Instant.now(clock);
+            String country = blank(business.country()) ? section == null || blank(section.country()) ? "US"
+                    : section.country() : business.country();
+            ShipFromAddress a = new ShipFromAddress(UUID.randomUUID(), orgId, "Business address",
+                    section == null ? null : section.storeName(), null, section == null ? null : section.phone(),
+                    business.line1(), business.line2(), business.city(), business.state(), business.postalCode(),
+                    country, false, now, now, 0).normalized();
+            a = a.withPosition(tryGeocode(a).orElse(null));
+            addresses.insert(a);
+            addresses.makeDefault(orgId, a.id());
+        } catch (RuntimeException e) {
+            LOG.info("No ship-from location was made from the business address of {}: {}", orgId, e.getMessage());
+        }
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
     }
 
     @Override

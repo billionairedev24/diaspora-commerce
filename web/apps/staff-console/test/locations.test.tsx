@@ -50,6 +50,10 @@ describe('location tree model', () => {
     expect(regionSummary({ ...tx, cities: [] })).toBe('No cities yet');
     const us: TreeCountry = { code: 'US', name: 'United States', status: 'LIVE', regionLabel: 'State', regions: [tx, { ...tx, code: 'OH', status: 'PLANNED', cities: [] }] };
     expect(countrySummary(us)).toBe('1 state live · 1 planned · 6 cities');
+    // A state that covers every city is not "0 cities".
+    const every: TreeCountry = { ...us, regions: [{ ...tx, everyCity: true, cities: [] }] };
+    expect(countrySummary(every)).toBe('1 state live · every city in 1 state');
+    expect(countrySummary({ ...every, regions: [{ ...tx, everyCity: true, cities: [city('Katy')] }] })).toBe('1 state live · every city in 1 state · 1 listed');
   });
 
   it('guards removals of places an open pre-order uses', () => {
@@ -275,14 +279,14 @@ describe('Settings → Markets & locations', () => {
     await user.click(await within(tree).findByRole('button', { name: 'Open United States' }));
     await user.click(await within(tree).findByRole('button', { name: 'Open Texas' }));
     const houston = async () => (await within(tree).findAllByTestId('tree-city')).find((li) => within(li).queryByText('Houston')) as HTMLElement;
-    expect(await within(await houston()).findByText('No delivery reach yet')).toBeInTheDocument();
+    expect(await within(await houston()).findByText('Not set')).toBeInTheDocument();
     await user.click(within(await houston()).getByRole('button', { name: 'Set how far we go from Houston, TX' }));
     await user.type(within(await houston()).getByLabelText(/How far we go from the city centre/), '25');
     await user.click(within(await houston()).getByRole('button', { name: 'Save' }));
-    expect(await within(await houston()).findByText('We go 25 mi from the city centre')).toBeInTheDocument();
+    expect(await within(await houston()).findByText('25 miles from the city centre')).toBeInTheDocument();
     await user.click(within(await houston()).getByRole('button', { name: 'Change how far we go from Houston, TX' }));
-    await user.click(within(await houston()).getByRole('button', { name: 'Remove reach' }));
-    expect(await within(await houston()).findByText('No delivery reach yet')).toBeInTheDocument();
+    await user.click(within(await houston()).getByRole('button', { name: 'Remove' }));
+    expect(await within(await houston()).findByText('Not set')).toBeInTheDocument();
   });
 
   it('is read-only without content:markets.edit', async () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { type ResourceRow, staffKeys } from '@afrotransact/api-client';
-import { Button, TextField, useToast } from '@afrotransact/ui';
+import { Button, useToast } from '@afrotransact/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -53,36 +53,55 @@ export function ReachControl({ id, place, reach, canEdit }: { id: string; place:
   });
   if (reach.failed) return <span className="text-xs text-danger">Could not load how far we go. Reload the page to try again.</span>;
   if (!row) return null;
+  const from = String(row.cells.from ?? 'here');
   return (
-    <span className="flex flex-wrap items-center gap-2 text-xs" data-testid="reach-control">
+    <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="reach-control">
+      <span className="font-semibold">How far we go</span>
       {open ? (
         <form
-          className="flex flex-wrap items-end gap-2"
+          className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (!bad) save.mutate(draft);
           }}
         >
-          <TextField label={`How far we go from ${row.cells.from ?? 'here'} (miles)`} value={draft} error={bad} inputMode="numeric" placeholder="50" onChange={(e) => setDraft(e.currentTarget.value)} className="w-40" />
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            aria-label={`How far we go from ${from} (miles)`}
+            aria-invalid={bad ? true : undefined}
+            placeholder="50"
+            maxLength={3}
+            value={draft}
+            onChange={(e) => setDraft(e.currentTarget.value)}
+            className="h-9 w-20 rounded-md border border-border-strong bg-surface px-2 text-right text-sm tabular-nums"
+          />
+          <span className="text-muted">{`miles from ${from}`}</span>
           <Button size="sm" type="submit" loading={save.isPending} disabled={!!bad}>
             Save
           </Button>
           {miles ? (
             <Button size="sm" variant="neutral" type="button" onClick={() => save.mutate('')} disabled={save.isPending}>
-              Remove reach
+              Remove
             </Button>
           ) : null}
           <Button size="sm" variant="neutral" type="button" onClick={() => setOpen(false)}>
             Cancel
           </Button>
+          {bad ? (
+            <span role="alert" className="basis-full text-xs text-danger">
+              {bad}
+            </span>
+          ) : null}
         </form>
       ) : (
         <>
-          <span className={miles ? 'font-semibold text-text' : 'text-muted'}>{miles ? `We go ${miles} mi from ${String(row.cells.from)}` : 'No delivery reach yet'}</span>
+          <span className={miles ? 'text-text' : 'text-muted'}>{miles ? `${miles} miles from ${from}` : 'Not set'}</span>
           {canEdit ? (
             <button
               type="button"
-              className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-link underline"
+              className="cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-link underline"
               aria-label={`${miles ? 'Change' : 'Set'} how far we go from ${place}`}
               onClick={() => {
                 setDraft(miles);
@@ -94,6 +113,6 @@ export function ReachControl({ id, place, reach, canEdit }: { id: string; place:
           ) : null}
         </>
       )}
-    </span>
+    </div>
   );
 }

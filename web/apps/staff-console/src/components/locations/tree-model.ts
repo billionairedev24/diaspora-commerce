@@ -81,20 +81,31 @@ export function regionSummary(r: TreeRegion): string {
   return `${plural(cities.length, 'city', 'cities')} · ${live} live`;
 }
 
-/** "5 states live · 1 planned · 14 cities". */
+/**
+ * "5 states live · 1 planned · 14 cities". A state that covers every city says so ("every city in 1 state") instead of counting the cities listed
+ * under it (which is zero when none is listed, and was read as "no cities"); a country known only by its totals leaves the cities out when it has none.
+ */
 export function countrySummary(c: TreeCountry): string {
   const label = c.regionLabel.toLocaleLowerCase('en-US');
   const s = c.regions
     ? {
         live: c.regions.filter((r) => r.status === 'LIVE').length,
         planned: c.regions.filter((r) => r.status === 'PLANNED').length,
-        cities: c.regions.reduce((n, r) => n + (r.cities?.length ?? 0), 0)
+        cities: c.regions.reduce((n, r) => n + (r.cities?.length ?? 0), 0),
+        every: c.regions.filter((r) => r.status === 'LIVE' && r.everyCity).length
       }
-    : c.summary;
+    : c.summary
+      ? { ...c.summary, every: 0 }
+      : undefined;
   if (!s) return '';
   const parts = [`${plural(s.live, label)} live`];
   if (s.planned) parts.push(`${s.planned} planned`);
-  parts.push(plural(s.cities, 'city', 'cities'));
+  if (s.every > 0) {
+    parts.push(`every city in ${plural(s.every, label)}`);
+    if (s.cities > 0) parts.push(`${s.cities} listed`);
+  } else if (s.cities > 0 || c.regions) {
+    parts.push(plural(s.cities, 'city', 'cities'));
+  }
   return parts.join(' · ');
 }
 

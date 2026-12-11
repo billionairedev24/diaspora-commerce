@@ -122,6 +122,8 @@ jobs:
           export CORE_DB_URL="jdbc:postgresql://localhost:5432/core"
           export CATALOG_DB_USER=catalog CATALOG_DB_PASSWORD=catalog TAX_RETURNS_DB_USER=tax_returns TAX_RETURNS_DB_PASSWORD=tax_returns
           export CONSUMERS_ENABLED=false KAFKA_BOOTSTRAP=localhost:1 SPRING_PROFILES_ACTIVE=local PORT=18080 MANAGEMENT_SERVER_PORT=18081
+          # No Temporal server here: orders' workers would wait for one and the jar would exit before it is ready.
+          export TEMPORAL_START_WORKERS=false
           export AT_MODULES_CATALOG_EVENTS_RELAY_ENABLED=false AT_MODULES_TAX_RETURNS_EVENTS_RELAY_ENABLED=false
           java -jar "$jar" > core.log 2>&1 &
           pid=$!

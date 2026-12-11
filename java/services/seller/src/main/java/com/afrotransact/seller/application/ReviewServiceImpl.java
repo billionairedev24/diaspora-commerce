@@ -61,11 +61,13 @@ class ReviewServiceImpl implements ReviewService {
     private final Clock clock;
     private final ReviewAssignmentService assignments;
     private final ApplicationCaseRepository cases;
+    private final ShipFromSeeding shipFrom;
 
     ReviewServiceImpl(ApplicationRepository apps, OrganisationRepository orgs, ReasonCodeRepository reasons,
                       MediaClient media, ApplicationViews views, BillingService billing, AccessGuard access,
                       CatalogScopeService catalogScope, DomainEventPublisher events, TransactionOperations tx, Clock clock,
-                      ReviewAssignmentService assignments, ApplicationCaseRepository cases) {
+                      ReviewAssignmentService assignments, ApplicationCaseRepository cases,
+                      ShipFromSeeding shipFrom) {
         this.apps = apps;
         this.orgs = orgs;
         this.reasons = reasons;
@@ -79,6 +81,7 @@ class ReviewServiceImpl implements ReviewService {
         this.clock = clock;
         this.assignments = assignments;
         this.cases = cases;
+        this.shipFrom = shipFrom;
     }
 
     @Override
@@ -184,6 +187,7 @@ class ReviewServiceImpl implements ReviewService {
         switch (cmd.action()) {
             case FINAL_APPROVE -> {
                 catalogScope.recordFromApplication(org.id(), next.data());
+                shipFrom.seedFromBusiness(org.id(), next.data());
                 publish(SellerEvents.APPLICATION_APPROVED, next, entry);
                 List<String> owners = orgs.members(org.id()).stream().filter(OrgMember::isOwner)
                         .map(OrgMember::userId).toList();
