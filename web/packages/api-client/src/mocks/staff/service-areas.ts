@@ -137,7 +137,11 @@ export function seedDeliveryReach(now: Date): MockRecord[] {
     fields: { place, from, miles, state: miles ? 'Set' : 'Not set' },
     activity: [{ at, actor: 'System', text: 'Seeded default' }]
   });
-  return [row('state:US:TX', 'Texas · every city', 'our depots', '50'), row('city:US:TX:Houston', 'Houston, TX', 'the city centre', '')];
+  return [
+    row('state:US:TX', 'Texas · every city', 'our depots', '50'),
+    row('state:US:NY', 'New York · every city', 'our depots', ''),
+    row('city:US:TX:Houston', 'Houston, TX', 'the city centre', '')
+  ];
 }
 
 export const deliveryReachDef: MockResource = {

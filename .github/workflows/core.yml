@@ -124,6 +124,8 @@ jobs:
           export CONSUMERS_ENABLED=false KAFKA_BOOTSTRAP=localhost:1 SPRING_PROFILES_ACTIVE=local PORT=18080 MANAGEMENT_SERVER_PORT=18081
           # No Temporal server here: orders' workers would wait for one and the jar would exit before it is ready.
           export TEMPORAL_START_WORKERS=false
+          # The driver app's routes are in fulfilment's contract but off by default (dormant, 404): switch them on so the diff compares them.
+          export DRIVER_APP_ENABLED=true
           export AT_MODULES_CATALOG_EVENTS_RELAY_ENABLED=false AT_MODULES_TAX_RETURNS_EVENTS_RELAY_ENABLED=false
           java -jar "$jar" > core.log 2>&1 &
           pid=$!
