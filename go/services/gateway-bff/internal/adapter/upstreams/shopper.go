@@ -519,7 +519,10 @@ type deliveryFactsImpl struct {
 	tokens                port.ServiceTokens
 }
 
-var _ port.DeliveryFactsClient = (*deliveryFactsImpl)(nil)
+var (
+	_ port.DeliveryFactsClient = (*deliveryFactsImpl)(nil)
+	_ port.StateReachReader    = (*deliveryFactsImpl)(nil)
+)
 
 // NewDeliveryFacts returns the checkout/tracking client for promise dates, pickup locations, delivery zones and
 // carrier scans (carrier tracking with a gateway-bff service token, scope shipping:rate). A nil promise client means
@@ -568,6 +571,14 @@ func (d *deliveryFactsImpl) ZonesCovering(ctx context.Context, lat, lon float64,
 	}
 	_, err := call(ctx, d.geo, httpclient.Request{Path: "/v1/zones/covering", Query: q}, &out)
 	return out.Zones, err
+}
+
+func (d *deliveryFactsImpl) StateReach(ctx context.Context, country, state string) (float64, error) {
+	var out struct {
+		Miles float64 `json:"miles"`
+	}
+	_, err := call(ctx, d.geo, httpclient.Request{Path: "/v1/reach/state", Query: url.Values{"country": {country}, "state": {state}}}, &out)
+	return out.Miles, err
 }
 
 func (d *deliveryFactsImpl) Tracking(ctx context.Context, _, carrier, number string) ([]port.CarrierScan, error) {

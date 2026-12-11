@@ -730,6 +730,8 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJ(w, 200, map[string]any{"city": "Houston", "state": "TX", "lat": 29.76, "lon": -95.36})
 	case p == "/v1/zones" && r.Method == http.MethodPost:
 		writeJ(w, 201, body)
+	case p == "/v1/zones" && r.URL.Query().Get("type") == "SERVICE_AREA":
+		writeJ(w, 200, map[string]any{"zones": []any{}})
 	case p == "/v1/zones":
 		writeJ(w, 200, map[string]any{"zones": []any{map[string]any{"id": "zone-austin", "type": "DELIVERY", "ownerId": "platform", "name": "Austin, TX",
 			"centerLat": 30.27, "centerLon": -97.74, "radiusMiles": 30, "active": true}}})

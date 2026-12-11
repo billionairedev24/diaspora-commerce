@@ -80,4 +80,20 @@ public class HttpGeoClient implements Geocoder, DeliveryZones {
             throw new GeoUnavailableException("geo-service zone lookup failed: " + e.getMessage(), e);
         }
     }
+
+    @Override
+    public boolean stateReached(String country, String state) {
+        if (state == null || state.isBlank()) {
+            return false;
+        }
+        try {
+            JsonNode r = geo.get().uri(b -> b.path("/v1/reach/state").queryParam("country", country)
+                    .queryParam("state", state).build()).retrieve().body(JsonNode.class);
+            return r != null && r.path("miles").asDouble(0) > 0;
+        } catch (HttpClientErrorException e) {
+            return false;
+        } catch (RestClientException e) {
+            throw new GeoUnavailableException("geo-service state reach lookup failed: " + e.getMessage(), e);
+        }
+    }
 }

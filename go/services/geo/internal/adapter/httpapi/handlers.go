@@ -46,6 +46,7 @@ func (h *handlersImpl) Register(mux *http.ServeMux, public, authenticated func(h
 	mux.Handle("GET /v1/zip/{zip}", public(http.HandlerFunc(h.zip)))
 	mux.Handle("GET /v1/reverse", public(http.HandlerFunc(h.reverseGeocode)))
 	mux.Handle("GET /v1/zones/covering", public(http.HandlerFunc(h.covering)))
+	mux.Handle("GET /v1/reach/state", public(http.HandlerFunc(h.stateReach)))
 	mux.Handle("POST /v1/distance", public(http.HandlerFunc(h.distance)))
 	mux.Handle("POST /v1/distance/batch", public(http.HandlerFunc(h.distanceBatch)))
 	mux.Handle("POST /v1/geocode", public(http.HandlerFunc(h.geocode)))
@@ -206,6 +207,35 @@ func (h *handlersImpl) covering(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"zones": zs})
+}
+
+// StateReachOwner owns the zones that hold a state-wide delivery distance: one circle per state named "US:TX" whose radius is the
+// miles AfroTransact goes from where an order starts (the seller's pickup address). The centre is unused.
+const StateReachOwner = "reach:state"
+
+// stateReach answers GET /v1/reach/state?country=&state= with the active state-wide distance in miles (0 when none is set).
+func (h *handlersImpl) stateReach(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	country, state := strings.ToUpper(strings.TrimSpace(q.Get("country"))), strings.ToUpper(strings.TrimSpace(q.Get("state")))
+	if country == "" {
+		country = "US"
+	}
+	if state == "" {
+		problem.Write(w, r, problem.New(http.StatusBadRequest, "geo.invalid-state", "state is required"))
+		return
+	}
+	zs, err := h.zones.List(r.Context(), domain.ZoneServiceArea, StateReachOwner)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	miles := 0.0
+	for _, z := range zs {
+		if z.Active && z.OwnerID == StateReachOwner && strings.EqualFold(z.Name, country+":"+state) && z.RadiusMiles > miles {
+			miles = z.RadiusMiles
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"country": country, "state": state, "miles": miles})
 }
 
 type distanceRequest struct {

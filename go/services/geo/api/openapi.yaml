@@ -168,6 +168,20 @@ paths:
           content: {application/json: {schema: {type: object, properties: {zones: {type: array, items: {$ref: '#/components/schemas/ZoneMatch'}}}}}}
         '400': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
+  /v1/reach/state:
+    get:
+      tags: [Zones]
+      operationId: stateReach
+      summary: The state-wide delivery distance in miles (0 when none is set)
+      security: []
+      parameters:
+        - {name: country, in: query, schema: {type: string, default: US}}
+        - {name: state, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Distance
+          content: {application/json: {schema: {type: object, properties: {country: {type: string}, state: {type: string}, miles: {type: number}}}}}
+        '400': {$ref: '#/components/responses/Problem'}
   /v1/distance:
     post:
       tags: [Distance]

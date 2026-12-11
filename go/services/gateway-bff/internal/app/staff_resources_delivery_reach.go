@@ -15,7 +15,7 @@ import (
 
 // Delivery reach: how far AfroTransact goes, set where the places are (Settings > Markets & locations), not in a table of its own.
 //
-//   - A state that covers every city: one distance from AfroTransact's depots (its fulfilment centres and hubs).
+//   - A state that covers every city: one distance from where the order starts (the seller's pickup address).
 //   - A listed city: its own distance from that city.
 //
 // The engine underneath is geo's DELIVERY zones (shoppers' "too far" check and sellers' "AfroTransact collects from here" both read them);
@@ -53,7 +53,13 @@ func (s staffCtx) reachZones(ctx context.Context) ([]reachZone, error) {
 	if err := s.get(ctx, s.up.Geo, "/v1/zones", url.Values{"type": {"DELIVERY"}}, &out); err != nil {
 		return nil, err
 	}
-	return out.Zones, nil
+	var states struct {
+		Zones []reachZone `json:"zones"`
+	}
+	if err := s.get(ctx, s.up.Geo, "/v1/zones", url.Values{"type": {"SERVICE_AREA"}, "ownerId": {reachOwnerState}}, &states); err != nil {
+		return nil, err
+	}
+	return append(out.Zones, states.Zones...), nil
 }
 
 // reachRow is one place of the tree with the distance now set for it (0 = none).
@@ -110,8 +116,8 @@ func reachRows(ctx context.Context, sc staffCtx) ([]jobj, error) {
 			}
 			code, name := jstr(region, "code"), jstr(region, "name")
 			if boolean(region, "everyCity") {
-				add(reachRow{key: "state:" + cc + ":" + code, kind: "State", place: name + " · every city", from: "our depots", country: cc, state: code,
-					miles: milesOf[reachOwnerState+"|"+name]})
+				add(reachRow{key: "state:" + cc + ":" + code, kind: "State", place: name + " · every city", from: "the seller's pickup address", country: cc, state: code,
+					miles: milesOf[reachOwnerState+"|"+cc+":"+code]})
 			}
 			for _, city := range objs(region, "cities") {
 				if jstr(city, "status") != "LIVE" {
@@ -139,38 +145,6 @@ func reachRows(ctx context.Context, sc staffCtx) ([]jobj, error) {
 		return jstr(rows[i], "kind")+jstr(rows[i], "place") < jstr(rows[j], "kind")+jstr(rows[j], "place")
 	})
 	return rows, nil
-}
-
-// depotCentres are the points a state's distance is measured from: AfroTransact's own active fulfilment centres, hubs and warehouses (Delivery
-// dispatch), placed by their coordinates, else by their ZIP.
-func depotCentres(ctx context.Context, sc staffCtx) ([][3]string, error) {
-	var centres []jobj
-	if err := sc.get(ctx, sc.up.Fulfilment, "/v1/centres", nil, &centres); err != nil {
-		return nil, err
-	}
-	out := [][3]string{}
-	for _, l := range centres {
-		if active, ok := l["active"].(bool); ok && !active {
-			continue
-		}
-		lat, lng := num(l, "lat"), num(l, "lon")
-		if lat == 0 && lng == 0 {
-			zip := strings.TrimSpace(jstr(l, "postalCode"))
-			if len(zip) < 5 {
-				continue
-			}
-			var z struct {
-				Lat float64 `json:"lat"`
-				Lon float64 `json:"lon"`
-			}
-			if sc.get(ctx, sc.up.Geo, "/v1/zip/"+url.PathEscape(zip[:5]), nil, &z) != nil || (z.Lat == 0 && z.Lon == 0) {
-				continue
-			}
-			lat, lng = z.Lat, z.Lon
-		}
-		out = append(out, [3]string{jstr(l, "id"), strconv.FormatFloat(lat, 'f', 6, 64), strconv.FormatFloat(lng, 'f', 6, 64)})
-	}
-	return out, nil
 }
 
 // cityCentre is the middle of a city: geo's ZIP table knows each city's ZIPs and the representative one.
@@ -225,41 +199,16 @@ func setReach(ctx context.Context, sc staffCtx, row jobj, miles float64) error {
 		}
 		return sc.saveZone(ctx, reachID("city", country, state, city), reachOwnerCity, city+", "+state, lat, lon, radius, active)
 	default:
-		state, country := jstr(row, "regionCode"), jstr(row, "country")
-		name := strings.TrimSuffix(jstr(row, "place"), " · every city")
-		depots, err := depotCentres(ctx, sc)
-		if err != nil {
-			return err
-		}
-		if len(depots) == 0 && active {
-			return domain.ValidationProblem(map[string]string{"miles": "A state-wide distance is not available yet. Open a city under this state and set its distance there"})
-		}
-		saved := map[string]bool{}
-		if active {
-			for _, d := range depots {
-				lat, _ := strconv.ParseFloat(d[1], 64)
-				lon, _ := strconv.ParseFloat(d[2], 64)
-				zid := reachID("state", country, state, d[0])
-				if err := sc.saveZone(ctx, zid, reachOwnerState, name, lat, lon, radius, true); err != nil {
-					return err
-				}
-				saved[zid] = true
-			}
-		}
-		// Whatever else this state had (a centre that was removed, or all of it when the distance is cleared) is switched off.
-		zones, err := sc.reachZones(ctx)
-		if err != nil {
-			return err
-		}
-		for _, z := range zones {
-			if z.OwnerID == reachOwnerState && z.Name == name && z.Active && !saved[z.ID] {
-				if err := sc.saveZone(ctx, z.ID, z.OwnerID, z.Name, z.CenterLat, z.CenterLon, z.RadiusMiles, false); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
+		// A state-wide distance is one number per state, measured from where the order starts (the seller's pickup address): geo keeps it
+		// as the radius of a SERVICE_AREA zone named "US:TX" (switched off when cleared); checkout and the seller's pickup check read it.
+		state, country := strings.ToUpper(jstr(row, "regionCode")), strings.ToUpper(jstr(row, "country"))
+		return sc.saveStateZone(ctx, reachID("state", country, state), country+":"+state, radius, active)
 	}
+}
+
+func (s staffCtx) saveStateZone(ctx context.Context, id, name string, miles float64, active bool) error {
+	return s.post(ctx, s.up.Geo, "/v1/zones", jobj{"id": id, "type": "SERVICE_AREA", "ownerId": reachOwnerState, "name": name, "centerLat": 0, "centerLon": 0,
+		"radiusMiles": miles, "active": active}, nil)
 }
 
 func deliveryReachResource() *staffResource {

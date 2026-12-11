@@ -215,6 +215,7 @@ func (s *checkoutPaymentServiceImpl) summary(ctx context.Context, c *domain.Call
 	log := s.d.log()
 
 	outside := outsideDeliveryArea(ctx, s.d.Delivery, addr, log)
+	anyServed := false
 	platformPoints, platformErr := platformPickupLocations(ctx, s.d.Delivery, zip)
 	if platformErr != nil {
 		log.WarnContext(ctx, "pickup locations unavailable", "error", platformErr)
@@ -249,12 +250,17 @@ func (s *checkoutPaymentServiceImpl) summary(ctx context.Context, c *domain.Call
 			p.PickupUnavailableReason != "" && p.PickupUnavailableReason != domain.PickupWhyLookupFailed &&
 			p.PickupUnavailableReason != domain.PickupWhyNeedsAddress
 		if outside && p.Fulfilment != domain.ShipsFromSeller {
+			if s.withinStateReach(ctx, p, addr) {
+				anyServed = true
+				continue
+			}
 			p.DeliveryOptions = quoteRequiredOptions(*p)
 			p.LocalDelivery = nil
 			continue
 		}
+		anyServed = true
 	}
-	if !outside {
+	if anyServed {
 		s.dateCheckoutPackages(ctx, sum.Packages, zip)
 	}
 	if s.merch != nil {
@@ -352,6 +358,34 @@ func outsideDeliveryArea(ctx context.Context, d port.DeliveryFactsClient, addr *
 		return false
 	}
 	return len(zones) == 0
+}
+
+// withinStateReach is true when the shopper's state has a state-wide distance and the address is no farther than that from where the
+// package starts: the seller's pickup address for AfroTransact Delivery (its default is the business address). Anything it can't
+// establish (no distance set, no position, the location can't be read) says false, so the delivery zones alone decide.
+func (s *checkoutPaymentServiceImpl) withinStateReach(ctx context.Context, p *domain.CheckoutPackage, addr *port.IdentityAddress) bool {
+	reader, ok := s.d.Delivery.(port.StateReachReader)
+	if !ok || addr == nil || addr.Latitude == nil || addr.Longitude == nil || strings.TrimSpace(addr.State) == "" ||
+		p.Fulfilment != domain.AfroTransactDelivery || s.d.LocalDelivery == nil || s.d.Offers == nil || len(p.Lines) == 0 {
+		return false
+	}
+	log := s.d.log()
+	limit, err := reader.StateReach(ctx, firstNonEmpty(addr.Country, "US"), addr.State)
+	if err != nil || limit <= 0 {
+		if err != nil {
+			log.WarnContext(ctx, "state-wide distance unavailable", "error", err)
+		}
+		return false
+	}
+	o, err := s.d.Offers.Offer(ctx, p.Lines[0].OfferID)
+	if err != nil || o.Offer.ShipFromLocationID == "" {
+		return false
+	}
+	loc, err := s.d.LocalDelivery.Location(ctx, o.Offer.ShipFromLocationID)
+	if err != nil || !loc.PickupEnabled || loc.Position == nil {
+		return false
+	}
+	return domain.HaversineMiles(loc.Position.Lat, loc.Position.Lng, *addr.Latitude, *addr.Longitude) <= limit
 }
 
 // quoteRequiredOptions is what a package outside every delivery zone offers: the single delivery option

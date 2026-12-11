@@ -274,10 +274,18 @@ class ShipFromAddressServiceImpl implements ShipFromAddressService, ShipFromSeed
                 "Ship-from location " + id + " not found"));
     }
 
-    /** Inside an active DELIVERY zone, or within the configured radius of one; records the zone. */
+    /**
+     * In a state with a state-wide distance, inside an active DELIVERY zone, or within the configured radius of one;
+     * records the zone.
+     */
     private AfrotransactPickup checkedPickup(ShipFromAddress located, AfrotransactPickup requested, Instant now) {
         GeoPosition p = located.position();
         Optional<DeliveryZones.ZoneMatch> zone = zones.nearest(p.lat(), p.lng(), settings.pickupMaxRadiusMiles());
+        if (zone.isEmpty() && zones.stateReached(located.country(), located.state())) {
+            // A state-wide distance is measured from the seller's own address, so any address in that state qualifies.
+            return new AfrotransactPickup(true, requested.hours(), located.state(),
+                    requested.enabledAt() == null ? now : requested.enabledAt());
+        }
         if (zone.isEmpty()) {
             throw new SellerRuleViolation("seller.pickup-outside-delivery-area", "AfroTransact doesn't collect from "
                     + located.city() + " " + located.postalCode() + " yet: it is outside the places AfroTransact "

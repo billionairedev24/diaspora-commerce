@@ -812,6 +812,12 @@ type CarrierScan struct {
 	Location    string `json:"location"`
 }
 
+// StateReachReader reads the state-wide delivery distance (miles, 0 when none is set) the staff set in Markets & locations. A delivery
+// facts client may also implement it; without it checkout judges "too far" by the delivery zones alone.
+type StateReachReader interface {
+	StateReach(ctx context.Context, country, state string) (float64, error)
+}
+
 // DeliveryFactsClient gathers what checkout and tracking need from promise, carrier-gateway and geo.
 type DeliveryFactsClient interface {
 	Promises(ctx context.Context, zip string, offers []PromiseOffer) ([]PromiseQuote, error)

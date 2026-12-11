@@ -31,7 +31,7 @@ export function useReach(): { rows: Map<string, ResourceRow>; failed: boolean } 
 
 /**
  * How far AfroTransact goes from a place: shown on its row and set there, not in a table of its own. A state that covers every city is measured
- * from our depots, a listed city from itself; beyond it a shopper is offered a quote or a call. Empty means no reach.
+ * from the seller's pickup address, a listed city from itself; beyond it a shopper is offered a quote or a call. Empty means no reach.
  */
 export function ReachControl({ id, place, reach, canEdit }: { id: string; place: string; reach: ReturnType<typeof useReach>; canEdit: boolean }) {
   const api = staffApi();

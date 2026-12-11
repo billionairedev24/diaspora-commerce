@@ -13,6 +13,16 @@ public interface DeliveryZones {
      */
     Optional<ZoneMatch> nearest(double lat, double lng, double withinMiles);
 
+    /**
+     * Whether staff set a state-wide delivery distance for the state ({@code GET /v1/reach/state}): AfroTransact then
+     * collects from any address in it, the distance being measured from that address. Defaults to false.
+     *
+     * @throws GeoUnavailableException when geo-service cannot be reached
+     */
+    default boolean stateReached(String country, String state) {
+        return false;
+    }
+
     /** A delivery zone near a point. */
     record ZoneMatch(String name, boolean inside, double distanceMiles) {
     }
