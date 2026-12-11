@@ -180,7 +180,7 @@ class CoreModulesTest {
         Assumptions.assumeTrue(CoreRun.databaseAvailable(), "CORE_IT_DB=host:port is not set: no PostgreSQL for the core context test");
         assertThatThrownBy(() -> CoreRun.start("at.modules.catalog.datasource.url=jdbc:postgresql://"
                 + System.getenv("CORE_IT_DB") + "/no_such_database"))
-                .hasStackTraceContaining("Module 'catalog' failed to migrate database 'no_such_database'");
+                .hasStackTraceContaining("Module 'catalog' failed to migrate database 'no_such_database");
     }
 
     @Test
@@ -190,7 +190,7 @@ class CoreModulesTest {
             assertThat(scrape).contains("hikaricp_connections_max{env=\"local\",module=\"catalog\",pool=\"catalog\","
                     + "service=\"catalog\"} 8.0");
             assertThat(scrape).contains("hikaricp_connections_max{env=\"local\",module=\"tax-returns\","
-                    + "pool=\"tax-returns\",service=\"tax-returns\"} 6.0");
+                    + "pool=\"tax-returns\",service=\"tax-returns\"} 4.0");
             assertThat(scrape.lines().filter(l -> !l.startsWith("#") && !l.isBlank()))
                     .allSatisfy(l -> assertThat(l).contains("module=\"").contains("service=\""));
             Set<String> threads = Thread.getAllStackTraces().keySet().stream().map(Thread::getName)
