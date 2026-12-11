@@ -65,19 +65,12 @@ jobs:
                           pinned.add(m.group(1))
           print(f"{len(pinned)} pinned tags are never deleted")
 
-          # The images of this repository: ghcr.io/<owner>/<repo>/<service>.
-          names = []
-          page = 1
-          while True:
-              r = gh(f"/users/{owner}/packages?package_type=container&per_page=100&page={page}", check=False)
-              if r.returncode:
-                  r = gh(f"/orgs/{owner}/packages?package_type=container&per_page=100&page={page}")
-              batch = json.loads(r.stdout)
-              names += [p["name"] for p in batch if p["name"].lower().startswith(repo + "/")]
-              if len(batch) < 100:
-                  break
-              page += 1
-          print(f"{len(names)} images")
+          # The images of this repository (ghcr.io/<owner>/<repo>/<service>). The token cannot list an owner's packages, only read the ones it
+          # is told about, so the services are named here (the promote workflow's list plus the tool images); one that has no image is skipped.
+          services = ["afrotransact-core", "afrotransact-go", "identity", "catalog", "offers", "inventory", "orders", "payments", "seller", "retail",
+                      "fulfilment", "bookings", "trust-ops", "tax-returns", "content", "ai-gateway", "mcp-server", "delivery-runs", "gateway-bff",
+                      "search", "indexer", "cart", "promise", "geo", "media", "notifications", "carrier-gateway", "authz-sync", "backup-tools"]
+          names = [f"{repo}/{svc}" for svc in services]
 
           cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)
           total = freed = 0
@@ -87,12 +80,17 @@ jobs:
               while True:
                   r = gh(f"/users/{owner}/packages/container/{enc}/versions?per_page=100&page={page}", check=False)
                   if r.returncode:
-                      r = gh(f"/orgs/{owner}/packages/container/{enc}/versions?per_page=100&page={page}")
+                      r = gh(f"/orgs/{owner}/packages/container/{enc}/versions?per_page=100&page={page}", check=False)
+                  if r.returncode:
+                      print(f"{name}: not readable here ({r.stderr.strip()[:90]}); skipped")
+                      break
                   batch = json.loads(r.stdout)
                   versions += batch
                   if len(batch) < 100:
                       break
                   page += 1
+              if not versions:
+                  continue
               versions.sort(key=lambda v: v["created_at"], reverse=True)
 
               def tags(v):
