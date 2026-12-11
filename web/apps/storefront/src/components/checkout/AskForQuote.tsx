@@ -1,8 +1,8 @@
 'use client';
 
-import { deliveryQuoteKeys, isApiError, type QuoteContact } from '@afrotransact/api-client';
+import { deliveryQuoteKeys, isApiError, type QuoteContact, siteQueries } from '@afrotransact/api-client';
 import { Button, buttonClassName, Field, fieldStyles, Message, Select } from '@afrotransact/ui';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 
@@ -33,6 +33,10 @@ export function AskForQuote({ addressId, place, lines, onRequested }: AskForQuot
   const t = useT();
   const api = browserApi();
   const qc = useQueryClient();
+  const { data: site } = useQuery(siteQueries.config(api));
+  const phone = site?.contacts.phone ?? '';
+  const tel = (site?.contacts.phoneE164 ?? '') || phone.replace(/[^+\d]/g, '');
+  const callParts = t('dq.ask.call', { phone: '\u0000' }).split('\u0000');
   const [contact, setContact] = useState<QuoteContact>('EMAIL');
   const [note, setNote] = useState('');
   const ask = useMutation({
@@ -55,6 +59,13 @@ export function AskForQuote({ addressId, place, lines, onRequested }: AskForQuot
         {t('dq.ask.title')}
       </h3>
       <p className={styles.text}>{t('dq.ask.text', { place })}</p>
+      {phone ? (
+        <p className={styles.text} data-testid="ask-for-quote-call">
+          {callParts[0]}
+          <a href={`tel:${tel}`}>{phone}</a>
+          {callParts[1]}
+        </p>
+      ) : null}
       {ask.isSuccess ? (
         <>
           <Message tone="success">{t('dq.ask.sent')}</Message>

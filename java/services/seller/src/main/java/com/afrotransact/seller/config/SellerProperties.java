@@ -57,13 +57,14 @@ public record SellerProperties(List<String> liveCountries, Stripe stripe, Crypto
      * geo-service client and the AfroTransact pickup rule.
      *
      * @param pickupMaxRadiusMiles pickup locations must be inside an active DELIVERY zone or at most this far from one
+     *                             (default 0: inside only, the zone's own radius is how far AfroTransact goes)
      */
     public record Geo(String baseUrl, Duration timeout, Double pickupMaxRadiusMiles) {
 
         public Geo {
             baseUrl = baseUrl == null ? "http://localhost:8205" : baseUrl;
             timeout = timeout == null ? Duration.ofSeconds(3) : timeout;
-            pickupMaxRadiusMiles = pickupMaxRadiusMiles == null ? 25.0 : pickupMaxRadiusMiles;
+            pickupMaxRadiusMiles = pickupMaxRadiusMiles == null ? 0.0 : pickupMaxRadiusMiles;
         }
     }
 

@@ -719,6 +719,17 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/v1/staff/service-areas/policy":
 		writeJ(w, 200, map[string]any{"byCategory": map[string]any{"hair & beauty": map[string]any{"defaultMiles": 20, "minMiles": 5, "maxMiles": 40}, "catering": map[string]any{"defaultMiles": 40, "minMiles": 10, "maxMiles": 100}},
 			"fallback": map[string]any{"defaultMiles": 25, "minMiles": 5, "maxMiles": 60}})
+	case p == "/v1/markets/draft/countries":
+		writeJ(w, 200, []any{map[string]any{"code": "US", "name": "United States", "status": "LIVE", "liveRegions": 1}})
+	case p == "/v1/markets/draft/countries/US":
+		writeJ(w, 200, map[string]any{"code": "US", "name": "United States", "regions": []any{map[string]any{"code": "TX", "name": "Texas", "status": "LIVE", "everyCity": true,
+			"cities": []any{map[string]any{"name": "Houston", "status": "LIVE"}}}}})
+	case p == "/v1/zips/by-city":
+		writeJ(w, 200, map[string]any{"city": "Houston", "state": "TX", "zip": "77002", "zips": []any{"77002"}})
+	case p == "/v1/zip/77002", p == "/v1/zip/78701":
+		writeJ(w, 200, map[string]any{"city": "Houston", "state": "TX", "lat": 29.76, "lon": -95.36})
+	case p == "/v1/zones" && r.Method == http.MethodPost:
+		writeJ(w, 201, body)
 	case p == "/v1/zones":
 		writeJ(w, 200, map[string]any{"zones": []any{map[string]any{"id": "zone-austin", "type": "DELIVERY", "ownerId": "platform", "name": "Austin, TX",
 			"centerLat": 30.27, "centerLon": -97.74, "radiusMiles": 30, "active": true}}})

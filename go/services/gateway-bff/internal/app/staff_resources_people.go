@@ -30,7 +30,7 @@ func staffResources() map[string]*staffResource {
 		ordersResource(), productsResource(), categoryRequestsResource(), moderationResource(), productReviewsResource(), inventoryResource(), purchaseOrdersResource(), routesResource(),
 		dispatchShipmentsResource(), sosAlertsResource(), vehicleDefectsResource(), driverEventsResource(), pickupLocationsResource(),
 		claimsResource(), returnsResource(), payoutsResource(), feeSchedulesResource(), taxRatesResource(),
-		marketsResource(), serviceAreaRulesResource(), serviceZonesResource(), deliveryZonesResource(), siteSettingsResource(), maintenanceResource(), taxFilingsResource(), taxNexusResource(), taxNexusResource(), legalResource(), helpArticlesResource(), careersJobsResource(), cookieDefinitionsResource(), privacyRequestsResource(), placementsResource("announcements"), placementsResource("placements"), homeLayoutResource(), couponsResource(),
+		marketsResource(), serviceAreaRulesResource(), serviceZonesResource(), deliveryReachResource(), siteSettingsResource(), maintenanceResource(), taxFilingsResource(), taxNexusResource(), taxNexusResource(), legalResource(), helpArticlesResource(), careersJobsResource(), cookieDefinitionsResource(), privacyRequestsResource(), placementsResource("announcements"), placementsResource("placements"), homeLayoutResource(), couponsResource(),
 		identityProvidersResource(), exchangeRatesResource(), applicationReviewSettingsResource(), deliveryQuotesResource(), deliveryQuoteSettingsResource(),
 	)
 	out := make(map[string]*staffResource, len(all))

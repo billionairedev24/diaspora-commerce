@@ -128,23 +128,39 @@ export const serviceZonesDef: MockResource = {
   }
 };
 
-/* Where AfroTransact delivers (geo's DELIVERY zones): a centre and a radius; a seller location inside one, or within the pickup radius, may switch collection on. */
-export function seedDeliveryZones(now: Date): MockRecord[] {
+/* How far AfroTransact goes (geo's DELIVERY zones), set on the places of the Markets tree: a state that covers every city is measured from our depots, a listed
+   city from itself. Rows are the live places of the tree; an empty distance means no reach. */
+export function seedDeliveryReach(now: Date): MockRecord[] {
   const at = now.toISOString();
-  return [{ id: 'zone-austin', fields: { name: 'Austin, TX', radiusMiles: 30, state: 'On', coverage: '30 miles around Austin, TX' }, activity: [{ at, actor: 'System', text: 'Seeded default' }] }];
+  const row = (id: string, place: string, from: string, miles: string): MockRecord => ({
+    id,
+    fields: { place, from, miles, state: miles ? 'Set' : 'Not set' },
+    activity: [{ at, actor: 'System', text: 'Seeded default' }]
+  });
+  return [row('state:US:TX', 'Texas · every city', 'our depots', '50'), row('city:US:TX:Houston', 'Houston, TX', 'the city centre', '')];
 }
 
-export const deliveryZonesDef: MockResource = {
-  title: 'Where AfroTransact delivers',
-  columns: [{ key: 'name', label: 'Place', kind: 'strong', width: 24 }, { key: 'coverage', label: 'Coverage', kind: 'text', width: 36 }, { key: 'state', label: 'Collection', kind: 'status', width: 12 }],
-  facets: [{ value: 'On', label: 'On' }, { value: 'Off', label: 'Off' }],
+export const deliveryReachDef: MockResource = {
+  title: 'How far AfroTransact goes',
+  columns: [{ key: 'place', label: 'Place', kind: 'strong', width: 28 }, { key: 'miles', label: 'Miles', kind: 'number', width: 10 }, { key: 'from', label: 'Measured from', kind: 'text', width: 20 }, { key: 'state', label: 'Reach', kind: 'status', width: 10 }],
+  facets: [{ value: 'Set', label: 'Set' }, { value: 'Not set', label: 'Not set' }],
   statusKey: 'state',
-  search: ['name'],
-  searchPlaceholder: 'Zone name',
-  sort: (a, b) => str(a.fields.name).localeCompare(str(b.fields.name)),
+  search: ['place'],
+  searchPlaceholder: 'Place',
+  sort: (a, b) => str(a.fields.place).localeCompare(str(b.fields.place)),
   exportable: false,
-  titleOf: (r) => str(r.fields.name),
-  subtitleOf: (r) => str(r.fields.coverage),
-  sections: [['Where', ['name', 'radiusMiles', 'state']]],
-  actions: []
+  titleOf: (r) => str(r.fields.place),
+  subtitleOf: (r) => `${str(r.fields.miles) || 'No'} miles from ${str(r.fields.from)}`,
+  sections: [['Reach', ['place', 'miles', 'from']]],
+  actions: [],
+  edit: {
+    permission: PERMISSION,
+    form: (r) => form(`How far we go: ${str(r.fields.place)}`, 'Save', [field('miles', 'Miles', 'text', false, { maxLength: 3, value: str(r.fields.miles) })], 'Beyond it a shopper is offered a quote or a call. Leave it empty for no reach.'),
+    apply: (r, v) => {
+      const raw = str(v.miles).trim();
+      if (raw !== '' && !/^[0-9]{1,3}$/.test(raw)) throw new Error('Use a whole number of miles from 1 to 200, or leave it empty');
+      r.fields.miles = raw;
+      r.fields.state = raw ? 'Set' : 'Not set';
+    }
+  }
 };

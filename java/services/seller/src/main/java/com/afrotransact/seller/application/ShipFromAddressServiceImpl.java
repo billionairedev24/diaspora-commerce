@@ -247,9 +247,9 @@ class ShipFromAddressServiceImpl implements ShipFromAddressService {
         GeoPosition p = located.position();
         Optional<DeliveryZones.ZoneMatch> zone = zones.nearest(p.lat(), p.lng(), settings.pickupMaxRadiusMiles());
         if (zone.isEmpty()) {
-            throw new SellerRuleViolation("seller.pickup-outside-delivery-area", "AfroTransact Delivery doesn't "
-                    + "collect from " + located.city() + " " + located.postalCode() + " yet: it is not inside, or "
-                    + "within " + settings.pickupMaxRadiusMiles() + " miles of, an AfroTransact delivery zone",
+            throw new SellerRuleViolation("seller.pickup-outside-delivery-area", "AfroTransact doesn't collect from "
+                    + located.city() + " " + located.postalCode() + " yet: it is outside the places AfroTransact "
+                    + "goes to (Settings > Markets & locations in the admin console)",
                     Map.of("afrotransactPickup", "Outside the AfroTransact delivery area"));
         }
         return new AfrotransactPickup(true, requested.hours(), zone.get().name(),

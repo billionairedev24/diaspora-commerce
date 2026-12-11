@@ -56,7 +56,15 @@ class StripeFeeTrueUp {
     /** @return how many charges were corrected */
     int run(Instant from, Instant to, String currency) {
         Map<String, Long> actualByCharge = new LinkedHashMap<>();
-        for (BalanceTxn t : stripe.balanceTransactions(from, to)) {
+        List<BalanceTxn> balance;
+        try {
+            balance = stripe.balanceTransactions(from, to);
+        } catch (RuntimeException ex) {
+            // The comparison itself reads Stripe too and reports the failure; the fees are tried again at the next run.
+            LOG.warn("Stripe fees could not be read for the true-up: {}", ex.getMessage());
+            return 0;
+        }
+        for (BalanceTxn t : balance) {
             String type = t.type().toLowerCase(Locale.ROOT);
             if (currency.equalsIgnoreCase(t.currency()) && t.source() != null && t.source().startsWith("ch_")
                     && ("charge".equals(type) || "payment".equals(type))) {

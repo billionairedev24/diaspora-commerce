@@ -1892,6 +1892,7 @@
   "dq.msg.USED": "Ce devis a été utilisé pour une commande.",
   "dq.loadError": "Nous n’avons pas pu charger vos demandes de devis.",
   "dq.ask.title": "Trop loin pour la livraison standard",
+  "dq.ask.call": "Vous préférez en parler ? Appelez-nous au {phone} et nous pourrons organiser la livraison.",
   "dq.ask.text": "Demandez-nous un devis. Notre équipe chiffre la livraison vers {place} et vous écrit, en général sous un jour ouvré.",
   "dq.ask.button": "Demander un devis de livraison",
   "dq.ask.contact": "Comment vous joindre ?",

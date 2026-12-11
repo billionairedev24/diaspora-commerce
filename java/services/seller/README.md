@@ -87,7 +87,7 @@ admin and fulfilment members change; staff `seller:ship-from`). Up to 20 per org
   - an **approved** organisation (`409 seller.org-not-approved`);
   - pickup hours: 1–14 non-overlapping windows, `HH:MM` local time, opens before closes (`422 seller.invalid-pickup-hours`);
   - a **street-level** position (`422 seller.ship-from-not-geocoded`; a ZIP centroid is not enough for a driver);
-  - a location **inside an active AfroTransact `DELIVERY` zone, or within `PICKUP_MAX_RADIUS_MILES` (25) of one** (geo
+  - a location **inside an active AfroTransact `DELIVERY` zone, (`PICKUP_MAX_RADIUS_MILES` defaults to 0: the zone's own radius, set per place in Markets & locations, is how far AfroTransact goes)** (geo
     `GET /v1/zones/covering?type=DELIVERY&withinMiles=`; `422 seller.pickup-outside-delivery-area`); the zone name is
     stored. `503 seller.geo-unavailable` when geo can't be reached.
 
@@ -303,7 +303,7 @@ while it is down).
 `DB_PASSWORD`, `KAFKA_BOOTSTRAP`, `STRIPE_SECRET_KEY`, `STRIPE_CONNECT_WEBHOOK_SECRET`,
 `FIELD_ENCRYPTION_KEY` (base64 32 bytes; `FIELD_ENCRYPTION_KEY_ID`, default `k1`).
 Other: `AUTH_ISSUER_URL`, `SELLER_LIVE_COUNTRIES` (`US`), `MEDIA_BASE_URL`, `MEDIA_SERVICE_TOKEN`, `GEO_URL`, `GEO_TIMEOUT`,
-`PICKUP_MAX_RADIUS_MILES` (25),
+`PICKUP_MAX_RADIUS_MILES` (0),
 `SELLER_JOBS_ENABLED`, `REMINDER_CRON`, `PLAN_CHANGE_CRON`, `ACTIVATION_RETRY_INTERVAL`,
 `COLLECT_PLAN_FEES_FROM_EARNINGS` (kill switch; on in the local and dev profiles), `PAYMENTS_URL`, `PAYMENTS_TIMEOUT`,
 `EARNINGS_COLLECTION_INTERVAL`. `at.seller.stripe.api-base` /

@@ -268,6 +268,23 @@ describe('Settings → Markets & locations', () => {
     expect(screen.getByTestId('markets-publish')).toHaveTextContent('Unpublished changes: US');
   });
 
+  it('sets how far AfroTransact goes from a city on its own row, and clears it', async () => {
+    const user = userEvent.setup();
+    await renderScreen(<MarketsView />);
+    const tree = await screen.findByRole('tree', { name: 'Markets & locations' });
+    await user.click(await within(tree).findByRole('button', { name: 'Open United States' }));
+    await user.click(await within(tree).findByRole('button', { name: 'Open Texas' }));
+    const houston = async () => (await within(tree).findAllByTestId('tree-city')).find((li) => within(li).queryByText('Houston')) as HTMLElement;
+    expect(await within(await houston()).findByText('No delivery reach yet')).toBeInTheDocument();
+    await user.click(within(await houston()).getByRole('button', { name: 'Set how far we go from Houston, TX' }));
+    await user.type(within(await houston()).getByLabelText(/How far we go from the city centre/), '25');
+    await user.click(within(await houston()).getByRole('button', { name: 'Save' }));
+    expect(await within(await houston()).findByText('We go 25 mi from the city centre')).toBeInTheDocument();
+    await user.click(within(await houston()).getByRole('button', { name: 'Change how far we go from Houston, TX' }));
+    await user.click(within(await houston()).getByRole('button', { name: 'Remove reach' }));
+    expect(await within(await houston()).findByText('No delivery reach yet')).toBeInTheDocument();
+  });
+
   it('is read-only without content:markets.edit', async () => {
     asRoles('platform.operations_manager');
     await renderScreen(<MarketsView />);

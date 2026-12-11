@@ -409,12 +409,15 @@ func moderationResource() *staffResource {
 			col("priority", "Priority", "text", 10), col("sla.dueAt", "Due", "datetime", 14), col("assigneeName", "Assignee", "text", 12), col("status", "Status", "status", 10)},
 		facets: domain.StaffFacets("PENDING", "ESCALATED", "APPROVED", "REJECTED", "CLOSED"),
 		list:   liftedList(listPaged("/v1/moderation/items", upTrustOps, nil)),
-		get:    liftedGet(getByPath("/v1/moderation/items/", upTrustOps)),
+		get:    withListing(liftedGet(getByPath("/v1/moderation/items/", upTrustOps))),
 		// Reviews (booking and product) show their author by name: liftReviewAuthor puts the id where the console resolves it.
 		names: []nameRef{sellerRef("sellerOrgId"), customerRef("customerId"), personRef("assignee", "Assignee"), personRef("decidedBy", "Decided by")},
 		sections: func(o jobj) []domain.DetailSection {
 			if jstr(o, "review.reviewerName") != "" {
 				return reviewItemSections(o)
+			}
+			if _, ok := o["listing"].(map[string]any); ok {
+				return append(listingSections(o), autoSections(o, "status", "listing", "report", "review", "triage")...)
 			}
 			return autoSections(o, "status")
 		},

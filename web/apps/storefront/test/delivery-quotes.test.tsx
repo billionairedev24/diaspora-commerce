@@ -44,6 +44,13 @@ describe('asking for a quote', () => {
     expect((await api.listMyDeliveryQuotes()).items).toHaveLength(1);
   });
 
+  it('offers a phone call too, with the support number from Site settings', async () => {
+    renderWithProviders(<AskForQuote addressId="ad1" place="Houston, TX 77042" />);
+    const call = await screen.findByTestId('ask-for-quote-call');
+    expect(call).toHaveTextContent(/Prefer to talk\? Call us on .+ and we can arrange a delivery\./);
+    expect(within(call).getByRole('link')).toHaveAttribute('href', expect.stringMatching(/^tel:\+?\d+/));
+  });
+
   it('asks a signed-out shopper to sign in first', async () => {
     const user = userEvent.setup();
     renderWithProviders(<AskForQuote addressId="ad1" place="Houston, TX 77042" />);

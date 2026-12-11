@@ -63,6 +63,8 @@ export interface LocationTreeProps {
   onExpand: (key: string, open: boolean) => void;
   /** Extra controls of an open state (e.g. Markets' capability switches). */
   regionExtra?: (country: TreeCountry, region: TreeRegion) => ReactNode;
+  /** Shown on each city's row, before its status (Markets: how far we go from it). */
+  cityExtra?: (country: TreeCountry, region: TreeRegion, city: TreeCity) => ReactNode;
   /** Shown under the state name while it is open (e.g. how the coverage works). */
   coverageHint?: (country: TreeCountry, region: TreeRegion) => string | null;
   /** Shown above the tree (e.g. Markets' publish bar). */
@@ -177,7 +179,7 @@ interface Row {
  * Keyboard: ↑ ↓ move, → opens / goes in, ← closes / goes out, Home / End, Enter or Space opens.
  */
 export function LocationTree(props: LocationTreeProps) {
-  const { label, countries, statuses, newCityStatus, canEdit, readOnlyNote, ops, places, expanded, onExpand, regionExtra, coverageHint, toolbar, emptyText } = props;
+  const { label, countries, statuses, newCityStatus, canEdit, readOnlyNote, ops, places, expanded, onExpand, regionExtra, cityExtra, coverageHint, toolbar, emptyText } = props;
   const toast = useToast();
   const [showOff, setShowOff] = useState(false);
   const [patches, setPatches] = useState<{ id: number; fn: Patch }[]>([]);
@@ -449,6 +451,7 @@ export function LocationTree(props: LocationTreeProps) {
                       onRemoveCity={(city) => removeCity(c, r, city)}
                       places={places}
                       extra={regionExtra?.(c, r)}
+                      cityExtra={cityExtra}
                       hint={coverageHint?.(c, r) ?? null}
                       removeButton={removeButton}
                       newCityStatus={newCityStatus}
@@ -519,6 +522,7 @@ function RegionNode({
   onRemoveCity,
   places,
   extra,
+  cityExtra,
   hint,
   removeButton,
   newCityStatus
@@ -543,6 +547,7 @@ function RegionNode({
   onRemoveCity: (city: TreeCity) => void;
   places: Pick<StaffMarketsApi, 'places'>;
   extra: ReactNode;
+  cityExtra?: LocationTreeProps['cityExtra'];
   hint: string | null;
   removeButton: (label: string, onClick: () => void, block: string | null) => ReactNode;
   newCityStatus: PlaceStatus;
@@ -623,6 +628,7 @@ function RegionNode({
                         {city.dependents.join(', ')}
                       </span>
                     ) : null}
+                    {cityExtra?.(c, r, city)}
                     <span className="flex items-center gap-1">
                       <StatusSwitch label={`${city.name} status`} value={city.status} options={statuses.city} disabled={!canEdit} onChange={(s) => onCityStatus([city.name], s)} />
                       {removeButton(`Remove ${city.name}`, () => onRemoveCity(city), block)}

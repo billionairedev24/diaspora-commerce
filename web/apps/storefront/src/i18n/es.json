@@ -1892,6 +1892,7 @@
   "dq.msg.USED": "Esta cotización se usó en un pedido.",
   "dq.loadError": "No pudimos cargar sus solicitudes de cotización.",
   "dq.ask.title": "Demasiado lejos para el envío estándar",
+  "dq.ask.call": "¿Prefiere hablar? Llámenos al {phone} y podemos organizar el envío.",
   "dq.ask.text": "Pídanos una cotización. Nuestro equipo calcula el envío a {place} y le escribe, normalmente en un día hábil.",
   "dq.ask.button": "Pedir una cotización de envío",
   "dq.ask.contact": "¿Cómo podemos contactarle?",

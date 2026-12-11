@@ -1885,6 +1885,7 @@
   "dq.msg.USED": "This quote was used for an order.",
   "dq.loadError": "We couldn’t load your quote requests.",
   "dq.ask.title": "Too far for standard delivery",
+  "dq.ask.call": "Prefer to talk? Call us on {phone} and we can arrange a delivery.",
   "dq.ask.text": "Ask us for a quote. Our team prices the delivery to {place} and emails you, usually within one business day.",
   "dq.ask.button": "Ask for a delivery quote",
   "dq.ask.contact": "How should we reach you?",

@@ -17,6 +17,7 @@ import { useMemo, useRef } from 'react';
 import { LocationTree, type TreeOps, useTreeExpansion } from '@/components/locations/LocationTree';
 import { treePrimary } from '@/components/locations/PlacePicker';
 import { type StatusOption, type TreeCountry, type TreeRegion } from '@/components/locations/tree-model';
+import { ReachControl, useReach } from '@/components/markets/ReachControl';
 import { ModulePage } from '@/components/module/ModulePage';
 import { Toggle } from '@/components/preorders/primitives';
 import { ResourceTable } from '@/components/resources/ResourceTable';
@@ -92,6 +93,7 @@ export function MarketsTree({ api }: { api: StaffMarketsApi }) {
   const toast = useToast();
   const serial = useSerial();
   const list = useQuery(staffMarketQueries.countries(api));
+  const reach = useReach();
   const [expanded, setExpanded] = useTreeExpansion();
   const openCountries = useMemo(() => [...expanded].filter((k) => !k.includes('/')), [expanded]);
   const details = useQueries({ queries: openCountries.map((code) => staffMarketQueries.country(api, code)) });
@@ -174,7 +176,13 @@ export function MarketsTree({ api }: { api: StaffMarketsApi }) {
       places={api}
       expanded={expanded}
       onExpand={setExpanded}
-      regionExtra={capability}
+      regionExtra={(c, r) => (
+        <>
+          {r.everyCity ? <ReachControl id={`state:${c.code}:${r.code}`} place={r.name} reach={reach} canEdit={canEdit} /> : null}
+          {capability(c, r)}
+        </>
+      )}
+      cityExtra={(c, r, city) => <ReachControl id={`city:${c.code}:${r.code}:${city.name}`} place={`${city.name}, ${r.code}`} reach={reach} canEdit={canEdit} />}
       coverageHint={(_c, r) => (r.everyCity ? 'Every city takes orders unless it is listed Planned or Off.' : 'Only the cities listed Live take orders.')}
       emptyText="No country is live or coming soon. Add a country below."
       toolbar={
@@ -215,19 +223,6 @@ function ServiceAreaSettings() {
   );
 }
 
-/** Where AfroTransact is present: the places its delivery collects from. A seller location inside one, or within the pickup radius of one, can switch "AfroTransact collects from here" on. */
-function DeliveryZoneSettings() {
-  return (
-    <section aria-label="Where AfroTransact delivers" className="flex flex-col gap-3" data-testid="delivery-zone-settings">
-      <h2 className="m-0 text-lg font-semibold">Where AfroTransact delivers</h2>
-      <p className="m-0 max-w-[80ch] text-sm text-muted">
-        Add every place AfroTransact has people on the ground. A seller whose location is inside one of these, or close to it, can switch on AfroTransact collection. Until a place is added here, sellers there are refused.
-      </p>
-      <ResourceTable resource="delivery-zones" urlPrefix="delivery-zones" />
-    </section>
-  );
-}
-
 /** Settings → Markets & locations. */
 export function MarketsView() {
   const launched = useFeatures();
@@ -237,7 +232,6 @@ export function MarketsView() {
         Only what is live or planned shows: countries, their states and their cities. Change a status, add states and cities, or remove one right in the tree; every change is a draft until you publish it.
       </p>
       <MarketsTree api={staffApi().markets} />
-      <DeliveryZoneSettings />
       {launched.services ? <ServiceAreaSettings /> : null}
     </ModulePage>
   );

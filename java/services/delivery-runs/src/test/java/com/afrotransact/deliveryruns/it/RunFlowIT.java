@@ -273,6 +273,10 @@ class RunFlowIT {
             f.get(60, TimeUnit.SECONDS);
         }
         pool.shutdown();
+        // Runs of one location share an advertorial row: two replicas cancelling different runs at once can collide on its version, and the
+        // loser leaves its run for the next tick (the job logs it and retries). The next ticks pick those up; each run must still be decided once.
+        job.tick();
+        job.tick();
 
         for (int i = 0; i < ids.size(); i++) {
             UUID id = ids.get(i);

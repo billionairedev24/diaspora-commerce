@@ -1892,6 +1892,7 @@
   "dq.msg.USED": "A ti lò ìdíyelé yìí fún ìdókòwò kan.",
   "dq.loadError": "A kò lè gbé àwọn ìbéèrè ìdíyelé rẹ jáde.",
   "dq.ask.title": "Ó jìnnà jù fún ìfijíṣẹ́ àtìbẹ̀rẹ̀",
+  "dq.ask.call": "Ṣé o fẹ́ sọ̀rọ̀? Pè wá lórí {phone}, a sì lè ṣètò ìfijíṣẹ́.",
   "dq.ask.text": "Béèrè ìdíyelé lọ́wọ́ wa. Ẹgbẹ́ wa yóò ṣírò ìfijíṣẹ́ sí {place}, a ó sì kọ ìwé ránṣẹ́ sí ọ, nígbà gbogbo láàárín ọjọ́ iṣẹ́ kan.",
   "dq.ask.button": "Béèrè ìdíyelé ìfijíṣẹ́",
   "dq.ask.contact": "Báwo la ṣe lè kàn sí ọ?",
