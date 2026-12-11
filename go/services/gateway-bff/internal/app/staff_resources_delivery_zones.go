@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
-	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/port"
 )
 
 const deliveryZoneOwner = "platform"
@@ -106,30 +105,32 @@ func deliveryZonesResource() *staffResource {
 		create: &staffCreate{permission: dispatchPermission,
 			form: func(context.Context, staffCtx) domain.Form {
 				return domain.Form{Title: "Add a place where AfroTransact delivers", SubmitLabel: "Add place",
-					Intro: "Type a city and its state. We find its centre; sellers within the radius of it can switch AfroTransact collection on.",
-					Fields: []domain.FormField{withMax(ff("city", "City", "text", true), 60), withMax(ff("state", "State (two letters)", "text", true), 2),
+					Intro: "Type a ZIP code in the place. We find the city and its centre; sellers within the radius of it can switch AfroTransact collection on.",
+					Fields: []domain.FormField{withPattern(withMax(ff("zip", "ZIP code", "text", true), 5), "^[0-9]{5}$", "Five digits, like 78626"),
 						withValue(withMax(ff("radiusMiles", "Radius (miles)", "text", true), 6), "30")}}
 			},
 			create: func(ctx context.Context, sc staffCtx, v jobj) (string, error) {
-				city, state := strings.TrimSpace(vs(v, "city")), strings.ToUpper(strings.TrimSpace(vs(v, "state")))
-				if city == "" || len(state) != 2 {
-					return "", domain.ValidationProblem(map[string]string{"city": "Give a city and a two-letter state"})
+				zip := strings.TrimSpace(vs(v, "zip"))
+				if len(zip) != 5 || strings.Trim(zip, "0123456789") != "" {
+					return "", domain.ValidationProblem(map[string]string{"zip": "Five digits, like 78626"})
 				}
 				r, err := radiusOf(v)
 				if err != nil {
 					return "", err
 				}
 				var at struct {
-					Lat float64 `json:"lat"`
-					Lng float64 `json:"lng"`
+					City  string  `json:"city"`
+					State string  `json:"state"`
+					Lat   float64 `json:"lat"`
+					Lon   float64 `json:"lon"`
 				}
-				if err := sc.call(ctx, sc.up.Geo, port.StaffCall{Method: http.MethodPost, Path: "/v1/geocode", Body: jobj{"city": city, "state": state, "country": "US"}}, &at); err != nil {
-					return "", err
+				if err := sc.get(ctx, sc.up.Geo, "/v1/zip/"+url.PathEscape(zip), nil, &at); err != nil {
+					return "", domain.ValidationProblem(map[string]string{"zip": "We could not find that ZIP code"})
 				}
-				if at.Lat == 0 && at.Lng == 0 {
-					return "", domain.ValidationProblem(map[string]string{"city": "We could not find that city"})
+				if at.Lat == 0 && at.Lon == 0 {
+					return "", domain.ValidationProblem(map[string]string{"zip": "We could not place that ZIP code"})
 				}
-				return save(ctx, sc, "", city+", "+state, at.Lat, at.Lng, r, true)
+				return save(ctx, sc, "", strings.TrimSpace(at.City+", "+at.State), at.Lat, at.Lon, r, true)
 			}},
 		actions: []staffAction{
 			{key: "switch-off", label: "Switch collection off", tone: "danger", permission: dispatchPermission, when: inState("On"),
