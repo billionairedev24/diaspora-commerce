@@ -2,7 +2,7 @@
 
 import { type CheckoutBlockedLine, checkoutKeys, type CheckoutPackage, type DeliveryOption, type DeliveryOptionKey, type DeliveryPreferences, hasDeliveryWindow, type PlaceableOption } from '@afrotransact/api-client';
 import { useFormatters } from '@afrotransact/i18n/react';
-import { Button, CheckCircle, ImagePlaceholder, InfoTip, Key, Lightning, QuantityStepper, Warning } from '@afrotransact/ui';
+import { Button, ImagePlaceholder, InfoTip, Key, Lightning, QuantityStepper, Warning } from '@afrotransact/ui';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useT } from '@/i18n/t';
@@ -35,15 +35,14 @@ export function placeable(option: DeliveryOptionKey, quoted = false): PlaceableO
 
 /**
  * Default choice per package. Delivery whenever it can be paid for, never pick up while delivery is possible. Pick up is the
- * starting point only when it is the one way to get the package, and then it is `unconfirmed`: the order is blocked until the
- * shopper confirms the pickup location (needsPickupConfirm), so nothing is ever assigned silently.
+ * starting point only when it is the one way to get the package: the page says so in words (never a button to press first).
  */
 export function initialChoice(p: CheckoutPackage): Choice {
   const f = fulfilmentOf(p);
   const base = { pickupPointId: p.pickupPoints?.[0]?.id, preferences: { handover: 'door', contact: 'text' } } satisfies Omit<Choice, 'option'>;
   const delivery = f.delivery[0];
   if (delivery) return { ...base, option: delivery.key };
-  if (f.pickup) return { ...base, option: 'pickup', pickupConfirm: 'unconfirmed' };
+  if (f.pickup) return { ...base, option: 'pickup', pickupConfirm: 'only' };
   const first = p.deliveryOptions.find((o) => o.key !== 'pickup') ?? p.deliveryOptions[0];
   return { ...base, option: first?.key ?? 'afrotransact_delivery' };
 }
@@ -248,12 +247,16 @@ export function PackageCard({
     );
   };
 
+  // Pick up in one line: that it is available, how far away, and when it is ready. The place itself is on the order confirmation.
   const pickupBody = (
     <>
       <div className={styles.flatText}>
         <strong className={styles.optionTitle}>{t('co.fulfil.pickup')}</strong>
-        {point && <span className={styles.optionDesc}>{t('co.pickupAt', { place: point.name, address: point.address })}</span>}
-        {point && <span className={styles.optionDesc}>{t('co.pickupReady', { ready: pickupOption?.eta || point.ready })}</span>}
+        {point && (
+          <span className={styles.optionDesc}>
+            {point.distanceMiles != null ? t('co.pickupNear', { miles: fmt.number(point.distanceMiles, { maximumFractionDigits: 1 }) }) : t('co.pickupAvailable')} · {t('co.pickupReady', { ready: pickupOption?.eta || point.ready })}
+          </span>
+        )}
       </div>
       <span className={styles.optionFeeFree} data-testid="option-fee-pickup">
         {fmt.money(0)}
@@ -279,7 +282,6 @@ export function PackageCard({
           )}
           <span className={styles.flatText}>
             <strong className={styles.optionTitle}>{pt.name}</strong>
-            <span className={styles.optionDesc}>{pt.address}</span>
             <span className={styles.optionDesc}>
               {pt.distanceMiles != null ? `${t('co.distance', { miles: fmt.number(pt.distanceMiles, { maximumFractionDigits: 1 }) })} · ` : ''}
               {pt.hours} · {pt.ready}
@@ -414,29 +416,6 @@ export function PackageCard({
 
         {pickupPoints}
 
-        {f.mode === 'pickup-only' && pickup && (
-          <div className={styles.confirmRow} data-testid="pickup-confirm">
-            {unconfirmed ? (
-              <>
-                <Button size="sm" onClick={() => pickUp()} data-testid="pickup-confirm-button">
-                  {t('co.pickupOnly.confirm')}
-                </Button>
-                <span className={styles.optionDesc} role="status">
-                  {t('co.pickupOnly.needed')}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className={styles.confirmed} role="status">
-                  <CheckCircle weight="fill" aria-hidden /> {t('co.pickupOnly.confirmed', { place: point?.name ?? '' })}
-                </span>
-                <button type="button" className="link-button" onClick={() => onChoice({ ...choice, pickupConfirm: 'unconfirmed' })}>
-                  {t('co.change')}
-                </button>
-              </>
-            )}
-          </div>
-        )}
         {atd && !undeliverable && (
           <fieldset className={styles.prefsBox}>
             <legend className={styles.prefsLegend}>

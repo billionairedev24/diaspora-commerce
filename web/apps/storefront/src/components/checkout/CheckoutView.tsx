@@ -143,7 +143,7 @@ export function CheckoutView() {
           // A delivery choice the address can no longer take, while pick up is available: back to the (unconfirmed) pick up default.
           (cur.option !== 'pickup' && f.delivery.length === 0 && f.pickup);
         if (stale) next[p.packageId] = initialChoice(p);
-        else if (cur.option === 'pickup' && !p.pickupPoints?.some((x) => x.id === cur.pickupPointId)) next[p.packageId] = { ...cur, pickupPointId: p.pickupPoints?.[0]?.id, pickupConfirm: 'unconfirmed' };
+        else if (cur.option === 'pickup' && !p.pickupPoints?.some((x) => x.id === cur.pickupPointId)) next[p.packageId] = { ...cur, pickupPointId: p.pickupPoints?.[0]?.id, pickupConfirm: 'only' };
       }
       return next;
     });

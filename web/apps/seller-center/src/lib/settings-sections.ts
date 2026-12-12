@@ -68,12 +68,14 @@ export function locationsStatus(addresses: readonly ShipFromAddress[]): Settings
 export function pickupStatus(addresses: readonly ShipFromAddress[]): SettingsStatus {
   const on = addresses.filter((a) => a.customerPickup?.enabled).length;
   if (addresses.length === 0) return { key: 'sc.settings.status.pickupNoLocation', tone: 'neutral' };
-  return on === 0 ? { key: 'sc.settings.status.pickupOff', tone: 'neutral' } : { key: 'sc.settings.status.pickupOn', vars: { on, total: addresses.length }, tone: 'good' };
+  if (on === 0) return { key: 'sc.settings.status.pickupOff', tone: 'neutral' };
+  return on === addresses.length ? { key: 'sc.settings.status.pickupOnAll', vars: { total: addresses.length }, tone: 'good' } : { key: 'sc.settings.status.pickupOn', vars: { on, total: addresses.length }, tone: 'good' };
 }
 
 export function shippingStatus(addresses: readonly ShipFromAddress[]): SettingsStatus {
   const on = addresses.filter((a) => a.afrotransactPickup.enabled).length;
-  return on === 0 ? { key: 'sc.settings.status.shippingSelf', tone: 'neutral' } : { key: 'sc.settings.status.shippingDriver', vars: { on, total: addresses.length }, tone: 'good' };
+  if (on === 0) return { key: 'sc.settings.status.shippingSelf', tone: 'neutral' };
+  return on === addresses.length ? { key: 'sc.settings.status.shippingDriverAll', vars: { total: addresses.length }, tone: 'good' } : { key: 'sc.settings.status.shippingDriver', vars: { on, total: addresses.length }, tone: 'good' };
 }
 
 export function documentsStatus(c: Pick<ComplianceSummary, 'openItems' | 'payoutsPaused'>): SettingsStatus {
@@ -82,7 +84,7 @@ export function documentsStatus(c: Pick<ComplianceSummary, 'openItems' | 'payout
 
 export function payoutsStatus(c: Pick<ComplianceSummary, 'payoutBank' | 'payoutsPaused'>): SettingsStatus {
   if (c.payoutsPaused) return { key: 'sc.settings.status.payoutsPaused', tone: 'warn' };
-  return c.payoutBank?.last4 ? { key: 'sc.settings.status.payoutsBank', vars: { bank: c.payoutBank.bankName ?? '', last4: c.payoutBank.last4 }, tone: 'good' } : { key: 'sc.settings.status.payoutsNoBank', tone: 'warn' };
+  return c.payoutBank?.last4 ? { key: 'sc.settings.status.payoutsBank', tone: 'good' } : { key: 'sc.settings.status.payoutsNoBank', tone: 'warn' };
 }
 
 /** The business address saved at sign-up, as a ship-from address to start from (only when it is complete). */

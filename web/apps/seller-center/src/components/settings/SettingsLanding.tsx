@@ -74,7 +74,7 @@ function useStatuses(): Partial<Record<SettingsKey, SettingsStatus>> {
     out['store-page'] = sp.isPublished ? (sp.hasUnpublishedChanges ? { key: 'sc.settings.status.storeChanges', tone: 'warn' } : { key: 'sc.settings.status.storePublished', tone: 'good' }) : { key: 'sc.settings.status.storeDraft', tone: 'neutral' };
   }
   const tax = onboarding.data?.form.details;
-  if (tax) out.tax = tax.taxIdMasked ? { key: 'sc.settings.status.taxOnFile', vars: { type: tax.taxIdType ?? '', last: tax.taxIdMasked.slice(-4) }, tone: 'good' } : { key: 'sc.settings.status.taxMissing', tone: 'warn' };
+  if (tax) out.tax = tax.taxIdMasked ? { key: 'sc.settings.status.taxOnFile', tone: 'good' } : { key: 'sc.settings.status.taxMissing', tone: 'warn' };
   return out;
 }
 

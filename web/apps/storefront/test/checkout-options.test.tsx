@@ -106,10 +106,11 @@ describe('an address outside every delivery zone', () => {
   it('keeps pickup as a way forward', async () => {
     const user = userEvent.setup();
     card(pkg([quote, pickup]));
-    // Pick up is the only way here: named with its location, and the shopper confirms it (never assigned silently).
-    expect(screen.getByTestId('fulfil-pickup')).toHaveTextContent('Houston FC — Will Call');
-    await user.click(screen.getByTestId('pickup-confirm-button'));
-    expect(screen.getByTestId('pickup-confirm')).toHaveTextContent('Pick up confirmed · Houston FC — Will Call');
+    // Pick up is the only way here: one line (available, how far, when ready), no address and nothing to press first.
+    expect(screen.getByTestId('fulfil-pickup')).toHaveTextContent(/Pickup available/);
+    expect(screen.getByTestId('fulfil-pickup')).not.toHaveTextContent('Will Call');
+    expect(screen.queryByTestId('pickup-confirm-button')).toBeNull();
+    expect(user).toBeDefined();
   });
 });
 
@@ -131,17 +132,14 @@ describe('pick up is never assigned silently (owner report: "it automatically sa
     expect(screen.getByRole('radio', { name: /^Pickup / })).not.toBeChecked();
   });
 
-  it('starts a pick up only package unconfirmed, says why in plain words, and needs the shopper to confirm the location', async () => {
-    const user = userEvent.setup();
+  it('starts a pick up only package on pick up, says why in plain words, and asks for nothing to be confirmed', () => {
     const p = sellerPickupOnly();
-    expect(initialChoice(p)).toMatchObject({ option: 'pickup', pickupConfirm: 'unconfirmed' });
-    expect(needsPickupConfirm(initialChoice(p))).toBe(true);
+    expect(initialChoice(p)).toMatchObject({ option: 'pickup', pickupConfirm: 'only' });
+    expect(needsPickupConfirm(initialChoice(p))).toBe(false);
     card(p);
     expect(screen.getByTestId('pickup-only')).toHaveTextContent('This seller offers pick up only');
-    expect(screen.getByTestId('package-promise')).toHaveTextContent('Confirm where you’ll pick up');
     expect(screen.queryByRole('radio', { name: /^Delivered/ })).toBeNull();
-    await user.click(screen.getByTestId('pickup-confirm-button'));
-    expect(screen.getByTestId('pickup-confirm')).toHaveTextContent('Pick up confirmed');
+    expect(screen.queryByTestId('pickup-confirm')).toBeNull();
     expect(screen.getByTestId('package-promise')).toHaveTextContent('Pickup');
   });
 
@@ -150,7 +148,7 @@ describe('pick up is never assigned silently (owner report: "it automatically sa
     card(p);
     expect(screen.getByTestId('pickup-only')).toHaveTextContent('Delivery isn’t available to this address');
     expect(within(screen.getByTestId('pickup-only')).getByRole('button', { name: 'Change address' })).toBeInTheDocument();
-    expect(initialChoice(p)).toMatchObject({ option: 'pickup', pickupConfirm: 'unconfirmed' });
+    expect(initialChoice(p)).toMatchObject({ option: 'pickup', pickupConfirm: 'only' });
   });
 
   it('is an honest dead end when there is neither delivery nor pick up: Change address or Remove item', () => {
@@ -165,17 +163,14 @@ describe('pick up is never assigned silently (owner report: "it automatically sa
 });
 
 describe('checkout page with a seller who offers pick up only (mock BFF)', () => {
-  it('shows the reason, blocks Place your order until the pick up location is confirmed, then allows it', async () => {
-    const user = userEvent.setup();
+  it('shows the reason and lets the order be placed: nothing to confirm first', async () => {
     const api = await signInDemo();
     await api.addToCart({ offerId: 'AT00000P11-patel-grocers', quantity: 1 }); // Patel Grocers: a seller's own Pick up offer
     renderWithProviders(<CheckoutView />);
     const pk = await screen.findByTestId('checkout-package');
     expect(pk).toHaveAttribute('data-mode', 'pickup-only');
     expect(within(pk).getByTestId('pickup-only')).toHaveTextContent('This seller offers pick up only');
-    expect(screen.getAllByRole('button', { name: 'Place your order' })[0]).toBeDisabled();
-    expect(screen.getByTestId('delivery-blocked-note')).toHaveTextContent('Confirm where you’ll pick up');
-    await user.click(within(pk).getByTestId('pickup-confirm-button'));
+    expect(within(pk).queryByTestId('pickup-confirm-button')).toBeNull();
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Place your order' })[0]).toBeEnabled());
   });
 });

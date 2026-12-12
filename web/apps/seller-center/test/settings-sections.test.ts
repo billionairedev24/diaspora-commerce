@@ -62,9 +62,14 @@ describe('settings sections', () => {
     expect(locationsStatus([addr({}), addr({})])).toMatchObject({ vars: { count: 2 } });
     expect(locationsStatus([])).toMatchObject({ key: 'sc.settings.status.locationsNone', tone: 'warn' });
     expect(shippingStatus([addr({ driver: true }), addr({})])).toMatchObject({ key: 'sc.settings.status.shippingDriver', vars: { on: 1, total: 2 } });
+    // Every location is "your location" / "all N locations", never "1 of 1".
+    expect(pickupStatus([addr({ pickup: true })])).toMatchObject({ key: 'sc.settings.status.pickupOnAll', vars: { total: 1 } });
+    expect(shippingStatus([addr({ driver: true }), addr({ driver: true })])).toMatchObject({ key: 'sc.settings.status.shippingDriverAll', vars: { total: 2 } });
     expect(documentsStatus({ openItems: 0, payoutsPaused: false })).toMatchObject({ tone: 'good' });
     expect(documentsStatus({ openItems: 3, payoutsPaused: false })).toMatchObject({ vars: { count: 3 }, tone: 'warn' });
-    expect(payoutsStatus({ payoutBank: { bankName: 'Chase', last4: '6789', status: null }, payoutsPaused: false })).toMatchObject({ vars: { bank: 'Chase', last4: '6789' } });
+    expect(payoutsStatus({ payoutBank: { bankName: 'Chase', last4: '6789', status: null }, payoutsPaused: false })).toMatchObject({ key: 'sc.settings.status.payoutsBank', tone: 'good' });
+    // The overview never shows the bank or the tax number, not even masked.
+    expect(JSON.stringify(payoutsStatus({ payoutBank: { bankName: 'Chase', last4: '6789', status: null }, payoutsPaused: false }))).not.toMatch(/6789|Chase/);
     expect(payoutsStatus({ payoutBank: null, payoutsPaused: true })).toMatchObject({ key: 'sc.settings.status.payoutsPaused' });
   });
 
