@@ -7,11 +7,11 @@
 # It does NOT switch the module on: tell Claude when it prints DONE.
 #
 #   cd infra/ovh-vps
-#   STATE_DIR=$HOME/.afrotransact-uat ./enable-carrier-gateway.sh        # the directory holding generated.env from your last secrets.sh run
+#   STATE_DIR=$HOME/.afrotransact-uat ./enable-carrier-gateway.sh   # CONFIRM_CONTEXT=<your kubectl context> if apply.sh asks        # the directory holding generated.env from your last secrets.sh run
 # Needs bash 4.4+ (macOS: brew install bash), psql, kubectl pointed at the UAT cluster.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export PROFILE="${PROFILE:-uat}"
+export PROFILE="${PROFILE:-uat}" DB_LAYOUT=schema
 . "$here/lib.sh"
 load_config
 
@@ -34,10 +34,11 @@ export PGSSLMODE="${EXTERNAL_PG_SSLMODE:-require}" PGDATABASE=postgres
 [[ -z "${EXTERNAL_PG_CA_FILE:-}" ]] || export PGSSLROOTCERT="$EXTERNAL_PG_CA_FILE"
 STATE_DIR="$STATE_DIR" "$here/../ops/postgres/release-1-bootstrap.sh"
 
-log "2/3 Secrets with carrier-gateway"
-conf="$(mktemp)"; trap 'rm -f "$conf"' EXIT
+log "2/3 Secrets with carrier-gateway (rendered to a temp folder, applied the way uat-bootstrap-cluster.sh does)"
+conf="$(mktemp)"; out="$(mktemp -d)"; trap 'rm -rf "$conf" "$out"' EXIT
 { cat "$here/services.launch.conf"; grep -q '^carrier-gateway' "$here/services.launch.conf" || echo "carrier-gateway  go    carriers      3"; } > "$conf"
-SERVICES_CONF="$conf" STATE_DIR="$STATE_DIR" "$here/secrets.sh" services
+( cd "$here" && SERVICES_CONF="$conf" STATE_DIR="$STATE_DIR" SECRETS_OUT="$out" ./secrets.sh services )
+( cd "$here/../.." && ENV=uat CONFIRM_CONTEXT="${CONFIRM_CONTEXT:-}" infra/ops/secrets/apply.sh --plain "$out" )
 
 log "3/3 check"
 keys="$(kubectl -n "$NS" get secret afrotransact-go-secrets -o json | python3 -c 'import json,sys; print("\n".join(sorted(json.load(sys.stdin)["data"])))')"
