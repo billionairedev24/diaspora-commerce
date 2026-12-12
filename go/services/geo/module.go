@@ -130,6 +130,7 @@ func build(deps Deps, ctx context.Context, closers *module.Closers) (Module, err
 	addresses := app.WithZipIndex(app.NewAddressService(providers, validator, log), zipIndex)
 	store := postgis.New(pool)
 	zones := app.NewZoneService(store)
+	interest := postgis.NewInterestStore(pool)
 
 	var verifier auth.Verifier
 	if cfg.Auth.Enabled {
@@ -158,6 +159,7 @@ func build(deps Deps, ctx context.Context, closers *module.Closers) (Module, err
 			nil),
 	}, log)
 	httpapi.New(addresses, reverse, zones, distances).Register(srv.Mux(), auth.Middleware(verifier, true), auth.Middleware(verifier, false))
+	httpapi.NewInterest(interest).Register(srv.Mux(), auth.Middleware(verifier, true), auth.Middleware(verifier, false))
 	httpapi.NewZips(zipIndex).Register(srv.Mux(), auth.Middleware(verifier, true), auth.Middleware(verifier, false))
 	world, err := gazetteer.New()
 	if err != nil {

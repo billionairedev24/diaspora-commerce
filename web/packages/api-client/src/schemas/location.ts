@@ -9,6 +9,8 @@ export const DeliveryLocationSchema = z.object({
   /** Header value: the city, e.g. "Houston" (never the ZIP). */
   label: z.string(),
   serviceable: z.boolean(),
+  /** Why the place is not served, in plain words (only when `serviceable` is false). */
+  message: z.string().optional(),
   /** chosen: the shopper picked it; detected: approximated on the first visit (edge headers); default: the market's. */
   source: z.enum(['chosen', 'detected', 'default']).optional()
 });

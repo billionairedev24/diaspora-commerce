@@ -2121,5 +2121,14 @@
   "co.note.taxTipLabel": "Nípa owó orí títà",
   "co.note.taxTip": "A máa ń ṣírò owó orí títà fún àdírẹ́sì ìfijíṣẹ́ rẹ àti àwọn ọjà tí o ń rà. A kò fi iye hàn títí a ó fi ṣírò rẹ̀; títí di ìgbà náà, a máa fi àpapọ̀ hàn ṣáájú owó orí.",
   "co.note.help": "Ṣé o nílò ìrànlọ́wọ́? Ṣàbẹ̀wò sí",
-  "co.backToCart": "Padà sí apẹ̀rẹ̀"
+  "co.backToCart": "Padà sí apẹ̀rẹ̀",
+  "na.title": "A kò tíì dé {city}",
+  "na.lead": "AfroTransact kò tíì máa fi ránṣẹ́ síbí, nítorí náà a kò lè gba àṣẹ fún ibí yìí.",
+  "na.ask": "Ṣé o fẹ́ gbọ́ ní kété tí a bá bẹ̀rẹ̀? Fi ímeèlì rẹ sílẹ̀.",
+  "na.name": "Orúkọ (kò pọn dandan)",
+  "na.email": "Ímeèlì",
+  "na.cta": "Sọ fún mi nígbà tí ẹ bá wà",
+  "na.fine": "A ó lò ó nìkan láti sọ fún ọ nígbà tí AfroTransact bá dé agbègbè rẹ.",
+  "na.thanks": "O ṣé. A ó fi ímeèlì ránṣẹ́ sí {email} ní kété tí AfroTransact bá dé {city}.",
+  "na.emailInvalid": "Fi ímeèlì tó tọ́ sí"
 }

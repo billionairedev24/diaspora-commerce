@@ -2121,5 +2121,14 @@
   "co.note.taxTipLabel": "À propos de la taxe de vente",
   "co.note.taxTip": "La taxe de vente est calculée pour votre adresse de livraison et les articles achetés. Un montant n’est affiché qu’une fois calculé ; d’ici là, le total est affiché avant taxe.",
   "co.note.help": "Besoin d’aide ? Consultez le",
-  "co.backToCart": "Retour au panier"
+  "co.backToCart": "Retour au panier",
+  "na.title": "Nous ne sommes pas encore à {city}",
+  "na.lead": "AfroTransact ne livre pas encore ici, nous ne pouvons donc pas prendre de commande pour ce lieu.",
+  "na.ask": "Vous voulez savoir dès que nous démarrons ? Laissez votre e-mail.",
+  "na.name": "Nom (facultatif)",
+  "na.email": "E-mail",
+  "na.cta": "Prévenez-moi quand vous serez disponibles",
+  "na.fine": "Nous ne l’utiliserons que pour vous prévenir quand AfroTransact arrivera dans votre région.",
+  "na.thanks": "Merci. Nous écrirons à {email} dès qu’AfroTransact arrivera à {city}.",
+  "na.emailInvalid": "Saisissez une adresse e-mail valide"
 }

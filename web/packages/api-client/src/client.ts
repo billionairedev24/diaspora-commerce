@@ -1,4 +1,4 @@
-import { type z } from 'zod';
+import { z } from 'zod';
 
 import { type AddressSearchOptions } from './address-lookup';
 import { creditMethods } from './credit-client';
@@ -102,6 +102,9 @@ export function createApiClient(options: ApiClientOptions) {
     /** Set the deliver-to location by ZIP, a picked place suggestion, or device coordinates (explicit "Use my current location" only). */
     setDeliveryLocation: (input: { zip: string } | { lat: number; lon: number } | { suggestionId: string; sessionToken?: string }): Promise<DeliveryLocation> =>
       request('/v1/delivery-location', DeliveryLocationSchema, { method: 'PUT', body: input }),
+    /** "Tell me when you're here": leaves an email for the session's own place when AfroTransact does not serve it yet. */
+    notifyWhenAvailable: (input: { email: string; name?: string; source?: string }): Promise<{ saved: boolean }> =>
+      request('/v1/delivery-location/interest', z.object({ saved: z.boolean() }), { method: 'POST', body: input }),
     /** One keystroke of an address field; pass the entry's session token (Google Places bills the entry as one session). */
     searchAddresses: (q: string, signal?: AbortSignal, options: AddressSearchOptions = {}): Promise<AddressSuggestions> =>
       request('/v1/geo/address-suggestions', AddressSuggestionsSchema, { query: { q, sessionToken: options.sessionToken, country: options.country, kind: options.kind }, signal }),

@@ -332,6 +332,22 @@ type GeoClient interface {
 	ZipsByCity(ctx context.Context, city, state string) (GeoCityZips, error)
 }
 
+// InterestRequest is a shopper's "tell me when you are here" for a place AfroTransact does not serve yet.
+type InterestRequest struct {
+	Email      string `json:"email"`
+	Name       string `json:"name,omitempty"`
+	Country    string `json:"country,omitempty"`
+	Region     string `json:"region,omitempty"`
+	City       string `json:"city,omitempty"`
+	PostalCode string `json:"postalCode,omitempty"`
+	Source     string `json:"source,omitempty"`
+}
+
+// InterestClient records an InterestRequest (geo POST /v1/interest). The geo client may implement it besides GeoClient.
+type InterestClient interface {
+	RecordInterest(ctx context.Context, in InterestRequest) error
+}
+
 // GeoCityZips are the ZIPs geo's table holds for a city; Zip is the representative one.
 type GeoCityZips struct {
 	City  string   `json:"city"`

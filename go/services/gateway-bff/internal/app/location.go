@@ -25,6 +25,8 @@ type LocationService interface {
 	// never fails; without a usable signal the market's default location stays in force.
 	Detect(ctx context.Context, c *domain.Caller, h domain.EdgeHints)
 	SetZIP(ctx context.Context, c *domain.Caller, zip string) (domain.DeliveryLocation, error)
+	// NotifyWhenAvailable leaves the shopper's email for the session's place so we can tell them when AfroTransact reaches it.
+	NotifyWhenAvailable(ctx context.Context, c *domain.Caller, email, name, source string) error
 	SetCoordinates(ctx context.Context, c *domain.Caller, lat, lon float64) (domain.DeliveryLocation, error)
 	// SetSuggestion applies a picked place suggestion (a city, ZIP or street from Suggest with kind "place").
 	SetSuggestion(ctx context.Context, c *domain.Caller, id, sessionToken string) (domain.DeliveryLocation, error)
@@ -86,19 +88,45 @@ func (l *locationServiceImpl) fallback() domain.DeliveryLocation {
 
 // serviceable asks content's market eligibility (deliveryAllowed for country/state/ZIP/city: a city switched off or
 // planned in Markets & locations is not served); unknown (content unavailable) counts as serviceable so shopping is
-// never blocked by a missing dependency.
-func (l *locationServiceImpl) serviceable(ctx context.Context, state, zip, city string) bool {
+// never blocked by a missing dependency. When the place is not served the second value says why in plain words.
+func (l *locationServiceImpl) serviceable(ctx context.Context, state, zip, city string) (bool, string) {
 	e, err := l.content.Eligibility(ctx, "US", state, zip, city)
 	if err != nil {
-		return true
+		return true, ""
 	}
-	return e.DeliveryAllowed
+	if e.DeliveryAllowed {
+		return true, ""
+	}
+	return false, firstNonEmpty(strings.TrimSpace(e.Message), "AfroTransact doesn't deliver here yet.")
 }
 
 // place builds the location of a ZIP in a city. The label is the city only: the ZIP never reaches the header.
 func (l *locationServiceImpl) place(ctx context.Context, zip, city, state, source string) domain.DeliveryLocation {
-	return domain.DeliveryLocation{ZIP: zip, City: city, State: state, Label: city, Source: source,
-		Serviceable: l.serviceable(ctx, state, zip, city)}
+	ok, why := l.serviceable(ctx, state, zip, city)
+	return domain.DeliveryLocation{ZIP: zip, City: city, State: state, Label: city, Source: source, Serviceable: ok, Message: why}
+}
+
+var emailRe = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
+
+func (l *locationServiceImpl) NotifyWhenAvailable(ctx context.Context, c *domain.Caller, email, name, source string) error {
+	email = strings.TrimSpace(email)
+	if len(email) > 254 || !emailRe.MatchString(email) {
+		return domain.ValidationProblem(map[string]string{"email": "Enter a valid email address"})
+	}
+	loc := l.Current(ctx, c)
+	if loc.State == "" && loc.ZIP == "" && loc.City == "" {
+		return domain.ValidationProblem(map[string]string{"email": "Choose your location first"})
+	}
+	ic, ok := l.geo.(port.InterestClient)
+	if !ok {
+		return domain.NewProblem(http.StatusServiceUnavailable, domain.CodeUpstreamUnavailable, "Try again shortly", "We can't take your details right now.")
+	}
+	err := ic.RecordInterest(ctx, port.InterestRequest{Email: email, Name: strings.TrimSpace(name), Country: l.o.Country, Region: loc.State,
+		City: loc.City, PostalCode: loc.ZIP, Source: firstNonEmpty(source, "web")})
+	if err != nil {
+		return mapErr("geo", err)
+	}
+	return nil
 }
 
 // lookup resolves a ZIP through geo; a city and state the shopper (or the edge) named win over geo's for the ZIP.

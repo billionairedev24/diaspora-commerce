@@ -2121,5 +2121,14 @@
   "co.note.taxTipLabel": "Acerca del impuesto sobre las ventas",
   "co.note.taxTip": "El impuesto sobre las ventas se calcula según tu dirección de entrega y los artículos que compras. Solo se muestra un importe una vez calculado; hasta entonces el total se muestra antes de impuestos.",
   "co.note.help": "¿Necesitas ayuda? Visita el",
-  "co.backToCart": "Volver al carrito"
+  "co.backToCart": "Volver al carrito",
+  "na.title": "Aún no estamos en {city}",
+  "na.lead": "AfroTransact aún no entrega aquí, así que no podemos tomar un pedido para este lugar.",
+  "na.ask": "¿Quieres saber cuando empecemos? Deja tu correo.",
+  "na.name": "Nombre (opcional)",
+  "na.email": "Correo electrónico",
+  "na.cta": "Avísame cuando estén disponibles",
+  "na.fine": "Solo lo usaremos para avisarte cuando AfroTransact llegue a tu zona.",
+  "na.thanks": "Gracias. Te escribiremos a {email} en cuanto AfroTransact llegue a {city}.",
+  "na.emailInvalid": "Introduce un correo válido"
 }

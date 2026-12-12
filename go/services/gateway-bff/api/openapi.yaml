@@ -644,6 +644,29 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/DeliveryLocation'}
         '422': {$ref: '#/components/responses/ValidationProblem'}
+  /v1/delivery-location/interest:
+    post:
+      tags: [Location]
+      operationId: notifyWhenAvailable
+      security: [{}, {sessionCookie: []}, {bearer: []}]
+      summary: Leave an email to hear when AfroTransact reaches the session's place (write-only, always 202)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: {type: string, maxLength: 254}
+                name: {type: string, maxLength: 120}
+                source: {type: string, maxLength: 40}
+      responses:
+        '202':
+          description: Saved
+          content: {application/json: {schema: {type: object, properties: {saved: {type: boolean}}}}}
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /v1/geo/address-suggestions:
     get:
       tags: [Location]
@@ -5502,6 +5525,7 @@ components:
         state: {type: string}
         label: {type: string, examples: [Houston], description: 'The header value: the city only, never the ZIP.'}
         serviceable: {type: boolean}
+        message: {type: string, description: 'Why the place is not served, in plain words (only when serviceable is false).'}
         source:
           type: string
           enum: [chosen, detected, default]

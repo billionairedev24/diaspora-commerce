@@ -160,6 +160,7 @@ func (h *handlersImpl) Register(mux *http.ServeMux) {
 	// Location
 	route("GET /v1/delivery-location", h.getLocation)
 	route("PUT /v1/delivery-location", h.setLocation)
+	route("POST /v1/delivery-location/interest", lookup(h.notifyWhenAvailable))
 	route("GET /v1/geo/address-suggestions", lookup(h.addressSuggestions))
 	route("GET /v1/geo/address-suggestions/{id}", lookup(h.resolveAddressSuggestion))
 	// Search & catalogue
@@ -450,6 +451,24 @@ func (h *handlersImpl) detectLocation(r *http.Request) {
 func (h *handlersImpl) getLocation(w http.ResponseWriter, r *http.Request) {
 	h.detectLocation(r)
 	h.reply(w, r, http.StatusOK, h.s.Location.Current(r.Context(), callerFrom(r.Context())), nil)
+}
+
+// notifyWhenAvailable takes an email for the session's place when AfroTransact does not serve it yet ("tell me when you're here").
+func (h *handlersImpl) notifyWhenAvailable(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Email  string `json:"email"`
+		Name   string `json:"name"`
+		Source string `json:"source"`
+	}
+	if err := decode(r, &b, false); err != nil {
+		h.reply(w, r, 0, nil, err)
+		return
+	}
+	if err := h.s.Location.NotifyWhenAvailable(r.Context(), callerFrom(r.Context()), b.Email, b.Name, b.Source); err != nil {
+		h.reply(w, r, 0, nil, err)
+		return
+	}
+	h.reply(w, r, http.StatusAccepted, map[string]any{"saved": true}, nil)
 }
 
 func (h *handlersImpl) setLocation(w http.ResponseWriter, r *http.Request) {

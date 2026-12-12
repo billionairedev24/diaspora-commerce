@@ -1,0 +1,63 @@
+/* A place we don't serve yet: checkout is replaced by a plain page with an email form (never fill everything in to fail at the end);
+   the cart stays usable with the notice above it; a served place sees the normal page. */
+import { http, HttpResponse, mockServer } from '@afrotransact/api-client/mocks/node';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import { NotAvailableHere } from '@/components/location/NotAvailableHere';
+
+import { installMockBff, sent } from './mockBff';
+import { renderWithProviders } from './render';
+
+installMockBff();
+
+const unserved = () =>
+  mockServer.use(
+    http.get('*/v1/delivery-location', () =>
+      HttpResponse.json({ zip: '79401', city: 'Lubbock', state: 'TX', label: 'Lubbock', serviceable: false, message: 'AfroTransact doesn’t deliver to Lubbock yet.', source: 'chosen' })
+    )
+  );
+
+describe('place not served yet', () => {
+  it('replaces checkout with the reason and an email form, and thanks the shopper once saved', async () => {
+    unserved();
+    const user = userEvent.setup();
+    renderWithProviders(
+      <NotAvailableHere source="checkout">
+        <p>THE CHECKOUT</p>
+      </NotAvailableHere>
+    );
+    expect(await screen.findByTestId('not-available-here')).toHaveTextContent('We’re not in Lubbock yet');
+    expect(screen.getByText('AfroTransact doesn’t deliver to Lubbock yet.')).toBeInTheDocument();
+    expect(screen.queryByText('THE CHECKOUT')).toBeNull();
+
+    await user.click(screen.getByTestId('not-available-submit'));
+    expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Email/), 'ada@example.com');
+    await user.click(screen.getByTestId('not-available-submit'));
+    expect(await screen.findByTestId('not-available-thanks')).toHaveTextContent('ada@example.com');
+    await waitFor(() => expect(sent.some((r) => r.method === 'POST' && r.url.includes('/v1/delivery-location/interest'))).toBe(true));
+  });
+
+  it('keeps the cart usable under the notice, and shows the normal page where we do deliver', async () => {
+    unserved();
+    const { unmount } = renderWithProviders(
+      <NotAvailableHere source="cart">
+        <p>THE CART</p>
+      </NotAvailableHere>
+    );
+    expect(await screen.findByTestId('not-available-here')).toBeInTheDocument();
+    expect(screen.getByText('THE CART')).toBeInTheDocument();
+    unmount();
+    mockServer.resetHandlers();
+    renderWithProviders(
+      <NotAvailableHere source="checkout">
+        <p>THE CHECKOUT</p>
+      </NotAvailableHere>
+    );
+    expect(await screen.findByText('THE CHECKOUT')).toBeInTheDocument();
+    expect(screen.queryByTestId('not-available-here')).toBeNull();
+  });
+});

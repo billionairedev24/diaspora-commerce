@@ -1,0 +1,8 @@
+.card { max-width: 560px; margin: var(--at-space-8) auto; padding: var(--at-space-6); display: flex; flex-direction: column; gap: var(--at-space-4); border: 1px solid var(--at-color-border); border-radius: var(--at-radius-md); background: var(--at-color-surface); }
+.pin { font-size: 36px; color: var(--at-color-action-secondary); }
+.title { margin: 0; font-size: var(--at-text-2xl); line-height: 1.2; }
+.lead { margin: 0; font-size: var(--at-text-md); color: var(--at-color-text-muted); }
+.form { display: flex; flex-direction: column; gap: var(--at-space-3); }
+.ask { margin: 0; font-weight: var(--at-weight-semibold); }
+.fine { margin: 0; font-size: var(--at-text-xs); color: var(--at-color-text-muted); }
+.thanks { margin: 0; padding: var(--at-space-3) var(--at-space-4); border-inline-start: 3px solid var(--at-color-success); background: var(--at-color-surface-sunken, var(--at-color-surface)); font-weight: var(--at-weight-semibold); }

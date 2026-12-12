@@ -354,6 +354,8 @@ type DeliveryLocation struct {
 	// Label is the header value: the city (never the ZIP; the ZIP stays internal).
 	Label       string `json:"label"`
 	Serviceable bool   `json:"serviceable"`
+	// Message says in plain words why the place is not served (empty when it is): "AfroTransact doesn't deliver to Georgetown yet."
+	Message string `json:"message,omitempty"`
 	// Source is "chosen" (the shopper picked it), "detected" (edge headers / override) or "default" (the market's).
 	Source string `json:"source"`
 	// Precision is how exactly the place is known: "ZIP" (a ZIP the shopper chose or the edge reported) or "CITY" (only

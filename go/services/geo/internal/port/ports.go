@@ -84,3 +84,11 @@ type ZipIndex interface {
 	// whose centroid is nearest the centre of the city's ZIPs); ok is false when the table has no such city.
 	ByCity(city, state string) (domain.CityZips, bool)
 }
+
+// InterestStore keeps the "tell me when you are here" requests.
+type InterestStore interface {
+	// Save records the request (asking again for the same place updates it).
+	Save(ctx context.Context, i domain.Interest) error
+	// List returns the newest requests first.
+	List(ctx context.Context, limit, offset int) ([]domain.Interest, error)
+}

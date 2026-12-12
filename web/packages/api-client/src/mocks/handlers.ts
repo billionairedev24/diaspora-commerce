@@ -181,6 +181,10 @@ export const handlers = [
     ctx.session.locChosen = true;
     return json({ ...loc, ...(place ? { city: place.city, state: place.state, label: place.city } : {}), source: 'chosen' });
   })),
+  http.post('*/v1/delivery-location/interest', route(async (ctx) => {
+    await body(ctx.request, z.object({ email: z.string().email().max(254), name: z.string().max(120).optional(), source: z.string().max(40).optional() }));
+    return json({ saved: true }, 202);
+  })),
   http.get('*/v1/geo/address-suggestions', route((ctx) => {
     const p = new URL(ctx.request.url).searchParams;
     if (p.get('kind') === 'place') return json(mockPlaceSuggestions(p.get('q') ?? '', p.get('sessionToken')));

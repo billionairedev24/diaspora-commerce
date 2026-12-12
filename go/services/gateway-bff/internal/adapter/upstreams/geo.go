@@ -90,3 +90,11 @@ func (g *geoImpl) ZipsByCity(ctx context.Context, city, state string) (port.GeoC
 		return out, res.Header, nil
 	}, func(http.Header) time.Duration { return g.zipTTL })
 }
+
+var _ port.InterestClient = (*geoImpl)(nil)
+
+// RecordInterest is geo's POST /v1/interest. Asking again for the same person and place updates one row, so a retry is safe.
+func (g *geoImpl) RecordInterest(ctx context.Context, in port.InterestRequest) error {
+	_, err := call(ctx, g.c, httpclient.Request{Method: http.MethodPost, Path: "/v1/interest", JSON: in, RetryUnsafe: true}, nil)
+	return err
+}
