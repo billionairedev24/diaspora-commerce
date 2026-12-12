@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -362,7 +363,43 @@ func (s *sellerShipFromImpl) SetPickup(ctx context.Context, c *domain.Caller, id
 	if err != nil {
 		return domain.ShipFromAddress{}, pickupErr(err)
 	}
+	if in.Enabled {
+		s.moveOffersToAfroTransactDelivery(ctx, c, id)
+	}
 	return shipFromOf(a), nil
+}
+
+// moveOffersToAfroTransactDelivery makes the seller's "AfroTransact driver at this location" real for the products already shipping from it:
+// every live offer that ships from the location as "Seller ships" becomes AfroTransact Delivery from it, so shoppers are offered delivery
+// without the seller editing each product. Best effort: the setting itself is saved, and the seller can still change any product's
+// fulfilment by hand.
+func (s *sellerShipFromImpl) moveOffersToAfroTransactDelivery(ctx context.Context, c *domain.Caller, locationID string) {
+	if s.r.d.Offers == nil {
+		return
+	}
+	log := slog.Default()
+	for page := range offerPages {
+		p, err := s.r.d.Offers.List(ctx, c.BearerToken, page, 100)
+		if err != nil {
+			log.WarnContext(ctx, "could not list offers to move to AfroTransact Delivery", "error", err)
+			return
+		}
+		for _, o := range p.Items {
+			if !strings.EqualFold(o.Fulfilment, domain.ShipsFromSeller) || o.ShipFrom == nil || o.ShipFrom.LocationID != locationID {
+				continue
+			}
+			if st := strings.ToUpper(o.Status); st == "WITHDRAWN" {
+				continue
+			}
+			body := map[string]any{"fulfilment": domain.AfroTransactDelivery, "shipFrom": map[string]any{"locationId": locationID}}
+			if _, err := s.r.d.Offers.Update(ctx, c.BearerToken, o.ID, body); err != nil {
+				log.WarnContext(ctx, "could not move an offer to AfroTransact Delivery", "offer", o.ID, "error", err)
+			}
+		}
+		if len(p.Items) < 100 || (p.Total > 0 && int64((page+1)*100) >= p.Total) {
+			break
+		}
+	}
 }
 
 // pickupErr turns seller's pickup refusals into the problems the address screen explains.
