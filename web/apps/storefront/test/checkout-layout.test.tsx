@@ -50,7 +50,11 @@ describe('checkout layout', () => {
     const strip = within(rail).getByTestId('item-strip');
     expect(strip).toHaveAttribute('aria-label', expect.stringMatching(/^2 × /));
     expect(strip.querySelectorAll('li')).toHaveLength(1);
-    expect(screen.getAllByTestId('item-strip').length).toBeGreaterThanOrEqual(2);
+    // The review section is open beside the payment from the first moment there is an address, so the items are listed there in full
+    // (photo, title, quantity, price) and the photos are not repeated in a collapsed summary.
+    expect(screen.getByTestId('checkout-step-3')).toHaveAttribute('data-state', 'open');
+    expect(screen.getAllByTestId('item-strip')).toHaveLength(1);
+    expect(screen.getAllByTestId('checkout-item').length).toBeGreaterThan(0);
   });
 
   it('orders the sections address, payment (Change only once there is one to change), items per seller package, then a second Place your order with the total', async () => {

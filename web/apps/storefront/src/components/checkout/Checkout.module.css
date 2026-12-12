@@ -244,3 +244,12 @@
 .stripMore { font-size: var(--at-text-sm, 0.875rem); color: var(--at-color-text-muted, #666); }
 .reviewSummary { display: flex; flex-direction: column; gap: var(--at-space-2, 8px); }
 .summaryItems { padding-block: var(--at-space-3, 12px); border-bottom: 1px solid var(--at-color-border); }
+
+/* A package reads like Amazon's: what is in it on the left, how it reaches the shopper on the right (stacked on a phone). */
+@media (min-width: 760px) {
+  .package { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: var(--at-space-6, 24px); row-gap: var(--at-space-3); align-items: start; }
+  .package > .packageHead { grid-column: 1 / -1; }
+  .package > .items { grid-column: 1; }
+  .package > .packageBody { grid-column: 2; grid-row: 2 / span 3; padding-inline-start: var(--at-space-5, 20px); border-inline-start: 1px solid var(--at-color-border); }
+  .package > :not(.packageHead):not(.items):not(.packageBody) { grid-column: 1 / -1; }
+}

@@ -69,6 +69,11 @@ const addressLine = (a: Address) => `${a.line1}${a.line2 ? ` ${a.line2}` : ''}, 
  * 5xx or a Stripe confirmation error the known order is checked first (getCheckoutStatus) and the next Place order
  * replays the same order and PaymentIntent. A ref (not state) makes Place order single-flight.
  */
+/** The review section is open whenever an address is chosen (or a new card is ready beside it). */
+function n3Open(addressList: boolean, newCardReady: boolean): boolean {
+  return !addressList || newCardReady;
+}
+
 export function CheckoutView() {
   const t = useT();
   const launched = useFeatures();
@@ -479,7 +484,10 @@ export function CheckoutView() {
   // A new card with its details complete keeps its form open (the Payment Element stays on screen to be confirmed) and the items
   // section opens beside it, so the shopper can still review the order before placing it.
   const newCardReady = payWith === 'new' && paymentChosen && !addressList && openStep === null;
-  const stateOf = (n: number): StepState => (current === n || (n === 3 && newCardReady) ? 'open' : n < auto || (n === 2 && savedPaymentOk) ? 'done' : 'pending');
+  // The items and their delivery / pickup choices are on the page from the moment there is an address, beside the payment, like a
+  // receipt the shopper reads as a whole (not a section that only appears after payment).
+  const itemsOpen = n3Open(addressList, newCardReady);
+  const stateOf = (n: number): StepState => (current === n || (n === 3 && itemsOpen) ? 'open' : n < auto || (n === 2 && savedPaymentOk) ? 'done' : 'pending');
   const open = (n: number) => () => {
     setError(null);
     setOpenStep(n);
@@ -600,10 +608,14 @@ export function CheckoutView() {
         </CheckoutStep>
 
         <CheckoutStep n={3} id="co-delivery" title={t('co.review')} state={stateOf(3)} changeHref="/cart" changeLabel={t('co.changeItemsAria')} alwaysSummary summary={
-          <div className={styles.reviewSummary}>
-            <ItemStrip s={s} />
+          itemsOpen ? (
             <p className={styles.plain}>{itemsSummary}</p>
-          </div>
+          ) : (
+            <div className={styles.reviewSummary}>
+              <ItemStrip s={s} />
+              <p className={styles.plain}>{itemsSummary}</p>
+            </div>
+          )
         }>
           <div className={styles.packages}>
             {s.packages.map((p, i) => (
