@@ -248,6 +248,47 @@ paths:
           description: Distance
           content: {application/json: {schema: {type: object, properties: {country: {type: string}, state: {type: string}, miles: {type: number}}}}}
         '400': {$ref: '#/components/responses/Problem'}
+  /v1/interest:
+    post:
+      tags: [Zones]
+      operationId: createInterest
+      summary: 'Leave an email to hear when AfroTransact reaches a place (write-only, always 202, rate limited)'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: {type: string, maxLength: 254}
+                name: {type: string, maxLength: 120}
+                country: {type: string, default: US}
+                region: {type: string, maxLength: 3}
+                city: {type: string, maxLength: 120}
+                postalCode: {type: string, maxLength: 12}
+                source: {type: string, maxLength: 40}
+      responses:
+        '202':
+          description: Saved (the same answer whether or not the address was already on the list)
+          content: {application/json: {schema: {type: object, properties: {saved: {type: boolean}}}}}
+        '400': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '429': {$ref: '#/components/responses/Problem'}
+    get:
+      tags: [Zones]
+      operationId: listInterest
+      summary: 'The people waiting for a place to open (staff only, geo:zones:write)'
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
+          description: Newest first
+          content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {type: object}}}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
   /v1/distance:
     post:
       tags: [Distance]
