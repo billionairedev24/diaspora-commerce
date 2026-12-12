@@ -15,6 +15,7 @@ import com.afrotransact.orders.application.FollowUpService;
 import com.afrotransact.orders.domain.DeliveryMethod;
 import com.afrotransact.orders.domain.DeliveryPreferences;
 import com.afrotransact.orders.domain.FulfilmentType;
+import com.afrotransact.orders.domain.HandoverPreference;
 import com.afrotransact.orders.domain.Order;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +45,8 @@ class CourierFlowIT extends OrdersIntegrationTest {
         UPSTREAMS.capture(paymentId);
         String customer = id("cust");
         Order order = placedOrder(customer, paymentId, new Spec(id("org-fba"), FulfilmentType.RETAIL_1P,
-                DeliveryMethod.AFROTRANSACT_DELIVERY, true, DeliveryPreferences.defaults(), 2200, 1));
+                DeliveryMethod.AFROTRANSACT_DELIVERY, true, new DeliveryPreferences(HandoverPreference.HAND, null, null, null),
+                2200, 1));
         String shipment = order.shipments().getFirst().id();
 
         TestSupport.as(TestSupport.customer(customer));
@@ -92,7 +94,7 @@ class CourierFlowIT extends OrdersIntegrationTest {
         ok(send("POST", "/v1/shipments/" + shipment + "/courier-events", event("drv-2", "out_for_delivery", null)));
         problem(send("POST", "/v1/shipments/" + shipment + "/courier-events", event("drv-3", "delivered",
                 "{\"photoAssetId\":\"img-1\",\"handoverMethod\":\"safe_place\",\"safePlace\":\"Porch\"}")), 422,
-                "orders.safe-place-not-allowed");
+                "orders.hand-delivery-required");
         problem(send("POST", "/v1/shipments/" + shipment + "/courier-events", event("drv-4", "delivered",
                 "{\"photoAssetId\":\"img-1\",\"handoverMethod\":\"customer\",\"handoverCode\":\"1111\"}")), 422,
                 "orders.handover-code-invalid");

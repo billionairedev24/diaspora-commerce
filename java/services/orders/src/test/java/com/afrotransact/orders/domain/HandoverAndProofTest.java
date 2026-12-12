@@ -23,8 +23,10 @@ class HandoverAndProofTest {
     }
 
     @Test
-    void codeRequiredForPerishablesOrHandDeliveryByOurDriversOrAtPickup() {
-        assertThat(HANDOVER.required(true, DeliveryMethod.AFROTRANSACT_DELIVERY, DOOR)).isTrue();
+    void codeRequiredForHandDeliveryByOurDriversAndAtPickupNeverJustForPerishables() {
+        assertThat(HANDOVER.required(true, DeliveryMethod.AFROTRANSACT_DELIVERY, DOOR))
+                .as("the code is the customer's choice, perishables included").isFalse();
+        assertThat(HANDOVER.required(true, DeliveryMethod.AFROTRANSACT_DELIVERY, HAND)).isTrue();
         assertThat(HANDOVER.required(false, DeliveryMethod.AFROTRANSACT_DELIVERY, HAND)).isTrue();
         assertThat(HANDOVER.required(true, DeliveryMethod.PICKUP, DOOR)).isTrue();
         assertThat(HANDOVER.required(false, DeliveryMethod.PICKUP, DOOR)).as("every pickup is handed over by code").isTrue();
@@ -62,12 +64,11 @@ class HandoverAndProofTest {
     }
 
     @Test
-    void safePlaceIsRefusedForPerishablesAndHandDelivery() {
+    void safePlaceIsRefusedForHandDeliveryButAllowedForAPerishableTheCustomerDidNotAskToHandOver() {
         Shipment perishable = Shipments.build(FulfilmentType.SELLER_FULFILLED, DeliveryMethod.AFROTRANSACT_DELIVERY,
-                ShipmentStatus.OUT_FOR_DELIVERY, true, DOOR, "1234");
-        assertThatThrownBy(() -> PROOFS.check(perishable, ShipmentStatus.DELIVERED,
-                proof(HandoverMethod.SAFE_PLACE, null)))
-                .satisfies(e -> assertThat(((OrdersRuleViolation) e).code()).isEqualTo("orders.safe-place-not-allowed"));
+                ShipmentStatus.OUT_FOR_DELIVERY, true, DOOR, null);
+        assertThatCode(() -> PROOFS.check(perishable, ShipmentStatus.DELIVERED,
+                proof(HandoverMethod.SAFE_PLACE, null))).doesNotThrowAnyException();
         Shipment hand = Shipments.build(FulfilmentType.SELLER_FULFILLED, DeliveryMethod.AFROTRANSACT_DELIVERY,
                 ShipmentStatus.OUT_FOR_DELIVERY, false, HAND, "1234");
         assertThatThrownBy(() -> PROOFS.check(hand, ShipmentStatus.DELIVERED, proof(HandoverMethod.SAFE_PLACE, null)))

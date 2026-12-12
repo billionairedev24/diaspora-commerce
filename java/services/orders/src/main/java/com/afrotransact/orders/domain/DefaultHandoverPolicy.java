@@ -29,7 +29,8 @@ public final class DefaultHandoverPolicy implements HandoverPolicy {
             // Whoever hands a pickup order over checks the customer's code, so it goes to the person who is there.
             return true;
         }
-        return perishable || preferences != null && preferences.handToCustomer();
+        // The code is the customer's choice ("hand it to me"); a perishable alone does not force one.
+        return preferences != null && preferences.handToCustomer();
     }
 
     @Override

@@ -4,8 +4,8 @@ package com.afrotransact.orders.domain;
 public interface HandoverPolicy {
 
     /**
-     * Code needed for every pickup order (the person handing it over checks it), and for AfroTransact Delivery of
-     * perishables or when the customer asked for hand delivery. Never for carrier shipments.
+     * Code needed for every pickup order (the person handing it over checks it), and for AfroTransact Delivery when
+     * the customer asked for hand delivery (the code is their choice, perishables included). Never for carrier shipments.
      */
     boolean required(boolean perishable, DeliveryMethod method, DeliveryPreferences preferences);
 

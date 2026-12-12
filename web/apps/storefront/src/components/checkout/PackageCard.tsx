@@ -211,10 +211,10 @@ export function PackageCard({
   const pickup = choice.option === 'pickup';
   const unconfirmed = needsPickupConfirm(choice);
   const undeliverable = pkg.localDelivery?.available === false;
-  const perishable = pkg.lines.some((l) => l.perishable);
   const atd = choice.option === 'afrotransact_delivery';
-  const handover = perishable && atd ? 'hand' : (choice.preferences.handover ?? 'door');
-  const needsCode = (atd || pickup) && (perishable || handover === 'hand');
+  // The handover code is the shopper's choice for delivery ("Hand it to me"); a pickup is always handed over by code.
+  const handover = choice.preferences.handover ?? 'door';
+  const needsCode = pickup || (atd && handover === 'hand');
   const prefs = (p: Partial<DeliveryPreferences>) => onChoice({ ...choice, preferences: { ...choice.preferences, ...p } });
   const point = points.find((p) => p.id === choice.pickupPointId) ?? points[0];
   // A date only from a real window: an option with no eta (and a package with no window) shows none.
@@ -427,7 +427,7 @@ export function PackageCard({
                 <span className={styles.prefFieldLabel}>{t('co.handoverLabel')}</span>
                 <select className={styles.prefSelect} value={handover} onChange={(e) => prefs({ handover: e.target.value as DeliveryPreferences['handover'] })}>
                   {(['door', 'hand', 'desk'] as const).map((h) => (
-                    <option key={h} value={h} disabled={perishable && h !== 'hand'}>
+                    <option key={h} value={h}>
                       {t(`co.handover.${h}`)}
                     </option>
                   ))}
@@ -474,7 +474,7 @@ export function PackageCard({
 
         {needsCode && (
           <p className={styles.codeNote}>
-            <Key aria-hidden /> {perishable ? t('co.codePerishable') : t('co.codeHand')}
+            <Key aria-hidden /> {t('co.codeHand')}
           </p>
         )}
       </div>

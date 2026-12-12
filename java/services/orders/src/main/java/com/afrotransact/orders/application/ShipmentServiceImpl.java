@@ -209,7 +209,7 @@ class ShipmentServiceImpl implements ShipmentService {
             throw notFound(shipmentId);
         }
         return new DeliveryBrief(s.id(), order.number(), s.status().wire(), order.shipTo(), s.preferences(),
-                s.perishable(), s.handoverRequired(), !s.perishable() && !s.preferences().handToCustomer(),
+                s.perishable(), s.handoverRequired(), !s.preferences().handToCustomer(),
                 s.lines().stream().mapToInt(OrderLine::quantity).sum(), s.sellerName(), s.nodeId());
     }
 

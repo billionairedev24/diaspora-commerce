@@ -2,8 +2,8 @@ package com.afrotransact.orders.domain;
 
 /**
  * Proof of delivery rules from the driver app design: a photo always; handed to the customer needs their code when
- * one is required; someone else needs name, relationship and signature; a safe place is never allowed for perishables
- * or hand-delivery orders; a failed attempt needs a reason.
+ * one is required; someone else needs name, relationship and signature; a safe place is never allowed for
+ * hand-delivery orders; a failed attempt needs a reason.
  */
 public final class DefaultCourierProofPolicy implements CourierProofPolicy {
 
@@ -47,10 +47,6 @@ public final class DefaultCourierProofPolicy implements CourierProofPolicy {
                 }
             }
             case SAFE_PLACE -> {
-                if (shipment.perishable()) {
-                    throw new OrdersRuleViolation("orders.safe-place-not-allowed",
-                            "Perishable orders cannot be left in a safe place");
-                }
                 if (shipment.preferences().handToCustomer()) {
                     throw new OrdersRuleViolation("orders.hand-delivery-required",
                             "The customer asked for hand delivery; it cannot be left in a safe place");
