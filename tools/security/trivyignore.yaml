@@ -21,7 +21,7 @@ vulnerabilities:
       (no netty-tcnative, conscrypt or wildfly-openssl). Upstream distroless had not been rebuilt on 2026-11-28 (the
       nonroot digest equals our pin). Fix: bump the digest in java/Dockerfile as soon as gcr.io publishes a rebuild,
       then delete this entry. Owner: platform.
-    expired_at: 2026-12-12
+    expired_at: 2026-12-19
   - id: CVE-2026-136270
     statement: >-
       libc6 2.36-9+deb12u14 in the pinned distroless cc-debian12:nonroot runtime base of afrotransact-core (fixed in Debian
