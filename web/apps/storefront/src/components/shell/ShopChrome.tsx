@@ -3,6 +3,7 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { type ReactNode, Suspense } from 'react';
 
 import { CookieBanner } from '@/components/legal/CookieBanner';
+import { SiteLocationGate } from '@/components/location/NotAvailableHere';
 import { Footer } from '@/components/shell/Footer';
 import { Header } from '@/components/shell/Header';
 import { LolaFab } from '@/components/shell/LolaFab';
@@ -36,7 +37,7 @@ export async function ShopChrome({ children }: { children: ReactNode }) {
         <SignedOutNotice />
       </Suspense>
       <main id="main" tabIndex={-1} className="page">
-        {children}
+        <SiteLocationGate>{children}</SiteLocationGate>
       </main>
       <Footer />
       <SupportChat />

@@ -2130,5 +2130,6 @@
   "na.cta": "Prévenez-moi quand vous serez disponibles",
   "na.fine": "Nous ne l’utiliserons que pour vous prévenir quand AfroTransact arrivera dans votre région.",
   "na.thanks": "Merci. Nous écrirons à {email} dès qu’AfroTransact arrivera à {city}.",
-  "na.emailInvalid": "Saisissez une adresse e-mail valide"
+  "na.emailInvalid": "Saisissez une adresse e-mail valide",
+  "na.change": "Choisir un autre lieu"
 }

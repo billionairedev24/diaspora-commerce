@@ -3,6 +3,7 @@
 import { isApiError, siteQueries } from '@afrotransact/api-client';
 import { Button, MapPin, TextField } from '@afrotransact/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { usePathname } from 'next/navigation';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { useT } from '@/i18n/t';
@@ -13,24 +14,24 @@ import styles from './NotAvailableHere.module.css';
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /**
- * The shopper's place is not served yet: say so in plain words and take an email so we can tell them when we are. Shown instead of
- * the cart's and checkout's steps (never let someone fill in everything only to fail at the end). Renders nothing when the place is
- * served or still unknown.
+ * The shopper's place is not served yet: say so in plain words and take an email so we can tell them when we are. It stands in for
+ * the shop's pages as soon as the place is known (never let someone browse, fill a cart and fill in checkout only to fail at the
+ * end); the header stays so the place can be changed, and help, account and order pages stay reachable. Renders its children when the
+ * place is served or still unknown.
  */
-export function NotAvailableHere({ children, source }: { children: ReactNode; source: 'cart' | 'checkout' }) {
-  // The cart stays usable (the shopper can still change or remove items) with the notice above it; checkout is replaced by it.
+const OPEN_PATHS = ['/help', '/about', '/careers', '/orders', '/account', '/legal', '/gift-cards'];
+
+export function SiteLocationGate({ children }: { children: ReactNode }) {
+  const path = usePathname() ?? '';
+  if (OPEN_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) return <>{children}</>;
+  return <NotAvailableHere source="site">{children}</NotAvailableHere>;
+}
+
+export function NotAvailableHere({ children, source }: { children: ReactNode; source: 'site' | 'checkout' }) {
   const api = browserApi();
   const loc = useQuery(siteQueries.deliveryLocation(api));
   if (!loc.data || loc.data.serviceable) return <>{children}</>;
-  const card = <NotAvailableCard city={loc.data.city || loc.data.label} message={loc.data.message} source={source} />;
-  return source === 'cart' ? (
-    <>
-      {card}
-      {children}
-    </>
-  ) : (
-    card
-  );
+  return <NotAvailableCard city={loc.data.city || loc.data.label} message={loc.data.message} source={source} />;
 }
 
 function NotAvailableCard({ city, message, source }: { city: string; message?: string; source: string }) {
@@ -71,6 +72,9 @@ function NotAvailableCard({ city, message, source }: { city: string; message?: s
           <Button type="submit" size="lg" loading={save.isPending} data-testid="not-available-submit">
             {t('na.cta')}
           </Button>
+          <button type="button" className="link-button" onClick={() => document.getElementById('header-location')?.click()}>
+            {t('na.change')}
+          </button>
           <p className={styles.fine}>{t('na.fine')}</p>
         </form>
       )}

@@ -122,7 +122,7 @@ export function Header() {
             <LogoMark size={32} />
             <span className={`${wordmarkClassName} ${styles.wordmark}`}>afrotransact</span>
           </Link>
-          <button ref={locRef} type="button" className={`${styles.chromeBtn} ${styles.locBtn}`} onClick={() => setLocOpen(true)} aria-label={label ? t('header.deliverToAria', { label }) : t('header.setLocation')} aria-haspopup="dialog" aria-expanded={locOpen}>
+          <button ref={locRef} id="header-location" type="button" className={`${styles.chromeBtn} ${styles.locBtn}`} onClick={() => setLocOpen(true)} aria-label={label ? t('header.deliverToAria', { label }) : t('header.setLocation')} aria-haspopup="dialog" aria-expanded={locOpen}>
             <MapPin size={20} aria-hidden />
             <span className={styles.locText}>
               <span className={styles.locSmall}>{t('header.deliverTo')}</span>

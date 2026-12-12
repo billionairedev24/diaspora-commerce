@@ -3,12 +3,19 @@
 import { http, HttpResponse, mockServer } from '@afrotransact/api-client/mocks/node';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { NotAvailableHere } from '@/components/location/NotAvailableHere';
+import { NotAvailableHere, SiteLocationGate } from '@/components/location/NotAvailableHere';
 
 import { installMockBff, sent } from './mockBff';
 import { renderWithProviders } from './render';
+
+const nav = vi.hoisted(() => ({ path: '/' }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => nav.path,
+  useSearchParams: () => new URLSearchParams()
+}));
 
 installMockBff();
 
@@ -41,17 +48,28 @@ describe('place not served yet', () => {
     await waitFor(() => expect(sent.some((r) => r.method === 'POST' && r.url.includes('/v1/delivery-location/interest'))).toBe(true));
   });
 
-  it('keeps the cart usable under the notice, and shows the normal page where we do deliver', async () => {
+  it('stands in for the shop pages as soon as the place is known, but leaves help and account pages open', async () => {
     unserved();
-    const { unmount } = renderWithProviders(
-      <NotAvailableHere source="cart">
-        <p>THE CART</p>
-      </NotAvailableHere>
+    nav.path = '/p/AT00000P23';
+    const first = renderWithProviders(
+      <SiteLocationGate>
+        <p>THE PRODUCT</p>
+      </SiteLocationGate>
     );
     expect(await screen.findByTestId('not-available-here')).toBeInTheDocument();
-    expect(screen.getByText('THE CART')).toBeInTheDocument();
-    unmount();
-    mockServer.resetHandlers();
+    expect(screen.queryByText('THE PRODUCT')).toBeNull();
+    first.unmount();
+    nav.path = '/help/shipping';
+    renderWithProviders(
+      <SiteLocationGate>
+        <p>THE HELP PAGE</p>
+      </SiteLocationGate>
+    );
+    expect(await screen.findByText('THE HELP PAGE')).toBeInTheDocument();
+    expect(screen.queryByTestId('not-available-here')).toBeNull();
+  });
+
+  it('shows the normal page where we do deliver', async () => {
     renderWithProviders(
       <NotAvailableHere source="checkout">
         <p>THE CHECKOUT</p>
