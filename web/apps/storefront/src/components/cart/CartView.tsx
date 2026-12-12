@@ -329,37 +329,43 @@ export function CartView() {
       {/* Desktop: a sticky right column. Phones: the summary is a sticky bar at the bottom of the screen (Cart.module.css). */}
       <div className={styles.aside}>
         <aside className={styles.summary} aria-label={t('co.orderSummary')}>
-          <span style={{ fontSize: 'var(--at-text-lg)' }}>
-            {subtotal} <strong data-testid="cart-subtotal">{fmt.money(cart.subtotalMinor, cart.currency)}</strong>
-          </span>
-          {cart.selectedCount > 0 && (
-            <div className={styles.taxEstimate} data-testid="cart-tax-estimate">
-              <strong>{t('co.tax')}</strong>
-              <TaxZipEstimate
-                useSavedAddress
-                refreshKey={`${cart.selectedCount}:${cart.subtotalMinor}`}
-                onRemoveLine={(l) => m.mutate({ kind: 'remove', lineId: l.lineId, title: l.title })}
-              />
-            </div>
-          )}
-          {cart.selectedCount > 0 && <CartMembershipUpsell subtotalMinor={cart.subtotalMinor} selectedCount={cart.selectedCount} />}
-          <label className={styles.gift}>
-            <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
-            {t('cart.gift')}
-          </label>
-          <CartPreorderSummary cart={cart}>
-            {({ locked, lockedLabel }) =>
-              cart.selectedCount > 0 && !locked ? (
-                <Link href="/checkout" className={buttonClassName({ block: true })}>
-                  {t('cart.checkout')}
-                </Link>
-              ) : (
-                <Button block disabled>
-                  {locked ? lockedLabel : t('cart.checkout')}
-                </Button>
-              )
-            }
-          </CartPreorderSummary>
+          {/* The bar: subtotal and Proceed to checkout. On a phone it is the one thing stuck to the bottom of the screen; the rest
+              (tax estimate, gift) sits in the page above it. */}
+          <div className={styles.bar}>
+            <span className={styles.barSubtotal}>
+              {subtotal} <strong data-testid="cart-subtotal">{fmt.money(cart.subtotalMinor, cart.currency)}</strong>
+            </span>
+            <CartPreorderSummary cart={cart}>
+              {({ locked, lockedLabel }) =>
+                cart.selectedCount > 0 && !locked ? (
+                  <Link href="/checkout" className={buttonClassName({ block: true })}>
+                    {t('cart.checkout')}
+                  </Link>
+                ) : (
+                  <Button block disabled>
+                    {locked ? lockedLabel : t('cart.checkout')}
+                  </Button>
+                )
+              }
+            </CartPreorderSummary>
+          </div>
+          <div className={styles.details}>
+            {cart.selectedCount > 0 && (
+              <div className={styles.taxEstimate} data-testid="cart-tax-estimate">
+                <strong>{t('co.tax')}</strong>
+                <TaxZipEstimate
+                  useSavedAddress
+                  refreshKey={`${cart.selectedCount}:${cart.subtotalMinor}`}
+                  onRemoveLine={(l) => m.mutate({ kind: 'remove', lineId: l.lineId, title: l.title })}
+                />
+              </div>
+            )}
+            {cart.selectedCount > 0 && <CartMembershipUpsell subtotalMinor={cart.subtotalMinor} selectedCount={cart.selectedCount} />}
+            <label className={styles.gift}>
+              <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
+              {t('cart.gift')}
+            </label>
+          </div>
         </aside>
         {lines.length > 0 ? (
           <Recommendations

@@ -200,7 +200,9 @@
   /* The closing Place your order and its legal line replace the summary's own on one column. */
   .railPlace { display: none; }
   .finish { padding-block-start: 0; }
-  .finishButton { width: 100%; }
+  /* One Place order on a phone: the bar at the bottom. The closing block keeps only the legal line (the total is in the summary above and the bar). */
+  .finishButton, .finishTotal { display: none; }
+  .finishPlace { padding-block-end: var(--at-space-3); }
   .bar {
     position: fixed;
     inset-inline: 0;

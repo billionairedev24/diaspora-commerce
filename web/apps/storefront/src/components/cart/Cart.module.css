@@ -46,6 +46,9 @@
 .savedName { font-size: var(--at-text-sm); line-height: var(--at-leading-tight); color: var(--at-color-text); }
 .aside { display: flex; flex-direction: column; gap: var(--at-space-4); position: sticky; top: var(--at-space-4); }
 .summary { background: var(--at-color-surface); border: 1px solid var(--at-color-border); border-radius: var(--at-radius-md); padding: var(--at-space-5); display: flex; flex-direction: column; gap: var(--at-space-3); }
+.bar { display: flex; flex-direction: column; gap: var(--at-space-3); }
+.barSubtotal { font-size: var(--at-text-lg); }
+.details { display: flex; flex-direction: column; gap: var(--at-space-3); }
 .gift { display: flex; align-items: center; gap: var(--at-space-2); font-size: var(--at-text-sm); cursor: pointer; }
 .gift input { accent-color: var(--at-color-action-secondary); }
 /* Flat, Amazon style: no card box around the rail. */
@@ -63,18 +66,27 @@
   .col { order: 1; }
   .aside { display: contents; }
   .recs { order: 2; }
-  .summary {
+  /* The summary box dissolves: its details are plain page content, and only the slim bar (subtotal + button) is stuck to the bottom. */
+  .summary { display: contents; }
+  .details { order: 1; padding-block: var(--at-space-2); }
+  .bar {
     order: 3;
     position: sticky;
     bottom: 0;
     z-index: var(--at-z-sticky);
-    gap: var(--at-space-2);
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--at-space-2) var(--at-space-3);
     margin-inline: calc(-1 * var(--at-page-gutter));
-    padding: var(--at-space-3) var(--at-page-gutter) calc(var(--at-space-3) + env(safe-area-inset-bottom, 0px));
-    border-width: 1px 0 0;
-    border-radius: 0;
+    padding: var(--at-space-2) var(--at-page-gutter) calc(var(--at-space-2) + env(safe-area-inset-bottom, 0px));
+    background: var(--at-color-surface);
+    border-block-start: 1px solid var(--at-color-border);
     box-shadow: var(--at-shadow-md);
   }
+  .barSubtotal { font-size: var(--at-text-md); line-height: 1.25; flex: 1 1 auto; min-width: 0; }
+  .bar > a, .bar > button { flex: 0 0 auto; width: auto; padding-inline: var(--at-space-5); }
 
   .line { grid-template-columns: 24px 96px minmax(0, 1fr); }
   .linePrice { grid-column: 3; text-align: left; }
