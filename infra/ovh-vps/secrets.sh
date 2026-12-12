@@ -81,7 +81,8 @@ db_password() { gen "DBPW_$1" 27; }
 # Release 1 (DB_LAYOUT=schema): a service's data is the schema named after its module ('-' as '_', as module-core derives it) in the
 # database `core` (Java) or `go` (Go); its role is <schema>_app and its password DBPW_<schema>. In the database layout all three are the
 # old per-service database name.
-schema_of() { printf '%s' "${1//-/_}"; }
+# carrier-gateway keeps its own schema name `carriers` (release-1-bootstrap.sql, parity.py), not carrier_gateway.
+schema_of() { if [[ "$1" == carrier-gateway ]]; then printf carriers; else printf '%s' "${1//-/_}"; fi; }
 layout_db() { # layout_db SERVICE DB
   if [[ "$DB_LAYOUT" == schema ]]; then if is_java "$1"; then printf core; else printf go; fi; else printf '%s' "$2"; fi
 }

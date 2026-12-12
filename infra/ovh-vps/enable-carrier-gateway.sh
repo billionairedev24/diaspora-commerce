@@ -42,6 +42,7 @@ conf="$(mktemp)"; out="$(mktemp -d)"; trap 'rm -rf "$conf" "$out"' EXIT
 
 log "3/3 check"
 keys="$(kubectl -n "$NS" get secret afrotransact-go-secrets -o json | python3 -c 'import json,sys; print("\n".join(sorted(json.load(sys.stdin)["data"])))')"
+echo "  database keys now in the secret: $(grep -x '.*_DB_URL' <<<"$keys" | tr '\n' ' ')"
 for k in CARRIER_GATEWAY_DB_URL REDIS_URL GEO_DB_URL; do
   grep -qx "$k" <<<"$keys" && echo "  ok   $k" || { echo "  MISSING $k" >&2; exit 1; }
 done
