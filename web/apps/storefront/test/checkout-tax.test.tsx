@@ -221,7 +221,7 @@ describe('checkout tax', () => {
       const held = await blockedSummary();
       const clean = { ...held, blockedLines: [], taxLines: [], canPlaceOrder: true };
       // The summary holds the item back until the page asked the cart to take it out of this order.
-      const removed = () => sent.some((r) => r.method === 'PATCH' && r.url.includes('/v1/cart/items/'));
+      const removed = () => sent.some((r) => r.method === 'DELETE' && r.url.includes('/v1/cart/items/'));
       mockServer.use(http.get('*/v1/checkout/summary', () => HttpResponse.json(removed() ? clean : held)));
       const user = userEvent.setup();
       renderWithProviders(<CheckoutView />);
@@ -235,10 +235,10 @@ describe('checkout tax', () => {
       expect(screen.getByTestId('tax-blocked-note')).toBeInTheDocument();
       expect(screen.getAllByRole('button', { name: 'Place your order' })[0] as HTMLElement).toBeDisabled();
 
-      // Remove takes the line out of this order (it stays in the cart), then the summary is read again.
+      // Remove takes the line out of the cart, then the summary is read again.
       await user.click(within(box).getByRole('button', { name: `Remove ${title} from this order` }));
       await waitFor(() => expect(screen.queryByTestId('checkout-blocked-line')).not.toBeInTheDocument());
-      expect(sent.some((r) => r.method === 'PATCH' && r.url.includes('/v1/cart/items/'))).toBe(true);
+      expect(sent.some((r) => r.method === 'DELETE' && r.url.includes('/v1/cart/items/'))).toBe(true);
       expect(screen.queryByTestId('tax-blocked-note')).not.toBeInTheDocument();
     });
 

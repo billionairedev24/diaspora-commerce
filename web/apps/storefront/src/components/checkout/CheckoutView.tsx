@@ -237,11 +237,11 @@ export function CheckoutView() {
   const blocked = undeliverable || preLocked || taxBlocked || quoteBlocked || feeUnknown || stockIssue || pickupUnconfirmed || noWay;
   const [removing, setRemoving] = useState<string | null>(null);
   const [removingLine, setRemovingLine] = useState<string | null>(null);
-  /** Takes the line out of this order (it stays in the cart, as for an undeliverable package). */
+  /** Removes the line from the cart for good (the shopper asked to remove it, so it must not come back). */
   const removeBlocked = async (l: Pick<CheckoutBlockedLine, 'lineId'>) => {
     setRemovingLine(l.lineId);
     try {
-      await api.updateCartLine(l.lineId, { selected: false });
+      await api.removeCartLine(l.lineId);
       toast.show(t('ld.removed'));
       await Promise.all([qc.invalidateQueries({ queryKey: cartKeys.all }), qc.invalidateQueries({ queryKey: checkoutKeys.all })]);
     } catch (e) {
@@ -253,7 +253,7 @@ export function CheckoutView() {
   const removePackage = async (p: CheckoutPackage) => {
     setRemoving(p.packageId);
     try {
-      for (const l of p.lines) await api.updateCartLine(l.lineId, { selected: false });
+      for (const l of p.lines) await api.removeCartLine(l.lineId);
       toast.show(t('ld.removed'));
       await Promise.all([qc.invalidateQueries({ queryKey: cartKeys.all }), qc.invalidateQueries({ queryKey: checkoutKeys.all })]);
     } catch (e) {
@@ -268,7 +268,7 @@ export function CheckoutView() {
     setOpenStep(1);
     document.getElementById('co-address')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  /** Takes one item out of this order (it stays in the cart): the bin of its quantity selector and the blocked-item Remove. */
+  /** Removes one item from the cart: the bin of its quantity selector and the blocked-item Remove. */
   const removeLineById = (lineId: string) => void removeBlocked({ lineId });
 
   const selections = (): DeliverySelection[] =>

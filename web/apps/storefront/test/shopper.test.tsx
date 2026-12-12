@@ -209,7 +209,7 @@ describe('checkout with AfroTransact Delivery from the seller’s store (S255)',
     expect(screen.getAllByRole('button', { name: 'Place your order' })[0] as HTMLElement).toBeEnabled();
   });
 
-  it('removes the out-of-range package from this order (deselects it) and keeps it in the cart', async () => {
+  it('removes the out-of-range package from the cart for good', async () => {
     const api = await signInDemo();
     const palm = await api.getProduct('AT00000P23');
     const jollof = await api.getProduct('AT000000P2');
@@ -219,10 +219,10 @@ describe('checkout with AfroTransact Delivery from the seller’s store (S255)',
     const user = userEvent.setup();
     renderWithProviders(<CheckoutView />);
     const problem = await screen.findByTestId('local-delivery-problem');
-    await user.click(within(problem).getByRole('button', { name: /Remove Ama's Market’s items from this order/ }));
+    await user.click(within(problem).getByRole('button', { name: /Remove Ama's Market’s items from your cart/ }));
     await waitFor(() => expect(screen.queryByTestId('local-delivery-problem')).not.toBeInTheDocument());
     expect(screen.getAllByTestId('checkout-package')).toHaveLength(1);
-    expect((await api.getCart()).itemCount).toBe(2);
+    expect((await api.getCart()).itemCount).toBe(1);
   });
 });
 
