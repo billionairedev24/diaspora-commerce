@@ -105,6 +105,11 @@
   .search { order: 10; flex-basis: 100%; min-width: 0; }
   .spacer { flex: 1; }
   .cartLabel { display: none; }
+  /* On a phone the delivery place is its own slim line under the search ("Deliver to Georgetown, TX"), not a lone pin beside the logo. */
+  .locBtn { order: 11; flex-basis: 100%; justify-content: flex-start; align-items: center; min-height: 36px; padding-block: 0; gap: var(--at-space-2); }
+  .locText { display: flex; flex-direction: row; align-items: baseline; gap: var(--at-space-1); min-width: 0; }
+  .locSmall { font-size: var(--at-text-sm); }
+  .locMain { font-size: var(--at-text-sm); max-width: none; min-width: 0; }
 }
 
 @media (max-width: 420px) {
