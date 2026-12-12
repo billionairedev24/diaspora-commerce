@@ -119,3 +119,4 @@ cutover:
     geo: afrotransact-go
     media: afrotransact-go
     notifications: afrotransact-go
+    carrier-gateway: afrotransact-go
