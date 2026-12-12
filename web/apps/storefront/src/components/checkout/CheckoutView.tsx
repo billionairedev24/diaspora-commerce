@@ -40,6 +40,7 @@ import { CheckoutOrderPanel } from './CheckoutOrderPanel';
 import { CheckoutState } from './CheckoutState';
 import { CheckoutStep, type StepState } from './CheckoutStep';
 import { fulfilmentOf } from './fulfilment';
+import { ItemStrip } from './ItemStrip';
 import { type Choice, feeOf, initialChoice, lineIssue, needsPickupConfirm, PackageCard, placeable, promiseOf } from './PackageCard';
 import { PaymentStep } from './PaymentStep';
 import { PromoCode } from './PromoCode';
@@ -598,7 +599,12 @@ export function CheckoutView() {
           )}
         </CheckoutStep>
 
-        <CheckoutStep n={3} id="co-delivery" title={t('co.review')} state={stateOf(3)} changeHref="/cart" changeLabel={t('co.changeItemsAria')} alwaysSummary summary={<p className={styles.plain}>{itemsSummary}</p>}>
+        <CheckoutStep n={3} id="co-delivery" title={t('co.review')} state={stateOf(3)} changeHref="/cart" changeLabel={t('co.changeItemsAria')} alwaysSummary summary={
+          <div className={styles.reviewSummary}>
+            <ItemStrip s={s} />
+            <p className={styles.plain}>{itemsSummary}</p>
+          </div>
+        }>
           <div className={styles.packages}>
             {s.packages.map((p, i) => (
               <PackageCard

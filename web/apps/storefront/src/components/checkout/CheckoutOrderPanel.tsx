@@ -14,6 +14,7 @@ import { useT } from '@/i18n/t';
 
 import styles from './Checkout.module.css';
 import { CheckoutCrossSell } from './CheckoutCrossSell';
+import { ItemStrip } from './ItemStrip';
 import { TaxProblem } from './TaxProblem';
 import { TaxZipEstimate } from './TaxZipEstimate';
 
@@ -280,6 +281,9 @@ export function CheckoutOrderPanel(props: Props) {
           )}
 
           <h2 className="at-visually-hidden">{t('co.orderSummary')}</h2>
+          <div className={styles.summaryItems}>
+            <ItemStrip s={s} names />
+          </div>
           <dl className={styles.totals} data-testid="order-summary">
             <div className={styles.row}>
               <dt>{t('co.itemsTotal', { n: itemCount })}</dt>

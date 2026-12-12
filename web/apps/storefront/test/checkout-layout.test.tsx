@@ -42,6 +42,17 @@ describe('checkout layout', () => {
     expect(Array.from(rail.querySelectorAll('dt')).map((d) => d.textContent)).toEqual(['Items (2)', 'Delivery', 'Estimated tax', 'Order total']);
   });
 
+  it('shows the items as photos with their quantity in the order summary and in the review section', async () => {
+    await withJollof();
+    renderWithProviders(<CheckoutView />);
+    await screen.findByTestId('checkout-package');
+    const rail = screen.getByRole('complementary', { name: 'Order summary' });
+    const strip = within(rail).getByTestId('item-strip');
+    expect(strip).toHaveAttribute('aria-label', expect.stringMatching(/^2 × /));
+    expect(strip.querySelectorAll('li')).toHaveLength(1);
+    expect(screen.getAllByTestId('item-strip').length).toBeGreaterThanOrEqual(2);
+  });
+
   it('orders the sections address, payment (Change only once there is one to change), items per seller package, then a second Place your order with the total', async () => {
     await withJollof();
     const user = userEvent.setup();

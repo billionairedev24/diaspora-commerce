@@ -232,3 +232,15 @@
 }
 
 @media print { .bar { display: none; } }
+
+/* The order's items as photos (collapsed review step and the order summary). */
+.strip, .stripNames { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--at-space-2, 8px); align-items: center; }
+.stripNames { flex-direction: column; align-items: stretch; }
+.stripItem { display: flex; align-items: center; gap: var(--at-space-3, 12px); min-width: 0; }
+.stripPhoto { position: relative; flex: none; width: 56px; height: 56px; border-radius: var(--at-radius-sm); border: 1px solid var(--at-color-border); overflow: visible; }
+.stripImg { width: 100%; height: 100%; border-radius: var(--at-radius-sm); overflow: hidden; }
+.stripQty { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--at-color-text, #1a1a1a); color: var(--at-color-surface, #fff); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
+.stripName { min-width: 0; overflow-wrap: anywhere; font-size: var(--at-text-sm, 0.875rem); }
+.stripMore { font-size: var(--at-text-sm, 0.875rem); color: var(--at-color-text-muted, #666); }
+.reviewSummary { display: flex; flex-direction: column; gap: var(--at-space-2, 8px); }
+.summaryItems { padding-block: var(--at-space-3, 12px); border-bottom: 1px solid var(--at-color-border); }
