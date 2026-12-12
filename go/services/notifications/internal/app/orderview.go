@@ -73,8 +73,15 @@ func packageLabel(s map[string]any) (label, kind string) {
 	if isPreorderShipment(s) {
 		return "Pre-order delivery run", "preorder"
 	}
+	pickup := str(s, "deliveryMethod") == "PICKUP"
 	if seller := str(s, "sellerName"); seller != "" {
+		if pickup {
+			return "Pickup from " + seller, "seller"
+		}
 		return "Sold and shipped by " + seller, "seller"
+	}
+	if pickup {
+		return "Pickup from the seller", "seller"
 	}
 	return "Shipped by the seller", "seller"
 }
@@ -151,7 +158,7 @@ func orderTotals(d map[string]any) map[string]any {
 		switch {
 		case credit:
 			v = "−" + money(n, cur)
-		case n == 0:
+		case n == 0 && key == "shippingMinor":
 			v = "Free"
 		}
 		rows = append(rows, map[string]any{"label": label, "value": v, "credit": credit})
@@ -181,11 +188,29 @@ func orderShipTo(d map[string]any) map[string]any {
 	if city = strings.Trim(city, ", "); city != "" {
 		lines = append(lines, city)
 	}
+	// An order that is only picked up has nothing to deliver: no "Delivering to" block.
+	if onlyPickup(d) {
+		return map[string]any{"label": "Delivering to", "name": "", "lines": []any{}}
+	}
 	name := str(d, "shipToName")
 	if name == "" && len(lines) > 0 {
 		name = "Your address"
 	}
 	return map[string]any{"label": "Delivering to", "name": name, "lines": lines}
+}
+
+// onlyPickup is true when the order has shipments and every one of them is collected by the customer.
+func onlyPickup(d map[string]any) bool {
+	shipments := objects(d, "shipments")
+	if len(shipments) == 0 {
+		return false
+	}
+	for _, s := range shipments {
+		if str(s, "deliveryMethod") != "PICKUP" {
+			return false
+		}
+	}
+	return true
 }
 
 // orderIDs are the product and variant ATINs of every line (excluded from "Complete your pantry").
