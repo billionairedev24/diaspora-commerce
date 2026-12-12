@@ -56,7 +56,7 @@ cutover:
 # figures below add up to more than dbBudget.maxPerPod. The database roles carry CONNECTION LIMIT 2 x pool + 2
 # (infra/ops/postgres/release-1-bootstrap.sql). To lower a pool, put pool_max_conns=<n> in the module's <NAME>_DB_URL.
 dbBudget:
-  maxPerPod: 12
+  maxPerPod: 15
   total: 50
 # enabled: this environment mounts the module (default false; env files and the cutover map turn it on). Not in the launch set:
 # promise, carrier-gateway, authz-sync (built, switched off). pool: the pgx maximum of the module's own schema (a figure for the budget).
@@ -70,7 +70,7 @@ modules:
   media:           {enabled: false, schema: media,         pool: 3}
   notifications:   {enabled: false, schema: notifications, pool: 3}
   promise:         {enabled: false}
-  carrier-gateway: {enabled: false, schema: carriers}
+  carrier-gateway: {enabled: false, schema: carriers, pool: 3}
   authz-sync:      {enabled: false}
 # UPSTREAMS: the ONE list of every URL a module of this deployable uses to reach another module (library at-service, _upstreams.tpl renders the
 # environment variables; tools/release/upstreams.py scans the config structs and fails when a name they read is missing here).
