@@ -121,16 +121,17 @@ describe('Add a product starts with one search box, the barcode is an optional s
     await user.click(await screen.findByRole('button', { name: 'This is my product' }, LOOKUP));
     await user.click(screen.getByRole('button', { name: 'A different size' }));
     const form = screen.getByTestId('size-differs');
-    await user.type(within(form).getByLabelText('Your size or weight'), 'a big jar');
-    await user.click(within(form).getByRole('button', { name: 'Ask to add my size' }));
-    expect(await within(form).findByText('Type the size with its unit, like 1 kg, 500 ml or 6 pack.')).toBeInTheDocument();
-    await user.clear(within(form).getByLabelText('Your size or weight'));
-    await user.type(within(form).getByLabelText('Your size or weight'), '16 oz');
+    // The size is a number and a unit from the list: nothing to ask until there is a number, and letters are not accepted.
+    expect(within(form).getByRole('button', { name: 'Ask to add my size' })).toBeDisabled();
+    await user.type(within(form).getByLabelText('Your size or weight'), 'abc');
+    expect(within(form).getByLabelText('Your size or weight')).toHaveValue('');
+    await user.type(within(form).getByLabelText('Your size or weight'), '16');
+    await user.selectOptions(within(form).getByLabelText('Unit'), 'oz');
     await user.click(within(form).getByRole('button', { name: 'Ask to add my size' }));
     const answer = await screen.findByTestId('size-answer');
     expect(answer).toHaveAttribute('data-outcome', 'REQUESTED');
     expect(within(answer).getByText('We sent your size for review')).toBeInTheDocument();
-    expect(bffCalls.filter((c) => c.includes('/candidates/size-requests'))).toHaveLength(2);
+    expect(bffCalls.filter((c) => c.includes('/candidates/size-requests'))).toHaveLength(1);
     // It reads as Waiting in the list below, and the seller can take it back.
     const list = await screen.findByTestId('change-requests', undefined, LOOKUP);
     expect(within(list).getByText('Waiting')).toBeInTheDocument();
@@ -147,7 +148,8 @@ describe('Add a product starts with one search box, the barcode is an optional s
     const user = await typeName('raw shea butter 16oz');
     await user.click(await screen.findByRole('button', { name: 'This is my product' }, LOOKUP));
     await user.click(screen.getByRole('button', { name: 'A different size' }));
-    await user.type(screen.getByLabelText('Your size or weight'), '8oz');
+    await user.type(screen.getByLabelText('Your size or weight'), '8');
+    await user.selectOptions(screen.getByLabelText('Unit'), 'oz');
     await user.click(screen.getByRole('button', { name: 'Ask to add my size' }));
     const answer = await screen.findByTestId('size-answer');
     expect(answer).toHaveAttribute('data-outcome', 'ALREADY_ON_PAGE');
@@ -162,7 +164,8 @@ describe('Add a product starts with one search box, the barcode is an optional s
     const user = await typeName('raw shea butter 16oz');
     await user.click(await screen.findByRole('button', { name: 'This is my product' }, LOOKUP));
     await user.click(screen.getByRole('button', { name: 'A different size' }));
-    await user.type(screen.getByLabelText('Your size or weight'), '16 oz');
+    await user.type(screen.getByLabelText('Your size or weight'), '16');
+    await user.selectOptions(screen.getByLabelText('Unit'), 'oz');
     await user.click(screen.getByRole('button', { name: 'Ask to add my size' }));
     await screen.findByTestId('size-answer');
     const id = getSellerDb().matching?.requests[0]?.id ?? '';

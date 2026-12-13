@@ -1,7 +1,7 @@
 'use client';
 
 import { type CatalogMatch, isApiError, type MatchCandidate, matchingKeys, type SizeRequestResult } from '@afrotransact/api-client';
-import { Button, TextField, TextLinkButton } from '@afrotransact/ui';
+import { Button, Select, TextField, TextLinkButton } from '@afrotransact/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 
@@ -24,6 +24,8 @@ interface Props {
 }
 
 /** Where the card is. Every step has a way back to the one before, so a wrong tap is never a dead end. */
+const SIZE_UNITS = ['kg', 'g', 'lb', 'oz', 'L', 'ml', 'fl oz', 'pack'] as const;
+
 type Step = 'start' | 'confirm' | 'different' | 'answered';
 
 /**
@@ -41,7 +43,10 @@ export function CandidateCard({ candidate: c, query, categoryId, onSell, onNew }
   const only = c.variants.length === 1 ? (c.variants[0]?.atin ?? '') : '';
   const [atin, setAtin] = useState(c.atin ?? only);
   const [step, setStep] = useState<Step>('start');
-  const [size, setSize] = useState('');
+  const [amount, setAmount] = useState('');
+  const [unit, setUnit] = useState<(typeof SIZE_UNITS)[number]>('kg');
+  // The size sent is the number and the chosen unit, so "20 lb" can never be read as litres.
+  const size = amount.trim() ? `${amount.trim()} ${unit}` : '';
   const [answer, setAnswer] = useState<SizeRequestResult | null>(null);
   const confirm = sizeToConfirm(c, atin);
   const decide = useMutation({
@@ -128,7 +133,12 @@ export function CandidateCard({ candidate: c, query, categoryId, onSell, onNew }
         >
           <h3 className="m-0 text-base font-semibold">{t('sc.match.cand.differentTitle')}</h3>
           <p className="m-0 text-sm">{t('sc.match.cand.differentLead')}</p>
-          <TextField id={`${heading}-size`} label={t('sc.match.cand.sizeLabel')} help={t('sc.match.cand.sizeHelp')} autoComplete="off" maxLength={40} value={size} onChange={(e) => { setSize(e.target.value); ask.reset(); }} />
+          <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+            <TextField id={`${heading}-size`} label={t('sc.match.cand.sizeLabel')} help={t('sc.match.cand.sizeHelp')} inputMode="decimal" autoComplete="off" maxLength={10} value={amount}
+              onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.,]/g, '')); ask.reset(); }} />
+            <Select id={`${heading}-unit`} label={t('sc.match.cand.unitLabel')} value={unit} options={SIZE_UNITS.map((u) => ({ value: u, label: u }))}
+              onChange={(e) => { setUnit(e.currentTarget.value as (typeof SIZE_UNITS)[number]); ask.reset(); }} />
+          </div>
           {ask.isError ? <p role="alert" className="m-0 text-sm text-danger">{problemKey ? t(problemKey) : problemMessage(ask.error)}</p> : null}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button type="submit" variant="primary" loading={ask.isPending} disabled={!size.trim()}>{t('sc.match.cand.sizeAsk')}</Button>

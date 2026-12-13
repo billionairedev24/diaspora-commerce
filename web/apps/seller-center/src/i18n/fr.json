@@ -574,8 +574,8 @@
   "sc.match.cand.undo": "Pas ce produit",
   "sc.match.cand.differentTitle": "Votre taille est différente",
   "sc.match.cand.differentLead": "Vous pouvez quand même le vendre ici. Indiquez votre taille ou votre poids et nous demandons de l’ajouter à cette page, sans créer de seconde page pour le même produit.",
-  "sc.match.cand.sizeLabel": "Votre taille ou votre poids",
-  "sc.match.cand.sizeHelp": "Saisissez le nombre et l’unité, par exemple 1 kg, 500 g, 2 L ou lot de 6.",
+  "sc.match.cand.sizeLabel": "Taille ou poids",
+  "sc.match.cand.sizeHelp": "Saisissez le nombre, puis choisissez l’unité. Par exemple 5 et kg, ou 20 et lb.",
   "sc.match.cand.sizeAsk": "Demander d’ajouter ma taille",
   "sc.match.cand.sizeSame": "C’est finalement la même taille",
   "sc.match.cand.sizeSent": "Nous avons envoyé votre taille pour vérification",
@@ -2358,5 +2358,6 @@
   "sc.pf.how.collectOff": "Le retrait par le client est désactivé à cet endroit.",
   "sc.pf.how.where": "Modifiez-le dans Paramètres, Livraison et retrait, pour chaque lieu.",
   "sc.settings.status.deliveryBoth": "Livraison par chauffeur : {driver} sur {total} · Retrait : {pickup}",
-  "sc.match.offer.fulfilmentBoth": "Cochez les deux si les clients peuvent choisir."
+  "sc.match.offer.fulfilmentBoth": "Cochez les deux si les clients peuvent choisir.",
+  "sc.match.cand.unitLabel": "Unité"
 }

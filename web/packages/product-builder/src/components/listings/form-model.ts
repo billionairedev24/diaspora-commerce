@@ -1006,7 +1006,7 @@ export function fromDetail(d: SellerProductDetail, type: ProductTypeSchema | und
     request: d.categoryRequestId ? { id: d.categoryRequestId, path: d.categoryPath, reference: '' } : null,
     title: d.title, attrs, units, description: d.listing.description ?? '', condition: d.listing.condition, keywords: d.listing.keywords.join(', '), images,
     noGtin: d.variants.every((v) => v.gtinExempt), hasVariants, theme: hasVariants ? d.variationTheme : '', selected, rows,
-    single: !hasVariants && first ? rowOf(first) : emptyRow(), fulfilment: d.listing.fulfilment,
+    single: !hasVariants && first ? rowOf(first) : emptyRow(), fulfilment: d.listing.fulfilment === 'AFROTRANSACT' ? 'AFROTRANSACT' : 'SELLER',
     pkgUnits: { size: 'in', weight: 'lb' },
     dangerousGoods: d.listing.dangerousGoods == null ? '' : d.listing.dangerousGoods ? 'yes' : 'no',
     exemptions: { ...(d.listing.exemptions ?? {}) },

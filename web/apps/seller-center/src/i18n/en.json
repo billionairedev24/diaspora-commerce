@@ -587,7 +587,7 @@
   "sc.match.cand.differentTitle": "Your size is different",
   "sc.match.cand.differentLead": "You can still sell it here. Tell us your size or weight and we ask to add it to this page, so there is no second page for the same product.",
   "sc.match.cand.sizeLabel": "Your size or weight",
-  "sc.match.cand.sizeHelp": "Type the number and the unit, like 1 kg, 500 g, 2 L or 6 pack.",
+  "sc.match.cand.sizeHelp": "Type the number, then choose the unit. For example 5 and kg, or 20 and lb.",
   "sc.match.cand.sizeAsk": "Ask to add my size",
   "sc.match.cand.sizeSame": "It is the same size after all",
   "sc.match.cand.sizeSent": "We sent your size for review",
@@ -2351,5 +2351,6 @@
   "sc.pf.how.collectOff": "Customer pickup is off for this location.",
   "sc.pf.how.where": "Change this in Settings, Delivery & pickup, for each location.",
   "sc.settings.status.deliveryBoth": "Drivers deliver from {driver} of {total} · Customers collect at {pickup}",
-  "sc.match.offer.fulfilmentBoth": "Tick both if customers can choose either."
+  "sc.match.offer.fulfilmentBoth": "Tick both if customers can choose either.",
+  "sc.match.cand.unitLabel": "Unit"
 }

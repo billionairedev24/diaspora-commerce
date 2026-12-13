@@ -1310,6 +1310,8 @@ export const ItemConditionSchema = z.enum(['NEW', 'RENEWED', 'USED_LIKE_NEW', 'U
 export type ItemCondition = z.infer<typeof ItemConditionSchema>;
 export const ListingFulfilmentSchema = z.enum(['SELLER', 'AFROTRANSACT']);
 export type ListingFulfilment = z.infer<typeof ListingFulfilmentSchema>;
+/** What a stored listing can say: an offer set to AfroTransact Delivery (a driver collects from the seller) is seller-fulfilled too. */
+export const ListingStoredFulfilmentSchema = z.enum(['SELLER', 'AFROTRANSACT', 'AFROTRANSACT_DELIVERY']);
 export type PackageDimensions = z.infer<typeof PackageDimensionsSchema>;
 /** A document uploaded on the product form; the approval engine reviews it (kind is the rule field id). */
 export const ListingDocumentSchema = z.object({
@@ -1382,7 +1384,7 @@ export const ListingDetailsSchema = z.object({
   description: nullableString,
   condition: ItemConditionSchema,
   keywords: z.array(z.string()),
-  fulfilment: ListingFulfilmentSchema,
+  fulfilment: ListingStoredFulfilmentSchema,
   packaging: PackageDimensionsSchema.nullable(),
   handlingDays: z.number().int(),
   shipFromId: nullableString,
