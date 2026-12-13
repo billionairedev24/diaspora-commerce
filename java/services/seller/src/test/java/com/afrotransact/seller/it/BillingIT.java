@@ -218,8 +218,10 @@ class BillingIT extends SellerIntegrationTest {
                 "last4", "6789", "setupIntentId", "seti_verified_1"));
         assertThat(bank.status()).isEqualTo(201);
         assertThat(bank.body().path("label").asString()).isEqualTo("Chase checking ••6789");
+        // This organisation's own row: another test class saves the same stripe id for its organisation.
         assertThat(jdbc.sql("select verified || ':' || stripe_mandate_id from payment_method where "
-                + "stripe_payment_method_id = 'pm_ach_1'").query(String.class).single()).isEqualTo("true:mandate_ach_1");
+                + "stripe_payment_method_id = 'pm_ach_1' and org_id = :org").param("org", org).query(String.class).single())
+                .isEqualTo("true:mandate_ach_1");
         assertThat(StripeStub.bodies(STRIPE, "POST", "/v1/setup_intents")).anySatisfy(b -> assertThat(b)
                 .contains("allowed_payment_method_types[0]=card", "allowed_payment_method_types[1]=us_bank_account",
                         "payment_method_options[us_bank_account][verification_method]=automatic"));
