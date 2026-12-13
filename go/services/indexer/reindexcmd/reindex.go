@@ -1,4 +1,6 @@
-package main
+// Package reindexcmd is `indexer reindex`: it rebuilds the product search index from the sources of truth. Both the standalone indexer
+// binary and the afrotransact-go deployable (where the indexer is a module) run it as a subcommand.
+package reindexcmd
 
 import (
 	"context"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/billionairedev24/diaspora-commerce/go/pkg/events"
 	"github.com/billionairedev24/diaspora-commerce/go/pkg/logging"
+	"github.com/billionairedev24/diaspora-commerce/go/pkg/module"
 	"github.com/billionairedev24/diaspora-commerce/go/services/indexer"
 	"github.com/billionairedev24/diaspora-commerce/go/services/indexer/internal/adapter/catalog"
 	"github.com/billionairedev24/diaspora-commerce/go/services/indexer/internal/adapter/sources"
@@ -25,8 +28,8 @@ import (
 	"github.com/billionairedev24/diaspora-commerce/go/services/indexer/internal/wiring"
 )
 
-// reindexCommand is the subcommand: `indexer reindex [flags]`.
-const reindexCommand = "reindex"
+// Command is the subcommand word: `indexer reindex [flags]`, `afrotransact-go reindex [flags]`.
+const Command = "reindex"
 
 // reindexArgs are the parsed flags of `indexer reindex`.
 type reindexArgs struct {
@@ -53,7 +56,7 @@ Flags:
 
 // parseReindexArgs parses the flags; markets default to the configured market.
 func parseReindexArgs(args []string, cfg config.Config, now time.Time, out io.Writer) (reindexArgs, error) {
-	fs := flag.NewFlagSet(reindexCommand, flag.ContinueOnError)
+	fs := flag.NewFlagSet(Command, flag.ContinueOnError)
 	fs.SetOutput(out)
 	fs.Usage = func() {
 		_, _ = fmt.Fprint(out, reindexUsage)
@@ -131,9 +134,9 @@ func parseSince(s string, now time.Time) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("reindex: --since %q is not a duration (36h), an RFC 3339 time or a date (2006-01-02)", s)
 }
 
-// runReindex is `indexer reindex`: it builds the same projectors the consumer uses, over the same backend, and feeds
+// Run is `indexer reindex`: it builds the same projectors the consumer uses, over the same backend, and feeds
 // them the current state of the sources instead of events.
-func runReindex(args []string) error {
+func Run(args []string) error {
 	cfg, env, err := loadConfig()
 	if err != nil {
 		return err
@@ -237,4 +240,13 @@ func printReindexSummary(w io.Writer, provider string, sum app.ReindexSummary) {
 	if sum.ResumeAfter != "" {
 		_, _ = fmt.Fprintf(w, "stopped before the end: resume with --after %s\n", sum.ResumeAfter)
 	}
+}
+
+// loadConfig reads config/<APP_ENV>.yaml with the environment overrides (shared by the consumer and the reindex).
+func loadConfig() (config.Config, string, error) {
+	cfg, env, err := indexer.LoadConfig(module.Deps{})
+	if err != nil {
+		return config.Config{}, "", fmt.Errorf("indexer config: %w", err)
+	}
+	return cfg, env, nil
 }

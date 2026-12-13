@@ -22,6 +22,7 @@ import (
 	"github.com/billionairedev24/diaspora-commerce/go/pkg/logging"
 	"github.com/billionairedev24/diaspora-commerce/go/pkg/module"
 	"github.com/billionairedev24/diaspora-commerce/go/pkg/telemetry"
+	"github.com/billionairedev24/diaspora-commerce/go/services/indexer/reindexcmd"
 )
 
 const (
@@ -30,6 +31,15 @@ const (
 )
 
 func main() {
+	// `afrotransact-go reindex [flags]` rebuilds the product search index from the sources of truth and exits (the indexer module's
+	// own command, for a lost or incomplete index): run it as a Job on the same image and environment.
+	if len(os.Args) > 1 && os.Args[1] == reindexcmd.Command {
+		if err := reindexcmd.Run(os.Args[2:]); err != nil {
+			slog.Error("reindex failed", "error", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(); err != nil {
 		slog.Error(name+" exited", "error", err)
 		os.Exit(1)
