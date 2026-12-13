@@ -7,7 +7,18 @@ import { LocaleLabelsSchema } from './site-nav';
 export const ToneSchema = z.enum(['ink', 'gold', 'green', 'sand']);
 export type Tone = z.infer<typeof ToneSchema>;
 
-export const AnnouncementSchema = z.object({ id: z.string(), tone: ToneSchema, icon: z.string(), text: z.string(), cta: z.string(), href: z.string() });
+export const AnnouncementSchema = z.object({
+  id: z.string(),
+  tone: ToneSchema,
+  icon: z.string(),
+  text: z.string(),
+  cta: z.string(),
+  href: z.string(),
+  /** bar (the thin rotating strip, default), ticker (scrolls) or popup (a dialog that returns until the shopper stops it). */
+  style: z.enum(['bar', 'ticker', 'popup']).default('bar'),
+  /** How often a popup returns, in minutes (0 = once per visit). */
+  everyMinutes: z.number().int().min(0).max(1440).default(0)
+});
 export type Announcement = z.infer<typeof AnnouncementSchema>;
 
 export const HeroSlideSchema = z.object({

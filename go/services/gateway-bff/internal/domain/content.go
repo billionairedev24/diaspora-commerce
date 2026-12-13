@@ -10,6 +10,10 @@ type Announcement struct {
 	Text string `json:"text"`
 	CTA  string `json:"cta"`
 	Href string `json:"href"`
+	// Style is how it is shown: "bar" (the thin rotating bar, the default), "ticker" (scrolls) or "popup" (a dialog).
+	Style string `json:"style"`
+	// EveryMinutes is how often a popup returns until the shopper stops it (0 = once per visit).
+	EveryMinutes int `json:"everyMinutes"`
 }
 
 // HeroSlide is one hero carousel slide.

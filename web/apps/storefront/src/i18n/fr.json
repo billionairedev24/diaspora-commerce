@@ -2133,5 +2133,6 @@
   "na.emailInvalid": "Saisissez une adresse e-mail valide",
   "na.change": "Choisir un autre lieu",
   "home.departments": "Acheter par catégorie",
-  "home.allProducts": "Tous les produits"
+  "home.allProducts": "Tous les produits",
+  "announcement.stop": "Ne plus afficher"
 }

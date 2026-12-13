@@ -2126,5 +2126,6 @@
   "na.emailInvalid": "Enter a valid email address",
   "na.change": "Choose another place",
   "home.departments": "Shop by category",
-  "home.allProducts": "All products"
+  "home.allProducts": "All products",
+  "announcement.stop": "Don’t show this again"
 }

@@ -23,3 +23,24 @@
   .dismiss { width: var(--at-size-touch); height: var(--at-size-touch); flex: none; }
   .cta { display: inline-flex; align-items: center; min-height: var(--at-size-touch); }
 }
+
+/* Ticker: two copies of the line slide left in a loop; it pauses on hover and focus, and holds still (wrapping) for reduced motion. */
+.ticker { overflow: hidden; padding: var(--at-space-2) 0; font-size: var(--at-text-sm); font-weight: var(--at-weight-semibold); }
+.tickerTrack { display: flex; width: max-content; animation: at-ticker 40s linear infinite; }
+.tickerRun { display: flex; flex: none; }
+.tickerItem { padding-inline: var(--at-space-8); white-space: nowrap; }
+.ticker:hover .tickerTrack, .ticker:focus-within .tickerTrack { animation-play-state: paused; }
+@keyframes at-ticker { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .tickerTrack { animation: none; width: auto; flex-wrap: wrap; justify-content: center; }
+  .tickerRun[aria-hidden] { display: none; }
+  .tickerItem { white-space: normal; }
+}
+
+/* Popup: a small centred window over a dimmed page. */
+.popupScrim { position: fixed; inset: 0; z-index: var(--at-z-modal, 1000); display: grid; place-items: center; padding: var(--at-space-4); background: color-mix(in srgb, var(--at-ink-1000) 55%, transparent); }
+.popup { position: relative; background: var(--at-color-surface); color: var(--at-color-text); width: min(440px, 100%); padding: var(--at-space-8) var(--at-space-6) var(--at-space-6); border-radius: var(--at-radius-md); box-shadow: var(--at-shadow-lg, var(--at-shadow-md)); display: flex; flex-direction: column; gap: var(--at-space-4); }
+.popupText { margin: 0; font-size: var(--at-text-xl); font-weight: var(--at-weight-bold); line-height: 1.25; }
+.popupActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-3) var(--at-space-4); }
+.popupStop { border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; font-size: var(--at-text-sm); min-height: var(--at-size-touch); }
+.popupClose { position: absolute; top: var(--at-space-2); inset-inline-end: var(--at-space-2); display: grid; place-items: center; width: var(--at-size-touch); height: var(--at-size-touch); border: 0; background: none; color: inherit; cursor: pointer; border-radius: var(--at-radius-pill); }

@@ -100,6 +100,9 @@ func placementsFrom(in []servedPlacement) domain.Placements {
 			var a domain.Announcement
 			if json.Unmarshal(sp.Payload, &a) == nil && a.Text != "" {
 				a.ID = sp.ID
+				if a.Style != "ticker" && a.Style != "popup" {
+					a.Style = "bar"
+				}
 				p.Announcements = append(p.Announcements, a)
 			}
 		case "hero_carousel":

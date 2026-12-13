@@ -2133,5 +2133,6 @@
   "na.emailInvalid": "أدخل بريدًا إلكترونيًا صحيحًا",
   "na.change": "اختر مكانًا آخر",
   "home.departments": "تسوّق حسب الفئة",
-  "home.allProducts": "كل المنتجات"
+  "home.allProducts": "كل المنتجات",
+  "announcement.stop": "لا تُظهر هذا مرة أخرى"
 }

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
@@ -336,6 +337,14 @@ func placementsResource(key string) *staffResource {
 		}
 		if slot == "announcement_bar" {
 			p["text"] = vs(v, "text")
+			if st := vs(v, "style"); st == "ticker" || st == "popup" || st == "bar" {
+				p["style"] = st
+			}
+			if em := strings.TrimSpace(vs(v, "everyMinutes")); em != "" {
+				if n, err := strconv.Atoi(em); err == nil && n >= 0 && n <= 1440 {
+					p["everyMinutes"] = n
+				}
+			}
 		} else {
 			p["title"] = vs(v, "text")
 		}
@@ -354,6 +363,9 @@ func placementsResource(key string) *staffResource {
 			withValue(ff("endsAt", "Ends", "datetime", false), jstr(o, "schedule.endsAt")),
 		}
 		slot := jstr(o, "slot")
+		if announcements || slot == "announcement_bar" {
+			fields = append(fields, announcementStyleFields(o)...)
+		}
 		if create || slot != "announcement_bar" {
 			fields = append(fields, ctaField(o, create)...)
 			fields = append(fields, adFields(o, create)...)
@@ -576,5 +588,21 @@ func privacyRequestsResource() *staffResource {
 			{key: "deny", label: "Deny", tone: "danger", permission: "content:legal.edit", when: open,
 				form: noteForm("Why the request is denied (the requester can appeal)", "Deny request", true), run: resolve("DENIED")},
 		},
+	}
+}
+
+// announcementStyleFields: how an announcement is shown. A popup comes back at the interval set here until the shopper stops it.
+func announcementStyleFields(o jobj) []domain.FormField {
+	style := firstNonEmpty(jstr(o, "payload.style"), "bar")
+	every := "30"
+	if v, ok := o["payload"].(map[string]any); ok {
+		if n, ok := v["everyMinutes"]; ok {
+			every = strconv.Itoa(int(num(map[string]any{"n": n}, "n")))
+		}
+	}
+	return []domain.FormField{
+		withValue(withOptions(ff("style", "How it is shown", "select", false), []domain.FieldOption{
+			{Value: "bar", Label: "Bar (thin strip above the header)"}, {Value: "ticker", Label: "Ticker (scrolls across the page)"}, {Value: "popup", Label: "Popup (a window that comes back until the shopper stops it)"}}), style),
+		withValue(numberField(ff("everyMinutes", "Popup comes back every (minutes; 0 = once per visit)", "number", false), 0, 1440), every),
 	}
 }
