@@ -199,7 +199,7 @@ export function toOfferInput(atin: string, f: OfferForm): OfferOnlyInput {
   if (list !== null) input.listPriceMinor = list;
   const ship = f.shipping.trim() ? Math.round(Number(f.shipping.replace(/[$,\s]/g, '')) * 100) : null;
   if (ship !== null && Number.isFinite(ship)) input.shippingMinor = ship;
-  if (f.fulfilment === 'SELLER') input.quantity = whole(f.qty) ?? 0;
+  if (f.fulfilment !== 'AFROTRANSACT') input.quantity = whole(f.qty) ?? 0;
   if (f.condition !== 'NEW') input.conditionNote = f.note.trim();
   if (f.shipFromId && f.fulfilment !== 'AFROTRANSACT') input.shipFromLocationId = f.shipFromId;
   if (f.fulfilment === 'AFROTRANSACT') {

@@ -522,7 +522,7 @@ func offerPayload(in *domain.OfferOnlyInput) (map[string]any, error) {
 		errs["fulfilment"] = "Choose how the item gets to the shopper"
 	}
 	switch {
-	case in.Fulfilment == domain.ShipsFromSeller && in.Quantity == nil:
+	case (in.Fulfilment == domain.ShipsFromSeller || in.Fulfilment == domain.AfroTransactDelivery) && in.Quantity == nil:
 		errs["quantity"] = "Enter how many you have"
 	case in.Quantity != nil && (*in.Quantity < 0 || *in.Quantity > maxOfferQuantity):
 		errs["quantity"] = "Between 0 and 100,000"

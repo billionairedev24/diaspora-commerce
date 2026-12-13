@@ -503,6 +503,7 @@ func enrichOrderPlaced(d map[string]any, l Links) {
 	}
 	d["itemCount"] = items
 	d["itemCountText"] = itemsCountText(items)
+	d["pickupOnly"] = onlyPickup(d)
 	d["estimatedDelivery"] = "soon"
 	if f := friendlyDate(earliest); f != "" {
 		d["estimatedDelivery"] = "by " + f

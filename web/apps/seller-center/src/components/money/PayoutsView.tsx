@@ -141,17 +141,14 @@ export function PayoutsView() {
       />
 
       {b.holds.length ? (
-        <Card title="Funds on hold per order">
-          <p className="m-0 mb-3 text-xs text-muted">
-            Customer payments are held securely until the shipment is confirmed delivered to protect against disputes and returns.
-          </p>
+        <Card title="Coming to your balance">
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
             {b.holds.map((h) => (
               <li key={h.orderId} className="flex items-center gap-2 border-b border-border/50 py-1.5 last:border-0">
                 <span className="flex-1 font-mono text-xs text-text" data-testid="hold-order">
                   {h.orderNumber ?? t('sc.payouts.order.unnamed')}
                 </span>
-                <span className="text-xs text-muted">{h.releaseAt ? `Releases ${shortDate(h.releaseAt)}` : 'Releases after delivery'}</span>
+                <span className="text-xs text-muted">{h.releaseAt ? `Releases ${shortDate(h.releaseAt)}` : 'Releases after the settlement period'}</span>
                 <strong>{money(h.amountMinor, b.currency)}</strong>
               </li>
             ))}
