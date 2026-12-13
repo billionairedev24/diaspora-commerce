@@ -25,7 +25,7 @@ import { WeeklyHours } from './WeeklyHours';
  * One location's pickup, kept small: one switch (turning it on is the confirmation that someone will be there), the address
  * as one read-only line, the week's hours, how soon an order is ready, and one Save. Nothing is switched on or filled in for them.
  */
-function PickupLocationForm({ a, editable }: { a: ShipFromAddress; editable: boolean }) {
+export function PickupLocationForm({ a, editable, bare = false }: { a: ShipFromAddress; editable: boolean; bare?: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const toast = useToast();
@@ -71,13 +71,17 @@ function PickupLocationForm({ a, editable }: { a: ShipFromAddress; editable: boo
       aria-label={t('sc.settings.pickup.formLabel', { name: a.label || a.city })}
       data-testid="pickup-location"
     >
-      <h2 className="m-0 text-md font-semibold">{a.label || a.city}</h2>
+      {bare ? null : (
+        <>
+          <h2 className="m-0 text-md font-semibold">{a.label || a.city}</h2>
       <p className="m-0 text-sm" data-testid="pickup-address">
         {[a.name, a.line1, a.line2, a.city, `${a.state} ${a.postalCode}`.trim()].filter(Boolean).join(', ')} ·{' '}
         <Link href="/settings/locations" className="text-link underline">
           {t('sc.settings.pickup.changeAddress')}
         </Link>
       </p>
+        </>
+      )}
       {(saved?.issues ?? []).length > 0 && wasOn ? (
         <div className="flex flex-col gap-2" data-testid="customer-pickup-issues">
           {(saved?.issues ?? []).map((i) => (
@@ -137,10 +141,10 @@ function PickupLocationForm({ a, editable }: { a: ShipFromAddress; editable: boo
 export function PickupView() {
   const t = useT();
   const { orgId } = useSeller();
-  const { canEdit } = useSectionAccess('pickup');
+  const { canEdit } = useSectionAccess('shipping');
   const q = useQuery(sellerQueries.shipFrom(sellerApi(), orgId));
   return (
-    <SettingsPage section="pickup">
+    <SettingsPage section="shipping">
       {q.isPending ? <Spinner /> : null}
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : null}
       {q.data && q.data.length === 0 ? (

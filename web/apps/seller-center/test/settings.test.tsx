@@ -35,7 +35,7 @@ describe('Settings landing', () => {
     expect(within(rows[0] as HTMLElement).getByText('Business profile')).toBeInTheDocument();
     // Statuses come from saved state: the seeded seller has two locations and pickup on at one of them.
     expect(await screen.findByTestId('settings-status-locations')).toHaveTextContent('2 locations');
-    expect(await screen.findByTestId('settings-status-pickup')).toHaveTextContent('On at 1 of 2');
+    expect(await screen.findByTestId('settings-status-shipping')).toHaveTextContent('Customers collect at 1');
     expect(screen.getByTestId('settings-status-notifications')).toHaveTextContent('Yours only');
     // The word "offer" is not used in the English copy of this page.
     expect(list.textContent).not.toMatch(/\boffer/i);
@@ -45,7 +45,7 @@ describe('Settings landing', () => {
   it('says Pickup: Off until the seller turns it on', async () => {
     await mockApi().setCustomerPickup('sfa-store', { enabled: false, hours: [], readyHours: 0 });
     await renderScreen(<SettingsLanding />);
-    expect(await screen.findByTestId('settings-status-pickup')).toHaveTextContent('Off');
+    expect(await screen.findByTestId('settings-status-shipping')).toHaveTextContent('Customers collect at 0');
   });
 
   it('shows a member only the sections their role may open', async () => {
@@ -53,7 +53,7 @@ describe('Settings landing', () => {
     await renderScreen(<SettingsLanding />);
     const list = await screen.findByTestId('settings-list');
     const hrefs = within(list).getAllByRole('link').map((l) => l.getAttribute('href'));
-    expect(hrefs).toContain('/settings/pickup');
+    expect(hrefs).toContain('/settings/shipping');
     expect(hrefs).not.toContain('/settings/language');
     expect(hrefs).not.toContain('/settings/payouts');
     expect(hrefs).not.toContain('/settings/team');
@@ -70,7 +70,7 @@ describe('Settings landing', () => {
     // On the Settings home there is nothing to go back to.
     expect(screen.queryByTestId('settings-back')).toBeNull();
     cleanup();
-    nav.pathname = '/settings/pickup';
+    nav.pathname = '/settings/shipping';
     await renderScreen(
       <SettingsShell>
         <p>body</p>

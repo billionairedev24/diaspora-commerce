@@ -2346,5 +2346,16 @@
   "sc.lola.mic.denied": "Microphone access is blocked. Allow it in your browser settings to dictate.",
   "sc.lola.mic.error": "Voice input stopped. Try again, or type your message.",
   "sc.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
-  "sc.lola.mic.offline": "Voice input needs an internet connection in this browser."
+  "sc.lola.mic.offline": "Voice input needs an internet connection in this browser.",
+  "sc.settings.dp.driverTitle": "AfroTransact livre depuis ici",
+  "sc.settings.dp.driverBody": "Un chauffeur récupère les commandes emballées à cet endroit et les livre au client.",
+  "sc.settings.dp.collectTitle": "Les clients retirent ici",
+  "sc.settings.dp.collectBody": "Les acheteurs peuvent choisir de retirer la commande eux-mêmes. C’est distinct de la livraison.",
+  "sc.pf.how.title": "Comment les clients reçoivent ce produit",
+  "sc.pf.how.driverOn": "AfroTransact le livre : un chauffeur le récupère à {place} et les acheteurs voient la livraison au paiement.",
+  "sc.pf.how.driverOff": "La livraison AfroTransact est désactivée pour {place} : vous l’expédiez vous-même.",
+  "sc.pf.how.collectOn": "Les clients peuvent aussi le retirer à cet endroit.",
+  "sc.pf.how.collectOff": "Le retrait par le client est désactivé à cet endroit.",
+  "sc.pf.how.where": "Modifiez-le dans Paramètres, Livraison et retrait, pour chaque lieu.",
+  "sc.settings.status.deliveryBoth": "Livraison par chauffeur : {driver} sur {total} · Retrait : {pickup}"
 }

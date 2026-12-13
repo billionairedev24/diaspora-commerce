@@ -23,7 +23,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { key: 'store-page', href: '/settings/store-page', module: 'team', sellerOnly: false },
   { key: 'locations', href: '/settings/locations', module: 'orders', sellerOnly: true },
   { key: 'shipping', href: '/settings/shipping', module: 'orders', sellerOnly: true },
-  { key: 'pickup', href: '/settings/pickup', module: 'orders', sellerOnly: true },
   { key: 'payouts', href: '/settings/payouts', module: 'payouts', sellerOnly: false },
   { key: 'team', href: '/settings/team', module: 'team', sellerOnly: false },
   { key: 'notifications', href: '/settings/notifications', module: null, sellerOnly: false },
@@ -97,4 +96,12 @@ export function addressFromBusiness(a: { line1?: string | null; line2?: string |
 } | null {
   if (!a?.line1 || !a.city || !a.state || !a.postalCode) return null;
   return { line1: a.line1, line2: a.line2 ?? '', city: a.city, state: a.state, postalCode: a.postalCode };
+}
+
+/** One line for the merged "Delivery & pickup" page: how many locations have the driver on and how many let customers collect. */
+export function deliveryStatus(addresses: readonly ShipFromAddress[]): SettingsStatus {
+  if (addresses.length === 0) return { key: 'sc.settings.status.pickupNoLocation', tone: 'neutral' };
+  const driver = addresses.filter((a) => a.afrotransactPickup.enabled).length;
+  const pickup = addresses.filter((a) => a.customerPickup?.enabled).length;
+  return { key: 'sc.settings.status.deliveryBoth', vars: { driver, pickup, total: addresses.length }, tone: driver + pickup > 0 ? 'good' : 'neutral' };
 }

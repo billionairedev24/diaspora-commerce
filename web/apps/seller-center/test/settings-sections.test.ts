@@ -33,25 +33,25 @@ describe('settings sections', () => {
     expect(new Set(SETTINGS_SECTIONS.map((s) => s.key)).size).toBe(SETTINGS_SECTIONS.length);
     expect(new Set(SETTINGS_SECTIONS.map((s) => s.href)).size).toBe(SETTINGS_SECTIONS.length);
     expect(SETTINGS_SECTIONS.every((s) => s.href === `/settings/${s.key}`)).toBe(true);
-    expect(settingsSectionOf('/settings/pickup')).toBe('pickup');
+    expect(settingsSectionOf('/settings/shipping')).toBe('shipping');
     expect(settingsSectionOf('/settings')).toBeNull();
     expect(settingsSectionOf('/orders')).toBeNull();
   });
 
   it('shows a member only the sections their role can open, and shipping sections to sellers only (the store page is for both)', () => {
     const owner = level({ orders: 'FULL', payouts: 'FULL', team: 'FULL', 'account-health': 'FULL' });
-    expect(visibleSections(false, owner).map((s) => s.key)).toEqual(['business', 'store-page', 'locations', 'shipping', 'pickup', 'payouts', 'team', 'notifications', 'tax', 'documents', 'language']);
+    expect(visibleSections(false, owner).map((s) => s.key)).toEqual(['business', 'store-page', 'locations', 'shipping', 'payouts', 'team', 'notifications', 'tax', 'documents', 'language']);
     expect(visibleSections(true, owner).map((s) => s.key)).toEqual(['business', 'store-page', 'payouts', 'team', 'notifications', 'tax', 'documents', 'language']);
     // Fulfilment can run pickup and shipping but not money, team or compliance; personal sections stay.
     const fulfilment = level({ orders: 'FULL' });
-    expect(visibleSections(false, fulfilment).map((s) => s.key)).toEqual(['locations', 'shipping', 'pickup', 'notifications', 'language']);
+    expect(visibleSections(false, fulfilment).map((s) => s.key)).toEqual(['locations', 'shipping', 'notifications', 'language']);
   });
 
   it('lets a member change a section only with Edit on its module (personal sections always)', () => {
     const finance = level({ payouts: 'FULL', orders: 'VIEW' });
     const by = (k: string) => SETTINGS_SECTIONS.find((s) => s.key === k)!;
     expect(canEditSection(by('payouts'), finance)).toBe(true);
-    expect(canEditSection(by('pickup'), finance)).toBe(false);
+    expect(canEditSection(by('shipping'), finance)).toBe(false);
     expect(canEditSection(by('language'), finance)).toBe(true);
   });
 

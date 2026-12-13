@@ -583,6 +583,20 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
                   ) : null}
                 </div>
               ) : null}
+              {s.fulfilment === 'SELLER' && isShown(rules, 'ship_from') ? (() => {
+                const chosen = (shipFrom.data ?? []).find((a) => a.id === s.shipFromId) ?? defaultShipFrom;
+                if (!chosen) return null;
+                const driver = chosen.afrotransactPickup.enabled;
+                const collect = Boolean(chosen.customerPickup?.enabled);
+                return (
+                  <div className="flex flex-col gap-1 rounded-md border border-border bg-surface-2 p-3 text-sm" data-testid="how-customers-get-it">
+                    <span className="font-semibold">{t('sc.pf.how.title')}</span>
+                    <span>{driver ? t('sc.pf.how.driverOn', { place: chosen.label }) : t('sc.pf.how.driverOff', { place: chosen.label })}</span>
+                    <span>{collect ? t('sc.pf.how.collectOn') : t('sc.pf.how.collectOff')}</span>
+                    <span className="text-xs text-muted">{t('sc.pf.how.where')}</span>
+                  </div>
+                );
+              })() : null}
               {type.traits.preorder ? (
                 <Checkbox label={t('sc.pf.preorder')} description={<span className="block text-xs text-muted">{t('sc.pf.preorderHint')}</span>} checked={s.preorder} onChange={(e) => patch({ preorder: e.target.checked })} />
               ) : null}

@@ -770,5 +770,11 @@
   "sc.bulk.upload": "رفع وفحص",
   "sc.bulk.uploadNote": "نفحص كل صف أولاً: لا يُنشأ شيء حتى تبدأ الاستيراد.",
   "sc.bulk.uploadNoteStock": "نفحص كل صف أولاً: لا يتغير مخزونك حتى تبدأ الاستيراد.",
-  "sc.listings.images": "الصور"
+  "sc.listings.images": "الصور",
+  "sc.pf.how.title": "How customers get this product",
+  "sc.pf.how.driverOn": "AfroTransact delivers it: a driver collects from {place}, and shoppers see delivery at checkout.",
+  "sc.pf.how.driverOff": "Delivery by AfroTransact is off for {place}, so you ship it yourself.",
+  "sc.pf.how.collectOn": "Customers can also collect it from this location.",
+  "sc.pf.how.collectOff": "Customer pickup is off for this location.",
+  "sc.pf.how.where": "Change this in Settings, Delivery & pickup, for each location."
 }

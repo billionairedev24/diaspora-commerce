@@ -195,7 +195,7 @@ export function LocationsView() {
             </address>
             <Position a={a} />
             <p className="m-0 text-sm">
-              <Link href="/settings/pickup" className="text-link underline">
+              <Link href="/settings/shipping" className="text-link underline">
                 {t('sc.settings.locations.pickupLink')}
               </Link>
               {' · '}

@@ -1,9 +1,6 @@
-import { type Metadata } from 'next';
+import { redirect } from 'next/navigation';
 
-import { PickupView } from '@/components/settings/PickupView';
-
-export const metadata: Metadata = { title: 'Pickup' };
-
-export default function Page() {
-  return <PickupView />;
+/** Pickup now lives with delivery, per location, on one page. */
+export default function Page(): never {
+  redirect('/settings/shipping');
 }

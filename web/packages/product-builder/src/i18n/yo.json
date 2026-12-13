@@ -770,5 +770,11 @@
   "sc.bulk.upload": "Gbé e sókè kí o sì ṣàyẹ̀wò",
   "sc.bulk.uploadNote": "A máa kọ́kọ́ ṣàyẹ̀wò ìlà kọ̀ọ̀kan: kò sí ohun tí a máa ṣẹ̀dá títí tí o bá bẹ̀rẹ̀ ìkówọlé.",
   "sc.bulk.uploadNoteStock": "A kọ́kọ́ ṣàyẹ̀wò ìlà kọ̀ọ̀kan: ọjà rẹ kò ní yípadà títí o fi bẹ̀rẹ̀ ìkówọlé.",
-  "sc.listings.images": "Àwòrán"
+  "sc.listings.images": "Àwòrán",
+  "sc.pf.how.title": "How customers get this product",
+  "sc.pf.how.driverOn": "AfroTransact delivers it: a driver collects from {place}, and shoppers see delivery at checkout.",
+  "sc.pf.how.driverOff": "Delivery by AfroTransact is off for {place}, so you ship it yourself.",
+  "sc.pf.how.collectOn": "Customers can also collect it from this location.",
+  "sc.pf.how.collectOff": "Customer pickup is off for this location.",
+  "sc.pf.how.where": "Change this in Settings, Delivery & pickup, for each location."
 }

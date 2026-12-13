@@ -551,7 +551,7 @@ describe('Pick up at a location (the owner’s case: an address exists and is se
     expect(message).toBeInTheDocument();
     expect(screen.getByLabelText('Pickup location')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Price (USD)')).not.toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByTestId('location-fix')).toHaveAttribute('href', '/settings/pickup');
+    expect(screen.getByTestId('location-fix')).toHaveAttribute('href', '/settings/shipping');
     expect(document.body.textContent).not.toMatch(/Seller-fulfilled|ship-from/i);
     expect(screen.queryByTestId('offer-result')).not.toBeInTheDocument();
     // Choosing the location that is ready is all it takes.

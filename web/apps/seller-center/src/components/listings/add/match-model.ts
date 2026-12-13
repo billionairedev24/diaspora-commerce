@@ -113,8 +113,8 @@ export const offerProblemKey = (code: string | undefined): MessageKey | undefine
 
 /** What is missing at the chosen location, by the gateway's problem code: the words, and where it is fixed (Pickup settings, or the locations list for Fulfilled by AfroTransact). */
 const LOCATION_PROBLEMS: Record<string, { message: MessageKey; fix: MessageKey; href: string }> = {
-  PICKUP_NOT_ON: { message: 'sc.match.err.pickupNotOn', fix: 'sc.match.fix.pickup', href: '/settings/pickup' },
-  PICKUP_HOURS_MISSING: { message: 'sc.match.err.pickupHours', fix: 'sc.match.fix.pickupHours', href: '/settings/pickup' },
+  PICKUP_NOT_ON: { message: 'sc.match.err.pickupNotOn', fix: 'sc.match.fix.pickup', href: '/settings/shipping' },
+  PICKUP_HOURS_MISSING: { message: 'sc.match.err.pickupHours', fix: 'sc.match.fix.pickupHours', href: '/settings/shipping' },
   FBA_LOCATION_NOT_ON: { message: 'sc.match.err.fbaNotOn', fix: 'sc.match.fix.fba', href: '/settings/locations' },
   OFFER_LOCATION_UNKNOWN: { message: 'sc.match.err.locationUnknown', fix: 'sc.match.fix.locations', href: '/settings/locations' }
 };

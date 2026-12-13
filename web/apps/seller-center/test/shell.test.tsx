@@ -36,7 +36,7 @@ describe('portal shell', () => {
   });
 
   it('opens Settings pages for an approved member and marks Settings as the current area', async () => {
-    nav.pathname = '/settings/pickup';
+    nav.pathname = '/settings/shipping';
     renderWithProviders(<PortalShell><p>pickup body</p></PortalShell>);
     expect(await screen.findByText('pickup body')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Settings' })[0]).toHaveAttribute('aria-current', 'page');

@@ -34,7 +34,7 @@ describe('AfroTransact pickup and delivery fee', () => {
     expect(within(rows[0] as HTMLElement).getByTestId('ship-from-position')).toHaveTextContent('29.6713, -95.5559');
     // Pickup and shipping hours are on their own pages, not here.
     expect(within(rows[0] as HTMLElement).queryByRole('form')).toBeNull();
-    expect(within(rows[0] as HTMLElement).getByRole('link', { name: 'Pickup settings' })).toHaveAttribute('href', '/settings/pickup');
+    expect(within(rows[0] as HTMLElement).getByRole('link', { name: 'Pickup settings' })).toHaveAttribute('href', '/settings/shipping');
   });
 
   it('turns AfroTransact driver pickup on with hours (Settings > Shipping & delivery): one switch, the week, one Save', async () => {
@@ -90,7 +90,7 @@ describe('AfroTransact pickup and delivery fee', () => {
     const second = within(cards[1] as HTMLElement).getByRole('form', { name: 'AfroTransact delivers' });
     expect(within(second).getByRole('switch', { name: /AfroTransact collects from here/ })).toHaveAttribute('aria-checked', 'false');
     expect(within(second).getByText(/No customer can buy from this location yet/)).toBeInTheDocument();
-    expect(within(second).getByText(/Turn on AfroTransact delivers below, or Pick up in Settings > Pickup/)).toBeInTheDocument();
+    expect(within(second).getByText(/Turn on AfroTransact delivers or Customers collect here/)).toBeInTheDocument();
   });
 
   it('explains why driver pickup can’t be turned on: outside the area, not geocoded', async () => {

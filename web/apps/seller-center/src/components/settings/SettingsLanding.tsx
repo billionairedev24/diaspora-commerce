@@ -15,13 +15,12 @@ import { type MessageKey, useT } from '@/i18n/t';
 import { sellerApi } from '@/lib/api';
 import { useSeller } from '@/lib/session';
 import {
+  deliveryStatus,
   documentsStatus,
   locationsStatus,
   payoutsStatus,
-  pickupStatus,
   type SettingsKey,
   type SettingsStatus,
-  shippingStatus,
   visibleSections
 } from '@/lib/settings-sections';
 
@@ -30,7 +29,7 @@ type SectionCopy = Extract<MessageKey, `sc.settings.${SettingsKey}.${'title' | '
 /** What each section is for, grouped the way a seller thinks: the store, selling and delivery, money, the account. */
 const GROUPS: { key: 'store' | 'delivery' | 'money' | 'account'; sections: SettingsKey[] }[] = [
   { key: 'store', sections: ['business', 'store-page', 'locations'] },
-  { key: 'delivery', sections: ['shipping', 'pickup'] },
+  { key: 'delivery', sections: ['shipping'] },
   { key: 'money', sections: ['payouts', 'tax'] },
   { key: 'account', sections: ['team', 'notifications', 'documents', 'language'] }
 ];
@@ -60,8 +59,7 @@ function useStatuses(): Partial<Record<SettingsKey, SettingsStatus>> {
   };
   if (shipFrom.data) {
     out.locations = locationsStatus(shipFrom.data);
-    out.pickup = pickupStatus(shipFrom.data);
-    out.shipping = shippingStatus(shipFrom.data);
+    out.shipping = deliveryStatus(shipFrom.data);
   }
   if (compliance.data) {
     out.payouts = payoutsStatus(compliance.data);

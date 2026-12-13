@@ -131,8 +131,8 @@ describe('the offer-only form', () => {
   });
 
   it('says what is missing at the location and where to fix it', () => {
-    expect(locationProblem('PICKUP_HOURS_MISSING')).toMatchObject({ message: 'sc.match.err.pickupHours', href: '/settings/pickup' });
-    expect(locationProblem('PICKUP_NOT_ON')).toMatchObject({ message: 'sc.match.err.pickupNotOn', href: '/settings/pickup' });
+    expect(locationProblem('PICKUP_HOURS_MISSING')).toMatchObject({ message: 'sc.match.err.pickupHours', href: '/settings/shipping' });
+    expect(locationProblem('PICKUP_NOT_ON')).toMatchObject({ message: 'sc.match.err.pickupNotOn', href: '/settings/shipping' });
     expect(locationProblem('FBA_LOCATION_NOT_ON')).toMatchObject({ message: 'sc.match.err.fbaNotOn', href: '/settings/locations' });
     expect(locationProblem('OFFER_EXISTS')).toBeUndefined();
     expect(EN_MESSAGES['sc.match.err.pickupHours']).toBe('Add pickup hours to this location.');

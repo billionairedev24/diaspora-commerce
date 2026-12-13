@@ -770,5 +770,11 @@
   "sc.bulk.upload": "Subir y revisar",
   "sc.bulk.uploadNote": "Primero revisamos cada fila: no se crea nada hasta que inicies la importación.",
   "sc.bulk.uploadNoteStock": "Primero revisamos cada fila: tu stock no cambia hasta que inicies la importación.",
-  "sc.listings.images": "Imágenes"
+  "sc.listings.images": "Imágenes",
+  "sc.pf.how.title": "Cómo reciben este producto los clientes",
+  "sc.pf.how.driverOn": "AfroTransact lo entrega: un conductor lo recoge en {place} y los compradores ven la entrega al pagar.",
+  "sc.pf.how.driverOff": "La entrega de AfroTransact está desactivada en {place}, así que lo envías tú.",
+  "sc.pf.how.collectOn": "Los clientes también pueden recogerlo en esta ubicación.",
+  "sc.pf.how.collectOff": "La recogida por el cliente está desactivada en esta ubicación.",
+  "sc.pf.how.where": "Cámbialo en Ajustes, Entrega y recogida, para cada ubicación."
 }

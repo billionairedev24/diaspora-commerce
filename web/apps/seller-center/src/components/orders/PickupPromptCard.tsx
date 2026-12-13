@@ -50,7 +50,7 @@ export function PickupPromptCard() {
           <Notice tone="danger" title={problem} role="alert" />
         ) : null}
         <div className="flex flex-wrap gap-2">
-          <Link href="/settings/pickup" className={buttonClassName({ variant: 'primary' })}>
+          <Link href="/settings/shipping" className={buttonClassName({ variant: 'primary' })}>
             {t('sc.pickupCard.nudgeLink')}
           </Link>
           <Button variant="neutral" disabled={answer.isPending} onClick={() => answer.mutate('NOT_NOW')}>
@@ -76,7 +76,7 @@ export function PickupNudge() {
       tone="info"
       title={t('sc.pickupCard.nudge')}
       action={
-        <Link href="/settings/pickup" className="text-link underline">
+        <Link href="/settings/shipping" className="text-link underline">
           {t('sc.pickupCard.nudgeLink')}
         </Link>
       }

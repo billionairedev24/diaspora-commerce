@@ -93,7 +93,7 @@ describe('pickup prompt in Seller Center', () => {
     await renderScreen(<DashboardView />);
     const card = await screen.findByTestId('pickup-prompt');
     expect(within(card).getByText(/Only switch this on if someone will be there/)).toBeInTheDocument();
-    expect(within(card).getByRole('link', { name: 'Set up pickup' })).toHaveAttribute('href', '/settings/pickup');
+    expect(within(card).getByRole('link', { name: 'Set up pickup' })).toHaveAttribute('href', '/settings/shipping');
     // No form on Home: no hours, no ready time, no turn-on button.
     expect(within(card).queryByRole('button', { name: 'Turn on pickup' })).toBeNull();
     expect(within(card).queryByLabelText('Ready after (hours)')).toBeNull();
@@ -116,7 +116,7 @@ describe('pickup prompt in Seller Center', () => {
     await mockApi().answerPickupPrompt('DONT_ASK_AGAIN');
     await renderScreen(<OrdersView />);
     expect(await screen.findByText(/Customers can’t collect orders from you yet/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Set up pickup' })).toHaveAttribute('href', '/settings/pickup');
+    expect(screen.getByRole('link', { name: 'Set up pickup' })).toHaveAttribute('href', '/settings/shipping');
     expect(screen.queryByTestId('pickup-prompt')).toBeNull();
     // Orders is for orders: no ship-from or pickup configuration is reachable from its header.
     expect(screen.queryByRole('link', { name: /Ship-from/ })).toBeNull();

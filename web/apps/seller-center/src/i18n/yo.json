@@ -2346,5 +2346,16 @@
   "sc.lola.mic.denied": "Microphone access is blocked. Allow it in your browser settings to dictate.",
   "sc.lola.mic.error": "Voice input stopped. Try again, or type your message.",
   "sc.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
-  "sc.lola.mic.offline": "Voice input needs an internet connection in this browser."
+  "sc.lola.mic.offline": "Voice input needs an internet connection in this browser.",
+  "sc.settings.dp.driverTitle": "AfroTransact delivers from here",
+  "sc.settings.dp.driverBody": "A driver collects packed orders from this location and delivers them to the customer. Shoppers see delivery at checkout.",
+  "sc.settings.dp.collectTitle": "Customers collect here",
+  "sc.settings.dp.collectBody": "Shoppers can choose to pick the order up from this location themselves. This is separate from delivery.",
+  "sc.pf.how.title": "How customers get this product",
+  "sc.pf.how.driverOn": "AfroTransact delivers it: a driver collects from {place}, and shoppers see delivery at checkout.",
+  "sc.pf.how.driverOff": "Delivery by AfroTransact is off for {place}, so you ship it yourself.",
+  "sc.pf.how.collectOn": "Customers can also collect it from this location.",
+  "sc.pf.how.collectOff": "Customer pickup is off for this location.",
+  "sc.pf.how.where": "Change this in Settings, Delivery & pickup, for each location.",
+  "sc.settings.status.deliveryBoth": "Drivers deliver from {driver} of {total} · Customers collect at {pickup}"
 }

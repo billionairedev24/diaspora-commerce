@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/port"
@@ -83,7 +85,38 @@ func (s *sellerShipFromImpl) List(ctx context.Context, c *domain.Caller) ([]doma
 	}
 	out := shipFromList(list)
 	s.withCustomerPickup(ctx, c, sc.org.ID, out)
+	s.syncDriverOffers(ctx, c, sc.org.ID, out)
 	return out, nil
+}
+
+// driverSynced remembers when each organisation's driver-enabled locations were last reconciled with its offers.
+var driverSynced sync.Map
+
+// syncDriverOffers keeps "AfroTransact driver at this location" true for products: offers that still say "Seller ships" from a
+// location with the driver on become AfroTransact Delivery (a location enabled before offers were moved, or a product added since).
+// At most once every few minutes per organisation, in the background, best effort.
+func (s *sellerShipFromImpl) syncDriverOffers(ctx context.Context, c *domain.Caller, orgID string, addrs []domain.ShipFromAddress) {
+	var ids []string
+	for _, a := range addrs {
+		if a.AfrotransactPickup.Enabled {
+			ids = append(ids, a.ID)
+		}
+	}
+	if len(ids) == 0 || s.r.d.Offers == nil {
+		return
+	}
+	if t, ok := driverSynced.Load(orgID); ok && time.Since(t.(time.Time)) < 3*time.Minute {
+		return
+	}
+	driverSynced.Store(orgID, time.Now())
+	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	cc := *c
+	go func() {
+		defer cancel()
+		for _, id := range ids {
+			s.moveOffersToAfroTransactDelivery(bg, &cc, id)
+		}
+	}()
 }
 
 // withCustomerPickup fills each address's customer pickup from carrier-gateway (best effort: off when unreadable).

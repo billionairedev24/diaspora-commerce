@@ -16,6 +16,7 @@ import { shortDate } from '@/lib/format';
 import { useSeller } from '@/lib/session';
 import { checkWeek, type DayRow, sameWeek, weekOf, windowsOf } from '@/lib/weekly-hours';
 
+import { PickupLocationForm } from './PickupView';
 import { SelfShippingSection } from './SelfShippingSection';
 import { SettingsPage, useSectionAccess } from './SettingsShell';
 import { WeeklyHours } from './WeeklyHours';
@@ -144,7 +145,16 @@ export function ShippingView() {
                 </Link>
               </p>
             </div>
-            <DriverPickupForm key={`${a.id}-${a.version}`} a={a} editable={canEdit} sellerPickupOn={a.customerPickup?.ready === true} />
+            <section className="flex flex-col gap-2 rounded-md border border-border p-3" data-testid="driver-section">
+              <h3 className="m-0 text-sm font-semibold">{t('sc.settings.dp.driverTitle')}</h3>
+              <p className="m-0 text-sm text-muted">{t('sc.settings.dp.driverBody')}</p>
+              <DriverPickupForm key={`${a.id}-${a.version}`} a={a} editable={canEdit} sellerPickupOn={a.customerPickup?.ready === true} />
+            </section>
+            <section className="flex flex-col gap-2 rounded-md border border-border p-3" data-testid="collect-section" data-tour="settings-pickup-location">
+              <h3 className="m-0 text-sm font-semibold">{t('sc.settings.dp.collectTitle')}</h3>
+              <p className="m-0 text-sm text-muted">{t('sc.settings.dp.collectBody')}</p>
+              <PickupLocationForm key={`${a.id}-${a.customerPickup?.enabled ? 'on' : 'off'}-${a.customerPickup?.enabledAt ?? ''}`} a={a} editable={canEdit} bare />
+            </section>
           </li>
         ))}
       </ul>

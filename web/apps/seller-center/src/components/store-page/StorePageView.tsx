@@ -437,7 +437,7 @@ export function StorePageView() {
         </Field>
         <Switch label="Show that customers can collect orders from me" checked={draft.pickup.show} disabled={!editable} onChange={(v) => patch((d) => ({ ...d, pickup: { show: v } }))} />
         <p className="m-0 text-xs text-muted">
-          Shown with your ZIP only when pickup is on in <Link href="/settings/pickup" className="text-link underline">Settings &gt; Pickup</Link>. Turning this on here never turns pickup on.
+          Shown with your ZIP only when pickup is on in <Link href="/settings/pickup" className="text-link underline">Settings &gt; Delivery &amp; pickup</Link>. Turning this on here never turns pickup on.
         </p>
       </Group>
       )}
