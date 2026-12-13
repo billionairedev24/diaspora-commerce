@@ -64,6 +64,7 @@ import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.security.ActorResolver;
 import com.afrotransact.platform.security.PrincipalType;
 import com.afrotransact.platform.web.error.BusinessRuleException;
+import com.afrotransact.platform.web.error.BusinessRuleException;
 import com.afrotransact.catalog.domain.pictures.PictureOverrides;
 import com.afrotransact.catalog.domain.pictures.PictureProfile;
 import com.afrotransact.catalog.domain.pictures.PictureRules;
@@ -112,7 +113,7 @@ class CandidateMatchServiceImplTest {
             Variant v = i.getArgument(1);
             return new Eligibility(v.atin().value(), p.atin().value(), true, List.of(), List.of(ItemCondition.NEW), "org_a");
         });
-        when(pageVariants.addVariant(any(), any(), anyBoolean(), any())).thenThrow(new com.afrotransact.platform.web.error.BusinessRuleException("catalog.needs-tax-review", "held for review"));
+        when(pageVariants.addVariant(any(), any(), anyBoolean(), any())).thenThrow(new BusinessRuleException("catalog.needs-tax-review", "held for review"));
         service = new CandidateMatchServiceImpl(recall, products, categories, eligibility, settings, decisions, limiter,
                 thresholds, actors, metrics, requests, requestEvents, clock, () -> rules, pageVariants);
     }
