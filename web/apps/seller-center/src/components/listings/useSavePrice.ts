@@ -7,7 +7,7 @@ import { useCallback, useRef } from 'react';
 import { sellerApi } from '@/lib/api';
 import { useSeller } from '@/lib/session';
 
-import { fromDetail, toProductDraft } from './form-model';
+import { fromDetail, GENERAL_RULES_CODE, rulesCodeOf, toProductDraft } from './form-model';
 
 /**
  * Saves the price of a single-offer listing from its table cell. The catalog has no price-only endpoint, so the
@@ -28,8 +28,11 @@ export function useSavePrice(): (row: ListingRow, priceMinor: number) => Promise
       const detail = await qc.fetchQuery({ ...sellerQueries.product(api, orgId, row.productId), staleTime: 0 });
       const type = await qc.fetchQuery(sellerQueries.productType(api, detail.productType));
       const form = fromDetail(detail, type);
+      // The same listing rules the product form applies: without them the rule-driven answers (net weight, servings) are dropped from the save.
+      const rulesCode = rulesCodeOf(form, await qc.fetchQuery(sellerQueries.categories(api, orgId)).catch(() => undefined));
+      const rules = await qc.fetchQuery(sellerQueries.listingRules(api, rulesCode)).catch(() => qc.fetchQuery(sellerQueries.listingRules(api, GENERAL_RULES_CODE)).catch(() => undefined));
       const next = { ...form, single: { ...form.single, price: (priceMinor / 100).toFixed(2) } };
-      const saved = await api.updateProduct(row.productId, { ...toProductDraft(next, type), version: detail.version });
+      const saved = await api.updateProduct(row.productId, { ...toProductDraft(next, type, undefined, rules), version: detail.version });
       await qc.invalidateQueries({ queryKey: sellerKeys.listings(orgId) });
       return saved;
     },

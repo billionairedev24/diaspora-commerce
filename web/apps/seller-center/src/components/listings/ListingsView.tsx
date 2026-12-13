@@ -288,7 +288,7 @@ function ListingsTable({ onlyNeedsYou = false }: { onlyNeedsYou?: boolean } = {}
         data={onlyNeedsYou ? (q.data?.items ?? []).filter(isNeedsYou) : (q.data?.items ?? [])}
         getRowId={(r) => (r.offerId ? `offer:${r.offerId}` : r.productId)}
         rowLabel={(r) => r.title}
-        onRowClick={editable ? (r) => (r.status === 'TAKEN_DOWN' || isOffer(r) ? undefined : go(`/listings/${encodeURIComponent(r.productId)}/edit`)) : undefined}
+        onRowClick={editable ? (r) => (isOffer(r) ? (r.atin ? setFulfilment(r) : undefined) : r.status === 'TAKEN_DOWN' ? undefined : go(`/listings/${encodeURIComponent(r.productId)}/edit`)) : undefined}
         state={state}
         total={q.data?.total ?? null}
         loading={q.isPending}
