@@ -92,7 +92,11 @@ class PageVariantServiceImpl implements PageVariantService {
                     "The tax questions of this kind of product are not answered for the new variant: "
                             + String.join("; ", tax.errors().values()));
         }
-        requireConsentWhenLive(page, holdPageForTax);
+        // A new size of a page whose tax decision is already approved inherits it (same product, same facts): nothing to review, and
+        // the page stays on sale. Only a variant that really lacks an approved decision needs the page held.
+        if (!tax.variants().getFirst().ready()) {
+            requireConsentWhenLive(page, holdPageForTax);
+        }
 
         Atin atin = ids.nextAtin();
         String gtin = barcode(r, page, sellerSize);

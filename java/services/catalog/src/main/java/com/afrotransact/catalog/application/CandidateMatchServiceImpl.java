@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 
 import com.afrotransact.catalog.domain.Atin;
 import com.afrotransact.catalog.domain.BusinessDays;
+import com.afrotransact.catalog.domain.CatalogRuleViolation;
 import com.afrotransact.catalog.domain.CategoryNode;
 import com.afrotransact.catalog.domain.ChangeRequestStatus;
 import com.afrotransact.catalog.domain.ChangeRequestType;
@@ -47,6 +48,7 @@ import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.security.ActorResolver;
 import com.afrotransact.platform.security.PrincipalType;
 import com.afrotransact.platform.web.error.BusinessRuleException;
+import com.afrotransact.platform.web.error.NotFoundException;
 import com.afrotransact.platform.web.error.ConflictException;
 import com.afrotransact.platform.web.error.ForbiddenActionException;
 import org.slf4j.Logger;
@@ -80,12 +82,15 @@ class CandidateMatchServiceImpl implements CandidateMatchService {
     private final ChangeRequestEvents requestEvents;
     private final Clock clock;
     private final PictureRulesProvider pictures;
+    private final PageVariantService pageVariants;
 
     CandidateMatchServiceImpl(CandidateRecall recall, ProductRepository products, CategoryRepository categories,
                               OfferEligibilityService eligibility, CatalogSettingsService settings,
                               MatchDecisionRepository decisions, SearchRateLimiter limiter, MatchThresholds thresholds,
                               ActorResolver actors, MatchMetrics metrics, ChangeRequestRepository requests,
-                              ChangeRequestEvents requestEvents, Clock clock, PictureRulesProvider pictures) {
+                              ChangeRequestEvents requestEvents, Clock clock, PictureRulesProvider pictures,
+                              PageVariantService pageVariants) {
+        this.pageVariants = pageVariants;
         this.recall = recall;
         this.products = products;
         this.categories = categories;
@@ -252,6 +257,24 @@ class CandidateMatchServiceImpl implements CandidateMatchService {
                     "You already have a request waiting for this size. We will tell you when it is decided.");
         }
         requestEvents.created(saved, page, now);
+        // The page's tax decision covers a new size of the same product, so there is nothing for staff to review: add it now and let the
+        // seller go straight on to price and stock. Anything that cannot be added on its own stays a request for staff, as before.
+        try {
+            PageVariantService.Added added = pageVariants.addVariant(saved, page, false, now);
+            ProductChangeRequest done = requests.update(saved.applied("system:auto-approve",
+                    "The tax decision of this page already covers the new size, so no review is needed.", "NEW_VARIANT", now));
+            requestEvents.decided(done, page, added.page().version(), added.atin(), now);
+            Product refreshed = added.page();
+            Variant created = refreshed.variants().stream().filter(v -> v.atin().value().equals(added.atin())).findFirst()
+                    .orElse(null);
+            if (created != null) {
+                OfferEligibilityService.Eligibility ne = eligibility.evaluate(refreshed, created, org);
+                return new SizeRequestResult(SizeRequestOutcome.ALREADY_ON_PAGE, outcome.label(), done.id(), added.atin(), null,
+                        ne.canOffer(), ne.blockers());
+            }
+        } catch (BusinessRuleException | CatalogRuleViolation | NotFoundException ex) {
+            // stays with staff
+        }
         return new SizeRequestResult(SizeRequestOutcome.REQUESTED, outcome.label(), saved.id(), null, saved.slaDueAt(),
                 false, List.of());
     }

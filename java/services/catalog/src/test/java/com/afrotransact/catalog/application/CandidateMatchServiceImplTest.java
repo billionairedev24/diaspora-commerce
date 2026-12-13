@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
@@ -88,6 +89,7 @@ class CandidateMatchServiceImplTest {
     private final MatchMetrics metrics = mock(MatchMetrics.class);
     private final ChangeRequestRepository requests = mock(ChangeRequestRepository.class);
     private final ChangeRequestEvents requestEvents = mock(ChangeRequestEvents.class);
+    private final PageVariantService pageVariants = mock(PageVariantService.class);
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final SearchRateLimiter limiter = new SearchRateLimiterImpl(clock);
     private final MatchThresholds thresholds = new MatchThresholds(45, 75, 6, 30, 3, 5, 2);
@@ -110,8 +112,9 @@ class CandidateMatchServiceImplTest {
             Variant v = i.getArgument(1);
             return new Eligibility(v.atin().value(), p.atin().value(), true, List.of(), List.of(ItemCondition.NEW), "org_a");
         });
+        when(pageVariants.addVariant(any(), any(), anyBoolean(), any())).thenThrow(new com.afrotransact.platform.web.error.BusinessRuleException("catalog.needs-tax-review", "held for review"));
         service = new CandidateMatchServiceImpl(recall, products, categories, eligibility, settings, decisions, limiter,
-                thresholds, actors, metrics, requests, requestEvents, clock, () -> rules);
+                thresholds, actors, metrics, requests, requestEvents, clock, () -> rules, pageVariants);
     }
 
     private static CategoryNode node(UUID id, String path) {

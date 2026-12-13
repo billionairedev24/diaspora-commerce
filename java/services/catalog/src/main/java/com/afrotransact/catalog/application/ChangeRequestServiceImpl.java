@@ -118,7 +118,27 @@ class ChangeRequestServiceImpl implements ChangeRequestService {
             throw exists();
         }
         events.created(saved, page, now);
+        if (cmd.type() == ChangeRequestType.NEW_VARIANT && !owner) {
+            saved = autoApproveNewVariant(saved, page, now);
+        }
         return view(saved, page, now);
+    }
+
+    /**
+     * A seller who already sells this page asks for another size or colour. When the page's tax decision carries over to it
+     * (so nothing needs reviewing) and the page can take it, the variant is added at once and the request is closed as
+     * applied by the system; otherwise it waits for staff exactly as before.
+     */
+    private ProductChangeRequest autoApproveNewVariant(ProductChangeRequest saved, Product page, Instant now) {
+        try {
+            PageVariantService.Added added = pageVariants.addVariant(saved, page, false, now);
+            ProductChangeRequest done = stored(saved.applied("system:auto-approve",
+                    "The tax decision of this page already covers the new size or colour, so no review is needed.", "NEW_VARIANT", now));
+            events.decided(done, page, added.page().version(), added.atin(), now);
+            return done;
+        } catch (BusinessRuleException | CatalogRuleViolation | NotFoundException ex) {
+            return saved;
+        }
     }
 
     @Override
