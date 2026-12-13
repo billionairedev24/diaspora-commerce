@@ -64,7 +64,6 @@ import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.security.ActorResolver;
 import com.afrotransact.platform.security.PrincipalType;
 import com.afrotransact.platform.web.error.BusinessRuleException;
-import com.afrotransact.platform.web.error.BusinessRuleException;
 import com.afrotransact.catalog.domain.pictures.PictureOverrides;
 import com.afrotransact.catalog.domain.pictures.PictureProfile;
 import com.afrotransact.catalog.domain.pictures.PictureRules;
