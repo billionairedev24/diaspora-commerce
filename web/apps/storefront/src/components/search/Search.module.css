@@ -69,6 +69,17 @@
 /* Wide screens: the filters are a plain column; the sheet chrome is hidden. */
 @media (min-width: 900px) {
   .sheetHead, .sheetFoot { display: none; }
+  /* The filters stay in view while the results scroll: pinned under the header, scrolling inside themselves when they are taller than the screen. */
+  .aside {
+    position: sticky;
+    top: calc(var(--at-sticky-header-h, 0px) + var(--at-space-3));
+    align-self: start;
+    max-height: calc(100vh - var(--at-sticky-header-h, 0px) - var(--at-space-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-inline-end: var(--at-space-2);
+    scrollbar-width: thin;
+  }
 }
 
 /* Touch screens: every facet is a 44px row. */
