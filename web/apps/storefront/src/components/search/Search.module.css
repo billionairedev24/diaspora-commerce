@@ -78,8 +78,9 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-inline-end: var(--at-space-2);
-    scrollbar-width: thin;
+    scrollbar-width: none;
   }
+  .aside::-webkit-scrollbar { display: none; }
 }
 
 /* Touch screens: every facet is a 44px row. */
