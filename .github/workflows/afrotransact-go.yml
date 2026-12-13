@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  GO_VERSION: "1.27.4"
+  GO_VERSION: "1.27.5"
   GOTOOLCHAIN: local
   # Service container Postgres (PostGIS 17, as the local stack); CI only, passwords are the module names (tools/ci/core_ci_db.sh).
   PGHOST: localhost
@@ -85,7 +85,7 @@ jobs:
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
           version: v2.14.0
-          # Build the linter with the job's Go 1.27.4 so it understands the modules' go directive.
+          # Build the linter with the job's Go 1.27.5 so it understands the modules' go directive.
           install-mode: goinstall
           install-only: true
       - name: Release 1 databases (go; schema + role per module)

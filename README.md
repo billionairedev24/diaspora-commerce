@@ -11,7 +11,7 @@ Sellers and providers get onboarding, back offices and storefronts, and AfroTran
 | Staff console (platform back office) | `web/apps/staff-console` |
 | Customer app, driver app | `mobile/apps/customer`, `mobile/apps/driver` (Expo) |
 | Java modules (Spring Boot 4.1, Java 25) | `java/services/*`, shipped together as **`afrotransact-core`** (`java/apps/core`) |
-| Go modules (Go 1.27.4) | `go/services/*`, shipped together as **`afrotransact-go`** (`go/apps/afrotransact-go`) |
+| Go modules (Go 1.27.5) | `go/services/*`, shipped together as **`afrotransact-go`** (`go/apps/afrotransact-go`) |
 | API contracts | `contracts/` (OpenAPI 3.1 + AsyncAPI) |
 | Developer portal | `docs/portal` (Docusaurus, with Redoc + Scalar references) |
 | Infrastructure | `infra/` (docker compose, Helm, Argo CD, OpenTofu for OVH Managed Kubernetes, Cloudflare, observability, the secrets renderer in `infra/ovh-vps`) |

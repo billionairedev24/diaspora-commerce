@@ -869,12 +869,12 @@ preflight() {
     else pf_problem "JDK 25 is required for core (found: ${m:-no java}). Install it: brew install openjdk@25 (macOS) or apt install openjdk-25-jdk, or set JAVA_HOME to a JDK 25."; fi
   fi
   if [[ "$want_go" == 1 ]]; then
-    if ! command -v go >/dev/null 2>&1; then pf_problem "Go is required for afrotransact-go: brew install go (any 1.21+ fetches the pinned 1.27.4 toolchain itself)."
+    if ! command -v go >/dev/null 2>&1; then pf_problem "Go is required for afrotransact-go: brew install go (any 1.21+ fetches the pinned 1.27.5 toolchain itself)."
     else
       gv=$(go version | awk '{print $3}'); minor=$(echo "$gv" | sed -E 's/^go1\.([0-9]+).*/\1/'); tc=$(go env GOTOOLCHAIN 2>/dev/null || echo auto)
-      if [[ "$minor" =~ ^[0-9]+$ && "$minor" -ge 27 ]]; then echo "  ✓ Go $gv (go.mod wants toolchain go1.27.4)"
-      elif [[ "$tc" == local ]]; then pf_problem "Go $gv is too old and GOTOOLCHAIN=local blocks the pinned 1.27.4 toolchain: unset it (go env -u GOTOOLCHAIN) or install Go 1.27."
-      elif [[ "$minor" =~ ^[0-9]+$ && "$minor" -ge 21 ]]; then echo "  ✓ Go $gv (will fetch toolchain go1.27.4 on the first build; needs network once)"
+      if [[ "$minor" =~ ^[0-9]+$ && "$minor" -ge 27 ]]; then echo "  ✓ Go $gv (go.mod wants toolchain go1.27.5)"
+      elif [[ "$tc" == local ]]; then pf_problem "Go $gv is too old and GOTOOLCHAIN=local blocks the pinned 1.27.5 toolchain: unset it (go env -u GOTOOLCHAIN) or install Go 1.27."
+      elif [[ "$minor" =~ ^[0-9]+$ && "$minor" -ge 21 ]]; then echo "  ✓ Go $gv (will fetch toolchain go1.27.5 on the first build; needs network once)"
       else pf_problem "Go $gv is too old to fetch the pinned toolchain: install Go 1.27 (brew install go)."; fi
     fi
   fi

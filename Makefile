@@ -10,7 +10,7 @@ HELM         ?= $(shell command -v helm 2>/dev/null || echo $(HOME)/go/bin/helm)
 KUBECONFORM  ?= $(shell command -v kubeconform 2>/dev/null || echo $(HOME)/go/bin/kubeconform)
 GOLANGCI     ?= $(shell command -v golangci-lint 2>/dev/null || echo $(HOME)/go/bin/golangci-lint)
 # Same versions as CI (.github/workflows/_go-service.yml): golangci-lint must be built with the repo's Go toolchain.
-GO_TOOLCHAIN       := go1.27.4
+GO_TOOLCHAIN       := go1.27.5
 GOLANGCI_VERSION   := v2.14.0
 GO_MODULES   := $(sort $(wildcard go/services/*/go.mod) go/apps/*/go.mod go/pkg/go.mod)
 HELM_CHARTS  := $(sort $(dir $(wildcard java/services/*/deploy/helm/Chart.yaml go/services/*/deploy/helm/Chart.yaml java/apps/*/deploy/helm/Chart.yaml go/apps/*/deploy/helm/Chart.yaml)))
