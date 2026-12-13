@@ -13,8 +13,24 @@ import java.util.regex.Pattern;
  * @param dimension MASS (grams) or VOLUME (millilitres); null when only a pack count is known
  * @param each      the amount in one unit, in the base unit of {@code dimension}; 0 when unknown
  * @param count     how many units are in the pack (1 when the text names one)
+ * @param unit      the customary unit the text used ("lb", "oz", "fl oz") so the size is shown the way it was written; null for metric
+ *                  or when unknown. It never takes part in comparing two sizes.
  */
-public record PackSize(Dimension dimension, double each, int count) {
+public record PackSize(Dimension dimension, double each, int count, String unit) {
+
+    public PackSize(Dimension dimension, double each, int count) {
+        this(dimension, each, count, null);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof PackSize p && p.dimension == dimension && Double.compare(p.each, each) == 0 && p.count == count;
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(dimension, each, count);
+    }
 
     public enum Dimension {
         MASS, VOLUME
@@ -59,7 +75,7 @@ public record PackSize(Dimension dimension, double each, int count) {
                 String rest = cut(text, single);
                 Matcher pack = PACK.matcher(rest);
                 if (pack.find()) {
-                    PackSize with = new PackSize(each.get().dimension, each.get().each, Integer.parseInt(pack.group(1)));
+                    PackSize with = new PackSize(each.get().dimension, each.get().each, Integer.parseInt(pack.group(1)), each.get().unit);
                     return Optional.of(new Found(with, cut(rest, pack)));
                 }
                 return Optional.of(new Found(each.get(), rest));
@@ -89,6 +105,7 @@ public record PackSize(Dimension dimension, double each, int count) {
         String u = unitText.toLowerCase(Locale.ROOT).replace(".", "").replace(" ", "");
         double factor;
         Dimension dimension;
+        String customary = null;
         if (u.matches("kgs?|kilograms?|kilos?")) {
             dimension = Dimension.MASS;
             factor = 1000;
@@ -101,12 +118,15 @@ public record PackSize(Dimension dimension, double each, int count) {
         } else if (u.matches("lbs?|pounds?")) {
             dimension = Dimension.MASS;
             factor = 453.592;
+            customary = "lb";
         } else if (u.matches("oz|ounces?")) {
             dimension = Dimension.MASS;
             factor = 28.3495;
+            customary = "oz";
         } else if (u.equals("floz")) {
             dimension = Dimension.VOLUME;
             factor = 29.5735;
+            customary = "fl oz";
         } else if (u.matches("ml|millilit(er|re)s?")) {
             dimension = Dimension.VOLUME;
             factor = 1;
@@ -117,7 +137,7 @@ public record PackSize(Dimension dimension, double each, int count) {
             dimension = Dimension.VOLUME;
             factor = 1000;
         }
-        return Optional.of(new PackSize(dimension, n * factor, count));
+        return Optional.of(new PackSize(dimension, n * factor, count, customary));
     }
 
     /** How this size reads against another: the same pack, a different one, or not enough to say. */
@@ -140,7 +160,13 @@ public record PackSize(Dimension dimension, double each, int count) {
     /** The size in the seller's words for the one-tap question: "5 kg", "330 ml", "6 x 330 ml", "6 pack". */
     public String label() {
         String amount = "";
-        if (dimension == Dimension.MASS) {
+        if (dimension == Dimension.MASS && "lb".equals(unit)) {
+            amount = trim(each / 453.592) + " lb";
+        } else if (dimension == Dimension.MASS && "oz".equals(unit)) {
+            amount = trim(each / 28.3495) + " oz";
+        } else if (dimension == Dimension.VOLUME && "fl oz".equals(unit)) {
+            amount = trim(each / 29.5735) + " fl oz";
+        } else if (dimension == Dimension.MASS) {
             amount = each >= 1000 ? trim(each / 1000) + " kg" : trim(each) + " g";
         } else if (dimension == Dimension.VOLUME) {
             amount = each >= 1000 ? trim(each / 1000) + " L" : trim(each) + " ml";

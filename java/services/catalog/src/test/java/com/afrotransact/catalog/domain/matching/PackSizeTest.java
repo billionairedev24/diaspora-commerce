@@ -22,6 +22,15 @@ class PackSizeTest {
     }
 
     @Test
+    void showsASizeInTheUnitItWasWritten() {
+        assertThat(size("Gari 20 lb").label()).isEqualTo("20 lb");
+        assertThat(size("Spice 8 oz").label()).isEqualTo("8 oz");
+        assertThat(size("Soda 12 fl oz").label()).isEqualTo("12 fl oz");
+        assertThat(size("Rice 5kg").label()).isEqualTo("5 kg");
+        assertThat(size("Gari 20 lb").against(size("Gari 9.07 kg"))).isEqualTo(Agreement.SAME);
+    }
+
+    @Test
     void readsPacksAndMultiPacks() {
         PackSize multi = size("Cola 6 x 330 ml");
         assertThat(multi.count()).isEqualTo(6);
