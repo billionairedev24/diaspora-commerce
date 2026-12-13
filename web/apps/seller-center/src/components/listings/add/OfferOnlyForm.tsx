@@ -18,7 +18,6 @@ import { useSeller } from '@/lib/session';
 import { asksCondition, chosenLocation, conditionsAllowed, defaultOfferFulfilment, emptyOffer, locationProblem, OFFER_FIELD, type OfferForm, offerProblemKey, offerProblems, optionsText, serverOfferField, toOfferInput } from './match-model';
 import { type ReportKind,ReportPanel } from './ReportForms';
 
-const FULFILMENTS = ['SELLER', 'AFROTRANSACT_DELIVERY'] as const;
 const HANDLING_DAYS = [1, 2, 3, 4, 5, 7, 10, 14, 21, 30];
 
 interface Props {
@@ -52,6 +51,7 @@ export function OfferOnlyForm({ match, atin, onBack, onAnother }: Props) {
   const locations = shipFrom.data ?? [];
   // Until the seller picks, a new offer follows the default location (S632); picking one stops the default following.
   const [fulfilmentChosen, setFulfilmentChosen] = useState(false);
+  const [pickupAlso, setPickupAlso] = useState(true);
   const child = match.variants.find((v) => v.atin === atin);
   const options = optionsText(child?.options ?? match.variantOptions);
   // Condition is asked only where the category's listing rules allow used or renewed items; elsewhere it is not shown and the item is New.
@@ -61,6 +61,9 @@ export function OfferOnlyForm({ match, atin, onBack, onAnother }: Props) {
   const locationId = chosenLocation(f.shipFromId, locations);
   const fulfilmentDefault = defaultOfferFulfilment(locations, session.approved);
   const sent: OfferForm = { ...(askCondition ? f : { ...f, condition: 'NEW', note: '' }), shipFromId: locationId, fulfilment: fulfilmentChosen ? f.fulfilment : fulfilmentDefault };
+  const delivers = sent.fulfilment === 'AFROTRANSACT_DELIVERY';
+  const pickupToo = delivers ? pickupAlso : true;
+  const setPickupToo = setPickupAlso;
   const patch = (p: Partial<OfferForm>) => {
     setF((prev) => ({ ...prev, ...p }));
     setServer({});
@@ -173,16 +176,23 @@ export function OfferOnlyForm({ match, atin, onBack, onAnother }: Props) {
 
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0" id={OFFER_FIELD.fulfilment}>
             <legend className="mb-1 p-0 text-sm font-semibold">{t('sc.match.offer.fulfilment')}</legend>
-            {FULFILMENTS.map((c) => (
-              <div key={c} className="flex items-start gap-2 text-sm">
-                <input type="radio" id={`of-fulfilment-${c}`} name="of-fulfilment" className="mt-1 shrink-0" value={c} checked={sent.fulfilment === c}
-                  onChange={() => { setFulfilmentChosen(true); patch({ fulfilment: c }); }} />
-                <span className="flex items-center">
-                  <label htmlFor={`of-fulfilment-${c}`} className="cursor-pointer font-semibold">{t(`sc.ff.choice.${c}` as MessageKey)}</label>
-                  <FulfilmentTip mode={c === 'SELLER' ? 'pickup' : 'fba'} />
-                </span>
-              </div>
-            ))}
+            <p className="m-0 text-xs text-muted">{t('sc.match.offer.fulfilmentBoth')}</p>
+            <div className="flex items-start gap-2 text-sm">
+              <input type="checkbox" id="of-fulfilment-AFROTRANSACT_DELIVERY" className="mt-1 shrink-0" checked={delivers} disabled={delivers && !pickupToo}
+                onChange={(e) => { setFulfilmentChosen(true); patch({ fulfilment: e.target.checked ? 'AFROTRANSACT_DELIVERY' : 'SELLER' }); if (!e.target.checked) setPickupToo(true); }} />
+              <span className="flex items-center">
+                <label htmlFor="of-fulfilment-AFROTRANSACT_DELIVERY" className="cursor-pointer font-semibold">{t('sc.ff.choice.AFROTRANSACT_DELIVERY')}</label>
+                <FulfilmentTip mode="fba" />
+              </span>
+            </div>
+            <div className="flex items-start gap-2 text-sm">
+              <input type="checkbox" id="of-fulfilment-SELLER" className="mt-1 shrink-0" checked={pickupToo} disabled={!delivers}
+                onChange={(e) => setPickupToo(e.target.checked)} />
+              <span className="flex items-center">
+                <label htmlFor="of-fulfilment-SELLER" className="cursor-pointer font-semibold">{t('sc.ff.choice.SELLER')}</label>
+                <FulfilmentTip mode="pickup" />
+              </span>
+            </div>
           </fieldset>
 
           <div className="grid gap-4 sm:grid-cols-2">

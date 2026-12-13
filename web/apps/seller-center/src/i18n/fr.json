@@ -2357,5 +2357,6 @@
   "sc.pf.how.collectOn": "Les clients peuvent aussi le retirer à cet endroit.",
   "sc.pf.how.collectOff": "Le retrait par le client est désactivé à cet endroit.",
   "sc.pf.how.where": "Modifiez-le dans Paramètres, Livraison et retrait, pour chaque lieu.",
-  "sc.settings.status.deliveryBoth": "Livraison par chauffeur : {driver} sur {total} · Retrait : {pickup}"
+  "sc.settings.status.deliveryBoth": "Livraison par chauffeur : {driver} sur {total} · Retrait : {pickup}",
+  "sc.match.offer.fulfilmentBoth": "Cochez les deux si les clients peuvent choisir."
 }

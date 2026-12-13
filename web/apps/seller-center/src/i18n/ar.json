@@ -2357,5 +2357,6 @@
   "sc.pf.how.collectOn": "Customers can also collect it from this location.",
   "sc.pf.how.collectOff": "Customer pickup is off for this location.",
   "sc.pf.how.where": "Change this in Settings, Delivery & pickup, for each location.",
-  "sc.settings.status.deliveryBoth": "Drivers deliver from {driver} of {total} · Customers collect at {pickup}"
+  "sc.settings.status.deliveryBoth": "Drivers deliver from {driver} of {total} · Customers collect at {pickup}",
+  "sc.match.offer.fulfilmentBoth": "Tick both if customers can choose either."
 }

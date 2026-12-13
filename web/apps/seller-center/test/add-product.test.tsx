@@ -271,9 +271,9 @@ describe('Add a product starts with one search box, the barcode is an optional s
     expect(form.getByTestId('catalog-code')).toHaveTextContent('ATSHEAV001');
     expect(form.getByText('How do customers get it?')).toBeInTheDocument();
     // The mock seller's default location lets AfroTransact collect and the organisation is approved: new offers default to FBA (S632).
-    expect(form.getByRole('radio', { name: 'AfroTransact delivers' })).toBeChecked();
-    expect(form.getByRole('radio', { name: 'Customer picks up' })).not.toBeChecked();
-    await user.click(form.getByRole('radio', { name: 'Customer picks up' }));
+    expect(form.getByRole('checkbox', { name: 'AfroTransact delivers' })).toBeChecked();
+    expect(form.getByRole('checkbox', { name: 'Customer picks up' })).toBeChecked();
+    await user.click(form.getByRole('checkbox', { name: 'AfroTransact delivers' }));
     expect(form.getByLabelText(/Pickup location/)).toBeInTheDocument();
     for (const gone of ['Product title', 'Category', 'Description', 'Brand']) expect(screen.queryByLabelText(gone)).not.toBeInTheDocument();
     expect(screen.queryByTestId('image-input')).not.toBeInTheDocument();
@@ -328,9 +328,9 @@ describe('Add a product starts with one search box, the barcode is an optional s
     expect(screen.getByLabelText('Condition')).toHaveValue('NEW');
     await user.selectOptions(screen.getByLabelText('Condition'), 'USED_GOOD');
     expect(screen.getByLabelText('Describe the condition')).toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: 'AfroTransact delivers' }));
+    await user.click(screen.getByRole('checkbox', { name: 'AfroTransact delivers' }));
     expect(screen.queryByLabelText(/Shipping charge/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: 'Customer picks up' }));
+    await user.click(screen.getByRole('checkbox', { name: 'AfroTransact delivers' }));
     expect(screen.getByLabelText('Quantity')).toBeInTheDocument();
   });
 
@@ -522,7 +522,7 @@ describe('Pick up at a location (the owner’s case: an address exists and is se
 
   it('an untouched new offer follows the default location: AfroTransact collects there, so it is sent as AfroTransact delivers (S632)', async () => {
     const user = await openForm();
-    expect(screen.getByRole('radio', { name: 'AfroTransact delivers' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'AfroTransact delivers' })).toBeChecked();
     await fill(user);
     await user.click(screen.getByRole('button', { name: 'Start selling this product' }));
     expect(await screen.findByTestId('offer-result')).toHaveAttribute('data-status', 'ACTIVE');
@@ -531,7 +531,7 @@ describe('Pick up at a location (the owner’s case: an address exists and is se
 
   it('sends the location that is shown selected, and the listing goes live', async () => {
     const user = await openForm();
-    await user.click(screen.getByRole('radio', { name: 'Customer picks up' }));
+    await user.click(screen.getByRole('checkbox', { name: 'AfroTransact delivers' }));
     // The default location is shown selected, not a "default" stand-in the server cannot read.
     const where = screen.getByLabelText('Pickup location') as HTMLSelectElement;
     await waitFor(() => expect(where.selectedOptions[0]?.textContent).toBe('Warehouse · Houston, TX'));
@@ -543,7 +543,7 @@ describe('Pick up at a location (the owner’s case: an address exists and is se
 
   it('says exactly what is missing at the chosen location, next to the location, with a link to fix it, and never on the price', async () => {
     const user = await openForm();
-    await user.click(screen.getByRole('radio', { name: 'Customer picks up' }));
+    await user.click(screen.getByRole('checkbox', { name: 'AfroTransact delivers' }));
     await fill(user);
     await user.selectOptions(screen.getByLabelText('Pickup location'), 'sfa-katy');
     await user.click(screen.getByRole('button', { name: 'Start selling this product' }));
@@ -564,7 +564,7 @@ describe('Pick up at a location (the owner’s case: an address exists and is se
   it('says what is missing for AfroTransact delivers at a location AfroTransact does not collect from yet', async () => {
     const user = await openForm();
     await fill(user);
-    await user.click(screen.getByRole('radio', { name: 'AfroTransact delivers' }));
+    expect(screen.getByRole('checkbox', { name: 'AfroTransact delivers' })).toBeChecked();
     await user.selectOptions(screen.getByLabelText('AfroTransact collects from'), 'sfa-katy');
     await user.click(screen.getByRole('button', { name: 'Start selling this product' }));
     expect(await screen.findByText('Turn on AfroTransact delivers at this location first.')).toBeInTheDocument();
