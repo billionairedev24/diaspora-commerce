@@ -100,7 +100,7 @@ describe('Add a product starts with one search box, the barcode is an optional s
     await renderScreen(<AddProductFlow />);
     const user = await typeName('raw shea butter 16oz');
     await user.click(await screen.findByRole('button', { name: 'This is my product' }, LOOKUP));
-    await user.click(screen.getByRole('button', { name: 'No, a different size' }));
+    await user.click(screen.getByRole('button', { name: 'A different size' }));
     const form = screen.getByTestId('size-differs');
     expect(within(form).getByText('Your size is different')).toBeInTheDocument();
     expect(bffCalls.some((c) => c.includes('/candidates/decisions'))).toBe(false);
@@ -119,7 +119,7 @@ describe('Add a product starts with one search box, the barcode is an optional s
     await renderScreen(<AddProductFlow />);
     const user = await typeName('raw shea butter 16oz');
     await user.click(await screen.findByRole('button', { name: 'This is my product' }, LOOKUP));
-    await user.click(screen.getByRole('button', { name: 'No, a different size' }));
+    await user.click(screen.getByRole('button', { name: 'A different size' }));
     const form = screen.getByTestId('size-differs');
     await user.type(within(form).getByLabelText('Your size or weight'), 'a big jar');
     await user.click(within(form).getByRole('button', { name: 'Ask to add my size' }));
@@ -146,7 +146,7 @@ describe('Add a product starts with one search box, the barcode is an optional s
     await renderScreen(<AddProductFlow />);
     const user = await typeName('raw shea butter 16oz');
     await user.click(await screen.findByRole('button', { name: 'This is my product' }, LOOKUP));
-    await user.click(screen.getByRole('button', { name: 'No, a different size' }));
+    await user.click(screen.getByRole('button', { name: 'A different size' }));
     await user.type(screen.getByLabelText('Your size or weight'), '8oz');
     await user.click(screen.getByRole('button', { name: 'Ask to add my size' }));
     const answer = await screen.findByTestId('size-answer');
@@ -161,7 +161,7 @@ describe('Add a product starts with one search box, the barcode is an optional s
     await renderScreen(<AddProductFlow />);
     const user = await typeName('raw shea butter 16oz');
     await user.click(await screen.findByRole('button', { name: 'This is my product' }, LOOKUP));
-    await user.click(screen.getByRole('button', { name: 'No, a different size' }));
+    await user.click(screen.getByRole('button', { name: 'A different size' }));
     await user.type(screen.getByLabelText('Your size or weight'), '16 oz');
     await user.click(screen.getByRole('button', { name: 'Ask to add my size' }));
     await screen.findByTestId('size-answer');
