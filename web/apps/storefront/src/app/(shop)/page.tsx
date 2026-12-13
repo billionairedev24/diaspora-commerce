@@ -1,5 +1,6 @@
 import { type Metadata } from 'next';
 
+import { DepartmentShelf } from '@/components/home/DepartmentShelf';
 import { Hero } from '@/components/home/Hero';
 import { HomeBlocks } from '@/components/home/HomeBlocks';
 import { Tiles } from '@/components/home/HomeSections';
@@ -27,6 +28,7 @@ export function generateMetadata(): Metadata {
 export default async function HomePage() {
   const api = await serverApi();
   const home = await getQueryClient().fetchQuery(siteQueries.home(api));
+  const nav = await getQueryClient().fetchQuery(siteQueries.navigation(api)).catch(() => null);
   const policy = await getIndexingPolicy();
   const dynamic = home.version === 2;
   const preorderPlaced = home.blocks.some((b) => b.type === 'preorders');
@@ -37,6 +39,7 @@ export default async function HomePage() {
       {dynamic || preorderPlaced ? null : <PreorderHome />}
       <RunAdvertorials />
       <Hero slides={home.hero} flat={dynamic} />
+      {nav ? <DepartmentShelf departments={nav.all} /> : null}
       {dynamic ? null : <Tiles tiles={home.tiles} />}
       {/* No Suspense fallback: everything is already fetched, and a skeleton that is swapped for the real modules is a layout shift. */}
       <HomeBlocks blocks={home.blocks} lcpTiles={dynamic && !heroPhoto} />

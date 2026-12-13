@@ -627,7 +627,7 @@
   "st.rates.connectionRate": "Connection fee",
   "st.rates.otherCategories": "Other categories (default)",
   "st.rates.otherServices": "Other services (default)",
-  "st.rates.noPlanRates": "no plan rates",
+  "st.rates.noPlanRates": "Set rates for a plan here",
   "st.rates.inherit": "inherit",
   "st.rates.precedence": "First match wins: an active custom rate (its category, then all categories), the plan's rate (category, then other categories), the category rate, the default. AfroTransact Retail pays none. Placed orders and bookings keep the rate they were placed with.",
   "st.rates.cellErrors": "{count} rates need fixing.",
@@ -3560,5 +3560,6 @@
   "st.lola.mic.denied": "Microphone access is blocked. Allow it in your browser settings to dictate.",
   "st.lola.mic.error": "Voice input stopped. Try again, or type your message.",
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
-  "st.lola.mic.offline": "Voice input needs an internet connection in this browser."
+  "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
+  "st.rates.planHow": "Every plan has its own column above, new plans too. Choose Edit rates, type the percentage for each category in that plan's column and save: it becomes a new version. A plan with no rates uses the category rate."
 }

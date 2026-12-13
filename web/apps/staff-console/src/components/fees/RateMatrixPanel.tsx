@@ -124,8 +124,9 @@ function Matrix({ overview, kind, t }: { overview: FeesOverview; kind: FeeKind; 
             </div>
           </div>
         ) : (
-          <div>
+          <div className="flex flex-col gap-2">
             <Button variant="neutral" onClick={() => setEditing(true)}>{t('st.rates.edit')}</Button>
+            <p className="m-0 text-xs text-muted">{t('st.rates.planHow')}</p>
           </div>
         )
       ) : null}

@@ -630,7 +630,7 @@
   "st.rates.connectionRate": "Tarifa de conexión",
   "st.rates.otherCategories": "Otras categorías (predeterminada)",
   "st.rates.otherServices": "Otros servicios (predeterminada)",
-  "st.rates.noPlanRates": "sin tarifas",
+  "st.rates.noPlanRates": "Fija las tarifas de un plan aquí",
   "st.rates.inherit": "heredada",
   "st.rates.precedence": "Gana la primera coincidencia: tarifa negociada activa (categoría, luego todas), tarifa del plan (categoría, luego otras), tarifa de la categoría, predeterminada. AfroTransact Retail no paga. Los pedidos realizados conservan su tarifa.",
   "st.rates.cellErrors": "{count} tarifas por corregir.",
@@ -3567,5 +3567,6 @@
   "st.lola.mic.denied": "Microphone access is blocked. Allow it in your browser settings to dictate.",
   "st.lola.mic.error": "Voice input stopped. Try again, or type your message.",
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
-  "st.lola.mic.offline": "Voice input needs an internet connection in this browser."
+  "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
+  "st.rates.planHow": "Cada plan tiene su columna, también los nuevos. Elige Editar tarifas, escribe el porcentaje de cada categoría en la columna del plan y guarda: se crea una nueva versión. Un plan sin tarifas usa la tarifa de la categoría."
 }

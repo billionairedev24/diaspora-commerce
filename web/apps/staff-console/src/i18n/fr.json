@@ -630,7 +630,7 @@
   "st.rates.connectionRate": "Frais de mise en relation",
   "st.rates.otherCategories": "Autres catégories (par défaut)",
   "st.rates.otherServices": "Autres services (par défaut)",
-  "st.rates.noPlanRates": "pas de taux",
+  "st.rates.noPlanRates": "Définir les taux d’un plan ici",
   "st.rates.inherit": "hérité",
   "st.rates.precedence": "La première règle qui s'applique l'emporte : taux négocié actif (catégorie, puis toutes), taux de l'abonnement (catégorie, puis autres), taux de la catégorie, taux par défaut. AfroTransact Retail ne paie rien. Les commandes passées gardent leur taux.",
   "st.rates.cellErrors": "{count} taux à corriger.",
@@ -3567,5 +3567,6 @@
   "st.lola.mic.denied": "Microphone access is blocked. Allow it in your browser settings to dictate.",
   "st.lola.mic.error": "Voice input stopped. Try again, or type your message.",
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
-  "st.lola.mic.offline": "Voice input needs an internet connection in this browser."
+  "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
+  "st.rates.planHow": "Chaque plan a sa colonne, les nouveaux aussi. Choisissez Modifier les taux, saisissez le pourcentage de chaque catégorie dans la colonne du plan et enregistrez : cela crée une nouvelle version. Un plan sans taux utilise le taux de la catégorie."
 }

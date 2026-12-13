@@ -630,7 +630,7 @@
   "st.rates.connectionRate": "Owó ìsopọ̀",
   "st.rates.otherCategories": "Àwọn ẹ̀ka mìíràn (àìyípadà)",
   "st.rates.otherServices": "Àwọn iṣẹ́ mìíràn (àìyípadà)",
-  "st.rates.noPlanRates": "kò sí ìdíyelé",
+  "st.rates.noPlanRates": "Ṣètò owó fún ètò níbí",
   "st.rates.inherit": "jogún",
   "st.rates.precedence": "Èyí tí ó kọ́kọ́ bá mu ló borí: ìdíyelé àdéhùn tó ń ṣiṣẹ́ (ẹ̀ka, lẹ́yìn náà gbogbo), ìdíyelé ètò (ẹ̀ka, lẹ́yìn náà àwọn mìíràn), ìdíyelé ẹ̀ka, àìyípadà. AfroTransact Retail kì í san. Àwọn àṣẹ tí a ti ṣe máa ń pa ìdíyelé wọn mọ́.",
   "st.rates.cellErrors": "Ìdíyelé {count} nílò àtúnṣe.",
@@ -3567,5 +3567,6 @@
   "st.lola.mic.denied": "Microphone access is blocked. Allow it in your browser settings to dictate.",
   "st.lola.mic.error": "Voice input stopped. Try again, or type your message.",
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
-  "st.lola.mic.offline": "Voice input needs an internet connection in this browser."
+  "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
+  "st.rates.planHow": "Gbogbo ètò ní òpó tirẹ̀, àwọn tuntun náà. Yan Ṣàtúnṣe owó, kọ ìdá-ọgọ́rùn-ún fún ẹ̀ka kọ̀ọ̀kan sí òpó ètò náà kí o sì fipamọ́: ó di ẹ̀yà tuntun. Ètò tí kò ní owó yóò lo owó ẹ̀ka."
 }

@@ -2131,5 +2131,7 @@
   "na.fine": "سنستخدمه فقط لإخبارك عندما يصل AfroTransact إلى منطقتك.",
   "na.thanks": "شكرًا لك. سنراسلك على {email} فور وصول AfroTransact إلى {city}.",
   "na.emailInvalid": "أدخل بريدًا إلكترونيًا صحيحًا",
-  "na.change": "اختر مكانًا آخر"
+  "na.change": "اختر مكانًا آخر",
+  "home.departments": "تسوّق حسب الفئة",
+  "home.allProducts": "كل المنتجات"
 }
