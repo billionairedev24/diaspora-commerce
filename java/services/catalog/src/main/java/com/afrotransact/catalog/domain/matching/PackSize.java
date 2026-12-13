@@ -1,6 +1,7 @@
 package com.afrotransact.catalog.domain.matching;
 
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -29,7 +30,7 @@ public record PackSize(Dimension dimension, double each, int count, String unit)
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(dimension, each, count);
+        return Objects.hash(dimension, each, count);
     }
 
     public enum Dimension {
