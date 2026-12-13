@@ -110,7 +110,7 @@ export function CandidateCard({ candidate: c, query, categoryId, onSell, onNew }
           {atin && confirm ? <p className="m-0 text-sm font-semibold" data-testid="size-question">{t('sc.match.cand.sameSize', { size: confirm })}</p> : null}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button variant="primary" disabled={!atin || decide.isPending} onClick={() => decide.mutate(atin)}>{confirm ? t('sc.match.cand.yesSize') : t('sc.match.cand.confirm')}</Button>
-            {confirm ? <TextLinkButton onClick={() => setStep('different')}>{t('sc.match.cand.noSize')}</TextLinkButton> : null}
+            {confirm || c.variants.length > 1 ? <TextLinkButton onClick={() => setStep('different')}>{t('sc.match.cand.noSize')}</TextLinkButton> : null}
             <TextLinkButton onClick={back}>{t('sc.match.cand.undo')}</TextLinkButton>
           </div>
           {decide.isError ? <p role="alert" className="m-0 text-sm text-danger">{problemMessage(decide.error)}</p> : null}

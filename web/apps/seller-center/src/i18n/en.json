@@ -580,7 +580,7 @@
   "sc.match.cand.mine": "This is my product",
   "sc.match.cand.sameSize": "Same size, {size}?",
   "sc.match.cand.yesSize": "Yes, same size",
-  "sc.match.cand.noSize": "No, a different size",
+  "sc.match.cand.noSize": "A different size",
   "sc.match.cand.noSizeNote": "Then this is not your product. Look at the other results, or add yours as new.",
   "sc.match.cand.confirm": "Continue",
   "sc.match.cand.undo": "Not this product",
