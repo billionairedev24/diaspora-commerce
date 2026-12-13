@@ -178,14 +178,14 @@ class PageVariantServiceImplTest {
     }
 
     @Test
-    void aPageOnSaleDoesNotTakeAVariantWithoutATaxDecisionUnlessStaffAcceptTheHold() {
+    void aPageOnSaleTakesAVariantThatGetsItsTaxDecisionWithoutAnyHold() {
         Product page = page(ProductStatus.LIVE, dressNode, variant("AT10000002", UPC, Map.of("Size", "M")));
+        when(liveGate.closeIfNotReady(any(), any())).thenAnswer(i -> i.getArgument(0));
 
-        assertThatThrownBy(() -> service.addVariant(newVariant(page, Map.of("Size", "XL"), null), page, false, NOW))
-                .isInstanceOfSatisfying(BusinessRuleException.class,
-                        e -> assertThat(e.code()).isEqualTo("catalog.change-request-needs-tax-review"));
-        verify(products, never()).updateWithVariants(any());
-        verify(liveGate, never()).closeIfNotReady(any(), any());
+        Added added = service.addVariant(newVariant(page, Map.of("Size", "XL"), "4006381333931"), page, false, NOW);
+
+        verify(liveGate).closeIfNotReady(any(Product.class), eq(NOW));
+        assertThat(added.page().status()).as("the page stays on sale").isEqualTo(ProductStatus.LIVE);
     }
 
     @Test
