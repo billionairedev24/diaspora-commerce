@@ -3561,5 +3561,6 @@
   "st.lola.mic.error": "Voice input stopped. Try again, or type your message.",
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
   "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
-  "st.rates.planHow": "Every plan has its own column above, new plans too. Choose Edit rates, type the percentage for each category in that plan's column and save: it becomes a new version. A plan with no rates uses the category rate."
+  "st.rates.planHow": "Every plan has its own column above, new plans too. Choose Edit rates, type the percentage for each category in that plan's column and save: it becomes a new version. A plan with no rates uses the category rate.",
+  "st.lola.minimise": "Minimise chat"
 }

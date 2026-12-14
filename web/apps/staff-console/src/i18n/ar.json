@@ -3568,5 +3568,6 @@
   "st.lola.mic.error": "Voice input stopped. Try again, or type your message.",
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
   "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
-  "st.rates.planHow": "لكل باقة عمودها الخاص، حتى الباقات الجديدة. اختر تعديل الأسعار واكتب النسبة لكل فئة في عمود الباقة ثم احفظ: يُنشأ إصدار جديد. الباقة بلا أسعار تستخدم سعر الفئة."
+  "st.rates.planHow": "لكل باقة عمودها الخاص، حتى الباقات الجديدة. اختر تعديل الأسعار واكتب النسبة لكل فئة في عمود الباقة ثم احفظ: يُنشأ إصدار جديد. الباقة بلا أسعار تستخدم سعر الفئة.",
+  "st.lola.minimise": "Minimise chat"
 }

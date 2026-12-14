@@ -3568,5 +3568,6 @@
   "st.lola.mic.error": "Voice input stopped. Try again, or type your message.",
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
   "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
-  "st.rates.planHow": "Gbogbo ètò ní òpó tirẹ̀, àwọn tuntun náà. Yan Ṣàtúnṣe owó, kọ ìdá-ọgọ́rùn-ún fún ẹ̀ka kọ̀ọ̀kan sí òpó ètò náà kí o sì fipamọ́: ó di ẹ̀yà tuntun. Ètò tí kò ní owó yóò lo owó ẹ̀ka."
+  "st.rates.planHow": "Gbogbo ètò ní òpó tirẹ̀, àwọn tuntun náà. Yan Ṣàtúnṣe owó, kọ ìdá-ọgọ́rùn-ún fún ẹ̀ka kọ̀ọ̀kan sí òpó ètò náà kí o sì fipamọ́: ó di ẹ̀yà tuntun. Ètò tí kò ní owó yóò lo owó ẹ̀ka.",
+  "st.lola.minimise": "Minimise chat"
 }

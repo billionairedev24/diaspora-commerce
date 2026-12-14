@@ -86,7 +86,7 @@ describe('ProductCard', () => {
   it('shows Add to cart, then a stepper once in the cart', async () => {
     const onAdd = vi.fn();
     const { rerender } = render(<ProductCard product={product} href="/p/AT00000P18" onAdd={onAdd} />);
-    expect(screen.getByText('Fulfilled by AfroTransact')).toBeInTheDocument();
+    expect(screen.getByText('Delivered by AfroTransact')).toBeInTheDocument();
     expect(screen.getByText('Only 3 left — order soon')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Add to cart: Auto Gele' }));
     expect(onAdd).toHaveBeenCalled();

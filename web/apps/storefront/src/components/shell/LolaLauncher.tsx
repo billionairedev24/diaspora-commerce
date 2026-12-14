@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { LolaSheet } from './LolaSheet';
 
@@ -28,6 +28,15 @@ export function LolaProvider({ children }: { children: ReactNode }) {
   }, []);
   const close = useCallback(() => setOpen(false), []);
   const hidden = lolaHiddenOn(pathname);
+  // The chat is a window beside the page: going to another page folds it away (the conversation is kept).
+  const firstPath = useRef(true);
+  useEffect(() => {
+    if (firstPath.current) {
+      firstPath.current = false;
+      return;
+    }
+    setOpen(false);
+  }, [pathname]);
   useEffect(() => {
     if (hidden) setOpen(false);
   }, [hidden]);

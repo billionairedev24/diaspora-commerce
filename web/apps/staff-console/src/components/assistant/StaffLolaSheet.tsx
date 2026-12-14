@@ -1,9 +1,10 @@
 'use client';
 
 import { isApiError, type StaffAssistantReply } from '@afrotransact/api-client';
-import { Button, ChatComposer, cx, dictationLang, MicButton, Sheet, Sparkle, Spinner, useDictation } from '@afrotransact/ui';
+import { Button, ChatComposer, ChatPanel, cx, dictationLang, MicButton, Sparkle, Spinner, useDictation } from '@afrotransact/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { problemMessage } from '@/components/ui/States';
@@ -48,6 +49,17 @@ export function StaffLolaSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   const micReason = dictation.reason ? t(`st.lola.mic.${dictation.reason}` as never) : '';
   const micMessage = dictation.listening ? t('st.lola.mic.listening' as never) : micReason;
   const end = useRef<HTMLDivElement>(null);
+  // A chat window, not a modal: the page behind stays usable. It folds away when the admin goes to another page (the conversation is kept) and on Escape.
+  const pathname = usePathname();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    onOpenChange(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
   const ask = useMutation({
     mutationFn: (text: string) =>
       staffApi().askAssistant({
@@ -78,7 +90,24 @@ export function StaffLolaSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   const s = status.data;
   const spent = s ? s.remaining <= 0 : false;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={t('st.lola.title')} description={t('st.lola.description')} persistent>
+    <ChatPanel
+      open={open}
+      onOpenChange={onOpenChange}
+      closeLabel={t('st.lola.minimise')}
+      title={t('st.lola.title')}
+      description={t('st.lola.description')}
+      header={
+        <>
+          <span className="grid size-9 flex-none place-items-center rounded-pill bg-gold-500 text-xl text-[var(--at-ink-1000)]" aria-hidden>
+            <Sparkle weight="fill" />
+          </span>
+          <span className="flex flex-1 flex-col leading-tight">
+            <strong>{t('st.lola.title')}</strong>
+            <span className="text-xs opacity-80">{t('st.lola.description')}</span>
+          </span>
+        </>
+      }
+    >
       <div className="flex h-full min-h-0 flex-col gap-3">
         {s ? (
           <div className="rounded-md bg-surface-muted px-3 py-2 text-xs" data-testid="lola-remaining">
@@ -157,6 +186,6 @@ export function StaffLolaSheet({ open, onOpenChange }: { open: boolean; onOpenCh
           {micMessage}
         </p>
       </div>
-    </Sheet>
+    </ChatPanel>
   );
 }

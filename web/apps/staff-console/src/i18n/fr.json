@@ -3568,5 +3568,6 @@
   "st.lola.mic.error": "Voice input stopped. Try again, or type your message.",
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
   "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
-  "st.rates.planHow": "Chaque plan a sa colonne, les nouveaux aussi. Choisissez Modifier les taux, saisissez le pourcentage de chaque catégorie dans la colonne du plan et enregistrez : cela crée une nouvelle version. Un plan sans taux utilise le taux de la catégorie."
+  "st.rates.planHow": "Chaque plan a sa colonne, les nouveaux aussi. Choisissez Modifier les taux, saisissez le pourcentage de chaque catégorie dans la colonne du plan et enregistrez : cela crée une nouvelle version. Un plan sans taux utilise le taux de la catégorie.",
+  "st.lola.minimise": "Réduire le chat"
 }

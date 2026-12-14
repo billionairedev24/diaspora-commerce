@@ -1,6 +1,6 @@
 'use client';
 
-import { Close, Content, Description, Overlay, Portal, Root, Title } from '@radix-ui/react-dialog';
+import { Close, Content, Description, Portal, Root, Title } from '@radix-ui/react-dialog';
 import { type ReactNode } from 'react';
 
 import { cx } from '../cx';
@@ -25,16 +25,16 @@ export interface ChatPanelProps {
 
 /**
  * Chat window anchored to the bottom end corner above a floating launcher (the WhatsApp pattern): a dialog with a focus trap,
- * Esc to close and focus returned to the launcher. From 641px it is a card (the page behind stays undimmed); on phones it is
+ * Esc to close and focus returned to the launcher. It is a window beside the page, not a modal: the page behind stays clickable and
+ * undimmed, and a click on it does not close the chat (each app folds it away when the shopper goes to another page). On phones it is
  * a full-height sheet, safe-area aware. Placement uses logical properties, so it sits bottom-left in right-to-left languages.
  */
 export function ChatPanel({ open, onOpenChange, title, description, header, closeLabel = 'Close', onEscapeKeyDown, className, children }: ChatPanelProps) {
   const returnFocus = useReturnFocus(open);
   return (
-    <Root open={open} onOpenChange={onOpenChange} modal>
+    <Root open={open} onOpenChange={onOpenChange} modal={false}>
       <Portal>
-        <Overlay className={styles.overlay} />
-        <Content className={cx(styles.panel, className)} onCloseAutoFocus={returnFocus} onEscapeKeyDown={onEscapeKeyDown} data-testid="chat-panel">
+        <Content className={cx(styles.panel, className)} onCloseAutoFocus={returnFocus} onEscapeKeyDown={onEscapeKeyDown} onInteractOutside={(e) => e.preventDefault()} data-testid="chat-panel">
           <div className={styles.head}>
             {header}
             <Title className={header ? 'at-visually-hidden' : styles.title}>{title}</Title>
