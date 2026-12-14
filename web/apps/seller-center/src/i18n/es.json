@@ -2359,5 +2359,6 @@
   "sc.pf.how.where": "Cámbialo en Ajustes, Entrega y recogida, para cada ubicación.",
   "sc.settings.status.deliveryBoth": "Entrega por conductor en {driver} de {total} · Recogida en {pickup}",
   "sc.match.offer.fulfilmentBoth": "Marca ambas si los clientes pueden elegir cualquiera.",
-  "sc.match.cand.unitLabel": "Unidad"
+  "sc.match.cand.unitLabel": "Unidad",
+  "sc.lola.minimise": "Minimizar chat"
 }

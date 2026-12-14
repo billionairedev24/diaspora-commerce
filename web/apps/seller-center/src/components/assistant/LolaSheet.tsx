@@ -1,9 +1,10 @@
 'use client';
 
 import { type AssistantProposal, type AssistantReply, type AssistantStatus, isApiError, sellerKeys } from '@afrotransact/api-client';
-import { Button, ChatComposer, CheckCircle, cx, dictationLang, MicButton, Sheet, Sparkle, Spinner, useDictation, useToast } from '@afrotransact/ui';
+import { Button, ChatComposer, CheckCircle, cx, dictationLang, MicButton, Sparkle, Spinner, useDictation, useToast, X } from '@afrotransact/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { problemMessage } from '@/components/ui/States';
@@ -98,6 +99,27 @@ export function LolaSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
   const micReason = dictation.reason ? t(`sc.lola.mic.${dictation.reason}` as never) : '';
   const micMessage = dictation.listening ? t('sc.lola.mic.listening' as never) : micReason;
   const end = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  // A chat window, not a modal: the page behind stays usable. It folds away when the seller goes to another page (the conversation is kept) and on Escape.
+  const pathname = usePathname();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    onOpenChange(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    panel.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onOpenChange(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onOpenChange]);
   const ask = useMutation({
     mutationFn: (text: string) =>
       sellerApi().askAssistant({
@@ -127,9 +149,29 @@ export function LolaSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
   };
   const s = status.data;
   const spent = s ? s.remaining <= 0 : false;
+  // Closed means folded away, not unmounted: the conversation above lives in this component and comes back when it is opened again.
+  if (!open) return null;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={t('sc.lola.title')} description={t('sc.lola.description')} persistent>
-      <div className="flex h-full min-h-0 flex-col gap-3">
+    <section
+      ref={panel}
+      role="dialog"
+      aria-modal="false"
+      aria-label={t('sc.lola.title')}
+      tabIndex={-1}
+      data-testid="lola-window"
+      className="fixed z-50 flex flex-col overflow-hidden border border-border bg-surface shadow-xl outline-none max-[479px]:inset-0 max-[479px]:rounded-none min-[480px]:right-4 min-[480px]:bottom-4 min-[480px]:h-[min(640px,calc(100dvh-2rem))] min-[480px]:w-[400px] min-[480px]:rounded-xl"
+    >
+      <header className="flex items-center gap-2 border-b border-border bg-surface-muted px-4 py-3">
+        <Sparkle size={18} weight="fill" aria-hidden className="text-gold-600" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h2 className="m-0 text-md font-semibold leading-tight">{t('sc.lola.title')}</h2>
+          <p className="m-0 truncate text-xs text-muted">{t('sc.lola.description')}</p>
+        </div>
+        <button type="button" onClick={() => onOpenChange(false)} aria-label={t('sc.lola.minimise')} className="inline-flex size-9 items-center justify-center rounded-pill border-0 bg-transparent text-text hover:bg-surface-hover">
+          <X size={18} aria-hidden />
+        </button>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
         {s ? <Tier status={s} /> : null}
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" aria-live="polite" data-testid="lola-messages">
           {messages.length === 0 ? (
@@ -199,6 +241,6 @@ export function LolaSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
           {micMessage}
         </p>
       </div>
-    </Sheet>
+    </section>
   );
 }

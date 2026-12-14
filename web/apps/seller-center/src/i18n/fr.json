@@ -2359,5 +2359,6 @@
   "sc.pf.how.where": "Modifiez-le dans Paramètres, Livraison et retrait, pour chaque lieu.",
   "sc.settings.status.deliveryBoth": "Livraison par chauffeur : {driver} sur {total} · Retrait : {pickup}",
   "sc.match.offer.fulfilmentBoth": "Cochez les deux si les clients peuvent choisir.",
-  "sc.match.cand.unitLabel": "Unité"
+  "sc.match.cand.unitLabel": "Unité",
+  "sc.lola.minimise": "Réduire le chat"
 }

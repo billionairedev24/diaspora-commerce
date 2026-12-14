@@ -2359,5 +2359,6 @@
   "sc.pf.how.where": "Change this in Settings, Delivery & pickup, for each location.",
   "sc.settings.status.deliveryBoth": "Drivers deliver from {driver} of {total} · Customers collect at {pickup}",
   "sc.match.offer.fulfilmentBoth": "Tick both if customers can choose either.",
-  "sc.match.cand.unitLabel": "Unit"
+  "sc.match.cand.unitLabel": "Unit",
+  "sc.lola.minimise": "Minimise chat"
 }
