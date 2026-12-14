@@ -360,6 +360,19 @@ func outsideDeliveryArea(ctx context.Context, d port.DeliveryFactsClient, addr *
 	return len(zones) == 0
 }
 
+// stateReachMiles is the state-wide distance staff set for the address's state (Markets and locations), 0 when there is none or it can't be read.
+func (s *checkoutPaymentServiceImpl) stateReachMiles(ctx context.Context, addr *port.IdentityAddress) float64 {
+	reader, ok := s.d.Delivery.(port.StateReachReader)
+	if !ok || addr == nil || strings.TrimSpace(addr.State) == "" {
+		return 0
+	}
+	limit, err := reader.StateReach(ctx, firstNonEmpty(addr.Country, "US"), addr.State)
+	if err != nil || limit <= 0 {
+		return 0
+	}
+	return limit
+}
+
 // withinStateReach is true when the shopper's state has a state-wide distance and the address is no farther than that from where the
 // package starts: the seller's pickup address for AfroTransact Delivery (its default is the business address). Anything it can't
 // establish (no distance set, no position, the location can't be read) says false, so the delivery zones alone decide.
@@ -674,6 +687,17 @@ func (s *checkoutPaymentServiceImpl) quotePackage(ctx context.Context, p *domain
 			return localUnavailable(ld, domain.LocalQuoteUnavailable, "We'll price the delivery when you place your order.")
 		}
 		ld.MaxRadiusMiles = q.MaxRadiusMiles
+		// The distance staff set for the shopper's state ("How far we go", Markets and locations) is the one that counts: the quote's own
+		// limit is the general tariff cap. A trip inside the state's distance is served, and the shopper is told the larger of the two.
+		reach := s.stateReachMiles(ctx, addr)
+		if !q.Available && strings.EqualFold(q.UnavailableReason, "BEYOND_MAX_RADIUS") && reach > 0 && addr.Latitude != nil && addr.Longitude != nil &&
+			domain.HaversineMiles(lat, lng, *addr.Latitude, *addr.Longitude) <= reach {
+			q.Available = true
+		}
+		if reach > 0 && (q.MaxRadiusMiles == nil || reach > *q.MaxRadiusMiles) {
+			r := reach
+			q.MaxRadiusMiles, ld.MaxRadiusMiles = &r, &r
+		}
 		if !q.Available {
 			if strings.EqualFold(q.UnavailableReason, "BEYOND_MAX_RADIUS") {
 				where := strings.TrimSuffix(addr.City+", "+addr.State, ", ")
