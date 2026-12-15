@@ -322,6 +322,9 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "admin":
 			writeJ(w, 200, map[string]any{"id": "stf-1", "firstName": "Ifeoma", "lastName": "Okafor", "email": "ifeoma@afrotransact.com", "principalType": "STAFF",
 				"roles": []string{"account.customer", "platform.super_admin"}, "permissions": adminPerms})
+		case "developer":
+			writeJ(w, 200, map[string]any{"id": "stf-9", "firstName": "Dayo", "lastName": "Bello", "email": "dayo@afrotransact.com", "principalType": "STAFF",
+				"roles": []string{"account.customer", "platform.developer"}, "permissions": adminPerms})
 		case "auditor":
 			writeJ(w, 200, map[string]any{"id": "stf-7", "firstName": "Kofi", "lastName": "Mensah", "email": "kofi@afrotransact.com", "principalType": "STAFF",
 				"roles": []string{"platform.auditor"}, "permissions": []string{"audit:read", "payments:read", "orgs:read"}})
@@ -1167,13 +1170,19 @@ func TestStaffContractConformance(t *testing.T) {
 		if res == "stripe-lookup" {
 			continue // a lookup shows nothing until an id is searched for; checked below
 		}
-		pg := do("admin", "GET", "/v1/staff/resources/"+res+"?size=10", nil, 200)
+		who := "admin"
+		if res == "identity-providers" {
+			// The sign-in provider settings are for developers only: Super Admin is refused.
+			do("admin", "GET", "/v1/staff/resources/"+res+"?size=10", nil, 403)
+			who = "developer"
+		}
+		pg := do(who, "GET", "/v1/staff/resources/"+res+"?size=10", nil, 200)
 		rows := pg["rows"].([]any)
 		if len(rows) == 0 {
 			t.Fatalf("%s: no rows", res)
 		}
 		id := rows[0].(map[string]any)["id"].(string)
-		do("admin", "GET", "/v1/staff/resources/"+res+"/"+id, nil, 200)
+		do(who, "GET", "/v1/staff/resources/"+res+"/"+id, nil, 200)
 	}
 	// Refund recoveries: names, not ids; every action of the resource, with four eyes on the ones that post.
 	rec := do("admin", "GET", "/v1/staff/resources/recoveries/0f0f0f0f-0000-4000-8000-0000000000d1", nil, 200)

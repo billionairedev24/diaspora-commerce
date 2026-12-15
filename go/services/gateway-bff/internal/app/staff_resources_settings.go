@@ -616,6 +616,15 @@ func identityProvidersResource() *staffResource {
 			}
 			return "Hidden from sign-in and sign-up"
 		},
+		banner: func(o jobj) *domain.RecordBanner {
+			if boolean(o, "configured") {
+				return nil
+			}
+			prefix := strings.ToUpper(jstr(o, "id"))
+			return &domain.RecordBanner{Tone: "warning", Title: "Not set up yet",
+				Text: "No client ID and secret are set for " + jstr(o, "displayName") + ", so its button can't be shown. A developer adds " + prefix + "_CLIENT_ID and " + prefix +
+					"_CLIENT_SECRET to the core service's secrets (infra/ovh-vps/secrets.sh) and restarts identity. After that, Show button works here. Steps: docs/engineering/secrets-and-configuration.md, \"Social sign-in\"."}
+		},
 		actions: []staffAction{
 			{key: "enable", label: "Show button", tone: "primary", permission: "access:admin", confirm: "Show this social login on the storefront?",
 				when: func(_ staffCtx, o jobj) string {
@@ -623,7 +632,7 @@ func identityProvidersResource() *staffResource {
 					case boolean(o, "enabled"):
 						return "Already shown."
 					case !boolean(o, "configured"):
-						return "Not configured at identity yet (client id and secret)."
+						return "Not set up yet: a developer must add its client ID and secret first (see the note above)."
 					}
 					return ""
 				}, run: set(true)},

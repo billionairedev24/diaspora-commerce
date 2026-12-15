@@ -184,6 +184,16 @@ func (a StaffAccess) Level(module string) string {
 			return LevelEdit
 		}
 		return LevelNone
+	case "dev":
+		// Developers only: the sign-in provider settings are not for any other role, Super Admin and the read-only roles included.
+		if !slices.Contains(a.Roles, "platform.developer") {
+			return LevelNone
+		}
+		matrix := a.Matrix
+		if len(matrix["dev"]) == 0 {
+			matrix = DefaultPlatformMatrix
+		}
+		return matrix.Level("dev", "platform.developer")
 	case "exports":
 		module = "dash"
 	}
