@@ -446,7 +446,8 @@ export function RecordSheet({
         open={pending !== null}
         onOpenChange={(o) => !o && setPending(null)}
         title={pendingForm?.title ?? (pending?.kind === 'action' ? pending.action.label : 'Confirm')}
-        width={460}
+        // A long form (the site contacts and social links) gets room to breathe instead of a narrow column.
+        width={pendingForm && pendingForm.fields.length > 8 ? 720 : 460}
       >
         {pendingForm ? (
           <FormFields

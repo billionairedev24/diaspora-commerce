@@ -1510,9 +1510,10 @@ func TestStaffContractConformance(t *testing.T) {
 	do("admin", "POST", "/v1/staff/resources/tax-rates", map[string]any{"values": map[string]any{"state": "TX", "zipPrefix": "770", "name": "Houston", "rate": 0.02}}, 201)
 	do("admin", "POST", "/v1/staff/resources/announcements", map[string]any{"values": map[string]any{"name": "Free delivery", "text": "Free delivery over $49", "startsAt": "2026-10-10T00:00:00Z"}}, 201)
 	do("admin", "PATCH", "/v1/staff/resources/markets/CA", map[string]any{"values": map[string]any{"status": "LIVE", "launchNote": "Ontario first"}}, 200)
-	do("admin", "PATCH", "/v1/staff/resources/site-settings/site", map[string]any{"values": map[string]any{"supportPhone": "+18324300000", "supportPhoneDisplay": "(832) 430-0000",
-		"supportEmail": "help@afrotransact.com", "smsProgramName": "AfroTransact Alerts", "summary": "New TikTok", "social.tiktok": "https://tiktok.com/@afrotransact"}}, 200)
-	if b := f.bodies["PUT /v1/site-config"]; b["expectedRevision"] != float64(14) || len(b["socials"].([]any)) != 1 {
+	do("admin", "PATCH", "/v1/staff/resources/site-settings/site", map[string]any{"values": map[string]any{"supportPhone": "(832) 430-0000",
+		"supportEmail": "help@afrotransact.com", "smsProgramName": "AfroTransact Alerts", "summary": "New TikTok", "socialNetwork.1": "tiktok", "socialUrl.1": "https://tiktok.com/@afrotransact"}}, 200)
+	if b := f.bodies["PUT /v1/site-config"]; b["expectedRevision"] != float64(14) || len(b["socials"].([]any)) != 1 ||
+		b["contacts"].(map[string]any)["supportPhone"] != "+18324300000" || b["contacts"].(map[string]any)["supportPhoneDisplay"] != "+1 (832) 430-0000" {
 		t.Fatalf("site config body = %v", b)
 	}
 	do("support", "PATCH", "/v1/staff/resources/markets/CA", map[string]any{"values": map[string]any{"status": "LIVE"}}, 403)

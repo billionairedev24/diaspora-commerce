@@ -85,6 +85,70 @@ func marketsResource() *staffResource {
 
 var staffSocials = []string{"instagram", "facebook", "tiktok", "x", "youtube", "linkedin", "whatsapp"}
 
+// withPlaceholder sets the grey example text of a form field.
+func withPlaceholder(f domain.FormField, p string) domain.FormField {
+	f.Placeholder = p
+	return f
+}
+
+// staffSocialSlots is how many social links the form offers.
+const staffSocialSlots = 6
+
+func staffSocialLabel(n string) string {
+	switch n {
+	case "x":
+		return "X"
+	case "tiktok":
+		return "TikTok"
+	case "youtube":
+		return "YouTube"
+	case "linkedin":
+		return "LinkedIn"
+	case "whatsapp":
+		return "WhatsApp channel"
+	}
+	return domain.Humanize(n)
+}
+
+// phoneInput shows a stored +E.164 number the way staff type it.
+func phoneInput(e164 string) string {
+	if _, display, ok := normalisePhone(e164); ok {
+		return display
+	}
+	return e164
+}
+
+// normalisePhone reads a phone number as typed and returns it in E.164 plus the way it is shown to customers. A number with no country
+// code is a US number. "(512) 508-8885" becomes +15125088885 and "+1 (512) 508-8885".
+func normalisePhone(in string) (e164, display string, ok bool) {
+	in = strings.TrimSpace(in)
+	if in == "" {
+		return "", "", false
+	}
+	plus := strings.HasPrefix(in, "+")
+	digits := strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, in)
+	switch {
+	case !plus && len(digits) == 10:
+		digits = "1" + digits
+	case !plus && len(digits) == 11 && digits[0] == '1':
+	case !plus:
+		return "", "", false
+	}
+	if len(digits) < 8 || len(digits) > 15 || digits[0] == '0' {
+		return "", "", false
+	}
+	e164 = "+" + digits
+	if len(digits) == 11 && digits[0] == '1' {
+		return e164, "+1 (" + digits[1:4] + ") " + digits[4:7] + "-" + digits[7:], true
+	}
+	return e164, "+" + digits[:len(digits)-10] + " " + digits[len(digits)-10:len(digits)-7] + " " + digits[len(digits)-7:len(digits)-4] + " " + digits[len(digits)-4:], true
+}
+
 func siteSettingsResource() *staffResource {
 	get := func(ctx context.Context, sc staffCtx, _ string) (jobj, error) {
 		var o jobj
@@ -97,7 +161,6 @@ func siteSettingsResource() *staffResource {
 		}
 		return o, nil
 	}
-	social := func(o jobj, network string) string { s, _ := o["social."+network].(string); return s }
 	return &staffResource{
 		key: "site-settings", module: "siteCfg", title: "Site settings",
 		columns: []domain.Column{col("contacts.supportPhoneDisplay", "Support phone", "text", 22), col("contacts.emails.support", "Support email", "text", 28),
@@ -137,18 +200,30 @@ func siteSettingsResource() *staffResource {
 		edit: &staffEdit{permission: "content:site.edit",
 			form: func(o jobj) domain.Form {
 				fields := []domain.FormField{
-					withValue(withPattern(ff("supportPhone", "Support phone (E.164)", "text", true), `^\+[1-9][0-9]{7,14}$`, "Use the international format, e.g. +18324300000. Customers and sellers who tap the WhatsApp chat button reach this number, so it must be a number WhatsApp can message."), jstr(o, "contacts.supportPhone")),
-					withValue(withMax(ff("supportPhoneDisplay", "Phone as shown", "text", true), 30), jstr(o, "contacts.supportPhoneDisplay")),
-					withValue(ff("supportEmail", "Support email", "email", true), jstr(o, "contacts.emails.support")),
-					withValue(withMax(ff("smsProgramName", "SMS program name", "text", true), 60), jstr(o, "smsProgramName")),
-					withValue(withPattern(ff("whatsappCommunityUrl", "WhatsApp community link (email footers)", "text", false),
+					inSection(withValue(withPlaceholder(ff("supportPhone", "Support phone", "text", true), "(512) 508-8885"), phoneInput(jstr(o, "contacts.supportPhone"))), "Contact"),
+					inSection(withHelp(withValue(ff("supportEmail", "Support email", "email", true), jstr(o, "contacts.emails.support")), "Shown in the footer and the Help centre."), "Contact"),
+					inSection(withValue(withMax(ff("smsProgramName", "SMS program name", "text", true), 60), jstr(o, "smsProgramName")), "Contact"),
+					inSection(withValue(withPattern(ff("whatsappCommunityUrl", "WhatsApp community link (email footers)", "text", false),
 						`^https://(chat\.whatsapp\.com/|(www\.)?whatsapp\.com/channel/)`, "Use the invite link, like https://chat.whatsapp.com/AbCdEf123456"),
-						jstr(o, "whatsappCommunityUrl")),
-					withValue(withMax(ff("summary", "What changed", "text", true), 200), ""),
+						jstr(o, "whatsappCommunityUrl")), "Contact"),
 				}
+				// Social links: up to six, in the order shown in the footer. Choosing the network chooses its icon.
+				opts := []domain.FieldOption{{Value: "", Label: "None"}}
 				for _, n := range staffSocials {
-					fields = append(fields, withValue(withPattern(ff("social."+n, domain.Humanize(n), "text", false), `^https://`, "Links start with https://"), social(o, n)))
+					opts = append(opts, domain.FieldOption{Value: n, Label: staffSocialLabel(n)})
 				}
+				current := objs(o, "socials")
+				for i := 0; i < staffSocialSlots; i++ {
+					network, link := "", ""
+					if i < len(current) {
+						network, link = jstr(current[i], "network"), jstr(current[i], "url")
+					}
+					k := strconv.Itoa(i + 1)
+					fields = append(fields,
+						inSection(withValue(withOptions(ff("socialNetwork."+k, "Link "+k+": network", "select", false), opts), network), "Social links (footer icons, in this order)"),
+						inSection(withValue(withPattern(withPlaceholder(ff("socialUrl."+k, "Link "+k+": address", "text", false), "https://www.instagram.com/afrotransact"), `^https://`, "Links start with https://"), link), "Social links (footer icons, in this order)"))
+				}
+				fields = append(fields, inSection(withValue(withMax(ff("summary", "What changed", "text", true), 200), ""), "Publish"))
 				return domain.Form{Title: "Edit contacts & social links", SubmitLabel: "Publish", Fields: fields}
 			},
 			save: func(ctx context.Context, sc staffCtx, o jobj, v jobj, _ string) error {
@@ -160,13 +235,34 @@ func siteSettingsResource() *staffResource {
 				if emails == nil {
 					emails = jobj{}
 				}
+				e164, display, ok := normalisePhone(vs(v, "supportPhone"))
+				if !ok {
+					return domain.ValidationProblem(map[string]string{"supportPhone": "Enter a phone number WhatsApp can message, like (512) 508-8885 or +234 803 123 4567."})
+				}
 				emails["support"] = vs(v, "supportEmail")
-				contacts["emails"], contacts["supportPhone"], contacts["supportPhoneDisplay"] = emails, vs(v, "supportPhone"), vs(v, "supportPhoneDisplay")
+				contacts["emails"], contacts["supportPhone"], contacts["supportPhoneDisplay"] = emails, e164, display
 				socials := []jobj{}
-				for i, n := range staffSocials {
-					if u := vs(v, "social."+n); u != "" {
-						socials = append(socials, jobj{"network": n, "url": u, "visible": true, "order": i})
+				seen := map[string]bool{}
+				problems := map[string]string{}
+				for i := 0; i < staffSocialSlots; i++ {
+					k := strconv.Itoa(i + 1)
+					n, u := vs(v, "socialNetwork."+k), vs(v, "socialUrl."+k)
+					switch {
+					case n == "" && u == "":
+						continue
+					case n == "":
+						problems["socialNetwork."+k] = "Choose the network for this link."
+					case u == "":
+						problems["socialUrl."+k] = "Add the address of your " + staffSocialLabel(n) + " page."
+					case seen[n]:
+						problems["socialNetwork."+k] = staffSocialLabel(n) + " is already listed above."
+					default:
+						seen[n] = true
+						socials = append(socials, jobj{"network": n, "url": u, "visible": true, "order": len(socials)})
 					}
+				}
+				if len(problems) > 0 {
+					return domain.ValidationProblem(problems)
 				}
 				body := jobj{"expectedRevision": int(num(o, "revision")), "summary": vs(v, "summary"), "contacts": contacts, "socials": socials,
 					"smsProgramName": vs(v, "smsProgramName"), "whatsappCommunityUrl": vs(v, "whatsappCommunityUrl")}
