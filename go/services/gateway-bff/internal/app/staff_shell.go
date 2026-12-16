@@ -77,6 +77,7 @@ type staffCtx struct {
 	access domain.StaffAccess
 	bearer string
 	up     port.StaffUpstreams
+	cache  port.Cache
 	now    time.Time
 	maint  MaintenanceService
 	// names turns ids into display names (nil in unit tests: ids are then named "Unknown …").
@@ -108,6 +109,12 @@ func (s staffCtx) storefrontLink(path string) string {
 func (s staffCtx) showOnce(label, value, note string) {
 	if s.reveal != nil {
 		*s.reveal = domain.OneTimeSecret{Label: label, Value: value, Note: note}
+	}
+}
+
+func (s staffCtx) invalidateCache(key string) {
+	if s.cache != nil {
+		s.cache.Delete(key)
 	}
 }
 
@@ -187,7 +194,7 @@ func (r *staffResolver) resolve(ctx context.Context, c *domain.Caller) (staffCtx
 	if err := requireCustomer(c); err != nil {
 		return staffCtx{}, err
 	}
-	sc := staffCtx{bearer: c.BearerToken, up: r.d.Up, now: r.d.Clock(), maint: r.d.Maintenance, names: r.names, storefront: strings.TrimRight(r.d.StorefrontURL, "/")}
+	sc := staffCtx{bearer: c.BearerToken, up: r.d.Up, cache: r.d.Cache, now: r.d.Clock(), maint: r.d.Maintenance, names: r.names, storefront: strings.TrimRight(r.d.StorefrontURL, "/")}
 	if err := sc.get(ctx, r.d.Up.Identity, "/v1/me", nil, &sc.me); err != nil {
 		return staffCtx{}, err
 	}

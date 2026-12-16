@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { ConsentRequestSchema, isLegalDocumentKey, PRIVACY_REQUEST_TYPES } from '../schemas/legal';
 import { US_STATES } from '../us-states';
-import { SITE_CONFIG } from './fixtures/content';
+import { getLiveSiteConfig } from './fixtures/content';
 import { COOKIE_CATEGORIES, COOKIE_TABLE, LEGAL_DOCUMENTS } from './fixtures/legal';
 import { body, json, route } from './http-kit';
 import { MockProblem } from './service';
@@ -15,10 +15,11 @@ const notFound = () => new MockProblem(404, 'NOT_FOUND', 'Not found', 'We couldn
 
 /** Fills {phone}, {privacy}, {legal}, {accessibility}, {address}, {smsProgramName} like content-service does. */
 function fill(markdown: string): string {
-  const c = SITE_CONFIG.contacts;
+  const cfg = getLiveSiteConfig();
+  const c = cfg.contacts;
   const values: Record<string, string> = {
     phone: c.phone, support: 'help@afrotransact.com', privacy: c.privacyEmail, legal: c.legalEmail, accessibility: c.accessibilityEmail, address: c.address,
-    smsProgramName: SITE_CONFIG.smsProgramName
+    smsProgramName: cfg.smsProgramName
   };
   return markdown.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (m, k: string) => values[k] ?? m);
 }

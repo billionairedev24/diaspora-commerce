@@ -7,13 +7,10 @@ import { useCallback, useRef } from 'react';
 import { sellerApi } from '@/lib/api';
 import { useSeller } from '@/lib/session';
 
-import { fromDetail, GENERAL_RULES_CODE, rulesCodeOf, toProductDraft } from './form-model';
-
 /**
- * Saves the price of a single-offer listing from its table cell. The catalog has no price-only endpoint, so the
- * listing is read, run through the product form's own model (fromDetail → toProductDraft, so nothing but the price
- * changes) and saved with the version that was read: a listing edited elsewhere meanwhile answers 409 instead of being
- * overwritten.
+ * Saves the price of a single-offer listing from its table cell using the dedicated price endpoint
+ * (`PATCH /v1/seller/products/{id}/price`), so unrelated product attributes (e.g. size / net_weight) are neither
+ * re-submitted nor re-validated, while optimistic locking on `version` still catches concurrent edits with 409.
  */
 export function useSavePrice(): (row: ListingRow, priceMinor: number) => Promise<ListingRow> {
   const api = sellerApi();
@@ -26,14 +23,11 @@ export function useSavePrice(): (row: ListingRow, priceMinor: number) => Promise
     async (row, priceMinor) => {
       const { api, qc, orgId } = latest.current;
       const detail = await qc.fetchQuery({ ...sellerQueries.product(api, orgId, row.productId), staleTime: 0 });
-      const type = await qc.fetchQuery(sellerQueries.productType(api, detail.productType));
-      const form = fromDetail(detail, type);
-      // The same listing rules the product form applies: without them the rule-driven answers (net weight, servings) are dropped from the save.
-      const rulesCode = rulesCodeOf(form, await qc.fetchQuery(sellerQueries.categories(api, orgId)).catch(() => undefined));
-      const rules = await qc.fetchQuery(sellerQueries.listingRules(api, rulesCode)).catch(() => qc.fetchQuery(sellerQueries.listingRules(api, GENERAL_RULES_CODE)).catch(() => undefined));
-      const next = { ...form, single: { ...form.single, price: (priceMinor / 100).toFixed(2) } };
-      const saved = await api.updateProduct(row.productId, { ...toProductDraft(next, type, undefined, rules), version: detail.version });
-      await qc.invalidateQueries({ queryKey: sellerKeys.listings(orgId) });
+      const saved = await api.updateProductPrice(row.productId, { priceMinor, version: detail.version });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: sellerKeys.listings(orgId) }),
+        qc.invalidateQueries({ queryKey: sellerKeys.product(orgId, row.productId) })
+      ]);
       return saved;
     },
     []

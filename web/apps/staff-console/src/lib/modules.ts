@@ -76,7 +76,7 @@ export function moduleOf(pathname: string): StaffModuleKey | null {
 }
 
 /** The server-driven tables each module shows (one tab per table). */
-export const MODULE_TABLES: Partial<Record<StaffModuleKey, { resource: ResourceKey; label: string; labelKey?: MessageKey; statusFilter?: boolean; defaultStatus?: string; fixedStatus?: string; feature?: keyof Features }[]>> = {
+export const MODULE_TABLES: Partial<Record<StaffModuleKey, { resource: ResourceKey; label: string; labelKey?: MessageKey; statusFilter?: boolean; defaultStatus?: string; fixedStatus?: string; feature?: keyof Features; roles?: readonly string[] }[]>> = {
   orders: [{ resource: 'orders', label: 'Orders' }],
   customers: [
     { resource: 'customers', label: 'Customers' },
@@ -145,8 +145,8 @@ export const MODULE_TABLES: Partial<Record<StaffModuleKey, { resource: ResourceK
     { resource: 'site-settings', label: 'Contacts & social links' },
     { resource: 'legal-documents', label: 'Legal documents' },
     { resource: 'help-articles', label: 'Help center' },
-    { resource: 'careers-jobs', label: 'Careers' },
-    { resource: 'cookie-definitions', label: 'Cookies' },
+    { resource: 'careers-jobs', label: 'Careers', roles: ['platform.developer'] },
+    { resource: 'cookie-definitions', label: 'Cookies', roles: ['platform.developer'] },
     { resource: 'privacy-requests', label: 'Privacy requests' }
   ],
   dev: [{ resource: 'identity-providers', label: 'Identity providers' }],

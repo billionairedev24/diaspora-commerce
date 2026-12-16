@@ -826,9 +826,20 @@ export function serverFieldId(field: string, rowKeys: string[] = []): string {
 
 /* ── Submission ── */
 
+function splitMeasure(raw: string, units: readonly string[]): { value: string; unit: string } | null {
+  if (!units.length) return null;
+  const m = /^(-?\d+(?:[.,]\d+)?)\s*(.*)$/.exec(raw.trim());
+  const unit = m?.[2]?.trim();
+  if (!m || !unit) return null;
+  const canonical = units.find((u) => u.toLowerCase() === unit.toLowerCase());
+  return canonical ? { value: (m[1] ?? '').replace(',', '.'), unit: canonical } : null;
+}
+
 function attrValue(a: AttributeDef | undefined, v: string, unit: string | undefined): string {
   const text = v.trim();
-  return text && a?.kind === 'NUMBER' && a.units.length ? `${text} ${unit || a.units[0]}` : text;
+  if (!text || a?.kind !== 'NUMBER' || !a.units.length) return text;
+  if (!unit && !/^-?\d+(?:[.,]\d+)?$/.test(text)) return text;
+  return `${text} ${unit || a.units[0]}`;
 }
 
 /** A picture the catalog can take: stored (public URL) or still being checked (asset id); never a rejected one. */
@@ -935,11 +946,10 @@ export function splitMeasures(s: FormState, rules: ListingRules | undefined): Fo
   let changed = false;
   fields.forEach((f) => {
     const key = f.attributeKey ?? f.id;
-    const m = /^(\S+)\s+(.+)$/.exec((attrs[key] ?? '').trim());
-    const unit = m?.[2]?.trim();
-    if (m && unit && f.units.includes(unit)) {
-      attrs[key] = m[1] ?? '';
-      units[key] = unit;
+    const split = splitMeasure(attrs[key] ?? '', f.units);
+    if (split) {
+      attrs[key] = split.value;
+      units[key] = split.unit;
       changed = true;
     }
   });
@@ -956,10 +966,10 @@ export function fromDetail(d: SellerProductDetail, type: ProductTypeSchema | und
   const units: Record<string, string> = {};
   Object.entries(d.attributes).forEach(([k, v]) => {
     const def = type?.attributes.find((a) => a.key === k);
-    const m = def?.kind === 'NUMBER' && def.units.length ? /^(\S+)\s+(\S+)$/.exec(v) : null;
-    if (m) {
-      attrs[k] = m[1] ?? '';
-      units[k] = m[2] ?? '';
+    const split = def?.kind === 'NUMBER' ? splitMeasure(v, def.units) : null;
+    if (split) {
+      attrs[k] = split.value;
+      units[k] = split.unit;
     } else attrs[k] = v;
   });
   const toImage = (im: SellerProductDetail['images'][number], i: number): FormImage => im.held && im.assetId

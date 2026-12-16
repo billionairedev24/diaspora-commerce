@@ -219,8 +219,11 @@ describe('department bar, All menu and Services read the live counts (S419)', ()
   it('the search box offers the same departments', async () => {
     homeMock.catalogue = 10;
     renderWithProviders(<Header />);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const select = await screen.findByRole('combobox', { name: 'Department' });
-    await waitFor(() => expect(within(select).getAllByRole('option').length).toBe(1 + 3));
-    expect(within(select).queryByRole('option', { name: 'Electronics' })).not.toBeInTheDocument();
+    await user.click(select);
+    const list = screen.getByRole('listbox', { name: 'Department' });
+    await waitFor(() => expect(within(list).getAllByRole('option').length).toBe(1 + 3));
+    expect(within(list).queryByRole('option', { name: 'Electronics' })).not.toBeInTheDocument();
   });
 });

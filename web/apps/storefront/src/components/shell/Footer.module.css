@@ -20,6 +20,7 @@
   .phone:hover { color: var(--at-color-header-text); text-decoration: underline; }
 }
 .phoneLabel { display: block; font-size: var(--at-text-xs); color: var(--at-color-header-muted); }
+.address { margin: 0; font-style: normal; font-size: var(--at-text-xs); line-height: var(--at-leading-relaxed); color: var(--at-color-header-muted); max-width: 38ch; }
 .socials { display: flex; gap: var(--at-space-2); flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
 .col { display: flex; flex-direction: column; gap: var(--at-space-3); }
 .colTitle { margin: 0; font-size: var(--at-text-md); font-weight: var(--at-weight-bold); }

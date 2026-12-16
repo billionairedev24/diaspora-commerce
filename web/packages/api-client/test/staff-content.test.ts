@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { contentPageHref, createStaffApiClient } from '../src';
+import { contentPageHref, createApiClient, createStaffApiClient } from '../src';
+import { handleMockRequest } from '../src/mocks';
 import { MOCK_STAFF_ROLE_COOKIE, resetStaffDb } from '../src/mocks/staff';
 import { handleStaffMockRequest } from '../src/mocks/staff-runtime';
 
@@ -26,7 +27,7 @@ async function refused(call: Promise<unknown>): Promise<{ status: number; code?:
 beforeEach(() => resetStaffDb(new Date('2026-10-24T12:00:00Z')));
 
 describe('the Published pages index', () => {
-  it('lists every legal document and help page with an absolute live link, and the pages edited elsewhere', async () => {
+  it('lists every legal document and help page with an absolute live link, and hides careers and cookie-table from non-developer roles', async () => {
     const list = await api().pages();
     expect(list.storefrontUrl).toBe('http://localhost:3000');
     const legal = list.items.filter((i) => i.kind === 'legal');
@@ -37,6 +38,11 @@ describe('the Published pages index', () => {
     expect(list.items.find((i) => i.key === 'returns')).toMatchObject({ hasDraft: true, draftUpdatedByName: 'Imani Okafor' });
     expect(list.items.find((i) => i.key === 'about')).toMatchObject({ editor: 'developer', status: 'DEVELOPER_ONLY', canEdit: false });
     expect(list.items.find((i) => i.key === 'site-settings')).toMatchObject({ editor: 'record', resource: 'site-settings', resourceId: 'site' });
+    expect(list.items.find((i) => i.key === 'careers')).toBeUndefined();
+    expect(list.items.find((i) => i.key === 'cookie-table')).toBeUndefined();
+    const devList = await api('platform.developer').pages();
+    expect(devList.items.find((i) => i.key === 'careers')).toMatchObject({ resource: 'careers-jobs' });
+    expect(devList.items.find((i) => i.key === 'cookie-table')).toMatchObject({ resource: 'cookie-definitions' });
     expect(contentPageHref('legal', 'privacy')).toBe('/settings/pages/legal/privacy');
   });
 
@@ -156,11 +162,27 @@ describe('a legal document', () => {
   });
 });
 
-describe('other public content staff change themselves: open roles and the cookie table', () => {
-  const client = () => createStaffApiClient({ baseUrl: 'http://staff.test/api/bff', headers: {}, fetch: (req) => handleStaffMockRequest(req) });
+describe('other public content: open roles and the cookie table (developer role only)', () => {
+  const client = (roles?: string) =>
+    createStaffApiClient({
+      baseUrl: 'http://staff.test/api/bff',
+      headers: roles ? { cookie: `${MOCK_STAFF_ROLE_COOKIE}=${roles}`, origin: 'http://staff.test' } : {},
+      fetch: (req) => handleStaffMockRequest(req)
+    });
+
+  it('hides careers-jobs and cookie-definitions from non-developer roles', async () => {
+    for (const roles of [undefined, 'platform.super_admin', 'platform.marketing', 'platform.operations_manager', 'platform.auditor']) {
+      const staff = client(roles);
+      expect((await refused(staff.listResource('careers-jobs', { page: 0, size: 50 }))).status).toBe(403);
+      expect((await refused(staff.listResource('cookie-definitions', { page: 0, size: 50 }))).status).toBe(403);
+    }
+    const devOnly = client('platform.developer');
+    expect((await devOnly.listResource('careers-jobs', { page: 0, size: 50 })).rows.length).toBeGreaterThan(0);
+    expect((await devOnly.listResource('cookie-definitions', { page: 0, size: 50 })).rows.length).toBeGreaterThan(0);
+  });
 
   it('opens a draft role and closes it again; the careers link opens on the storefront', async () => {
-    const staff = client();
+    const staff = client('platform.super_admin,platform.developer');
     const jobs = await staff.listResource('careers-jobs', { page: 0, size: 50 });
     const draft = jobs.rows.find((r) => String(r.cells.status).toLowerCase() === 'draft');
     expect(draft).toBeDefined();
@@ -174,7 +196,7 @@ describe('other public content staff change themselves: open roles and the cooki
   });
 
   it('adds, edits and removes a cookie in the table of the cookie notice', async () => {
-    const staff = client();
+    const staff = client('platform.super_admin,platform.developer');
     const created = await staff.createRecord('cookie-definitions', { name: 'at_theme', provider: 'AfroTransact', purpose: 'Dark mode', duration: '1 year', category: 'functional' });
     expect(created.id).toBe('at_theme');
     expect(created.subtitle).toBe('AfroTransact · Functional');
@@ -184,5 +206,35 @@ describe('other public content staff change themselves: open roles and the cooki
     expect(gone.removed).toBe(true);
     const list = await staff.listResource('cookie-definitions', { page: 0, size: 50 });
     expect(list.rows.some((r) => r.id === 'at_theme')).toBe(false);
+  });
+
+  it('shows and updates company address in site-settings and propagates it to site config and legal pages', async () => {
+    const staff = client();
+    const sheet = await staff.getRecord('site-settings', 'site');
+    expect(sheet.sections.some((s) => s.title === 'Company address')).toBe(true);
+    const fieldKeys = sheet.editForm?.fields.map((f) => f.key) ?? [];
+    expect(fieldKeys).toEqual(expect.arrayContaining(['addressName', 'addressLine1', 'addressLine2', 'addressCity', 'addressRegion', 'addressPostalCode', 'addressCountry']));
+
+    await staff.updateRecord('site-settings', 'site', {
+      supportPhone: '+15125088885',
+      supportPhoneDisplay: '+1 (512) 508-8885',
+      supportEmail: 'help@afrotransact.com',
+      smsProgramName: 'AfroTransact Alerts',
+      addressName: 'AfroTransact, Inc.',
+      addressLine1: '600 Congress Ave',
+      addressLine2: 'Suite 400',
+      addressCity: 'Austin',
+      addressRegion: 'TX',
+      addressPostalCode: '78701',
+      addressCountry: 'US'
+    }, null);
+
+    const shopper = createApiClient({ baseUrl: 'http://shop.test/api/bff', fetch: (req) => handleMockRequest(req) });
+    const cfg = await shopper.getSiteConfig();
+    expect(cfg.contacts.address).toBe('AfroTransact, Inc. · 600 Congress Ave, Suite 400 · Austin, TX 78701');
+    const legalPage = await shopper.getLegalDocument('privacy');
+    expect(legalPage.body).toContain('AfroTransact, Inc. · 600 Congress Ave, Suite 400 · Austin, TX 78701');
+    const draftPlaceholders = await api().page('legal', 'privacy');
+    expect(draftPlaceholders.placeholders.address).toBe('AfroTransact, Inc. · 600 Congress Ave, Suite 400 · Austin, TX 78701');
   });
 });

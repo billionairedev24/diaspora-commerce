@@ -81,6 +81,12 @@ public record Variant(UUID id, Atin atin, String sellerSku, String gtin, boolean
                 compareAtMinor, images, sellerSkuGenerated, tax, next);
     }
 
+    /** The same variant with another price and optional compare-at price (inline price edit). */
+    public Variant withPrice(long nextPriceMinor, Long nextCompareAtMinor) {
+        return new Variant(id, atin, sellerSku, gtin, gtinExempt, options, nextPriceMinor, currency, quantity,
+                nextCompareAtMinor, images, sellerSkuGenerated, tax, packaging);
+    }
+
     /** A variant without compare-at price or images. */
     public Variant(UUID id, Atin atin, String sellerSku, String gtin, boolean gtinExempt, Map<String, String> options,
                    long priceMinor, String currency, int quantity) {

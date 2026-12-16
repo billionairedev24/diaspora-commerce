@@ -3,6 +3,7 @@
 import { type ExportJob } from '../../schemas/exports';
 import { legalGroupTitle } from '../../schemas/legal';
 import { type ActivityEntry, type ResourceKey } from '../../schemas/staff';
+import { DEFAULT_SITE_ADDRESS, formatPostalAddress, resetLiveSiteConfig } from '../fixtures/content';
 import { HELP_ARTICLES } from '../fixtures/help';
 import { COOKIE_CATEGORIES, COOKIE_TABLE } from '../fixtures/legal';
 import { seedReviewSettings, seedWorkflow } from './application-flow';
@@ -423,6 +424,14 @@ function seed(now: Date): MockStaffDb {
       supportPhone: '+18324300000',
       supportPhoneDisplay: '(832) 430-0000',
       supportEmail: 'help@afrotransact.com',
+      addressName: DEFAULT_SITE_ADDRESS.name,
+      addressLine1: DEFAULT_SITE_ADDRESS.line1,
+      addressLine2: DEFAULT_SITE_ADDRESS.line2,
+      addressCity: DEFAULT_SITE_ADDRESS.city,
+      addressRegion: DEFAULT_SITE_ADDRESS.region,
+      addressPostalCode: DEFAULT_SITE_ADDRESS.postalCode,
+      addressCountry: DEFAULT_SITE_ADDRESS.country,
+      addressSummary: formatPostalAddress(DEFAULT_SITE_ADDRESS),
       smsProgramName: 'AfroTransact Alerts',
       instagram: 'https://instagram.com/afrotransact',
       facebook: 'https://facebook.com/afrotransact',
@@ -733,6 +742,7 @@ export function getStaffDb(): MockStaffDb {
 /** Re-seeds the mock (tests pin the clock). */
 export function resetStaffDb(now: Date = new Date()): MockStaffDb {
   const g = globalThis as G;
+  resetLiveSiteConfig();
   g[KEY] = seed(now);
   return g[KEY];
 }

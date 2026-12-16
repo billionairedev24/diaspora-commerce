@@ -151,6 +151,8 @@ function context(request: Request): Ctx {
 function requireModule(ctx: Ctx, resource: ResourceKey, min: AccessLevel = 'VIEW') {
   const module = RESOURCE_MODULE[resource];
   if (!allows(ctx.roles, module, min)) throw forbidden(`Your roles can’t ${min === 'VIEW' ? 'open' : 'change'} ${humanize(module).toLowerCase()}.`);
+  const roles = RESOURCES[resource].roles;
+  if (roles && !roles.some((r) => ctx.roles.includes(r))) throw forbidden('Only a developer can open this.');
 }
 
 type Resolver = (ctx: Ctx, params: Record<string, string>) => Promise<unknown> | unknown;

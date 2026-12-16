@@ -14,6 +14,7 @@ import {
   type ContentPageRow,
   type ContentVersionRef
 } from '../../staff-content';
+import { formatPostalAddress, getLiveSiteConfig } from '../fixtures/content';
 import { LEGAL_DOCUMENTS } from '../fixtures/legal';
 import { allows, levelOf } from './model';
 import { type PreorderCtx, type PreorderHandlerDeps } from './preorders';
@@ -152,16 +153,31 @@ const TOPIC_TITLES: Record<string, string> = {
   COMPANY: 'About AfroTransact'
 };
 
-const PLACEHOLDERS: Record<string, string> = {
-  phone: '+1 (833) 555-0199',
-  phoneE164: '+18335550199',
-  support: 'help@afrotransact.com',
-  privacy: 'privacy@afrotransact.com',
-  legal: 'legal@afrotransact.com',
-  accessibility: 'accessibility@afrotransact.com',
-  address: 'AfroTransact, Inc. · 1001 Texas Ave, Suite 1400 · Houston, TX 77002',
-  smsProgramName: 'AfroTransact Alerts'
-};
+function livePlaceholders(ctx: PreorderCtx): Record<string, string> {
+  const site = ctx.db.records['site-settings']?.[0]?.fields;
+  const cfg = getLiveSiteConfig();
+  const address = site
+    ? formatPostalAddress({
+        name: String(site.addressName ?? ''),
+        line1: String(site.addressLine1 ?? ''),
+        line2: String(site.addressLine2 ?? ''),
+        city: String(site.addressCity ?? ''),
+        region: String(site.addressRegion ?? ''),
+        postalCode: String(site.addressPostalCode ?? ''),
+        country: String(site.addressCountry ?? '')
+      })
+    : cfg.contacts.address;
+  return {
+    phone: site ? String(site.supportPhoneDisplay ?? cfg.contacts.phone) : cfg.contacts.phone,
+    phoneE164: site ? String(site.supportPhone ?? cfg.contacts.phoneE164) : cfg.contacts.phoneE164,
+    support: site ? String(site.supportEmail ?? 'help@afrotransact.com') : 'help@afrotransact.com',
+    privacy: cfg.contacts.privacyEmail,
+    legal: cfg.contacts.legalEmail,
+    accessibility: cfg.contacts.accessibilityEmail,
+    address,
+    smsProgramName: site ? String(site.smsProgramName ?? cfg.smsProgramName) : cfg.smsProgramName
+  };
+}
 
 const DraftBody = z.object({
   version: z.string().optional(),
@@ -271,7 +287,7 @@ export function contentPageHandlers(W: string, deps: PreorderHandlerDeps) {
       published: { ...legalDoc(current), title: doc.title },
       draft: doc.draft ? legalDraftDoc(doc.draft, doc.title) : null,
       versions: doc.versions.map((v): ContentVersionRef => ({ version: v.version, status: v.status, effectiveDate: v.effectiveDate, changeSummary: v.changeSummary, reason: null, publishedAt: v.publishedAt, publishedByName: v.publishedBy, draftBanner: v.draftBanner, locales: Object.keys(v.bodies) })),
-      placeholders: PLACEHOLDERS, topics: [],
+      placeholders: livePlaceholders(ctx), topics: [],
       access: { canEdit: canEdit(ctx, 'legal'), canPublish: publish, secondApprover: true, reason: publish ? null : canEdit(ctx, 'legal') ? 'Publishing a legal document needs the Approve level on Site content & legal. You can save drafts.' : 'Your roles can view this page but not change it.' }
     };
   };
@@ -327,8 +343,12 @@ export function contentPageHandlers(W: string, deps: PreorderHandlerDeps) {
         rows.push(
           record('site-settings', 'Contacts & social links', 'Site', '/', 'site-settings', 'site', null, siteEdit),
           record('maintenance', 'Maintenance notice', 'Site', '/', 'maintenance', null, null, siteEdit),
-          record('careers', 'Careers and open roles', 'Company', '/careers', 'careers-jobs', null, null, ctx.permissions.includes('content:careers.edit') && allows(ctx.roles, 'siteCfg', 'EDIT')),
-          record('cookie-table', 'Cookie table', 'Legal', '/legal/cookies', 'cookie-definitions', null, null, canEdit(ctx, 'legal')),
+          ...(ctx.roles.includes('platform.developer')
+            ? [
+                record('careers', 'Careers and open roles', 'Company', '/careers', 'careers-jobs', null, null, ctx.permissions.includes('content:careers.edit') && allows(ctx.roles, 'siteCfg', 'EDIT')),
+                record('cookie-table', 'Cookie table', 'Legal', '/legal/cookies', 'cookie-definitions', null, null, canEdit(ctx, 'legal'))
+              ]
+            : []),
           record('announcements', 'Announcement bar', 'Marketing', '/', 'announcements', null, null, marketing),
           record('placements', 'Homepage banners & tiles', 'Marketing', '/', 'placements', null, null, marketing),
           record('notification-templates', 'Email, SMS and push messages', 'Notifications', null, null, null, '/settings?section=notifications', allows(ctx.roles, 'notifications', 'EDIT')),

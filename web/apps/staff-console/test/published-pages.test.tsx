@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { ModuleView } from '@/components/module/ModuleView';
 import { ContentPageEditor } from '@/components/pages/ContentPageEditor';
 import { PublishedPagesView } from '@/components/pages/PublishedPagesView';
 
@@ -216,5 +217,28 @@ describe('a help page', () => {
     nav.set('/settings/pages/help/nope');
     await renderScreen(<ContentPageEditor kind="help" pageKey="nope" />);
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+});
+
+describe('Site details and legal tabs (developer-only Careers and Cookies)', () => {
+  it('hides Careers and Cookies tabs for super admin and marketing roles even with direct query tab', async () => {
+    for (const roles of ['platform.super_admin', 'platform.marketing']) {
+      asRoles(roles);
+      nav.set('/settings/general?tab=cookie-definitions');
+      const { unmount } = await renderScreen(<ModuleView module="siteCfg" />);
+      expect(await screen.findByRole('tab', { name: 'Contacts & social links' })).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Careers' })).toBeNull();
+      expect(screen.queryByRole('tab', { name: 'Cookies' })).toBeNull();
+      expect(await screen.findByRole('table', { name: 'Published pages' })).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('shows Careers and Cookies tabs when the user holds platform.developer', async () => {
+    asRoles('platform.developer');
+    nav.set('/settings/general');
+    await renderScreen(<ModuleView module="siteCfg" />);
+    expect(await screen.findByRole('tab', { name: 'Careers' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Cookies' })).toBeInTheDocument();
   });
 });

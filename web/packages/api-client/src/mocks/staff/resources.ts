@@ -16,6 +16,7 @@ import {
   type ResourceKey,
   type StaffForm
 } from '../../schemas/staff';
+import { formatPostalAddress, updateLiveSiteConfig } from '../fixtures/content';
 import { APPLICATION_QUEUES, ASSIGNMENT_ACTIONS, inQueue, reviewSettingsDef, stageLine } from './application-flow';
 import { changeRequestsDef, duplicatePagesDef, gtinExemptionsDef, heldImagesDef, wrongMatchesDef } from './catalog-review';
 import { MOCK_STOREFRONT_URL } from './content-pages';
@@ -66,6 +67,7 @@ export interface MockAction {
 
 export interface MockResource {
   title: string;
+  roles?: readonly string[];
   columns: ResourceColumn[];
   statusKey?: string;
   facets: ResourceFacet[];
@@ -653,28 +655,59 @@ export const RESOURCES: Record<ResourceKey, MockResource> = {
   },
   'site-settings': {
     title: 'Site settings',
-    columns: [col('supportPhoneDisplay', 'Support phone', 'text', 22), col('supportEmail', 'Support email', 'text', 28), col('smsProgramName', 'SMS program', 'text', 20), col('revision', 'Revision', 'number', 12), col('updatedAt', 'Updated', 'datetime', 18)],
+    columns: [col('supportPhoneDisplay', 'Support phone', 'text', 18), col('supportEmail', 'Support email', 'text', 22), col('addressSummary', 'Address', 'text', 28), col('smsProgramName', 'SMS program', 'text', 14), col('revision', 'Revision', 'number', 8), col('updatedAt', 'Updated', 'datetime', 10)],
     facets: [],
     exportable: false,
     titleOf: () => 'Contacts & social links',
     subtitleOf: (r) => `Revision ${str(r.fields.revision)}`,
-    sections: [['Contacts', ['supportPhone', 'supportPhoneDisplay', 'supportEmail', 'smsProgramName']], ['Social links', ['instagram', 'facebook', 'tiktok', 'whatsappCommunityUrl']], ['Revision', ['revision', 'updatedBy', 'updatedAt']]],
+    sections: [
+      ['Contacts', ['supportPhone', 'supportPhoneDisplay', 'supportEmail', 'smsProgramName']],
+      ['Company address', ['addressSummary', 'addressName', 'addressLine1', 'addressLine2', 'addressCity', 'addressRegion', 'addressPostalCode', 'addressCountry']],
+      ['Social links', ['instagram', 'facebook', 'tiktok', 'whatsappCommunityUrl']],
+      ['Revision', ['revision', 'updatedBy', 'updatedAt']]
+    ],
     actions: [],
     edit: {
       permission: 'content:site.edit',
       form: (r) => form('Edit contacts & social links', 'Publish', [
-        field('supportPhone', 'Support phone (E.164)', 'text', true, { pattern: '^\\+[1-9][0-9]{7,14}$', value: str(r.fields.supportPhone) }),
-        field('supportPhoneDisplay', 'Phone as shown', 'text', true, { maxLength: 30, value: str(r.fields.supportPhoneDisplay) }),
-        field('supportEmail', 'Support email', 'email', true, { value: str(r.fields.supportEmail) }),
-        field('smsProgramName', 'SMS program name', 'text', true, { maxLength: 60, value: str(r.fields.smsProgramName) }),
-        field('whatsappCommunityUrl', 'WhatsApp community link (email footers)', 'text', false, { pattern: '^https://(chat\\.whatsapp\\.com/|(www\\.)?whatsapp\\.com/channel/)', value: str(r.fields.whatsappCommunityUrl) }),
-        field('instagram', 'Instagram', 'text', false, { pattern: '^https://', value: str(r.fields.instagram) }),
-        field('facebook', 'Facebook', 'text', false, { pattern: '^https://', value: str(r.fields.facebook) }),
-        field('tiktok', 'TikTok', 'text', false, { pattern: '^https://', value: str(r.fields.tiktok) })
+        field('supportPhone', 'Support phone (E.164)', 'text', true, { pattern: '^\\+[1-9][0-9]{7,14}$', value: str(r.fields.supportPhone), section: 'Contacts' }),
+        field('supportPhoneDisplay', 'Phone as shown', 'text', true, { maxLength: 30, value: str(r.fields.supportPhoneDisplay), section: 'Contacts' }),
+        field('supportEmail', 'Support email', 'email', true, { value: str(r.fields.supportEmail), section: 'Contacts' }),
+        field('smsProgramName', 'SMS program name', 'text', true, { maxLength: 60, value: str(r.fields.smsProgramName), section: 'Contacts' }),
+        field('whatsappCommunityUrl', 'WhatsApp community link (email footers)', 'text', false, { pattern: '^https://(chat\\.whatsapp\\.com/|(www\\.)?whatsapp\\.com/channel/)', value: str(r.fields.whatsappCommunityUrl), section: 'Contacts' }),
+        field('addressName', 'Company / legal name', 'text', true, { maxLength: 120, value: str(r.fields.addressName), section: 'Company address' }),
+        field('addressLine1', 'Street address', 'text', true, { maxLength: 160, value: str(r.fields.addressLine1), section: 'Company address' }),
+        field('addressLine2', 'Suite / unit', 'text', false, { maxLength: 120, value: str(r.fields.addressLine2), section: 'Company address' }),
+        field('addressCity', 'City', 'text', true, { maxLength: 100, value: str(r.fields.addressCity), section: 'Company address' }),
+        field('addressRegion', 'State / region', 'text', true, { maxLength: 60, value: str(r.fields.addressRegion), section: 'Company address' }),
+        field('addressPostalCode', 'Postal code', 'text', true, { maxLength: 20, value: str(r.fields.addressPostalCode), section: 'Company address' }),
+        field('addressCountry', 'Country (ISO 2-letter)', 'text', true, { maxLength: 2, pattern: '^[A-Z]{2}$', help: 'Use the 2-letter uppercase country code, e.g. US.', value: str(r.fields.addressCountry), section: 'Company address' }),
+        field('instagram', 'Instagram', 'text', false, { pattern: '^https://', value: str(r.fields.instagram), section: 'Social links' }),
+        field('facebook', 'Facebook', 'text', false, { pattern: '^https://', value: str(r.fields.facebook), section: 'Social links' }),
+        field('tiktok', 'TikTok', 'text', false, { pattern: '^https://', value: str(r.fields.tiktok), section: 'Social links' })
       ]),
       apply: (r, v) => {
         Object.entries(v).forEach(([k, val]) => { r.fields[k] = typeof val === 'string' ? val : r.fields[k] ?? null; });
-        r.fields.revision = num(r.fields.revision) + 1;
+        r.fields.addressCountry = str(r.fields.addressCountry).toUpperCase();
+        const addressSummary = formatPostalAddress({
+          name: str(r.fields.addressName),
+          line1: str(r.fields.addressLine1),
+          line2: str(r.fields.addressLine2),
+          city: str(r.fields.addressCity),
+          region: str(r.fields.addressRegion),
+          postalCode: str(r.fields.addressPostalCode),
+          country: str(r.fields.addressCountry)
+        });
+        r.fields.addressSummary = addressSummary;
+        const revision = num(r.fields.revision) + 1;
+        r.fields.revision = revision;
+        updateLiveSiteConfig({
+          revision,
+          phone: str(r.fields.supportPhoneDisplay),
+          phoneE164: str(r.fields.supportPhone),
+          address: addressSummary,
+          smsProgramName: str(r.fields.smsProgramName)
+        });
       }
     }
   },
@@ -728,6 +761,7 @@ export const RESOURCES: Record<ResourceKey, MockResource> = {
   },
   'careers-jobs': {
     title: 'Careers',
+    roles: ['platform.developer'],
     columns: [col('title', 'Role', 'strong', 30), col('team', 'Team', 'text', 16), col('location', 'Location', 'text', 18), col('type', 'Type', 'text', 12), col('status', 'Status', 'status', 12), col('postedAt', 'Opened', 'date', 12)],
     statusKey: 'status',
     facets: facets('OPEN', 'DRAFT', 'CLOSED'),
@@ -760,6 +794,7 @@ export const RESOURCES: Record<ResourceKey, MockResource> = {
   },
   'cookie-definitions': {
     title: 'Cookies',
+    roles: ['platform.developer'],
     columns: [col('name', 'Cookie', 'mono', 22), col('provider', 'Set by', 'text', 18), col('categoryName', 'Category', 'text', 16), col('duration', 'Lives', 'text', 12), col('purpose', 'Purpose', 'text', 32)],
     facets: [],
     exportable: false,

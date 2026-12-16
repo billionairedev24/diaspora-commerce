@@ -18,17 +18,26 @@ import { ModulePage } from './ModulePage';
 export function ModuleView({ module }: { module: StaffModuleKey }) {
   const t = useT();
   const launched = useFeatures();
-  const { hasPermission } = useStaff();
+  const { hasPermission, session } = useStaff();
   // Payouts & ledger opens on the ledger for staff who may read it (payments:read); the other tabs are the exception queues.
   const ledgerTab = module === 'payouts' && hasPermission('payments:read');
-  // A tab of a feature that is not launched is not shown.
-  const tables = (MODULE_TABLES[module] ?? []).filter((x) => !x.feature || launched[x.feature]);
+  // A tab of a feature that is not launched or restricted to another role is not shown.
+  const tables = (MODULE_TABLES[module] ?? []).filter(
+    (x) => (!x.feature || launched[x.feature]) && (!x.roles || x.roles.some((role) => session.roles.some((sr) => sr.key === role)))
+  );
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   // Site content & legal opens on the index of every public page; its other tables are the records behind them.
   const pagesTab = module === 'siteCfg';
-  const tab = params.get('tab') ?? (pagesTab ? 'published-pages' : ledgerTab ? 'ledger' : (tables[0]?.resource ?? ''));
+  const fallbackTab = pagesTab ? 'published-pages' : ledgerTab ? 'ledger' : (tables[0]?.resource ?? '');
+  const requestedTab = params.get('tab');
+  const validTab =
+    requestedTab &&
+    ((requestedTab === 'published-pages' && pagesTab) ||
+      (requestedTab === 'ledger' && ledgerTab) ||
+      tables.some((table) => table.resource === requestedTab));
+  const tab = validTab ? requestedTab : fallbackTab;
   const only = tables.length === 1 && !ledgerTab ? tables[0] : undefined;
   return (
     <ModulePage module={module}>

@@ -105,6 +105,7 @@ func (h *handlersImpl) registerSeller(route func(pattern string, fn http.Handler
 	if h.s.SellerListing != nil {
 		route("GET /v1/seller/listings/{productId}", h.sellerProduct)
 		route("PUT /v1/seller/products/{productId}", h.updateProduct)
+		route("PATCH /v1/seller/products/{productId}/price", h.updateProductPrice)
 		route("GET /v1/seller/product-drafts", h.productDrafts)
 		route("POST /v1/seller/product-drafts", h.createProductDraft)
 		route("GET /v1/seller/product-drafts/{draftId}", h.productDraft)

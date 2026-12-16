@@ -269,6 +269,19 @@ public record Product(UUID id, Atin atin, ListingOwner owner, UUID categoryId, U
                 preorderEligible, shipsNow, details);
     }
 
+    /** The same product with updated variant prices (keeps status, attributes and details untouched). */
+    public Product withVariantPrices(List<Variant> newVariants, Instant now) {
+        if (status == ProductStatus.TAKEN_DOWN) {
+            throw new IllegalStateException("A listing that was taken down cannot be edited");
+        }
+        if (status == ProductStatus.MERGED) {
+            throw new IllegalStateException("A merged listing cannot be edited");
+        }
+        return new Product(id, atin, owner, categoryId, categoryRequestId, productTypeCode, title, attributes,
+                images, variationTheme, newVariants, status, moderationNote, createdAt, now, version,
+                preorderEligible, shipsNow, details);
+    }
+
     /**
      * The same page varying by another theme, with its variants (a page without variations that is given a second size: staff
      * approval, SizeVariantRules). The status is not touched.

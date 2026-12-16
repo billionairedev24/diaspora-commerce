@@ -49,5 +49,8 @@ func (s *interestStoreImpl) List(ctx context.Context, limit, offset int) ([]doma
 		}
 		out = append(out, i)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate interest: %w", err)
+	}
+	return out, nil
 }

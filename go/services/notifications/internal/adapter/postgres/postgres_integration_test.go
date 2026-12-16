@@ -193,7 +193,7 @@ func (e *env) drain(t *testing.T) {
 }
 
 func orderData() map[string]any {
-	return map[string]any{"firstName": "Ada", "orderNumber": "AT-1001", "total": "$42.00", "itemCount": 2, "estimatedDelivery": "by Tue, Oct 14", "orderUrl": "https://afrotransact.com/o/1"}
+	return map[string]any{"firstName": "Ada", "orderNumber": "AT-1001", "total": "$42.00", "itemCount": 2, "estimatedDelivery": "by Tue, Oct 14", "orderUrl": "https://afrotransact.com/o/1", "pickupOnly": false}
 }
 
 func TestPostgresIntegration(t *testing.T) {
@@ -274,7 +274,7 @@ func TestPostgresIntegration(t *testing.T) {
 		if err != nil || len(a) != 1 || len(b) != 1 || a[0].ID != b[0].ID {
 			t.Fatalf("%v %v %v", a, b, err)
 		}
-		if a[0].Subject != "Order AT-1001 is confirmed" || a[0].TemplateVersion != 3 { // 0003, then 0011 (S279 layout), supersede the v1 seed
+		if a[0].Subject != "Order AT-1001 is confirmed" || a[0].TemplateVersion != 4 { // 0003, 0011 (S279 layout), then 0033 (pickup wording) supersede v1
 			t.Fatalf("%+v", a[0])
 		}
 	})

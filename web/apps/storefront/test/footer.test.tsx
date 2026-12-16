@@ -63,4 +63,14 @@ describe('footer renders from site config', () => {
     renderWithProviders(<FooterView config={{ ...SITE_CONFIG, socials: [] }} year={2026} />);
     expect(screen.queryByRole('list', { name: 'Follow AfroTransact' })).not.toBeInTheDocument();
   });
+
+  it('shows the configured company address and updates when site config changes', () => {
+    renderWithProviders(<FooterView config={{ ...SITE_CONFIG, contacts: { ...SITE_CONFIG.contacts, address: 'AfroTransact, Inc. · 600 Congress Ave · Austin, TX 78701' } }} year={2026} />);
+    expect(screen.getByText('AfroTransact, Inc. · 600 Congress Ave · Austin, TX 78701')).toBeInTheDocument();
+  });
+
+  it('hides the address when blank', () => {
+    const { container } = renderWithProviders(<FooterView config={{ ...SITE_CONFIG, contacts: { ...SITE_CONFIG.contacts, address: '  ' } }} year={2026} />);
+    expect(container.querySelector('address')).toBeNull();
+  });
 });

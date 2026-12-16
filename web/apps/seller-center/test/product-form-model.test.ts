@@ -196,6 +196,34 @@ describe('one-step product form: attributes of the type, completion and quality'
     expect(toProductDraft(s, book).attributes).toEqual({ author: 'Ade Bello', pages: '240' });
   });
 
+  it('splits multi-word and unspaced number+unit attributes cleanly across fromDetail and toProductDraft', () => {
+    const netType = {
+      ...grocery,
+      attributes: [
+        ...grocery.attributes,
+        { key: 'net_weight', label: 'Net weight or volume', options: [], required: false, multiline: false, kind: 'NUMBER' as const, units: ['oz', 'lb', 'g', 'kg', 'fl oz', 'ml', 'l'], section: 'DETAILS' as const, help: null, taxFact: false, evidence: false, optionLabels: {} }
+      ]
+    };
+    const baseDetail = {
+      productId: 'p2', atin: 'AT2', status: 'LIVE' as const, statusLabel: 'Live', moderationNote: null,
+      categoryId: 'pt-rice', categoryRequestId: null, categoryPath: 'Groceries › Rice & grains', productType: 'grocery',
+      title: 'Premium Basmati Rice', attributes: { brand: 'Mama Kano', ingredients: 'Basmati rice', allergens: 'None', net_weight: '16 fl oz' },
+      images: [{ url: 'https://img/r.webp', width: 1600, height: 1600, contentType: 'image/webp' }],
+      variationTheme: '', variants: [{ atin: 'AT2-1', sellerSku: 'RICE-1', gtin: null, gtinExempt: true, options: {}, priceMinor: 2500, compareAtMinor: null, quantity: 10, images: [], sellerSkuGenerated: false, taxFacts: {}, taxStatus: 'READY' as const, missingTaxFacts: [] }],
+      preorderEligible: true, listing: { description: 'Aged basmati', condition: 'NEW' as const, keywords: [], fulfilment: 'SELLER' as const, packaging: null, handlingDays: 2, shipFromId: null, sizeChartId: null, fitNote: null, sellerBehaviour: {} },
+      currency: 'USD', version: 1, updatedAt: '2026-12-16T10:00:00Z'
+    };
+    const multiWord = fromDetail(baseDetail, netType);
+    expect(multiWord.attrs.net_weight).toBe('16');
+    expect(multiWord.units.net_weight).toBe('fl oz');
+    expect(toProductDraft(multiWord, netType).attributes.net_weight).toBe('16 fl oz');
+
+    const compact = fromDetail({ ...baseDetail, attributes: { ...baseDetail.attributes, net_weight: '5kg' } }, netType);
+    expect(compact.attrs.net_weight).toBe('5');
+    expect(compact.units.net_weight).toBe('kg');
+    expect(toProductDraft(compact, netType).attributes.net_weight).toBe('5 kg');
+  });
+
   it('counts the open required items per section', () => {
     const s = { ...withCategory(emptyForm(), cookbooks), title: 'Jollof Rice and Other Stories' };
     const status = sectionStatus(sectionsFor(book), validateForm(s, book));

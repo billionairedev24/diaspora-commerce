@@ -69,6 +69,7 @@ type staffCreate struct {
 
 type staffResource struct {
 	key, module, title string
+	roles              []string
 	columns            []domain.Column
 	// names marks the id fields of the record that people must see as names (see staff_names.go): the framework
 	// resolves them for every page it reads and puts the name under each ref's nameKey, which the columns show.
@@ -113,6 +114,10 @@ type staffResource struct {
 	// onlyAvailable leaves out the actions the record's stage or the staff member cannot take now, instead of showing
 	// them locked (applications: each step shows its own decisions only).
 	onlyAvailable bool
+}
+
+func (r *staffResource) roleAllowed(a domain.StaffAccess) bool {
+	return len(r.roles) == 0 || slices.ContainsFunc(r.roles, a.HasRole)
 }
 
 func (r *staffResource) id(o jobj) string {
@@ -494,6 +499,8 @@ func withMin(f domain.FormField, n int) domain.FormField {
 }
 
 func withMax(f domain.FormField, n int) domain.FormField { f.MaxLength = n; return f }
+
+func withSection(f domain.FormField, s string) domain.FormField { f.Section = s; return f }
 
 func withValue(f domain.FormField, v any) domain.FormField { f.Value = v; return f }
 

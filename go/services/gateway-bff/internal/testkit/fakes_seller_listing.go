@@ -62,6 +62,25 @@ func (u *Upstreams) catalogListingRoutes(mux *http.ServeMux) {
 		u.mu.Unlock()
 		writeJSON(w, 200, p)
 	})
+	mux.HandleFunc("PATCH /v1/products/{id}/price", func(w http.ResponseWriter, r *http.Request) {
+		if r.PathValue("id") != "prod-1" {
+			problem(w, 404, "catalog.product-not-found", "Product not found", nil)
+			return
+		}
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		if v, ok := b["version"].(float64); ok && v != 3 {
+			problem(w, 409, "catalog.concurrent-update", "This product was changed since you opened it", nil)
+			return
+		}
+		p := full(r.PathValue("id"))
+		p["status"], p["moderationNote"] = "LIVE", nil
+		variants := p["variants"].([]map[string]any)
+		if pm, ok := b["priceMinor"].(float64); ok {
+			variants[0]["priceMinor"] = int64(pm)
+		}
+		writeJSON(w, 200, p)
+	})
 	draftJSON := func(id string, d map[string]any) map[string]any {
 		out := map[string]any{"id": id, "productId": d["productId"], "title": d["title"], "categoryPath": d["categoryPath"],
 			"payload": d["payload"], "updatedAt": "2026-10-10T10:00:00Z", "version": d["version"], "todo": 4}

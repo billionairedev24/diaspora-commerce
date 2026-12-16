@@ -81,7 +81,13 @@ func (s *staffRecordsImpl) open(ctx context.Context, c *domain.Caller, name, lev
 		return nil, staffCtx{}, err
 	}
 	sc, err := s.r.require(ctx, c, r.module, level)
-	return r, sc, err
+	if err != nil {
+		return r, sc, err
+	}
+	if !r.roleAllowed(sc.access) {
+		return nil, staffCtx{}, domain.NewProblem(http.StatusForbidden, domain.CodeForbidden, "Forbidden", "Only a developer can open this.")
+	}
+	return r, sc, nil
 }
 
 func (s *staffRecordsImpl) List(ctx context.Context, c *domain.Caller, name string, in staffQueryInput) (domain.ResourcePage, error) {

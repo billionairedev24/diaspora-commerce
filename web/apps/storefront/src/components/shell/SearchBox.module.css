@@ -1,7 +1,56 @@
 .wrap { position: relative; }
 .form { display: flex; height: var(--at-size-control); border-radius: var(--at-radius-sm); overflow: hidden; background: var(--at-color-surface); }
 .form:focus-within { box-shadow: 0 0 0 3px var(--at-gold-500); }
-.dept { flex: none; width: 68px; border: 0; background: var(--at-color-surface-muted); color: var(--at-color-text); font-size: var(--at-text-xs); padding: 0 var(--at-space-1); cursor: pointer; }
+.dept {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--at-space-1);
+  min-width: 68px;
+  max-width: 152px;
+  height: 100%;
+  border: 0;
+  border-inline-end: 1px solid var(--at-color-border);
+  background: var(--at-color-surface-muted);
+  color: var(--at-color-text);
+  font-size: var(--at-text-xs);
+  font-weight: var(--at-weight-medium);
+  padding: 0 var(--at-space-2);
+  cursor: pointer;
+}
+.dept:focus-visible { outline: none; background: var(--at-color-surface-hover); }
+.deptLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deptCaret { flex: none; color: var(--at-color-text-muted); }
+.deptList {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(100% + 4px);
+  z-index: var(--at-z-dropdown);
+  min-width: 200px;
+  max-width: min(280px, 100%);
+  max-height: 360px;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--at-space-1) 0;
+  list-style: none;
+  background: var(--at-color-surface);
+  color: var(--at-color-text);
+  border: 1px solid var(--at-color-border);
+  border-radius: var(--at-radius-sm);
+  box-shadow: var(--at-shadow-lg);
+}
+.deptOption {
+  display: flex;
+  align-items: center;
+  gap: var(--at-space-2);
+  min-height: var(--at-size-touch);
+  padding: var(--at-space-1) var(--at-space-3);
+  font-size: var(--at-text-sm);
+  cursor: pointer;
+}
+.deptOption[data-active='true'] { background: var(--at-color-surface-hover); }
+.deptOption[aria-selected='true'] { font-weight: var(--at-weight-bold); }
+.deptCheck { width: 14px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--at-color-link); }
 .input { flex: 1; min-width: 0; border: 0; padding: 0 var(--at-space-3); font-size: var(--at-text-base); color: var(--at-color-text); background: var(--at-color-surface); outline: none; }
 .submit { width: 48px; border: 0; background: var(--at-color-action-primary); color: var(--at-color-action-primary-text); cursor: pointer; display: grid; place-items: center; }
 @media (hover: hover) {

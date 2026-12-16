@@ -1292,6 +1292,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/products/{productId}/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a listing variant's price inline
+         * @description catalog `PATCH /v1/products/{id}/price`. Updates `priceMinor` without re-validating product attributes or
+         *     listing details. 409 `CONFLICT` when `version` is stale.
+         */
+        patch: operations["updateProductPrice"];
+        trace?: never;
+    };
     "/v1/seller/product-drafts": {
         parameters: {
             query?: never;
@@ -5701,6 +5722,11 @@ export interface components {
         ProductUpdate: components["schemas"]["ProductDraft"] & {
             version?: number;
         };
+        ProductPriceUpdate: {
+            priceMinor: number;
+            variantAtin?: string;
+            version?: number;
+        };
         ProductVariant: {
             atin: string;
             sellerSku: string;
@@ -9496,6 +9522,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ProductUpdate"];
+            };
+        };
+        responses: {
+            /** @description Listing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingRow"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateProductPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: components["parameters"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductPriceUpdate"];
             };
         };
         responses: {

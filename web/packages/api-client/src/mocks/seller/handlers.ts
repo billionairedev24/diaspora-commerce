@@ -41,6 +41,7 @@ import {
   PickupWindowSchema,
   type PlanFeeCollectionView,
   ProductDraftSchema,
+  ProductPriceUpdateSchema,
   ResubmitSellingSchema,
   SellerAddressSchema,
   type SellerCoupon,
@@ -1616,6 +1617,27 @@ export const sellerHandlers = [
       return row;
     })
   ),
+  http.patch(
+    `${W}/products/:productId/price`,
+    route(async (ctx, p) => {
+      const b = await body(ctx.request, ProductPriceUpdateSchema);
+      require(ctx, 'listings', 'EDIT', 'SELLER');
+      const l = ctx.db.listings.find((x) => x.productId === p.productId);
+      if (!l) throw notFound('No such listing.');
+      if (l.status === 'TAKEN_DOWN') throw conflict('This listing was taken down and can’t be edited.');
+      const current = productDetail(ctx.db, l);
+      if (b.version !== undefined && b.version !== current.version) throw conflict('This listing changed since you opened it. Reload to see the latest version.');
+      const target = b.variantAtin ? current.variants.find((v) => v.atin.toUpperCase() === b.variantAtin!.toUpperCase()) : current.variants.length === 1 ? current.variants[0] : undefined;
+      if (!target) throw b.variantAtin ? notFound('Variant not found.') : invalid({ variants: 'Choose the variant to reprice' });
+      const nextVariants = current.variants.map((v) =>
+        v.atin === target.atin ? { ...v, priceMinor: b.priceMinor, compareAtMinor: v.compareAtMinor !== null && v.compareAtMinor <= b.priceMinor ? null : v.compareAtMinor } : v
+      );
+      ctx.db.productDetails[l.productId] = { ...current, variants: nextVariants, version: current.version + 1, updatedAt: ctx.now.toISOString() };
+      Object.assign(l, { priceMinor: Math.min(...nextVariants.map((v) => v.priceMinor)), updatedAt: ctx.now.toISOString() });
+      const { variants: _v, ...row } = l;
+      return row;
+    })
+  ),
   http.get(
     `${W}/listings/:productId`,
     route((ctx, p) => {
@@ -1719,6 +1741,27 @@ export const sellerHandlers = [
         variants: d.variants.map((v, i) => ({ ...(detailOf(l.productId, d, row, 0, '', '').variants[i] as SellerProductDetail['variants'][number]),
           atin: current.variants.find((c) => c.sellerSku.toUpperCase() === (v.sellerSku ?? '').toUpperCase())?.atin ?? '' })) };
       if (d.draftId) ctx.db.drafts = ctx.db.drafts.filter((x) => x.id !== d.draftId);
+      return row;
+    })
+  ),
+  http.patch(
+    `${W}/products/:productId/price`,
+    route(async (ctx, p) => {
+      const b = await body(ctx.request, ProductPriceUpdateSchema);
+      require(ctx, 'listings', 'EDIT', 'SELLER');
+      const l = ctx.db.listings.find((x) => x.productId === p.productId);
+      if (!l) throw notFound('No such listing.');
+      if (l.status === 'TAKEN_DOWN') throw conflict('This listing was taken down and can’t be edited.');
+      const current = productDetail(ctx.db, l);
+      if (b.version !== undefined && b.version !== current.version) throw conflict('This listing changed since you opened it. Reload to see the latest version.');
+      const target = b.variantAtin ? current.variants.find((v) => v.atin.toUpperCase() === b.variantAtin!.toUpperCase()) : current.variants.length === 1 ? current.variants[0] : undefined;
+      if (!target) throw b.variantAtin ? notFound('Variant not found.') : invalid({ variants: 'Choose the variant to reprice' });
+      const nextVariants = current.variants.map((v) =>
+        v.atin === target.atin ? { ...v, priceMinor: b.priceMinor, compareAtMinor: v.compareAtMinor !== null && v.compareAtMinor <= b.priceMinor ? null : v.compareAtMinor } : v
+      );
+      ctx.db.productDetails[l.productId] = { ...current, variants: nextVariants, version: current.version + 1, updatedAt: ctx.now.toISOString() };
+      Object.assign(l, { priceMinor: Math.min(...nextVariants.map((v) => v.priceMinor)), updatedAt: ctx.now.toISOString() });
+      const { variants: _v, ...row } = l;
       return row;
     })
   ),

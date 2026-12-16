@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.afrotransact.catalog.application.CreateProductCommand;
+import com.afrotransact.catalog.application.UpdatePriceCommand;
 import com.afrotransact.catalog.application.UpdateProductCommand;
 import com.afrotransact.catalog.domain.FlagSource;
 import com.afrotransact.catalog.domain.FulfilmentMode;
@@ -89,6 +90,20 @@ final class ProductDtos {
                     images.stream().map(ImageDto::toDomain).toList(), variationTheme,
                     variants.stream().map(VariantRequest::toDomain).toList(), preorderEligible, shipsNow,
                     listing == null ? null : listing.toDomain(), version, draftId);
+        }
+    }
+
+    @Schema(name = "UpdatePriceRequest", description = "Inline price update for one variant without re-validating "
+            + "product attributes or listing details")
+    record UpdatePriceRequest(
+            @NotNull Long priceMinor,
+            @Schema(description = "Target variant ATIN; optional when the product has exactly one variant")
+            String variantAtin,
+            @Schema(description = "Expected product version (409 when the product changed since)")
+            Long version) {
+
+        UpdatePriceCommand toCommand() {
+            return new UpdatePriceCommand(priceMinor, variantAtin, version);
         }
     }
 

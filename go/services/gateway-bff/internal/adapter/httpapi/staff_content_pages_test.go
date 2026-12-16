@@ -29,6 +29,7 @@ import (
 // agent (VIEW).
 var contentStaff = map[string][]any{
 	"admin":     {[]string{"platform.super_admin"}, []string{"content:legal.view", "content:legal.edit", "content:site.view", "content:site.edit"}},
+	"developer": {[]string{"platform.super_admin", "platform.developer"}, []string{"content:legal.view", "content:legal.edit", "content:site.view", "content:site.edit", "content:careers.edit"}},
 	"marketer":  {[]string{"platform.marketing"}, []string{"content:legal.view", "content:legal.edit", "content:site.view", "content:site.edit"}},
 	"support":   {[]string{"platform.customer_support"}, []string{"content:legal.view", "content:site.view"}},
 	"approver2": {[]string{"platform.super_admin"}, []string{"content:legal.view", "content:legal.edit", "content:site.view", "content:site.edit"}},
@@ -329,6 +330,18 @@ func TestStaffContentPages(t *testing.T) {
 	}
 	if rows["record/about"]["editor"] != "developer" || rows["record/site-settings"]["resource"] != "site-settings" || rows["record/notification-templates"]["consoleHref"] == nil {
 		t.Errorf("record rows = %v", rows)
+	}
+	if rows["record/careers"] != nil || rows["record/cookie-table"] != nil {
+		t.Errorf("non-developer should not see careers or cookie-table in published pages: %v", rows)
+	}
+	devIdx := do("developer", "GET", "/v1/staff/content/pages", nil, 200)
+	devRows := map[string]map[string]any{}
+	for _, it := range devIdx["items"].([]any) {
+		m := it.(map[string]any)
+		devRows[m["kind"].(string)+"/"+m["key"].(string)] = m
+	}
+	if devRows["record/careers"] == nil || devRows["record/cookie-table"] == nil {
+		t.Errorf("developer should see careers and cookie-table in published pages: %v", devRows)
 	}
 	for _, r := range rows {
 		if u, ok := r["liveUrl"].(string); ok && !strings.HasPrefix(u, "https://") {

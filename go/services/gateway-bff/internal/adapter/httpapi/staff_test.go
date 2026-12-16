@@ -325,6 +325,9 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "developer":
 			writeJ(w, 200, map[string]any{"id": "stf-9", "firstName": "Dayo", "lastName": "Bello", "email": "dayo@afrotransact.com", "principalType": "STAFF",
 				"roles": []string{"account.customer", "platform.developer"}, "permissions": adminPerms})
+		case "dev_admin":
+			writeJ(w, 200, map[string]any{"id": "stf-5", "firstName": "Elena", "lastName": "Petrova", "email": "elena@afrotransact.com", "principalType": "STAFF",
+				"roles": []string{"account.customer", "platform.super_admin", "platform.developer"}, "permissions": adminPerms})
 		case "auditor":
 			writeJ(w, 200, map[string]any{"id": "stf-7", "firstName": "Kofi", "lastName": "Mensah", "email": "kofi@afrotransact.com", "principalType": "STAFF",
 				"roles": []string{"platform.auditor"}, "permissions": []string{"audit:read", "payments:read", "orgs:read"}})
@@ -894,13 +897,13 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJ(w, 200, rt)
 		}
 	// content
-	case p == "/v1/markets/draft/countries":
-		writeJ(w, 200, []any{map[string]any{"code": "CA", "name": "Canada", "status": "COMING_SOON", "regionCount": 13, "liveRegions": 0}})
 	case strings.HasPrefix(p, "/v1/markets/"):
 		writeJ(w, 200, map[string]any{"code": "CA", "name": "Canada", "status": "COMING_SOON", "regions": []any{map[string]any{"code": "ON", "name": "Ontario", "capabilities": map[string]any{"sell": true}}}})
 	case p == "/v1/site-config/settings" || p == "/v1/site-config":
 		writeJ(w, 200, map[string]any{"revision": 14, "smsProgramName": "AfroTransact Alerts", "contacts": map[string]any{"supportPhone": "+18324300000", "supportPhoneDisplay": "(832) 430-0000",
-			"emails": map[string]any{"support": "help@afrotransact.com"}}, "socials": []any{map[string]any{"network": "instagram", "url": "https://instagram.com/afrotransact"}}})
+			"emails":  map[string]any{"support": "help@afrotransact.com"},
+			"address": map[string]any{"name": "AfroTransact, Inc.", "line1": "200 Congress Ave", "line2": "Suite 100", "city": "Austin", "region": "TX", "postalCode": "78701", "country": "US"}},
+			"socials": []any{map[string]any{"network": "instagram", "url": "https://instagram.com/afrotransact"}}})
 	case p == "/v1/legal":
 		writeJ(w, 200, map[string]any{"documents": []any{
 			map[string]any{"key": "privacy", "title": "Privacy Notice", "version": "4.0", "effectiveDate": "2026-09-01", "draftBanner": false},
@@ -1171,9 +1174,11 @@ func TestStaffContractConformance(t *testing.T) {
 			continue // a lookup shows nothing until an id is searched for; checked below
 		}
 		who := "admin"
-		if res == "identity-providers" {
-			// The sign-in provider settings are for developers only: Super Admin is refused.
+		if res == "identity-providers" || res == "careers-jobs" || res == "cookie-definitions" {
+			// Sign-in providers, careers, and cookie definitions are for developers only: other roles are refused.
 			do("admin", "GET", "/v1/staff/resources/"+res+"?size=10", nil, 403)
+			do("support", "GET", "/v1/staff/resources/"+res+"?size=10", nil, 403)
+			do("auditor", "GET", "/v1/staff/resources/"+res+"?size=10", nil, 403)
 			who = "developer"
 		}
 		pg := do(who, "GET", "/v1/staff/resources/"+res+"?size=10", nil, 200)
@@ -1519,10 +1524,27 @@ func TestStaffContractConformance(t *testing.T) {
 	do("admin", "POST", "/v1/staff/resources/tax-rates", map[string]any{"values": map[string]any{"state": "TX", "zipPrefix": "770", "name": "Houston", "rate": 0.02}}, 201)
 	do("admin", "POST", "/v1/staff/resources/announcements", map[string]any{"values": map[string]any{"name": "Free delivery", "text": "Free delivery over $49", "startsAt": "2026-10-10T00:00:00Z"}}, 201)
 	do("admin", "PATCH", "/v1/staff/resources/markets/CA", map[string]any{"values": map[string]any{"status": "LIVE", "launchNote": "Ontario first"}}, 200)
+	siteSheet := do("admin", "GET", "/v1/staff/resources/site-settings/site", nil, 200)
+	var sawAddress bool
+	for _, sec := range siteSheet["sections"].([]any) {
+		m := sec.(map[string]any)
+		if m["title"] == "Company address" {
+			sawAddress = true
+		}
+	}
+	if !sawAddress {
+		t.Fatalf("site-settings sheet missing Company address section: %v", siteSheet["sections"])
+	}
 	do("admin", "PATCH", "/v1/staff/resources/site-settings/site", map[string]any{"values": map[string]any{"supportPhone": "(832) 430-0000",
-		"supportEmail": "help@afrotransact.com", "smsProgramName": "AfroTransact Alerts", "summary": "New TikTok", "socialNetwork.1": "tiktok", "socialUrl.1": "https://tiktok.com/@afrotransact"}}, 200)
-	if b := f.bodies["PUT /v1/site-config"]; b["expectedRevision"] != float64(14) || len(b["socials"].([]any)) != 1 ||
-		b["contacts"].(map[string]any)["supportPhone"] != "+18324300000" || b["contacts"].(map[string]any)["supportPhoneDisplay"] != "+1 (832) 430-0000" {
+		"supportEmail": "help@afrotransact.com", "smsProgramName": "AfroTransact Alerts",
+		"addressName": "AfroTransact, Inc.", "addressLine1": "600 Congress Ave", "addressLine2": "Suite 400",
+		"addressCity": "Austin", "addressRegion": "TX", "addressPostalCode": "78701", "addressCountry": "US",
+		"summary": "New TikTok and address", "socialNetwork.1": "tiktok", "socialUrl.1": "https://tiktok.com/@afrotransact"}}, 200)
+	b := f.bodies["PUT /v1/site-config"]
+	savedAddr := b["contacts"].(map[string]any)["address"].(map[string]any)
+	if b["expectedRevision"] != float64(14) || len(b["socials"].([]any)) != 1 ||
+		b["contacts"].(map[string]any)["supportPhone"] != "+18324300000" || b["contacts"].(map[string]any)["supportPhoneDisplay"] != "+1 (832) 430-0000" ||
+		savedAddr["city"] != "Austin" || savedAddr["line1"] != "600 Congress Ave" || savedAddr["postalCode"] != "78701" {
 		t.Fatalf("site config body = %v", b)
 	}
 	do("support", "PATCH", "/v1/staff/resources/markets/CA", map[string]any{"values": map[string]any{"status": "LIVE"}}, 403)
@@ -1568,47 +1590,50 @@ func TestStaffContractConformance(t *testing.T) {
 	}
 	newHelp["slug"] = "shipping"
 	do("admin", "POST", "/v1/staff/resources/help-articles", map[string]any{"values": newHelp}, 422)
-	// Careers: open roles are edited, opened and closed in the console, with bullets typed one per line.
-	jobs := do("admin", "GET", "/v1/staff/resources/careers-jobs", nil, 200)
+	// Careers: open roles are edited, opened and closed in the console (developer role only), with bullets typed one per line.
+	do("admin", "GET", "/v1/staff/resources/careers-jobs", nil, 403)
+	jobs := do("developer", "GET", "/v1/staff/resources/careers-jobs", nil, 200)
 	if rows := jobs["rows"].([]any); len(rows) != 1 || rows[0].(map[string]any)["id"] != "support-agent-houston" {
 		t.Fatalf("careers rows = %v", jobs)
 	}
-	careerJob := do("admin", "GET", "/v1/staff/resources/careers-jobs/support-agent-houston", nil, 200)
+	careerJob := do("dev_admin", "GET", "/v1/staff/resources/careers-jobs/support-agent-houston", nil, 200)
 	if careerJob["actions"] == nil || careerJob["editForm"] == nil {
 		t.Fatalf("job sheet = %v", careerJob)
 	}
-	do("admin", "POST", "/v1/staff/resources/careers-jobs/support-agent-houston/actions/open", map[string]any{}, 200)
+	do("dev_admin", "POST", "/v1/staff/resources/careers-jobs/support-agent-houston/actions/open", map[string]any{}, 200)
 	if b := f.bodies["PUT /v1/careers/jobs/support-agent-houston"]; b["status"] != "OPEN" || b["title"] != "Support agent" {
 		t.Fatalf("open body = %v", b)
 	}
 	jobValues := map[string]any{"title": "Support agent", "team": "Operations", "location": "Houston, TX", "type": "Full-time", "pay": "$22-26/hr", "status": "OPEN", "summary": "Help shoppers.",
 		"responsibilities": "- Answer chats\n\nResolve cases ", "requirements": "Fluent English", "sortOrder": 5}
-	do("admin", "PATCH", "/v1/staff/resources/careers-jobs/support-agent-houston", map[string]any{"values": jobValues}, 200)
+	do("dev_admin", "PATCH", "/v1/staff/resources/careers-jobs/support-agent-houston", map[string]any{"values": jobValues}, 200)
 	if b := f.bodies["PUT /v1/careers/jobs/support-agent-houston"]; len(b["responsibilities"].([]any)) != 2 || b["responsibilities"].([]any)[0] != "Answer chats" || b["sortOrder"] != float64(5) {
 		t.Fatalf("job body = %v", b)
 	}
-	do("admin", "POST", "/v1/staff/resources/careers-jobs", map[string]any{"values": map[string]any{"id": "x"}}, 422)
+	do("dev_admin", "POST", "/v1/staff/resources/careers-jobs", map[string]any{"values": map[string]any{"id": "x"}}, 422)
 	newJob := map[string]any{"id": "data-engineer-remote-us"}
 	for k, v := range jobValues {
 		newJob[k] = v
 	}
-	do("admin", "POST", "/v1/staff/resources/careers-jobs", map[string]any{"values": newJob}, 201)
+	do("dev_admin", "POST", "/v1/staff/resources/careers-jobs", map[string]any{"values": newJob}, 201)
 	if b := f.bodies["POST /v1/careers/jobs"]; b["id"] != "data-engineer-remote-us" || b["job"].(map[string]any)["team"] != "Operations" {
 		t.Fatalf("create job body = %v", b)
 	}
+	do("admin", "PATCH", "/v1/staff/resources/careers-jobs/support-agent-houston", map[string]any{"values": jobValues}, 403)
 	do("support", "PATCH", "/v1/staff/resources/careers-jobs/support-agent-houston", map[string]any{"values": jobValues}, 403)
-	// Cookies: the table on the cookie notice.
-	cookies := do("admin", "GET", "/v1/staff/resources/cookie-definitions", nil, 200)
+	// Cookies: the table on the cookie notice (developer role only).
+	do("admin", "GET", "/v1/staff/resources/cookie-definitions", nil, 403)
+	cookies := do("developer", "GET", "/v1/staff/resources/cookie-definitions", nil, 200)
 	if rows := cookies["rows"].([]any); len(rows) != 1 || rows[0].(map[string]any)["cells"].(map[string]any)["categoryName"] != "Strictly necessary" {
 		t.Fatalf("cookie rows = %v", cookies)
 	}
-	do("admin", "PATCH", "/v1/staff/resources/cookie-definitions/at_session", map[string]any{"values": map[string]any{"provider": "AfroTransact", "purpose": "Keeps you signed in", "duration": "Session", "category": "necessary"}}, 200)
+	do("dev_admin", "PATCH", "/v1/staff/resources/cookie-definitions/at_session", map[string]any{"values": map[string]any{"provider": "AfroTransact", "purpose": "Keeps you signed in", "duration": "Session", "category": "necessary"}}, 200)
 	if b := f.bodies["PUT /v1/consent/cookies/at_session"]; b["category"] != "necessary" || b["duration"] != "Session" {
 		t.Fatalf("cookie body = %v", b)
 	}
-	do("admin", "POST", "/v1/staff/resources/cookie-definitions", map[string]any{"values": map[string]any{"name": "at_theme", "provider": "AfroTransact", "purpose": "Dark mode", "duration": "1 year", "category": "functional"}}, 201)
-	do("admin", "POST", "/v1/staff/resources/cookie-definitions", map[string]any{"values": map[string]any{"name": "bad name!", "provider": "x", "purpose": "x", "duration": "x", "category": "necessary"}}, 422)
-	do("admin", "POST", "/v1/staff/resources/cookie-definitions/at_session/actions/delete", map[string]any{}, 200)
+	do("dev_admin", "POST", "/v1/staff/resources/cookie-definitions", map[string]any{"values": map[string]any{"name": "at_theme", "provider": "AfroTransact", "purpose": "Dark mode", "duration": "1 year", "category": "functional"}}, 201)
+	do("dev_admin", "POST", "/v1/staff/resources/cookie-definitions", map[string]any{"values": map[string]any{"name": "bad name!", "provider": "x", "purpose": "x", "duration": "x", "category": "necessary"}}, 422)
+	do("dev_admin", "POST", "/v1/staff/resources/cookie-definitions/at_session/actions/delete", map[string]any{}, 200)
 	do("admin", "POST", "/v1/staff/resources/claims/clm-1/notes", map[string]any{"text": "Called the seller"}, 503)
 
 	// Exports: small ones finish within the request, behind a signed, expiring link.

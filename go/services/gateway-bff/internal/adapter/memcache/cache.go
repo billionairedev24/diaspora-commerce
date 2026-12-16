@@ -58,6 +58,12 @@ func (c *cacheImpl) Set(key string, value []byte, ttl time.Duration) {
 	c.entries[key] = entry{value: value, expires: c.now().Add(ttl)}
 }
 
+func (c *cacheImpl) Delete(key string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.entries, key)
+}
+
 func (c *cacheImpl) evict() {
 	now := c.now()
 	for k, e := range c.entries {

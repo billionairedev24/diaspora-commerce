@@ -88,8 +88,12 @@ class ProductServiceNotYourPageTest {
         assertThatThrownBy(() -> service.setPreorderFlags(p.id(), true, false))
                 .isInstanceOfSatisfying(ForbiddenActionException.class,
                         e -> assertThat(e.code()).isEqualTo("catalog.not-your-page"));
+        assertThatThrownBy(() -> service.updatePrice(p.id(), new UpdatePriceCommand(999, null, null)))
+                .isInstanceOfSatisfying(ForbiddenActionException.class,
+                        e -> assertThat(e.code()).isEqualTo("catalog.not-your-page"));
         verify(writer, never()).update(any(), any());
         verify(products, never()).update(any());
+        verify(products, never()).updateWithVariants(any());
     }
 
     @Test

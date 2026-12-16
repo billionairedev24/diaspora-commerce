@@ -86,7 +86,7 @@ func careersJobsResource() *staffResource {
 		}
 	}
 	return &staffResource{
-		key: "careers-jobs", module: "siteCfg", title: "Careers", statusKey: "status",
+		key: "careers-jobs", module: "siteCfg", roles: []string{domain.RoleDeveloper}, title: "Careers", statusKey: "status",
 		columns: []domain.Column{col("title", "Role", "strong", 30), col("team", "Team", "text", 16), col("location", "Location", "text", 18), col("type", "Type", "text", 12),
 			col("status", "Status", "status", 12), col("postedAt", "Opened", "date", 12)},
 		facets:     domain.StaffFacets("OPEN", "DRAFT", "CLOSED"),
@@ -200,7 +200,7 @@ func cookieDefinitionsResource() *staffResource {
 			Body: jobj{"provider": vs(v, "provider"), "purpose": vs(v, "purpose"), "duration": vs(v, "duration"), "category": vs(v, "category")}}
 	}
 	return &staffResource{
-		key: "cookie-definitions", module: "siteCfg", title: "Cookies",
+		key: "cookie-definitions", module: "siteCfg", roles: []string{domain.RoleDeveloper}, title: "Cookies",
 		columns:    []domain.Column{col("name", "Cookie", "mono", 22), col("provider", "Set by", "text", 18), col("categoryName", "Category", "text", 16), col("duration", "Lives", "text", 12), col("purpose", "Purpose", "text", 32)},
 		idOf:       func(o jobj) string { return jstr(o, "name") },
 		list:       list,

@@ -89,12 +89,18 @@ var StaffNav = []StaffNavGroupDef{
 	}},
 }
 
+// RoleDeveloper is the platform developer role allowed to access developer-restricted settings.
+const RoleDeveloper = "platform.developer"
+
 // StaffAccess is a staff member's effective access: platform roles, effective permissions and the module matrix.
 type StaffAccess struct {
 	Roles       []string
 	Permissions []string
 	Matrix      ModuleMatrix
 }
+
+// HasRole reports whether the staff member holds the given platform role.
+func (a StaffAccess) HasRole(role string) bool { return slices.Contains(a.Roles, role) }
 
 // Can reports whether the staff member holds a permission.
 func (a StaffAccess) Can(permission string) bool { return slices.Contains(a.Permissions, permission) }

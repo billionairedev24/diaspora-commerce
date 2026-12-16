@@ -149,6 +149,44 @@ func normalisePhone(in string) (e164, display string, ok bool) {
 	return e164, "+" + digits[:len(digits)-10] + " " + digits[len(digits)-10:len(digits)-7] + " " + digits[len(digits)-7:len(digits)-4] + " " + digits[len(digits)-4:], true
 }
 
+func siteAddressLine(o jobj) string {
+	name := jstr(o, "contacts.address.name")
+	line1 := jstr(o, "contacts.address.line1")
+	line2 := jstr(o, "contacts.address.line2")
+	city := jstr(o, "contacts.address.city")
+	region := jstr(o, "contacts.address.region")
+	postal := jstr(o, "contacts.address.postalCode")
+	if name == "" && line1 == "" && city == "" && region == "" && postal == "" {
+		return ""
+	}
+	street := line1
+	if line2 != "" {
+		if street != "" {
+			street += ", " + line2
+		} else {
+			street = line2
+		}
+	}
+	var locality string
+	switch {
+	case city != "" && region != "":
+		locality = strings.TrimSpace(city + ", " + region + " " + postal)
+	case city != "":
+		locality = strings.TrimSpace(city + " " + postal)
+	case region != "":
+		locality = strings.TrimSpace(region + " " + postal)
+	default:
+		locality = postal
+	}
+	parts := []string{}
+	for _, p := range []string{name, street, locality} {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
 func siteSettingsResource() *staffResource {
 	get := func(ctx context.Context, sc staffCtx, _ string) (jobj, error) {
 		var o jobj
@@ -156,6 +194,7 @@ func siteSettingsResource() *staffResource {
 			return nil, err
 		}
 		o["id"] = "site"
+		o["addressSummary"] = siteAddressLine(o)
 		for _, s := range objs(o, "socials") {
 			o["social."+jstr(s, "network")] = jstr(s, "url")
 		}
@@ -163,8 +202,8 @@ func siteSettingsResource() *staffResource {
 	}
 	return &staffResource{
 		key: "site-settings", module: "siteCfg", title: "Site settings",
-		columns: []domain.Column{col("contacts.supportPhoneDisplay", "Support phone", "text", 22), col("contacts.emails.support", "Support email", "text", 28),
-			col("smsProgramName", "SMS program", "text", 20), col("revision", "Revision", "number", 12), col("updatedAt", "Updated", "datetime", 18)},
+		columns: []domain.Column{col("contacts.supportPhoneDisplay", "Support phone", "text", 18), col("contacts.emails.support", "Support email", "text", 22),
+			col("addressSummary", "Address", "text", 28), col("smsProgramName", "SMS program", "text", 14), col("revision", "Revision", "number", 8), col("updatedAt", "Updated", "datetime", 10)},
 		list: func(ctx context.Context, sc staffCtx, _ staffQuery) (staffList, error) {
 			o, err := get(ctx, sc, "site")
 			if err != nil {
@@ -182,8 +221,8 @@ func siteSettingsResource() *staffResource {
 			for _, s := range objs(o, "socials") {
 				links.Fields = append(links.Fields, domain.DetailField{Label: domain.Humanize(jstr(s, "network")), Value: jstr(s, "url"), Kind: "link", Href: jstr(s, "url")})
 			}
-			out := autoSections(o, "", "socials", "identityProviders", "locales")
-			for _, sec := range out {
+			out := autoSections(o, "", "socials", "identityProviders", "locales", "contacts", "addressSummary")
+			for i, sec := range out {
 				if sec.Title == "Details" {
 					kept := []domain.DetailField{}
 					for _, f := range sec.Fields {
@@ -191,9 +230,31 @@ func siteSettingsResource() *staffResource {
 							kept = append(kept, f)
 						}
 					}
-					sec.Fields = kept
+					out[i].Fields = kept
 				}
 			}
+			contacts := domain.DetailSection{
+				Title: "Contacts",
+				Fields: []domain.DetailField{
+					{Label: "Support phone", Value: displayValue(at(o, "contacts.supportPhone")), Kind: "text"},
+					{Label: "Support phone display", Value: displayValue(at(o, "contacts.supportPhoneDisplay")), Kind: "text"},
+					{Label: "Support email", Value: displayValue(at(o, "contacts.emails.support")), Kind: "text"},
+				},
+			}
+			address := domain.DetailSection{
+				Title: "Company address",
+				Fields: []domain.DetailField{
+					{Label: "Formatted address", Value: displayValue(siteAddressLine(o)), Kind: "text"},
+					{Label: "Company name", Value: displayValue(at(o, "contacts.address.name")), Kind: "text"},
+					{Label: "Street line 1", Value: displayValue(at(o, "contacts.address.line1")), Kind: "text"},
+					{Label: "Suite / unit", Value: displayValue(at(o, "contacts.address.line2")), Kind: "text"},
+					{Label: "City", Value: displayValue(at(o, "contacts.address.city")), Kind: "text"},
+					{Label: "State / region", Value: displayValue(at(o, "contacts.address.region")), Kind: "text"},
+					{Label: "Postal code", Value: displayValue(at(o, "contacts.address.postalCode")), Kind: "text"},
+					{Label: "Country", Value: displayValue(at(o, "contacts.address.country")), Kind: "text"},
+				},
+			}
+			out = append(out, contacts, address)
 			return append(out, links)
 		},
 		version: func(o jobj) string { return jstr(o, "revision") },
@@ -206,6 +267,13 @@ func siteSettingsResource() *staffResource {
 					inSection(withValue(withPattern(ff("whatsappCommunityUrl", "WhatsApp community link (email footers)", "text", false),
 						`^https://(chat\.whatsapp\.com/|(www\.)?whatsapp\.com/channel/)`, "Use the invite link, like https://chat.whatsapp.com/AbCdEf123456"),
 						jstr(o, "whatsappCommunityUrl")), "Contact"),
+					inSection(withValue(withMax(ff("addressName", "Company / legal name", "text", true), 120), jstr(o, "contacts.address.name")), "Company address"),
+					inSection(withValue(withMax(ff("addressLine1", "Street address", "text", true), 160), jstr(o, "contacts.address.line1")), "Company address"),
+					inSection(withValue(withMax(ff("addressLine2", "Suite / unit", "text", false), 120), jstr(o, "contacts.address.line2")), "Company address"),
+					inSection(withValue(withMax(ff("addressCity", "City", "text", true), 100), jstr(o, "contacts.address.city")), "Company address"),
+					inSection(withValue(withMax(ff("addressRegion", "State / region", "text", true), 60), jstr(o, "contacts.address.region")), "Company address"),
+					inSection(withValue(withMax(ff("addressPostalCode", "Postal code", "text", true), 20), jstr(o, "contacts.address.postalCode")), "Company address"),
+					inSection(withValue(withPattern(withMax(ff("addressCountry", "Country (ISO 2-letter)", "text", true), 2), `^[A-Z]{2}$`, "Use the 2-letter uppercase country code, e.g. US."), jstr(o, "contacts.address.country")), "Company address"),
 				}
 				// Social links: up to six, in the order shown in the footer. Choosing the network chooses its icon.
 				opts := []domain.FieldOption{{Value: "", Label: "None"}}
@@ -240,7 +308,22 @@ func siteSettingsResource() *staffResource {
 					return domain.ValidationProblem(map[string]string{"supportPhone": "Enter a phone number WhatsApp can message, like (512) 508-8885 or +234 803 123 4567."})
 				}
 				emails["support"] = vs(v, "supportEmail")
-				contacts["emails"], contacts["supportPhone"], contacts["supportPhoneDisplay"] = emails, e164, display
+				addr, _ := contacts["address"].(map[string]any)
+				if addr == nil {
+					addr = jobj{}
+				}
+				addr["name"] = vs(v, "addressName")
+				addr["line1"] = vs(v, "addressLine1")
+				if l2 := vs(v, "addressLine2"); l2 != "" {
+					addr["line2"] = l2
+				} else {
+					addr["line2"] = nil
+				}
+				addr["city"] = vs(v, "addressCity")
+				addr["region"] = vs(v, "addressRegion")
+				addr["postalCode"] = vs(v, "addressPostalCode")
+				addr["country"] = strings.ToUpper(vs(v, "addressCountry"))
+				contacts["emails"], contacts["address"], contacts["supportPhone"], contacts["supportPhoneDisplay"] = emails, addr, e164, display
 				socials := []jobj{}
 				seen := map[string]bool{}
 				problems := map[string]string{}
@@ -271,7 +354,11 @@ func siteSettingsResource() *staffResource {
 						body[k] = val
 					}
 				}
-				return sc.call(ctx, sc.up.Content, port.StaffCall{Method: http.MethodPut, Path: "/v1/site-config", Body: body}, nil)
+				if err := sc.call(ctx, sc.up.Content, port.StaffCall{Method: http.MethodPut, Path: "/v1/site-config", Body: body}, nil); err != nil {
+					return err
+				}
+				sc.invalidateCache("content:site-config")
+				return nil
 			}},
 	}
 }

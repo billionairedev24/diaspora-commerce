@@ -134,6 +134,19 @@ func (k *sellerListingImpl) Update(ctx context.Context, bearer, productID string
 	return p, err
 }
 
+func (k *sellerListingImpl) UpdatePrice(ctx context.Context, bearer, productID string, u domain.ProductPriceUpdate) (port.CatalogOwnProduct, error) {
+	body := map[string]any{"priceMinor": u.PriceMinor}
+	if strings.TrimSpace(u.VariantATIN) != "" {
+		body["variantAtin"] = strings.TrimSpace(u.VariantATIN)
+	}
+	if u.Version != nil {
+		body["version"] = *u.Version
+	}
+	var p port.CatalogOwnProduct
+	_, err := call(ctx, k.c, httpclient.Request{Method: http.MethodPatch, Path: productPath(productID) + "/price", Bearer: bearer, UserBearer: true, JSON: body}, &p)
+	return p, err
+}
+
 func (k *sellerListingImpl) Drafts(ctx context.Context, bearer string, q port.DraftsQuery) ([]port.CatalogDraft, int64, error) {
 	query := url.Values{"page": {strconv.Itoa(q.Page)}, "size": {strconv.Itoa(q.Size)}}
 	if q.Q != "" {

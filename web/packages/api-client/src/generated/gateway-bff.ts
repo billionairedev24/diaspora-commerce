@@ -480,6 +480,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/delivery-location/interest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave an email to hear when AfroTransact reaches the session's place (write-only, always 202) */
+        post: operations["notifyWhenAvailable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/geo/address-suggestions": {
         parameters: {
             query?: never;
@@ -4688,6 +4705,8 @@ export interface components {
              */
             label: string;
             serviceable: boolean;
+            /** @description Why the place is not served, in plain words (only when serviceable is false). */
+            message?: string;
             /**
              * @description `chosen` the shopper picked it; `detected` approximated from the request's edge location headers (or the local override) on the first visit; `default` the market's default.
              * @enum {string}
@@ -7704,6 +7723,38 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationProblem"];
+        };
+    };
+    notifyWhenAvailable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                    name?: string;
+                    source?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        saved?: boolean;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     suggestAddresses: {

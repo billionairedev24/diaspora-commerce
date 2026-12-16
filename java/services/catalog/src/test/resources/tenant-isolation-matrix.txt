@@ -9,6 +9,7 @@ GET /v1/products/atin/{atin} | ORG_OWNED | ProductServiceImpl.getByAtin: ensureV
 GET /v1/products/{id} | ORG_OWNED | ProductServiceImpl.get: ensureVisible (token org vs owner org) | CatalogTenantIsolationTest
 POST /v1/products | ORG_OWNED | ProductServiceImpl.create: owner = owners.ownerFor(actor), never from the body | CatalogTenantIsolationTest
 PUT /v1/products/{id} | ORG_OWNED | ProductServiceImpl.requireEditable: ensureOwnerOrStaff + requireOwned | CatalogTenantIsolationTest
+PATCH /v1/products/{id}/price | ORG_OWNED | ProductServiceImpl.requireEditable: ensureOwnerOrStaff + requireOwned | CatalogTenantIsolationTest
 PUT /v1/products/{id}/preorder-flags | ORG_OWNED | ProductServiceImpl.requireEditable | CatalogTenantIsolationTest
 POST /v1/products/{id}/pause | ORG_OWNED | ProductServiceImpl.requireEditable | CatalogTenantIsolationTest
 POST /v1/products/{id}/resume | ORG_OWNED | ProductServiceImpl.requireEditable | CatalogTenantIsolationTest

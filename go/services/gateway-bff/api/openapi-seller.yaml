@@ -1382,6 +1382,28 @@ paths:
         '422': {$ref: '#/components/responses/ValidationProblem'}
         '502': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
+  /v1/seller/products/{productId}/price:
+    patch:
+      tags: [Listings]
+      operationId: updateProductPrice
+      security: [{sessionCookie: []}]
+      summary: Update a listing variant's price inline
+      description: |
+        catalog `PATCH /v1/products/{id}/price`. Updates `priceMinor` without re-validating product attributes or
+        listing details. 409 `CONFLICT` when `version` is stale.
+      parameters: [{$ref: '#/components/parameters/ProductId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProductPriceUpdate'}}}
+      responses:
+        '200': {description: Listing, content: {application/json: {schema: {$ref: '#/components/schemas/ListingRow'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
   /v1/seller/product-drafts:
     get:
       tags: [Listings]
@@ -5844,6 +5866,13 @@ components:
         - type: object
           properties:
             version: {type: integer, minimum: 0}
+    ProductPriceUpdate:
+      type: object
+      required: [priceMinor]
+      properties:
+        priceMinor: {type: integer, minimum: 1}
+        variantAtin: {type: string}
+        version: {type: integer, minimum: 0}
     ProductVariant:
       type: object
       required: [atin, sellerSku, gtin, gtinExempt, options, priceMinor, compareAtMinor, quantity, images]

@@ -2,8 +2,11 @@ package com.afrotransact.catalog.application;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 
@@ -21,6 +24,7 @@ import com.afrotransact.platform.security.PermissionChecker;
 import com.afrotransact.platform.security.PrincipalType;
 import com.afrotransact.platform.security.relationship.FgaObject;
 import com.afrotransact.platform.security.relationship.ResourceAccessChecker;
+import com.afrotransact.platform.web.error.ConflictException;
 import com.afrotransact.platform.web.error.ForbiddenActionException;
 import com.afrotransact.platform.web.error.NotFoundException;
 import org.springframework.stereotype.Service;
@@ -69,6 +73,56 @@ class ProductServiceImpl implements ProductService {
     public Product update(UUID id, UpdateProductCommand cmd) {
         Product current = requireEditable(id);
         return writer.update(current, cmd);
+    }
+
+    @Override
+    @Transactional
+    public Product updatePrice(UUID id, UpdatePriceCommand cmd) {
+        Product current = requireEditable(id);
+        if (current.status() == ProductStatus.TAKEN_DOWN) {
+            throw new ConflictException("catalog.listing-taken-down",
+                    "This listing was taken down by Trust and Safety and cannot be edited");
+        }
+        if (current.status() == ProductStatus.MERGED) {
+            throw new ConflictException("catalog.product-merged", "This listing was merged and cannot be edited");
+        }
+        if (cmd.version() != null && cmd.version() != current.version()) {
+            throw new ConflictException("catalog.concurrent-update",
+                    "This product was changed since you opened it; reload and try again");
+        }
+        if (cmd.priceMinor() <= 0) {
+            throw new CatalogRuleViolation("Enter a price above zero", Map.of("price", "Enter a price above zero"));
+        }
+        Atin targetAtin = cmd.variantAtin() == null || cmd.variantAtin().isBlank()
+                ? null : parseAtin(cmd.variantAtin());
+        if (targetAtin == null && current.variants().size() != 1) {
+            throw new CatalogRuleViolation("Choose the variant to reprice",
+                    Map.of("variants", "Choose the variant to reprice"));
+        }
+        List<Variant> next = new ArrayList<>(current.variants().size());
+        Variant matched = null;
+        boolean priceChanged = false;
+        for (Variant v : current.variants()) {
+            boolean match = targetAtin == null || v.atin().equals(targetAtin);
+            if (match) {
+                matched = v;
+                Long nextCompareAt = v.compareAtMinor() != null && v.compareAtMinor() <= cmd.priceMinor()
+                        ? null : v.compareAtMinor();
+                priceChanged = v.priceMinor() != cmd.priceMinor() || !Objects.equals(nextCompareAt, v.compareAtMinor());
+                next.add(v.withPrice(cmd.priceMinor(), nextCompareAt));
+            } else {
+                next.add(v);
+            }
+        }
+        if (matched == null) {
+            throw variantNotFound(cmd.variantAtin());
+        }
+        Product saved = products.updateWithVariants(current.withVariantPrices(next, Instant.now(clock)));
+        publish(CatalogEvents.PRODUCT_UPDATED, saved);
+        if (priceChanged) {
+            publish(CatalogEvents.PRODUCT_TERMS_CHANGED, saved);
+        }
+        return saved;
     }
 
     @Override

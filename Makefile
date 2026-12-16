@@ -98,14 +98,27 @@ apps-down: ## Stop only the containerised services
 core-db: ## Release 1: create the single `core` database with one schema + role per Java module (idempotent; make up does it; uses the SAME Postgres as make up: yours on :5432 or the Docker one, PG_SUPERUSER/PGPASSWORD, PG_EXTERNAL=0|1)
 	bash tools/release/core-db.sh
 
+WITH_JDK25 = jh="$${JAVA_HOME:-}"; \
+	java_major() { m=$$("$$1/bin/java" -version 2>&1 | awk -F'"' '/version/ {split($$2, v, "."); print v[1]; exit}'); case "$$m" in ''|*[!0-9]*) echo 0 ;; *) echo "$$m" ;; esac; }; \
+	if [ -z "$$jh" ] || [ ! -x "$$jh/bin/java" ] || [ "$$(java_major "$$jh")" -lt 25 ]; then \
+		if [ -x /usr/libexec/java_home ] && cand=$$(/usr/libexec/java_home -v 25+ 2>/dev/null) && [ -x "$$cand/bin/java" ] && [ "$$(java_major "$$cand")" -ge 25 ]; then \
+			jh="$$cand"; \
+		else \
+			for cand in /opt/homebrew/opt/openjdk@25 /usr/local/opt/openjdk@25 /usr/lib/jvm/java-25-openjdk* /usr/lib/jvm/*25* "$$HOME"/.sdkman/candidates/java/25*; do \
+				if [ -x "$$cand/bin/java" ] && [ "$$(java_major "$$cand")" -ge 25 ]; then jh="$$cand"; break; fi; \
+			done; \
+		fi; \
+	fi; \
+	if [ -n "$$jh" ]; then export JAVA_HOME="$$jh" PATH="$$jh/bin:$$PATH"; fi
+
 core-build: ## Release 1: build afrotransact-core (every Java module in one jar; CORE_MVN_ARGS=-DnoAi leaves ai-gateway and mcp-server out)
-	cd java && ./mvnw -B -q -pl apps/core -am -DskipTests $(CORE_MVN_ARGS) package
+	@$(WITH_JDK25); cd java && ./mvnw -B -q -pl apps/core -am -DskipTests $(CORE_MVN_ARGS) package
 
 core-run: ## Release 1, advanced: run afrotransact-core in the foreground against the running infra (make up-infra first; provisions the database, builds when stale, REBUILD=1) on :8120, old ports 8100-8115 too. make up does all of this (docs/runbooks/release-1-local.md)
 	bash tools/release/core-run.sh
 
 java-verify: ## Java: checkstyle + unit + ArchUnit + Testcontainers ITs for the whole reactor
-	cd java && ./mvnw -B verify
+	@$(WITH_JDK25); cd java && ./mvnw -B verify
 
 tools: ## Install golangci-lint $(GOLANGCI_VERSION) built with $(GO_TOOLCHAIN) (the version CI uses) into ~/go/bin
 	GOTOOLCHAIN=$(GO_TOOLCHAIN) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_VERSION)

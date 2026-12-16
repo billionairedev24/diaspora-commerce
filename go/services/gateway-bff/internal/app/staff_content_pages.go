@@ -206,11 +206,17 @@ func (s *staffContentPagesImpl) recordRows(sc staffCtx) []domain.ContentPageRow 
 	rows := []domain.ContentPageRow{
 		record("site-settings", "Contacts & social links", "Site", "/", "site-settings", "site", edit(permSiteEdit)),
 		record("maintenance", "Maintenance notice", "Site", "/", "maintenance", "", edit(permSiteEdit)),
-		record("careers", "Careers and open roles", "Company", "/careers", "careers-jobs", "", edit("content:careers.edit")),
-		record("cookie-table", "Cookie table", "Legal", "/legal/cookies", "cookie-definitions", "", edit(permLegalEdit)),
+	}
+	if sc.access.HasRole(domain.RoleDeveloper) {
+		rows = append(rows,
+			record("careers", "Careers and open roles", "Company", "/careers", "careers-jobs", "", edit("content:careers.edit")),
+			record("cookie-table", "Cookie table", "Legal", "/legal/cookies", "cookie-definitions", "", edit(permLegalEdit)),
+		)
+	}
+	rows = append(rows,
 		record("announcements", "Announcement bar", "Marketing", "/", "announcements", "", sc.access.Can("content:placements.edit") && sc.access.Allows("marketing", domain.LevelEdit)),
 		record("placements", "Homepage banners & tiles", "Marketing", "/", "placements", "", sc.access.Can("content:placements.edit") && sc.access.Allows("marketing", domain.LevelEdit)),
-	}
+	)
 	tpl := s.row(sc, "record", "notification-templates", "Email, SMS and push messages", "Notifications", "")
 	tpl.LivePath, tpl.LiveURL = nil, nil
 	tpl.Status, tpl.Editor, tpl.CanEdit = "PUBLISHED", "record", sc.access.Allows("notifications", domain.LevelEdit)

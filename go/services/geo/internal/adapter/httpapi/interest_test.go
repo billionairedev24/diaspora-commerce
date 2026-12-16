@@ -66,7 +66,7 @@ func TestInterestIsRateLimited(t *testing.T) {
 	httpapi.NewInterest(&interestBook{}).Register(mux, w.Auth(true), w.Auth(false))
 	var last int
 	for i := 0; i < 12; i++ {
-		req := httptest.NewRequest(http.MethodPost, "/v1/interest", strings.NewReader(`{"email":"a@b.co","region":"TX"}`))
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/v1/interest", strings.NewReader(`{"email":"a@b.co","region":"TX"}`))
 		req.RemoteAddr = "203.0.113.9:1234"
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)

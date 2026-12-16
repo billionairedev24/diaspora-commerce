@@ -71,6 +71,38 @@ export const SPONSORED_SEARCH: ReadonlyArray<{ id: string; advertiser: string }>
   { id: 'p15', advertiser: 'Tamale Shea Co-op' }
 ];
 
+export interface PostalAddressParts {
+  name?: string;
+  line1?: string;
+  line2?: string;
+  city?: string;
+  region?: string;
+  postalCode?: string;
+  country?: string;
+}
+
+export const DEFAULT_SITE_ADDRESS: Required<PostalAddressParts> = {
+  name: 'AfroTransact, Inc.',
+  line1: '123 Example St',
+  line2: '',
+  city: 'Austin',
+  region: 'TX',
+  postalCode: '78701',
+  country: 'US'
+};
+
+export function formatPostalAddress(a: PostalAddressParts): string {
+  const name = a.name?.trim() ?? '';
+  const line1 = a.line1?.trim() ?? '';
+  const line2 = a.line2?.trim() ?? '';
+  const city = a.city?.trim() ?? '';
+  const region = a.region?.trim() ?? '';
+  const postalCode = a.postalCode?.trim() ?? '';
+  const street = line1 && line2 ? `${line1}, ${line2}` : line1 || line2;
+  const locality = city && region ? `${city}, ${region} ${postalCode}`.trim() : [city, region, postalCode].filter(Boolean).join(' ');
+  return [name, street, locality].filter(Boolean).join(' · ');
+}
+
 export const SITE_CONFIG: SiteConfig = {
   revision: 1,
   socials: [
@@ -89,7 +121,7 @@ export const SITE_CONFIG: SiteConfig = {
     legalEmail: 'legal@afrotransact.com',
     pressEmail: 'press@afrotransact.com',
     partnersEmail: 'partners@afrotransact.com',
-    address: 'AfroTransact, Inc. · 1001 Texas Ave, Suite 1400 · Houston, TX 77002'
+    address: formatPostalAddress(DEFAULT_SITE_ADDRESS)
   },
   legal: [
     { key: 'conditions-of-use', title: 'Conditions of Use', version: '3.2', effective: '2026-09-01', href: '/legal/conditions-of-use' },
@@ -181,3 +213,38 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
 
 /** One-time code accepted by the mock for MFA and email verification (the prototype's demo code). */
 export const DEMO_CODE = '246810';
+
+const SITE_CONFIG_KEY = '__afrotransactMockSiteConfig';
+type SiteConfigGlobal = typeof globalThis & { [SITE_CONFIG_KEY]?: SiteConfig };
+
+export function getLiveSiteConfig(): SiteConfig {
+  const g = globalThis as SiteConfigGlobal;
+  g[SITE_CONFIG_KEY] ??= { ...SITE_CONFIG, contacts: { ...SITE_CONFIG.contacts }, socials: [...SITE_CONFIG.socials] };
+  return g[SITE_CONFIG_KEY];
+}
+
+export function updateLiveSiteConfig(patch: {
+  revision?: number;
+  phone?: string;
+  phoneE164?: string;
+  address?: string;
+  smsProgramName?: string;
+}): void {
+  const cur = getLiveSiteConfig();
+  (globalThis as SiteConfigGlobal)[SITE_CONFIG_KEY] = {
+    ...cur,
+    revision: patch.revision ?? cur.revision,
+    smsProgramName: patch.smsProgramName ?? cur.smsProgramName,
+    contacts: {
+      ...cur.contacts,
+      phone: patch.phone ?? cur.contacts.phone,
+      phoneE164: patch.phoneE164 ?? cur.contacts.phoneE164,
+      address: patch.address ?? cur.contacts.address
+    }
+  };
+}
+
+export function resetLiveSiteConfig(): void {
+  const g = globalThis as SiteConfigGlobal;
+  g[SITE_CONFIG_KEY] = { ...SITE_CONFIG, contacts: { ...SITE_CONFIG.contacts }, socials: [...SITE_CONFIG.socials] };
+}

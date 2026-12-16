@@ -124,6 +124,8 @@ type SellerListingClient interface {
 	ProductByATIN(ctx context.Context, bearer, atin string) (CatalogOwnProduct, error)
 	// Update sends the edited product (catalog PUT /v1/products/{id}); shipFrom is the resolved ship-from snapshot.
 	Update(ctx context.Context, bearer, productID string, d domain.ProductDraft, shipFrom *CatalogShipFrom) (CatalogOwnProduct, error)
+	// UpdatePrice updates one variant's price without re-validating product attributes (catalog PATCH /v1/products/{id}/price).
+	UpdatePrice(ctx context.Context, bearer, productID string, u domain.ProductPriceUpdate) (CatalogOwnProduct, error)
 	// CreateFull is POST /v1/products with the listing details and the resolved ship-from.
 	CreateFull(ctx context.Context, bearer string, d domain.ProductDraft, shipFrom *CatalogShipFrom) (CatalogOwnProduct, error)
 	// Drafts is one page of GET /v1/product-drafts and the total from X-Total-Count.

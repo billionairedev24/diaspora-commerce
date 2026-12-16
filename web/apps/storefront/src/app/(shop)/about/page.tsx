@@ -96,6 +96,7 @@ export default async function AboutPage() {
           <div className={styles.muted}>
             {config?.contacts.pressEmail ?? 'press@afrotransact.com'} · {config?.contacts.partnersEmail ?? 'partners@afrotransact.com'}
           </div>
+          {config?.contacts.address ? <address className={styles.muted} style={{ fontStyle: 'normal' }}>{config.contacts.address}</address> : null}
         </div>
         <Link href="/careers" className={buttonClassName()}>
           {t('about.seeRoles')}

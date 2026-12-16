@@ -1941,6 +1941,35 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/Product'
+  /v1/products/{id}/price:
+    patch:
+      tags:
+      - Products
+      summary: Update a listing variant's price
+      description: Owner or staff. Updates priceMinor (and clears a stale compareAtMinor at or below the new price) without
+        re-validating product attributes or listing details. Publishes catalog.product.updated and
+        catalog.product.terms_changed. 409 when version is stale.
+      operationId: updateProductPrice
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePriceRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Product'
   /v1/products/{id}/reject:
     post:
       tags:
@@ -4337,6 +4366,22 @@ components:
           type: string
           maxLength: 12
           minLength: 0
+    UpdatePriceRequest:
+      type: object
+      description: Inline price update for one variant without re-validating product attributes or listing details
+      required:
+      - priceMinor
+      properties:
+        priceMinor:
+          type: integer
+          format: int64
+        variantAtin:
+          type: string
+          description: Target variant ATIN; optional when the product has exactly one variant
+        version:
+          type: integer
+          format: int64
+          description: Expected product version (409 when the product changed since)
     UpdateProductRequest:
       type: object
       description: The whole editable content of a product (one-step form in edit mode). Variants are matched by sellerSku;

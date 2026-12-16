@@ -1360,6 +1360,12 @@ export const ProductDraftSchema = z.object({
 });
 export type ProductDraft = z.infer<typeof ProductDraftSchema>;
 export type ProductUpdate = ProductDraft & { version?: number };
+export const ProductPriceUpdateSchema = z.object({
+  priceMinor: z.number().int().positive(),
+  variantAtin: z.string().min(1).optional(),
+  version: z.number().int().nonnegative().optional()
+});
+export type ProductPriceUpdate = z.infer<typeof ProductPriceUpdateSchema>;
 
 export const ProductVariantSchema = z.object({
   atin: z.string(),

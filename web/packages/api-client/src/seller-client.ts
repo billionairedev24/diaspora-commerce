@@ -133,6 +133,7 @@ import {
   type ProductImportRowPage,
   ProductImportRowPageSchema,
   ProductImportSchema,
+  type ProductPriceUpdate,
   type ProductTaxReadiness,
   ProductTaxReadinessSchema,
   type ProductTypeSchema,
@@ -474,6 +475,8 @@ export function createSellerApiClient(options: ApiClientOptions) {
       request(`/v1/seller/listings/${enc(productId)}`, SellerProductDetailSchema, { signal }),
     updateProduct: (productId: string, body: ProductUpdate): Promise<ListingRow> =>
       request(`/v1/seller/products/${enc(productId)}`, ListingRowSchema, { method: 'PUT', body }),
+    updateProductPrice: (productId: string, body: ProductPriceUpdate): Promise<ListingRow> =>
+      request(`/v1/seller/products/${enc(productId)}/price`, ListingRowSchema, { method: 'PATCH', body }),
     /** One page of drafts and the total. Without a query: the first 100 of every kind (the form looks its own edit up here). */
     listProductDrafts: (q: ProductDraftsQuery = { page: 0, size: 100 }, signal?: AbortSignal): Promise<ProductDraftList> =>
       request('/v1/seller/product-drafts', ProductDraftListSchema, { query: tableSearchParams({ q: q.q, kind: q.kind, page: q.page, size: q.size }, q.sort), signal }),

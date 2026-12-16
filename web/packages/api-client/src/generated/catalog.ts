@@ -1104,6 +1104,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/products/{id}/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a listing variant's price
+         * @description Owner or staff. Updates priceMinor (and clears a stale compareAtMinor at or below the new price) without re-validating product attributes or listing details. Publishes catalog.product.updated and catalog.product.terms_changed. 409 when version is stale.
+         */
+        patch: operations["updateProductPrice"];
+        trace?: never;
+    };
     "/v1/products/{id}/reject": {
         parameters: {
             query?: never;
@@ -2473,6 +2493,18 @@ export interface components {
             region?: string;
             country?: string;
             postalCode?: string;
+        };
+        /** @description Inline price update for one variant without re-validating product attributes or listing details */
+        UpdatePriceRequest: {
+            /** Format: int64 */
+            priceMinor: number;
+            /** @description Target variant ATIN; optional when the product has exactly one variant */
+            variantAtin?: string;
+            /**
+             * Format: int64
+             * @description Expected product version (409 when the product changed since)
+             */
+            version?: number;
         };
         /** @description The whole editable content of a product (one-step form in edit mode). Variants are matched by sellerSku; a published listing keeps its category and variants */
         UpdateProductRequest: {
@@ -6274,6 +6306,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PreorderFlagsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Product"];
+                };
+            };
+        };
+    };
+    updateProductPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePriceRequest"];
             };
         };
         responses: {

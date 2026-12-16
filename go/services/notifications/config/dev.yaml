@@ -132,7 +132,7 @@ brand:
   supportPhone: "+1 (833) 555-0199"
   supportPhoneE164: "+18335550199"
   supportEmail: help@afrotransact.com
-  address: "AfroTransact, Inc. · 1001 Texas Ave, Suite 1400 · Houston, TX 77002"
+  address: ""
   socials:
     - {network: tiktok, url: "https://www.tiktok.com/@afrotransact"}
     - {network: instagram, url: "https://www.instagram.com/afrotransact"}

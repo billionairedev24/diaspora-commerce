@@ -175,6 +175,7 @@ export function FooterView({ config, navigation = EMPTY_NAVIGATION, locale, year
   const { services, dispatch } = useFeatures();
   const changeLocale = useChangeLocale();
   const phone = config?.contacts.phone ?? '';
+  const address = config?.contacts.address.trim() ?? '';
   // Phones: the link columns fold into accordions (one heading button each) so the footer stays short.
   const narrow = useMediaQuery('(max-width: 640px)');
   // No native apps at launch: the store buttons appear only when a store link is configured (site config appLinks).
@@ -209,6 +210,7 @@ export function FooterView({ config, navigation = EMPTY_NAVIGATION, locale, year
               </span>
             </a>
           )}
+          {address && <address className={styles.address}>{address}</address>}
           {config && config.socials.length > 0 && (
             <ul className={styles.socials} aria-label={t('footer.followUs')}>
               {config.socials.map((s) => (

@@ -16,6 +16,7 @@ type SellerListingService interface {
 	Product(ctx context.Context, c *domain.Caller, productID string) (domain.SellerProductDetail, error)
 	Submit(ctx context.Context, c *domain.Caller, d domain.ProductDraft) (domain.ListingRow, error)
 	Update(ctx context.Context, c *domain.Caller, productID string, d domain.ProductDraft) (domain.ListingRow, error)
+	UpdatePrice(ctx context.Context, c *domain.Caller, productID string, u domain.ProductPriceUpdate) (domain.ListingRow, error)
 	Drafts(ctx context.Context, c *domain.Caller, q port.DraftsQuery) (domain.ProductDraftList, error)
 	Draft(ctx context.Context, c *domain.Caller, id string) (domain.SavedProductDraft, error)
 	CreateDraft(ctx context.Context, c *domain.Caller, in domain.SaveProductDraftRequest) (domain.SavedProductDraft, error)
@@ -156,6 +157,27 @@ func (s *sellerListingImpl) Update(ctx context.Context, c *domain.Caller, produc
 		return domain.ListingRow{}, err
 	}
 	p, err := l.Update(ctx, c.BearerToken, productID, d, ship)
+	if err != nil {
+		return domain.ListingRow{}, mapErr("catalog", err)
+	}
+	return listingOf(p), nil
+}
+
+func (s *sellerListingImpl) UpdatePrice(ctx context.Context, c *domain.Caller, productID string, u domain.ProductPriceUpdate) (domain.ListingRow, error) {
+	if s.cache != nil {
+		defer s.cache.drop("listings")
+	}
+	if errs := u.Validate(); len(errs) > 0 {
+		return domain.ListingRow{}, domain.ValidationProblem(errs)
+	}
+	if _, err := s.r.require(ctx, c, domain.OrgKindSeller, "listings", domain.LevelEdit); err != nil {
+		return domain.ListingRow{}, err
+	}
+	l, err := s.listing()
+	if err != nil {
+		return domain.ListingRow{}, err
+	}
+	p, err := l.UpdatePrice(ctx, c.BearerToken, productID, u)
 	if err != nil {
 		return domain.ListingRow{}, mapErr("catalog", err)
 	}

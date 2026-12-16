@@ -18,7 +18,7 @@ import { getDb, type MockChallenge, nextId, userById } from './db';
 import { locationForZip, nearestZip } from './delivery';
 import { deliveryQuoteHandlers } from './delivery-quotes';
 import { deliveryRunHandlers } from './delivery-run-handlers';
-import { DEMO_CODE, JOBS, SITE_CONFIG } from './fixtures/content';
+import { DEMO_CODE, getLiveSiteConfig, JOBS, SITE_CONFIG } from './fixtures/content';
 import { helpHandlers } from './help-handlers';
 import { helpRequestHandlers } from './help-requests';
 import { catalogueOf, composeDynamicHome, fixtureCatalog, homeMock, navigationOf, resolveCommunity, seedOfVisit, sitemapOf, visitOfHeaders } from './home-dynamic';
@@ -50,8 +50,8 @@ import {
 import { mockSessionEnded, mockSessionMembers, sessionHandlers } from './session';
 import { shopperSettingsHandlers } from './settings-shopper';
 import { shopperHandlers } from './shopper';
-import { storefrontHandlers } from './storefront';
 import { accountCounts } from './shopper-state';
+import { storefrontHandlers } from './storefront';
 
 const cartOf = (ctx: Ctx) => json(buildCart(ctx.session, ctx.now));
 
@@ -107,7 +107,7 @@ export { SESSION_COOKIE } from './http-kit';
 export const handlers = [
   ...sessionHandlers('customer-web'),
   /* Site & content */
-  http.get('*/v1/site-config', route(() => json(SITE_CONFIG))),
+  http.get('*/v1/site-config', route(() => json(getLiveSiteConfig()))),
   http.get('*/v1/home', route((ctx) => {
     const size = catalogueOf(ctx.request.headers);
     if (size === null) return json(home(sessionLocation(ctx.session), ctx.now, ctx.session.userId ?? null));

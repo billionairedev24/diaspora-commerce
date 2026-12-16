@@ -17,10 +17,10 @@ const ID_KEYS = [
   'requestedBy', 'createdBy', 'updatedBy', 'decidedBy', 'approvedBy', 'assignee', 'proposedBy', 'resolvedBy', 'changedBy', 'recordedBy'
 ];
 
-const client = () =>
+const client = (roles = 'platform.super_admin') =>
   createStaffApiClient({
     baseUrl: 'http://staff.test/api/bff',
-    headers: { cookie: `${MOCK_STAFF_ROLE_COOKIE}=platform.super_admin`, origin: 'http://staff.test' },
+    headers: { cookie: `${MOCK_STAFF_ROLE_COOKIE}=${roles}`, origin: 'http://staff.test' },
     fetch: (req) => handleStaffMockRequest(req)
   });
 
@@ -69,9 +69,11 @@ describe('the mock tables read like the real ones', () => {
   });
 
   it('never leaks an id into a cell of any table', async () => {
-    const api = client();
+    const adminApi = client();
+    const devApi = client('platform.developer');
     const idLike = /^(org[_-]|drv-|stf-|cus-|usr[_-])/;
-    for (const key of Object.keys(RESOURCES) as ResourceKey[]) {
+    for (const [key, def] of Object.entries(RESOURCES) as [ResourceKey, (typeof RESOURCES)[ResourceKey]][]) {
+      const api = def.roles?.includes('platform.developer') && !def.roles?.includes('platform.super_admin') ? devApi : adminApi;
       const page = await api.listResource(key, { page: 0, size: 25 });
       for (const row of page.rows) {
         for (const [col, value] of Object.entries(row.cells)) {

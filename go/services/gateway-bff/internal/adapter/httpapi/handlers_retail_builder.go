@@ -21,6 +21,7 @@ var retailBuilderRoutes = map[string]bool{
 	"GET listings/{productId}":                   true,
 	"POST products":                              true,
 	"PUT products/{productId}":                   true,
+	"PATCH products/{productId}/price":           true,
 	"GET product-drafts":                         true,
 	"POST product-drafts":                        true,
 	"GET product-drafts/{draftId}":               true,

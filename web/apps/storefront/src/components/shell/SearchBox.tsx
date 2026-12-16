@@ -2,10 +2,10 @@
 
 import { EMPTY_NAVIGATION, type ProductSummary } from '@afrotransact/api-client';
 import { useFormatters, useLocale } from '@afrotransact/i18n/react';
-import { ImagePlaceholder, MagnifyingGlass, Stars } from '@afrotransact/ui';
+import { CaretDown, Check, ImagePlaceholder, MagnifyingGlass, Stars } from '@afrotransact/ui';
 import { useQuery } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { type FormEvent, Fragment, type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from 'react';
+import { type FormEvent, Fragment, type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
@@ -18,6 +18,7 @@ import { departmentLabel } from '@/lib/nav/labels';
 import styles from './SearchBox.module.css';
 
 type Option = { kind: 'phrase'; text: string; department: string | null; typed: number } | { kind: 'product'; product: ProductSummary };
+type DeptOption = { value: string; label: string; href: string | null };
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
@@ -40,19 +41,110 @@ export function SearchBox() {
   const pathname = usePathname();
   const params = useSearchParams();
   const listId = `sb${useId().replace(/:/g, '')}`;
+  const deptListId = `${listId}-dept`;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const deptBtnRef = useRef<HTMLButtonElement>(null);
   const onResults = pathname === '/s';
-  const [query, setQuery] = useState(onResults ? (params.get('q') ?? '') : '');
-  const [dept, setDept] = useState(onResults ? (params.get('dept') ?? '') : '');
+  const urlQuery = onResults ? (params.get('q') ?? '') : '';
+  const urlDept = onResults ? (params.get('dept') ?? '') : '';
+  const [query, setQuery] = useState(urlQuery);
+  const [dept, setDept] = useState(urlDept);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [deptOpen, setDeptOpen] = useState(false);
+  const [deptActive, setDeptActive] = useState(-1);
   const debounced = useDebounced(query.trim(), 120);
   const { data } = useQuery({ ...searchQueries.suggestions(browserApi(), debounced), enabled: open && debounced.length > 0 });
 
   useEffect(() => {
-    if (pathname !== '/s') return;
-    setQuery(params.get('q') ?? '');
-    setDept(params.get('dept') ?? '');
-  }, [pathname, params]);
+    setQuery(urlQuery);
+    setDept(urlDept);
+  }, [pathname, urlQuery, urlDept]);
+
+  useEffect(() => {
+    if (!deptOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) {
+        setDeptOpen(false);
+        setDeptActive(-1);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [deptOpen]);
+
+  const deptOptions = useMemo<DeptOption[]>(
+    () => [
+      { value: '', label: t('header.all'), href: null },
+      ...departments.map((d) => ({ value: d.name, label: departmentLabel(d, locale, t), href: d.href ?? null }))
+    ],
+    [departments, locale, t]
+  );
+
+  const selectedDeptLabel = deptOptions.find((o) => o.value === dept)?.label ?? (dept || t('header.all'));
+  const deptOptId = (i: number) => `${deptListId}-${i}`;
+
+  const openDeptMenu = () => {
+    const idx = Math.max(
+      0,
+      deptOptions.findIndex((o) => o.value === dept)
+    );
+    setOpen(false);
+    setActive(-1);
+    setDeptOpen(true);
+    setDeptActive(idx);
+  };
+
+  const pickDepartment = (opt: DeptOption) => {
+    setDept(opt.value);
+    setDeptOpen(false);
+    setDeptActive(-1);
+    const text = query.trim();
+    if (!text && opt.href) {
+      router.push(opt.href);
+      return;
+    }
+    router.push(searchHref({ q: text, department: opt.value || null }));
+  };
+
+  const onDeptKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const n = deptOptions.length;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!deptOpen) {
+        openDeptMenu();
+      } else if (n) {
+        setDeptActive((i) => (i + 1) % n);
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!deptOpen) {
+        openDeptMenu();
+      } else if (n) {
+        setDeptActive((i) => (i - 1 + n) % n);
+      }
+    } else if (e.key === 'Home' && deptOpen && n) {
+      e.preventDefault();
+      setDeptActive(0);
+    } else if (e.key === 'End' && deptOpen && n) {
+      e.preventDefault();
+      setDeptActive(n - 1);
+    } else if (e.key === 'Escape' && deptOpen) {
+      e.preventDefault();
+      setDeptOpen(false);
+      setDeptActive(-1);
+      deptBtnRef.current?.focus();
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      if (deptOpen) {
+        e.preventDefault();
+        const chosen = deptOptions[deptActive];
+        if (chosen) pickDepartment(chosen);
+      }
+    } else if (e.key === 'Tab' && deptOpen) {
+      setDeptOpen(false);
+      setDeptActive(-1);
+    }
+  };
 
   const options = useMemo<Option[]>(() => {
     if (!data || !query.trim()) return [];
@@ -73,10 +165,18 @@ export function SearchBox() {
     }
     const text = o ? o.text : query.trim();
     const department = o ? o.department : dept || null;
+    if (!text && !o && department) {
+      const match = departments.find((d) => d.name === department);
+      if (match?.href) {
+        router.push(match.href);
+        return;
+      }
+    }
     router.push(searchHref({ q: text, department }));
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
     const n = options.length;
     if (e.key === 'ArrowDown' && n) {
       e.preventDefault();
@@ -105,25 +205,44 @@ export function SearchBox() {
   const optId = (i: number) => `${listId}-${i}`;
 
   return (
-    <div className={styles.wrap}>
+    <div ref={wrapRef} className={styles.wrap}>
       <form role="search" className={styles.form} onSubmit={submit}>
-        <select className={styles.dept} value={dept} onChange={(e) => setDept(e.target.value)} aria-label={t('header.department')}>
-          <option value="">{t('header.all')}</option>
-          {departments.map((d) => (
-            <option key={d.key} value={d.name}>
-              {departmentLabel(d, locale, t)}
-            </option>
-          ))}
-        </select>
+        <button
+          ref={deptBtnRef}
+          type="button"
+          className={styles.dept}
+          role="combobox"
+          aria-haspopup="listbox"
+          aria-expanded={deptOpen}
+          aria-controls={deptListId}
+          aria-label={t('header.department')}
+          aria-activedescendant={deptOpen && deptActive >= 0 ? deptOptId(deptActive) : undefined}
+          onClick={() => {
+            if (deptOpen) {
+              setDeptOpen(false);
+              setDeptActive(-1);
+            } else {
+              openDeptMenu();
+            }
+          }}
+          onKeyDown={onDeptKey}
+        >
+          <span className={styles.deptLabel}>{selectedDeptLabel}</span>
+          <CaretDown size={12} className={styles.deptCaret} aria-hidden />
+        </button>
         <input
           className={styles.input}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
+            setDeptOpen(false);
             setOpen(true);
             setActive(-1);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            setDeptOpen(false);
+            setOpen(true);
+          }}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           onKeyDown={onKey}
           placeholder={t('header.searchPlaceholder')}
@@ -141,6 +260,37 @@ export function SearchBox() {
           <MagnifyingGlass size={20} aria-hidden />
         </button>
       </form>
+      {deptOpen && (
+        <ul id={deptListId} role="listbox" className={styles.deptList} aria-label={t('header.department')}>
+          {deptOptions.map((o, i) => {
+            const selected = o.value === dept;
+            return (
+              <li
+                key={o.value || '__all'}
+                id={deptOptId(i)}
+                role="option"
+                aria-selected={selected}
+                data-active={i === deptActive ? 'true' : undefined}
+                className={styles.deptOption}
+                onMouseEnter={() => setDeptActive(i)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pickDepartment(o)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    pickDepartment(o);
+                  }
+                }}
+              >
+                <span className={styles.deptCheck} aria-hidden>
+                  {selected ? <Check size={14} /> : null}
+                </span>
+                <span>{o.label}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {show && (
         <ul id={listId} role="listbox" className={styles.list} aria-label={t('search.suggestions')}>
           {phrases.length > 0 && (

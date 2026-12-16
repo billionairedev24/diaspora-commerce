@@ -623,6 +623,21 @@ type ProductDraft struct {
 	Version *int64 `json:"version,omitempty"`
 }
 
+// ProductPriceUpdate updates one variant's price without re-validating product attributes or listing details.
+type ProductPriceUpdate struct {
+	PriceMinor  int64  `json:"priceMinor"`
+	VariantATIN string `json:"variantAtin,omitempty"`
+	Version     *int64 `json:"version,omitempty"`
+}
+
+// Validate checks the inline price update before forwarding to catalog.
+func (u ProductPriceUpdate) Validate() map[string]string {
+	if u.PriceMinor <= 0 {
+		return map[string]string{"price": "Enter a price above zero."}
+	}
+	return nil
+}
+
 // Validate checks the shape of a new product's submission: sizes and counts that do not depend on the category. What a
 // category requires (barcode, package, label photo, country of origin ...) comes from catalog's listing rules
 // (GET /v1/listing-rules), which validates every submission and answers field errors the form maps to its fields; the

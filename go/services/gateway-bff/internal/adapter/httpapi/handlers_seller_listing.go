@@ -29,6 +29,16 @@ func (h *handlersImpl) updateProduct(w http.ResponseWriter, r *http.Request) {
 	h.reply(w, r, http.StatusOK, v, err)
 }
 
+func (h *handlersImpl) updateProductPrice(w http.ResponseWriter, r *http.Request) {
+	var b domain.ProductPriceUpdate
+	if err := decode(r, &b, false); err != nil {
+		h.reply(w, r, 0, nil, err)
+		return
+	}
+	v, err := h.s.SellerListing.UpdatePrice(r.Context(), callerFrom(r.Context()), r.PathValue("productId"), b)
+	h.reply(w, r, http.StatusOK, v, err)
+}
+
 func (h *handlersImpl) productDrafts(w http.ResponseWriter, r *http.Request) {
 	page, err := intQuery(r, "page", 0)
 	if err != nil {

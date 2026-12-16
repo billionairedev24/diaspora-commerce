@@ -1,8 +1,10 @@
 import { type ProductSummary } from '@afrotransact/api-client';
-import { locationForZip, suggest } from '@afrotransact/api-client/mocks';
+import { homeMock, locationForZip, resetHomeMock, suggest } from '@afrotransact/api-client/mocks';
 import { http, HttpResponse, mockServer } from '@afrotransact/api-client/mocks/node';
-import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useRouter } from 'next/navigation';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SearchBox } from '@/components/shell/SearchBox';
 
@@ -10,6 +12,11 @@ import { installMockBff } from './mockBff';
 import { renderWithProviders } from './render';
 
 installMockBff();
+
+beforeEach(() => {
+  resetHomeMock();
+  vi.mocked(useRouter().push).mockClear();
+});
 
 /** Types "rice" and returns the first product row, whose data is the mock BFF's first hit with the given fields forced. */
 async function suggestionRow(overrides: Partial<ProductSummary>) {
@@ -60,5 +67,69 @@ describe('search suggestion rows', () => {
   it('shows no availability text for an in-stock product', async () => {
     const row = await suggestionRow({ brand: 'Tilda', department: 'Grocery', inStock: true });
     expect(row.textContent).not.toMatch(/unavailable|out of stock/i);
+  });
+});
+
+describe('search box department selection', () => {
+  it('defaults to All and navigates to /s when All is clicked', async () => {
+    homeMock.catalogue = 10;
+    const user = userEvent.setup();
+    renderWithProviders(<SearchBox />);
+
+    const deptBtn = screen.getByRole('combobox', { name: 'Department' });
+    expect(deptBtn).toHaveTextContent('All');
+
+    await user.click(deptBtn);
+    const list = screen.getByRole('listbox', { name: 'Department' });
+    const allOpt = within(list).getByRole('option', { name: 'All' });
+    expect(allOpt).toHaveAttribute('aria-selected', 'true');
+
+    await user.click(allOpt);
+    expect(useRouter().push).toHaveBeenCalledWith('/s');
+    expect(screen.queryByRole('listbox', { name: 'Department' })).toBeNull();
+  });
+
+  it('navigates to the selected category products and keeps any typed query', async () => {
+    homeMock.catalogue = 10;
+    const user = userEvent.setup();
+    renderWithProviders(<SearchBox />);
+
+    const deptBtn = screen.getByRole('combobox', { name: 'Department' });
+    await user.click(deptBtn);
+    const list = screen.getByRole('listbox', { name: 'Department' });
+    await waitFor(() => expect(within(list).getByRole('option', { name: 'Groceries' })).toBeInTheDocument());
+
+    await user.click(within(list).getByRole('option', { name: 'Groceries' }));
+    expect(deptBtn).toHaveTextContent('Groceries');
+    expect(useRouter().push).toHaveBeenCalledWith('/s?dept=Groceries%20%26%20Food');
+
+    const input = screen.getByRole('combobox', { name: 'Search' });
+    await user.type(input, 'rice');
+    await user.click(deptBtn);
+    const reopened = screen.getByRole('listbox', { name: 'Department' });
+    await user.click(within(reopened).getByRole('option', { name: 'All' }));
+    expect(deptBtn).toHaveTextContent('All');
+    expect(useRouter().push).toHaveBeenLastCalledWith('/s?q=rice');
+  });
+
+  it('supports keyboard navigation without navigating until Enter confirms', async () => {
+    homeMock.catalogue = 10;
+    const user = userEvent.setup();
+    renderWithProviders(<SearchBox />);
+
+    const deptBtn = screen.getByRole('combobox', { name: 'Department' });
+    await user.click(deptBtn);
+    await waitFor(() => expect(within(screen.getByRole('listbox', { name: 'Department' })).getByRole('option', { name: 'Groceries' })).toBeInTheDocument());
+
+    await user.keyboard('{ArrowDown}');
+    expect(useRouter().push).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox', { name: 'Department' })).toBeNull();
+    expect(deptBtn).toHaveFocus();
+    expect(useRouter().push).not.toHaveBeenCalled();
+
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    expect(useRouter().push).toHaveBeenCalledWith('/s?dept=Groceries%20%26%20Food');
   });
 });

@@ -45,15 +45,15 @@ func listingSections(o jobj) []domain.DetailSection {
 	secs = append(secs, photos)
 
 	listing := domain.DetailSection{Title: "The listing", Fields: []domain.DetailField{fieldOf("Title", firstNonEmpty(jstr(p, "title"), jstr(o, "title")), "text")}}
-	add := func(label, value, kind string) {
+	add := func(label, value string) {
 		if strings.TrimSpace(value) != "" {
-			listing.Fields = append(listing.Fields, fieldOf(label, value, kind))
+			listing.Fields = append(listing.Fields, fieldOf(label, value, "text"))
 		}
 	}
-	add("Seller", firstNonEmpty(jstr(o, "sellerOrgName"), jstr(p, "ownerOrgName")), "text")
-	add("Type", domain.Humanize(firstNonEmpty(jstr(p, "productTypeCode"), jstr(o, "productTypeCode"))), "text")
-	add("Brand", firstNonEmpty(jstr(p, "attributes.brand"), jstr(p, "brand")), "text")
-	add("Description", firstNonEmpty(jstr(p, "attributes.description"), jstr(p, "description")), "text")
+	add("Seller", firstNonEmpty(jstr(o, "sellerOrgName"), jstr(p, "ownerOrgName")))
+	add("Type", domain.Humanize(firstNonEmpty(jstr(p, "productTypeCode"), jstr(o, "productTypeCode"))))
+	add("Brand", firstNonEmpty(jstr(p, "attributes.brand"), jstr(p, "brand")))
+	add("Description", firstNonEmpty(jstr(p, "attributes.description"), jstr(p, "description")))
 	if vs := objs(p, "variants"); len(vs) > 0 {
 		lo, hi := num(vs[0], "priceMinor"), num(vs[0], "priceMinor")
 		for _, v := range vs {
@@ -63,8 +63,8 @@ func listingSections(o jobj) []domain.DetailSection {
 				hi = x
 			}
 		}
-		add("Price", moneyRange(lo, hi), "text")
-		add("Variants", strconv.Itoa(len(vs)), "text")
+		add("Price", moneyRange(lo, hi))
+		add("Variants", strconv.Itoa(len(vs)))
 	}
 	secs = append(secs, listing)
 
@@ -95,8 +95,7 @@ func reviewReason(o, p jobj) string {
 	if t := jstr(o, "triage.summary"); t != "" {
 		return "AI hint: " + t
 	}
-	switch jstr(o, "type") {
-	case "FLAGGED_LISTING":
+	if jstr(o, "type") == "FLAGGED_LISTING" {
 		return "A shopper or a rule flagged this live listing."
 	}
 	return "A new listing waits for a person's look before it goes live: its category is set to be reviewed, or a check (tax or photo) has not finished."

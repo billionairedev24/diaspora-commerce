@@ -17,6 +17,11 @@ public interface ProductService {
      */
     Product update(UUID id, UpdateProductCommand command);
 
+    /**
+     * Updates the price of one variant without re-validating product attributes or listing details (inline price edit).
+     */
+    Product updatePrice(UUID id, UpdatePriceCommand command);
+
     Product get(UUID id);
 
     Product getByAtin(String atin);

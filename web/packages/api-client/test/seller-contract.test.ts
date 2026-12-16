@@ -270,6 +270,10 @@ describe('seller MSW mocks (every answer is parsed by the Zod client)', () => {
     expect(edited.title).toBe('Suya Pepper Spice Blend, Kano Style');
     await expect(api.updateProduct(row.productId, { ...input, draftId: undefined, version: detail.version, listing: { fulfilment: 'SELLER' } })).rejects.toSatisfy((e) => isApiError(e) && e.status === 409);
 
+    const repriced = await api.updateProductPrice(row.productId, { priceMinor: 2900, version: detail.version + 1 });
+    expect(repriced.priceMinor).toBe(2900);
+    await expect(api.updateProductPrice(row.productId, { priceMinor: 3100, version: detail.version })).rejects.toSatisfy((e) => isApiError(e) && e.status === 409);
+
     const live = getSellerDb().listings.find((l) => l.status === 'LIVE' && l.variants.length > 1);
     if (!live) throw new Error('fixture has a live listing with variants');
     const liveDetail = await api.getProduct(live.productId);

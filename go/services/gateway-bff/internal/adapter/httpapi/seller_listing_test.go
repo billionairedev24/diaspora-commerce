@@ -98,6 +98,12 @@ func exerciseSellerListing(t *testing.T, bff *testkit.BFF, b *browser) {
 	if r := b.do("PUT", "/v1/seller/products/prod-1", edit); r.status != 200 {
 		t.Fatalf("rule answers = %d %s", r.status, r.body)
 	}
+	// Inline price updates use the price-only endpoint without re-sending or re-validating product attributes.
+	if r := b.do("PATCH", "/v1/seller/products/prod-1/price", map[string]any{"priceMinor": 2900, "version": 3}); r.status != 200 || r.json(t)["priceMinor"] != float64(2900) {
+		t.Fatalf("updatePrice = %d %s", r.status, r.body)
+	}
+	mustStatus(t, b.do("PATCH", "/v1/seller/products/prod-1/price", map[string]any{"priceMinor": 2900, "version": 2}), 409)
+	mustStatus(t, b.do("PATCH", "/v1/seller/products/prod-1/price", map[string]any{"priceMinor": 0, "version": 3}), 422)
 	sent := bff.Upstreams.LastProductBody
 	if v := sent["variants"].([]any)[0].(map[string]any)["packaging"].(map[string]any); v["weightLb"] != 0.6 {
 		t.Fatalf("variant package = %v", v)

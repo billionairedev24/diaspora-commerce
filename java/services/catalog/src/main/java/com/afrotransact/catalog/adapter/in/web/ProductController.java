@@ -13,6 +13,7 @@ import com.afrotransact.catalog.adapter.in.web.ProductDtos.ProductPageResponse;
 import com.afrotransact.catalog.adapter.in.web.ProductDtos.ProductResponse;
 import com.afrotransact.catalog.adapter.in.web.ProductDtos.RestoreRequest;
 import com.afrotransact.catalog.adapter.in.web.ProductDtos.TakedownRequest;
+import com.afrotransact.catalog.adapter.in.web.ProductDtos.UpdatePriceRequest;
 import com.afrotransact.catalog.adapter.in.web.ProductDtos.UpdateProductRequest;
 import com.afrotransact.catalog.application.ListingModerationService;
 import com.afrotransact.catalog.application.PageView;
@@ -25,6 +26,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -63,6 +65,15 @@ class ProductController {
     @PutMapping("/{id}")
     ProductResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateProductRequest body) {
         return ProductResponse.of(products.update(id, body.toCommand()));
+    }
+
+    @Operation(operationId = "updateProductPrice", summary = "Update a listing variant's price",
+            description = "Owner or staff. Updates priceMinor (and clears a stale compareAtMinor at or below the new "
+                    + "price) without re-validating product attributes or listing details. Publishes "
+                    + "catalog.product.updated and catalog.product.terms_changed. 409 when version is stale.")
+    @PatchMapping("/{id}/price")
+    ProductResponse updatePrice(@PathVariable UUID id, @Valid @RequestBody UpdatePriceRequest body) {
+        return ProductResponse.of(products.updatePrice(id, body.toCommand()));
     }
 
     @Operation(summary = "List products (own organisation; staff may filter by org)")
