@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
+
 	"github.com/billionairedev24/diaspora-commerce/go/services/geo/internal/domain"
 	"github.com/billionairedev24/diaspora-commerce/go/services/geo/internal/port"
 )
@@ -11,6 +13,7 @@ import (
 // ZoneService manages delivery zones, FC catchments and provider service areas.
 type ZoneService interface {
 	Save(ctx context.Context, z domain.Zone) (domain.Zone, error)
+	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, t domain.ZoneType, ownerID string) ([]domain.Zone, error)
 	// Covering returns the active zones of type t that contain the point (all types when t is empty).
 	Covering(ctx context.Context, lat, lon float64, t domain.ZoneType) ([]domain.Zone, error)
@@ -37,6 +40,20 @@ func (s *zoneServiceImpl) Save(ctx context.Context, z domain.Zone) (domain.Zone,
 		return domain.Zone{}, fmt.Errorf("save zone: %w", err)
 	}
 	return saved, nil
+}
+
+func (s *zoneServiceImpl) Delete(ctx context.Context, id string) error {
+	if _, err := uuid.Parse(id); err != nil {
+		return ErrNotFound
+	}
+	deleted, err := s.store.Delete(ctx, id)
+	if err != nil {
+		return fmt.Errorf("delete zone: %w", err)
+	}
+	if !deleted {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *zoneServiceImpl) List(ctx context.Context, t domain.ZoneType, ownerID string) ([]domain.Zone, error) {

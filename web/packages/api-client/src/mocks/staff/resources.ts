@@ -28,7 +28,7 @@ import { MOCK_DRIVERS } from './lookups';
 import { tierBenefitDetails } from './membership-tiers';
 import { applyShipmentOverride, applyShipmentStep, noStepReason, orderSections, overrideOptions, type ShipmentCaps, shipmentsOf, staffDelivers, stepOptions } from './order-shipments';
 import { sellerApprovalsDef, sellingApprovalsDef, sellingRulesDef } from './selling';
-import { deliveryReachDef, serviceAreaRulesDef, serviceZonesDef } from './service-areas';
+import { deliveryReachDef, geoZonesDef, serviceAreaRulesDef, serviceZonesDef } from './service-areas';
 import { shippingSettingsDef } from './shipping-settings';
 import { categoryRequestsDef } from './taxonomy';
 
@@ -1723,6 +1723,7 @@ export const RESOURCES: Record<ResourceKey, MockResource> = {
   'service-area-rules': serviceAreaRulesDef,
   'service-zones': serviceZonesDef,
   'delivery-reach': deliveryReachDef,
+  'geo-zones': geoZonesDef,
   'shipping-settings': shippingSettingsDef,
   'selling-approvals': sellingApprovalsDef,
   'seller-approvals': sellerApprovalsDef,

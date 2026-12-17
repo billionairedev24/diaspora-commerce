@@ -139,7 +139,10 @@ export const MODULE_TABLES: Partial<Record<StaffModuleKey, { resource: ResourceK
     { resource: 'product-reviews', label: 'Product reviews' }
   ],
   audit: [{ resource: 'audit', label: 'Audit log' }],
-  markets: [{ resource: 'markets', label: 'Countries' }],
+  markets: [
+    { resource: 'markets', label: 'Countries' },
+    { resource: 'geo-zones', label: 'Geo zones', roles: ['platform.developer'] }
+  ],
   siteCfg: [
     { resource: 'maintenance', label: 'Maintenance mode' },
     { resource: 'site-settings', label: 'Contacts & social links' },

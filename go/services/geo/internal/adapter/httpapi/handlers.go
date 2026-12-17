@@ -53,6 +53,7 @@ func (h *handlersImpl) Register(mux *http.ServeMux, public, authenticated func(h
 	mux.Handle("POST /v1/geocode", public(http.HandlerFunc(h.geocode)))
 	mux.Handle("GET /v1/zones", authenticated(http.HandlerFunc(h.listZones)))
 	mux.Handle("POST /v1/zones", authenticated(auth.Require(ZonesWrite, h.saveZone)))
+	mux.Handle("DELETE /v1/zones/{id}", authenticated(auth.Require(ZonesWrite, h.deleteZone)))
 }
 
 // autocomplete answers GET /v1/addresses/autocomplete?q=&session=&country=&kind=&near=lat,lng&radiusMiles=&lang=
@@ -420,6 +421,18 @@ func (h *handlersImpl) saveZone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, saved)
+}
+
+func (h *handlersImpl) deleteZone(w http.ResponseWriter, r *http.Request) {
+	if err := h.zones.Delete(r.Context(), r.PathValue("id")); err != nil {
+		if errors.Is(err, app.ErrNotFound) {
+			problem.Write(w, r, problem.New(http.StatusNotFound, "geo.not-found", "No such zone"))
+			return
+		}
+		writeErr(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func writeErr(w http.ResponseWriter, r *http.Request, err error) {

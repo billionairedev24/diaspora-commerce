@@ -736,6 +736,8 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJ(w, 200, map[string]any{"city": "Houston", "state": "TX", "lat": 29.76, "lon": -95.36})
 	case p == "/v1/zones" && r.Method == http.MethodPost:
 		writeJ(w, 201, body)
+	case strings.HasPrefix(p, "/v1/zones/") && r.Method == http.MethodDelete:
+		w.WriteHeader(http.StatusNoContent)
 	case p == "/v1/zones" && r.URL.Query().Get("type") == "SERVICE_AREA":
 		writeJ(w, 200, map[string]any{"zones": []any{}})
 	case p == "/v1/zones":
@@ -1174,8 +1176,8 @@ func TestStaffContractConformance(t *testing.T) {
 			continue // a lookup shows nothing until an id is searched for; checked below
 		}
 		who := "admin"
-		if res == "identity-providers" || res == "careers-jobs" || res == "cookie-definitions" {
-			// Sign-in providers, careers, and cookie definitions are for developers only: other roles are refused.
+		if res == "identity-providers" || res == "careers-jobs" || res == "cookie-definitions" || res == "geo-zones" {
+			// Sign-in providers, careers, cookie definitions, and geo zones are for developers only: other roles are refused.
 			do("admin", "GET", "/v1/staff/resources/"+res+"?size=10", nil, 403)
 			do("support", "GET", "/v1/staff/resources/"+res+"?size=10", nil, 403)
 			do("auditor", "GET", "/v1/staff/resources/"+res+"?size=10", nil, 403)

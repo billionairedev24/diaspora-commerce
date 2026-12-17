@@ -168,3 +168,41 @@ export const deliveryReachDef: MockResource = {
     }
   }
 };
+
+export function seedGeoZones(now: Date): MockRecord[] {
+  const at = now.toISOString();
+  const row = (id: string, name: string, type: string, ownerId: string, radiusMiles: number, status: 'Active' | 'Inactive'): MockRecord => ({
+    id,
+    fields: { name, type, ownerId, radiusMiles, status },
+    activity: [{ at, actor: 'System', text: 'Seeded geo zone' }]
+  });
+  return [
+    row('zone-tx-state', 'US:TX', 'SERVICE_AREA', 'reach:state', 50, 'Active'),
+    row('zone-aus', 'Austin, TX', 'DELIVERY', 'reach:city', 50, 'Active')
+  ];
+}
+
+export const geoZonesDef: MockResource = {
+  title: 'Geo zones',
+  columns: [
+    { key: 'name', label: 'Name', kind: 'strong', width: 28 },
+    { key: 'type', label: 'Type', kind: 'mono', width: 16 },
+    { key: 'ownerId', label: 'Owner', kind: 'mono', width: 22 },
+    { key: 'radiusMiles', label: 'Radius (mi)', kind: 'number', width: 14 },
+    { key: 'status', label: 'Status', kind: 'status', width: 20 }
+  ],
+  facets: [{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }],
+  statusKey: 'status',
+  search: ['name', 'type', 'ownerId'],
+  searchPlaceholder: 'Name, type or owner',
+  sort: (a, b) => str(a.fields.name).localeCompare(str(b.fields.name)),
+  exportable: false,
+  titleOf: (r) => str(r.fields.name),
+  subtitleOf: (r) => `${str(r.fields.type)} · ${str(r.fields.ownerId)}`,
+  sections: [['Geo zone', ['type', 'ownerId', 'name', 'radiusMiles', 'status']]],
+  actions: [
+    { key: 'activate', label: 'Activate', tone: 'primary', permission: PERMISSION, when: (r) => (r.fields.status === 'Inactive' ? null : 'Zone is already active'), apply: (r) => { r.fields.status = 'Active'; } },
+    { key: 'deactivate', label: 'Deactivate', tone: 'neutral', permission: PERMISSION, when: (r) => (r.fields.status === 'Active' ? null : 'Zone is already inactive'), apply: (r) => { r.fields.status = 'Inactive'; } },
+    { key: 'delete', label: 'Delete zone', tone: 'danger', permission: PERMISSION, removes: true, confirm: 'Permanently delete this zone row from geo?', when: () => null, apply: () => undefined }
+  ]
+};

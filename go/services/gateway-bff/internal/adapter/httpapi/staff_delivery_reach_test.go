@@ -62,3 +62,39 @@ func TestStaffDeliveryReach(t *testing.T) {
 		t.Fatalf("cleared = %v", off)
 	}
 }
+
+func TestStaffGeoZonesDeveloperOnly(t *testing.T) {
+	f := &fakePlatform{payoutSt: "REQUESTED"}
+	raw := staffBFF(t, f)
+
+	// Non-developer admin cannot list, inspect, or delete raw geo zones.
+	if res := raw("admin", "GET", "/v1/staff/resources/geo-zones", nil); res.Code != 403 {
+		t.Fatalf("non-developer GET geo-zones = %d, want 403: %s", res.Code, res.Body.String())
+	}
+	if res := raw("admin", "POST", "/v1/staff/resources/geo-zones/zone-austin/actions/delete", map[string]any{}); res.Code != 403 {
+		t.Fatalf("non-developer DELETE geo-zones = %d, want 403: %s", res.Code, res.Body.String())
+	}
+
+	// Developer lists all geo zones and can deactivate / delete them.
+	list := raw("developer", "GET", "/v1/staff/resources/geo-zones", nil)
+	if list.Code != 200 {
+		t.Fatalf("developer GET geo-zones = %d: %s", list.Code, list.Body.String())
+	}
+	rows := jsonOf(t, list)["rows"].([]any)
+	if len(rows) == 0 || rows[0].(map[string]any)["id"] != "zone-austin" {
+		t.Fatalf("expected zone-austin in geo-zones rows, got %v", rows)
+	}
+
+	deact := raw("developer", "POST", "/v1/staff/resources/geo-zones/zone-austin/actions/deactivate", map[string]any{})
+	if deact.Code != 200 {
+		t.Fatalf("developer deactivate = %d: %s", deact.Code, deact.Body.String())
+	}
+	if f.bodies["POST /v1/zones"]["active"] != false {
+		t.Fatalf("expected deactivated zone body active=false, got %v", f.bodies["POST /v1/zones"])
+	}
+
+	del := raw("developer", "POST", "/v1/staff/resources/geo-zones/zone-austin/actions/delete", map[string]any{})
+	if del.Code != 200 {
+		t.Fatalf("developer delete = %d: %s", del.Code, del.Body.String())
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha1" //nolint:gosec // an id derived from a name, not a secret
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"sort"
@@ -11,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
+	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/port"
 )
 
 // Delivery reach: how far AfroTransact goes, set where the places are (Settings > Markets & locations), not in a table of its own.
@@ -270,5 +272,100 @@ func deliveryReachResource() *staffResource {
 				}
 				return setReach(ctx, sc, o, miles)
 			}},
+	}
+}
+
+// geoZonesResource lists all raw geo.zone rows and allows Developers (platform.developer only) to activate, deactivate,
+// or delete stale/orphan zone rows directly.
+func geoZonesResource() *staffResource {
+	list := listAll(func(ctx context.Context, sc staffCtx, q staffQuery) ([]jobj, error) {
+		var out struct {
+			Zones []jobj `json:"zones"`
+		}
+		if err := sc.get(ctx, sc.up.Geo, "/v1/zones", nil, &out); err != nil {
+			return nil, err
+		}
+		rows := make([]jobj, 0, len(out.Zones))
+		for _, z := range out.Zones {
+			name, zType, owner := jstr(z, "name"), jstr(z, "type"), jstr(z, "ownerId")
+			if q.Q != "" {
+				needle := strings.ToLower(q.Q)
+				if !strings.Contains(strings.ToLower(name), needle) &&
+					!strings.Contains(strings.ToLower(zType), needle) &&
+					!strings.Contains(strings.ToLower(owner), needle) {
+					continue
+				}
+			}
+			row := maps.Clone(z)
+			if boolean(z, "active") {
+				row["status"] = "Active"
+			} else {
+				row["status"] = "Inactive"
+			}
+			rows = append(rows, row)
+		}
+		return rows, nil
+	})
+	setActive := func(active bool) func(context.Context, staffCtx, jobj, jobj) error {
+		return func(ctx context.Context, sc staffCtx, o jobj, _ jobj) error {
+			body := jobj{
+				"id":      jstr(o, "id"),
+				"type":    jstr(o, "type"),
+				"ownerId": jstr(o, "ownerId"),
+				"name":    jstr(o, "name"),
+				"active":  active,
+			}
+			if gj := jstr(o, "geojson"); gj != "" {
+				body["geojson"] = gj
+			} else {
+				r := num(o, "radiusMiles")
+				if r <= 0 {
+					r = 1
+				}
+				body["centerLat"] = num(o, "centerLat")
+				body["centerLon"] = num(o, "centerLon")
+				body["radiusMiles"] = r
+			}
+			return sc.post(ctx, sc.up.Geo, "/v1/zones", body, nil)
+		}
+	}
+	return &staffResource{
+		key: "geo-zones", module: "dev", roles: []string{domain.RoleDeveloper}, title: "Geo zones", statusKey: "status", searchPlaceholder: "Name, type or owner",
+		columns: []domain.Column{
+			col("name", "Name", "strong", 28),
+			col("type", "Type", "mono", 16),
+			col("ownerId", "Owner", "mono", 22),
+			col("radiusMiles", "Radius (mi)", "number", 14),
+			col("status", "Status", "status", 20),
+		},
+		facets:     domain.StaffFacets("Active", "Inactive"),
+		list:       list,
+		get:        findIn(list, "id"),
+		titleOf:    func(o jobj) string { return jstr(o, "name") },
+		subtitleOf: func(o jobj) string { return jstr(o, "type") + " · " + jstr(o, "ownerId") },
+		sections: func(o jobj) []domain.DetailSection {
+			return []domain.DetailSection{{
+				Title: "Geo zone",
+				Fields: []domain.DetailField{
+					fieldOf("ID", jstr(o, "id"), "mono"),
+					fieldOf("Type", jstr(o, "type"), "mono"),
+					fieldOf("Owner", jstr(o, "ownerId"), "mono"),
+					fieldOf("Name", jstr(o, "name"), "text"),
+					fieldOf("Radius (miles)", strconv.FormatFloat(num(o, "radiusMiles"), 'f', -1, 64), "text"),
+					fieldOf("Status", jstr(o, "status"), "status"),
+				},
+			}}
+		},
+		actions: []staffAction{
+			{key: "activate", label: "Activate", tone: "primary", permission: permMarketsEdit,
+				when: inState("INACTIVE"), run: setActive(true)},
+			{key: "deactivate", label: "Deactivate", tone: "neutral", permission: permMarketsEdit,
+				when: inState("ACTIVE"), run: setActive(false)},
+			{key: "delete", label: "Delete zone", tone: "danger", permission: permMarketsEdit, removes: true,
+				confirm: "Permanently delete this zone row from geo?",
+				run: func(ctx context.Context, sc staffCtx, o jobj, _ jobj) error {
+					return sc.call(ctx, sc.up.Geo, port.StaffCall{Method: http.MethodDelete, Path: "/v1/zones/" + url.PathEscape(jstr(o, "id"))}, nil)
+				}},
+		},
 	}
 }

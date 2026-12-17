@@ -296,6 +296,21 @@ describe('Settings → Markets & locations', () => {
     await waitFor(() => expect(within(tree).getByRole('radiogroup', { name: 'United States status' })).toBeInTheDocument());
     within(within(tree).getByRole('radiogroup', { name: 'United States status' })).getAllByRole('radio').forEach((r) => expect(r).toBeDisabled());
     expect(screen.queryByRole('button', { name: 'Add a country' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('developer-geo-zones')).not.toBeInTheDocument();
+  });
+
+  it('shows the Geo zones table under Markets & locations only for developers', async () => {
+    asRoles('platform.super_admin');
+    const { unmount } = await renderScreen(<MarketsView />);
+    await screen.findByRole('tree', { name: 'Markets & locations' });
+    expect(screen.queryByTestId('developer-geo-zones')).not.toBeInTheDocument();
+    unmount();
+
+    asRoles('platform.developer');
+    await renderScreen(<MarketsView />);
+    const geoSection = await screen.findByTestId('developer-geo-zones');
+    expect(within(geoSection).getByRole('heading', { name: 'Geo zones (Developer only)' })).toBeInTheDocument();
+    expect(await within(geoSection).findByText('Austin, TX')).toBeInTheDocument();
   });
 });
 

@@ -26,6 +26,7 @@ type Validator interface {
 // ZoneStore persists zones and answers spatial queries (PostGIS).
 type ZoneStore interface {
 	Save(ctx context.Context, z domain.Zone) (domain.Zone, error)
+	Delete(ctx context.Context, id string) (bool, error)
 	List(ctx context.Context, t domain.ZoneType, ownerID string) ([]domain.Zone, error)
 	Containing(ctx context.Context, lat, lon float64, t domain.ZoneType) ([]domain.Zone, error)
 	// Within returns active zones that contain the point or whose edge is at most metres away, nearest first.

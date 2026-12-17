@@ -14,8 +14,19 @@ import (
 
 type zoneBook struct {
 	app.ZoneService
-	zones []domain.Zone
-	saved int
+	zones   []domain.Zone
+	saved   int
+	deleted []string
+}
+
+func (z *zoneBook) Delete(_ context.Context, id string) error {
+	z.deleted = append(z.deleted, id)
+	for _, x := range z.zones {
+		if x.ID == id {
+			return nil
+		}
+	}
+	return app.ErrNotFound
 }
 
 func (z *zoneBook) List(_ context.Context, t domain.ZoneType, owner string) ([]domain.Zone, error) {
@@ -74,6 +85,26 @@ func TestPublicReachAreasExcludesInactiveZones(t *testing.T) {
 	res := tenanttest.Do(mux, w.Anonymous, tenanttest.Get("/v1/reach/areas"))
 	tenanttest.All(tenanttest.Allowed(), tenanttest.Contains("Austin, TX"), tenanttest.Contains(`"kind":"STATE"`),
 		tenanttest.Leaks("Draft City", "SECRET Provider Zone"))(t, res)
+}
+
+func TestZoneDeleteRequiresZonesWrite(t *testing.T) {
+	w := tenanttest.NewWorld(tenanttest.StaffPerms(httpapi.ZonesWrite))
+	book := &zoneBook{zones: []domain.Zone{
+		{ID: "z-del", Type: domain.ZoneDelivery, OwnerID: w.OrgB, Name: "Old NY", RadiusMiles: 10, Active: true},
+	}}
+	mux := http.NewServeMux()
+	httpapi.New(nil, nil, book, nil).Register(mux, w.Auth(true), w.Auth(false))
+
+	tenanttest.CrossTenant(t, mux, []tenanttest.Principal{w.SellerA, w.SellerB, w.CustomerA, w.Anonymous}, []tenanttest.Request{
+		tenanttest.Send(http.MethodDelete, "/v1/zones/z-del", ""),
+	})
+	if len(book.deleted) != 0 {
+		t.Fatal("a non-staff caller deleted a zone")
+	}
+	tenanttest.Run(t, mux, []tenanttest.Case{
+		{Name: "staff deletes zone", As: w.Staff, Req: tenanttest.Send(http.MethodDelete, "/v1/zones/z-del", ""), Expect: tenanttest.Status(http.StatusNoContent)},
+		{Name: "missing zone returns 404", As: w.Staff, Req: tenanttest.Send(http.MethodDelete, "/v1/zones/missing", ""), Expect: tenanttest.Status(http.StatusNotFound)},
+	})
 }
 
 func TestRouteMatrix(t *testing.T) {

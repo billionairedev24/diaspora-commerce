@@ -75,6 +75,14 @@ func (s *storeImpl) Save(ctx context.Context, z domain.Zone) (domain.Zone, error
 	return z, nil
 }
 
+func (s *storeImpl) Delete(ctx context.Context, id string) (bool, error) {
+	tag, err := s.pool.Exec(ctx, `delete from zone where id = $1`, id)
+	if err != nil {
+		return false, fmt.Errorf("delete zone: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
 func (s *storeImpl) List(ctx context.Context, t domain.ZoneType, ownerID string) ([]domain.Zone, error) {
 	rows, err := s.pool.Query(ctx, `select `+cols+` from zone
 		where ($1 = '' or type = $1) and ($2 = '' or owner_id = $2) order by name`, string(t), ownerID)

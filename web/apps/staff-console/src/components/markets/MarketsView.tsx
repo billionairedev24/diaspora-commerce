@@ -24,6 +24,7 @@ import { ResourceTable } from '@/components/resources/ResourceTable';
 import { ErrorState, problemMessage } from '@/components/ui/States';
 import { staffApi } from '@/lib/api';
 import { useFeatures } from '@/lib/runtime-config';
+import { useStaff } from '@/lib/session';
 
 /* Settings → Markets & locations as the shared location tree. A country's status in content (LIVE, COMING_SOON, PAUSED,
    PLANNED) maps to the tree's Live / Planned (coming soon) / Off; edits go to the draft and Publish makes them live. */
@@ -226,6 +227,8 @@ function ServiceAreaSettings() {
 /** Settings → Markets & locations. */
 export function MarketsView() {
   const launched = useFeatures();
+  const { session } = useStaff();
+  const isDeveloper = session.roles.some((sr) => sr.key === 'platform.developer');
   return (
     <ModulePage module="markets">
       <p className="m-0 max-w-[80ch] text-sm text-muted">
@@ -233,6 +236,17 @@ export function MarketsView() {
       </p>
       <MarketsTree api={staffApi().markets} />
       {launched.services ? <ServiceAreaSettings /> : null}
+      {isDeveloper ? (
+        <section aria-label="Geo zones" className="flex flex-col gap-3" data-testid="developer-geo-zones">
+          <div className="flex flex-col gap-1">
+            <h2 className="m-0 text-lg font-semibold">Geo zones (Developer only)</h2>
+            <p className="m-0 max-w-[80ch] text-sm text-muted">
+              Raw zones in the geo database (delivery circles, state reach, and legacy hubs). Restricted to developers so stale rows can be deactivated or permanently deleted.
+            </p>
+          </div>
+          <ResourceTable resource="geo-zones" urlPrefix="geo-zones" />
+        </section>
+      ) : null}
     </ModulePage>
   );
 }
