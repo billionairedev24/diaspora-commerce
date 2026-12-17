@@ -196,7 +196,7 @@ jobs:
         run: tools/release/test_cutover_render.sh
 
   image:
-    name: image (build${{ github.event_name == 'push' && github.ref == 'refs/heads/release-1' && ', push, SBOM, sign' || '' }})
+    name: image (build${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/release-1' && ', push, SBOM, sign' || '' }})
     needs: [meta, verify, security, helm]
     if: needs.meta.outputs.exists == 'true' && needs.meta.outputs.relevant == 'true'
     runs-on: ubuntu-latest
@@ -224,7 +224,7 @@ jobs:
           dockerfile: java/Dockerfile
           build-args: |
             JAR_FROM=prebuilt
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/release-1' }}
+          push: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/release-1' }}
           # OVH nodes are amd64: no arm64 leg (it ran jlink under QEMU).
           platforms: linux/amd64
           # Measured 2026-11-17 on the 14-module jar (docker history layer sum): jlinked JRE 68 MB + distroless 37 MB + libraries 259 MB +
@@ -235,7 +235,7 @@ jobs:
 
   deploy-dev:
     needs: image
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release-1'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/release-1'
     uses: ./.github/workflows/_deploy.yml
     permissions:
       contents: write

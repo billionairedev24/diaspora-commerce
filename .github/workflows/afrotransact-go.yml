@@ -165,7 +165,7 @@ jobs:
         run: tools/release/test_cutover_render.sh
 
   image:
-    name: image (build${{ github.event_name == 'push' && github.ref == 'refs/heads/release-1' && ', push, SBOM, sign' || '' }})
+    name: image (build${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/release-1' && ', push, SBOM, sign' || '' }})
     needs: [meta, verify, security, helm]
     if: needs.meta.outputs.exists == 'true' && needs.meta.outputs.relevant == 'true'
     runs-on: ubuntu-latest
@@ -193,7 +193,7 @@ jobs:
           dockerfile: go/Dockerfile.afrotransact-go
           build-args: |
             BIN_FROM=prebuilt
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/release-1' }}
+          push: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/release-1' }}
           # OVH nodes are amd64: no arm64 leg.
           platforms: linux/amd64
           # Measured 2026-11-17: distroless static 4.8 MB + one 94 MB static binary (seven modules and their cloud SDKs) = 98.6 MB.
@@ -203,7 +203,7 @@ jobs:
 
   deploy-dev:
     needs: image
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release-1'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/release-1'
     uses: ./.github/workflows/_deploy.yml
     permissions:
       contents: write
