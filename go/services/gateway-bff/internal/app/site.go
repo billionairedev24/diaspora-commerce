@@ -125,11 +125,11 @@ type siteServiceImpl struct {
 	nearCache       *ttlCache[[]port.UpBkListing]
 	membershipCache *ttlCache[bool]
 	coverageCache   *ttlCache[coverageSnapshot]
-	prevMu        sync.Mutex
-	prevShown     map[string]bool
-	attrMu        sync.Mutex
-	attrSeen      map[string]bool
-	attrOrder     []string
+	prevMu          sync.Mutex
+	prevShown       map[string]bool
+	attrMu          sync.Mutex
+	attrSeen        map[string]bool
+	attrOrder       []string
 }
 
 var _ SiteService = (*siteServiceImpl)(nil)
@@ -322,7 +322,7 @@ func siteConfigBody(c port.ContentSiteConfig, enabled map[string]bool, membershi
 		"locales":           locales,
 		"market": map[string]string{"code": firstNonEmpty(c.Market.Code, "us"), "currency": firstNonEmpty(c.Market.Currency, domain.Currency),
 			"country": firstNonEmpty(c.Market.Country, "US")},
-		"appLinks":       map[string]*string{"ios": strPtr(c.AppLinks.IOS), "android": strPtr(c.AppLinks.Android)},
+		"appLinks":          map[string]*string{"ios": strPtr(c.AppLinks.IOS), "android": strPtr(c.AppLinks.Android)},
 		"paymentMethods":    orEmpty(c.PaymentMethods),
 		"smsProgramName":    c.SMSProgramName,
 		"membershipEnabled": membershipEnabled,
