@@ -24,5 +24,5 @@ extraEnv:
   # UAT searches with the in-cluster Meilisearch (infra/k8s/platform/lean/data/meilisearch.yaml), like prod: no Elasticsearch on the lean platform.
   SEARCH_PROVIDER: "meilisearch"
 image:
-  tag: 83ea1dcc6c2ece0c789d0ab86080193e4739c6f1
-  digest: sha256:a0522cc73bf6a7383065cf4bb65b3595ac716790cc219c1744f865e03a46555f
+  tag: 70f7238bf33c68558b74c31295e3ff5609ac167f
+  digest: sha256:ba6f8f92f4740ffd47bf757f1fa8ea58e9efb1258cf2d353b3c782b9bed2044e
