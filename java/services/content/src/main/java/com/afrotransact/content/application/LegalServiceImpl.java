@@ -18,7 +18,6 @@ import com.afrotransact.content.domain.legal.LegalTemplate;
 import com.afrotransact.content.domain.legal.LegalVersion;
 import com.afrotransact.content.domain.legal.LegalVersion.LocalizedBody;
 import com.afrotransact.content.domain.legal.SemanticVersion;
-import com.afrotransact.content.domain.site.SiteConfig;
 import com.afrotransact.content.port.LegalRepository;
 import com.afrotransact.content.port.SiteConfigRepository;
 import com.afrotransact.platform.events.DomainEventPublisher;
@@ -120,23 +119,10 @@ class LegalServiceImpl implements LegalService {
 
     private LegalPage page(LegalVersion v, String locale) {
         LocalizedBody raw = v.body(locale);
-        String rendered = LegalTemplate.render(raw.markdown(), placeholders());
+        String rendered = LegalTemplate.render(raw.markdown(), SitePlaceholders.from(configs));
         LocalizedBody body = new LocalizedBody(raw.locale(), rendered, raw.binding(), raw.fallback());
         return new LegalPage(v, body, Heading.outline(rendered), history(v.type()),
                 settings.legalBaseHref() + v.type().key());
-    }
-
-    /** Values for {phone}, {privacy}, {legal}, {address}, {smsProgramName}… taken from the live site config. */
-    private Map<String, String> placeholders() {
-        Map<String, String> values = new HashMap<>();
-        configs.latest().ifPresent((SiteConfig c) -> {
-            values.putAll(c.contacts().emails());
-            values.put("phone", c.contacts().supportPhoneDisplay());
-            values.put("phoneE164", c.contacts().supportPhone());
-            values.put("address", c.contacts().address().singleLine());
-            values.put("smsProgramName", c.smsProgramName());
-        });
-        return values;
     }
 
     private LegalVersion currentOf(LegalDocumentType type) {

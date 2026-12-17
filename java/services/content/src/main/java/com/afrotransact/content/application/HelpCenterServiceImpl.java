@@ -11,9 +11,12 @@ import java.util.Map;
 import com.afrotransact.content.domain.ContentRuleViolation;
 import com.afrotransact.content.domain.help.HelpArticle;
 import com.afrotransact.content.domain.help.HelpRevision;
+import com.afrotransact.content.domain.help.HelpSection;
 import com.afrotransact.content.domain.help.HelpTopic;
+import com.afrotransact.content.domain.legal.LegalTemplate;
 import com.afrotransact.content.port.HelpArticleRepository;
 import com.afrotransact.content.port.HelpRevisionRepository;
+import com.afrotransact.content.port.SiteConfigRepository;
 import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.web.error.ConflictException;
 import com.afrotransact.platform.web.error.NotFoundException;
@@ -27,14 +30,16 @@ class HelpCenterServiceImpl implements HelpCenterService {
 
     private final HelpArticleRepository articles;
     private final HelpRevisionRepository revisions;
+    private final SiteConfigRepository configs;
     private final ContentAccess access;
     private final AuditTrail audit;
     private final Clock clock;
 
-    HelpCenterServiceImpl(HelpArticleRepository articles, HelpRevisionRepository revisions, ContentAccess access,
-                          AuditTrail audit, Clock clock) {
+    HelpCenterServiceImpl(HelpArticleRepository articles, HelpRevisionRepository revisions,
+                          SiteConfigRepository configs, ContentAccess access, AuditTrail audit, Clock clock) {
         this.articles = articles;
         this.revisions = revisions;
+        this.configs = configs;
         this.access = access;
         this.audit = audit;
         this.clock = clock;
@@ -45,8 +50,10 @@ class HelpCenterServiceImpl implements HelpCenterService {
     public ArticlePage published(HelpTopic topic, String query, String cursor, int limit) {
         int size = Math.clamp(limit <= 0 ? 20 : limit, 1, MAX_LIMIT);
         int offset = decodeCursor(cursor);
+        Map<String, String> values = SitePlaceholders.from(configs);
         List<HelpArticle> listed = articles.findAll().stream()
-                .filter(HelpArticle::published).filter(a -> !HelpArticle.HUB.equals(a.slug())).toList();
+                .filter(HelpArticle::published).filter(a -> !HelpArticle.HUB.equals(a.slug()))
+                .map(a -> render(a, values)).toList();
         Map<HelpTopic, Integer> counts = new EnumMap<>(HelpTopic.class);
         listed.forEach(a -> counts.merge(a.topic(), 1, Integer::sum));
         List<HelpArticle> matching = listed.stream()
@@ -61,7 +68,8 @@ class HelpCenterServiceImpl implements HelpCenterService {
     @Override
     @Transactional(readOnly = true)
     public HelpArticle publishedArticle(String slug) {
-        return articles.find(slug).filter(HelpArticle::published).orElseThrow(() -> notFound(slug));
+        HelpArticle raw = articles.find(slug).filter(HelpArticle::published).orElseThrow(() -> notFound(slug));
+        return render(raw, SitePlaceholders.from(configs));
     }
 
     @Override
@@ -126,6 +134,19 @@ class HelpCenterServiceImpl implements HelpCenterService {
             // falls through to the rule violation below
         }
         throw new ContentRuleViolation("content.invalid-cursor", "The cursor is invalid", Map.of("cursor", "Invalid"));
+    }
+
+    private static HelpArticle render(HelpArticle article, Map<String, String> values) {
+        if (values.isEmpty()) {
+            return article;
+        }
+        List<HelpSection> rendered = article.sections().stream()
+                .map(s -> new HelpSection(LegalTemplate.render(s.heading(), values),
+                        LegalTemplate.render(s.body(), values)))
+                .toList();
+        return new HelpArticle(article.slug(), article.topic(), LegalTemplate.render(article.title(), values),
+                LegalTemplate.render(article.summary(), values), rendered, article.status(), article.sortOrder(),
+                article.updatedAt(), article.version(), article.updatedBy());
     }
 
     private static NotFoundException notFound(String slug) {

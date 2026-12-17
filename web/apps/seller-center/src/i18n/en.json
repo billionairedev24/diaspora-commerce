@@ -2353,5 +2353,7 @@
   "sc.settings.status.deliveryBoth": "Drivers deliver from {driver} of {total} · Customers collect at {pickup}",
   "sc.match.offer.fulfilmentBoth": "Tick both if customers can choose either.",
   "sc.match.cand.unitLabel": "Unit",
-  "sc.lola.minimise": "Minimise chat"
+  "sc.lola.minimise": "Minimise chat",
+  "sc.meta.descriptionSellers": "Seller Center for AfroTransact sellers.",
+  "sc.portalShell.youDonTBelongToSellers": "You don’t belong to a seller organisation yet. Apply in a few steps — you can save and finish later."
 }

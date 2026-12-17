@@ -3572,5 +3572,12 @@
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
   "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
   "st.rates.planHow": "Every plan has its own column above, new plans too. Choose Edit rates, type the percentage for each category in that plan's column and save: it becomes a new version. A plan with no rates uses the category rate.",
-  "st.lola.minimise": "Minimise chat"
+  "st.lola.minimise": "Minimise chat",
+  "st.plans.kind.SELLER_ANY": "All sellers",
+  "st.plans.s.who.SELLER_ANY": "Sellers",
+  "st.tour.journey.partners.titleSellers": "Sellers",
+  "st.tour.payouts.page.bodySellers": "Money that goes to sellers is handled here. Holding or releasing money needs the Approve level.",
+  "st.tour.payouts.requests.bodySellers": "Each payout a seller asked for is listed with its amount and status. Filter by status to find the ones that need you.",
+  "st.tour.feesPlans.commission.bodySellers": "See the commission each category and plan charges.",
+  "st.tour.feesPlans.plans.bodySellers": "Seller plans live here, with trials, rewards and billing adjustments on the other tabs. AfroTransact owns them and Stripe runs the charges."
 }

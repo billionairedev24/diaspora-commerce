@@ -3579,5 +3579,12 @@
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
   "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
   "st.rates.planHow": "Cada plan tiene su columna, también los nuevos. Elige Editar tarifas, escribe el porcentaje de cada categoría en la columna del plan y guarda: se crea una nueva versión. Un plan sin tarifas usa la tarifa de la categoría.",
-  "st.lola.minimise": "Minimizar chat"
+  "st.lola.minimise": "Minimizar chat",
+  "st.plans.kind.SELLER_ANY": "Todos los vendedores",
+  "st.plans.s.who.SELLER_ANY": "Los vendedores",
+  "st.tour.journey.partners.titleSellers": "Vendedores",
+  "st.tour.payouts.page.bodySellers": "Aquí se gestiona el dinero que va a los vendedores. Retener o liberar dinero requiere el nivel Aprobar.",
+  "st.tour.payouts.requests.bodySellers": "Cada pago solicitado por un vendedor aparece con su importe y estado. Filtre por estado para encontrar los pendientes.",
+  "st.tour.feesPlans.commission.bodySellers": "Consulte la comisión que cobra cada categoría y plan.",
+  "st.tour.feesPlans.plans.bodySellers": "Los planes para vendedores están aquí, con pruebas, recompensas y ajustes de facturación en las demás pestañas."
 }

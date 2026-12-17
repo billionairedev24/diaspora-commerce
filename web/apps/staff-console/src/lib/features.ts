@@ -61,12 +61,26 @@ export function features(): Features {
     offer them and their pages refuse to open. */
 const FEATURE_MODULES: Record<string, keyof Features> = { preorders: 'preorders', retail: 'retail', dispatch: 'dispatch', deliveryQuotes: 'deliveryQuotes' };
 
-export function launchedOnly<S extends { navGroups: Array<{ modules: Array<{ key: string }> }> }>(session: S, f: Features): S {
+const SERVICE_LESS_MODULE_COPY: Record<string, { label?: string; description: string }> = {
+  orgs: { label: 'Sellers', description: 'Every seller organisation on the marketplace, plus Stripe Connect compliance.' },
+  apps: { description: 'Seller onboarding queue. Every application goes through two people: a reviewer, then a different approver.' },
+  plans: { description: 'Seller plans, trials, rewards and billing adjustments. AfroTransact owns them; Stripe executes the charges.' }
+};
+
+export function launchedOnly<S extends { navGroups: Array<{ modules: Array<{ key: string; label?: string; description?: string }> }> }>(
+  session: S,
+  f: Features
+): S {
   const hidden = (key: string) => FEATURE_MODULES[key] !== undefined && !f[FEATURE_MODULES[key]];
+  const adapt = <M extends { key: string; label?: string; description?: string }>(m: M): M => {
+    if (f.services) return m;
+    const patch = SERVICE_LESS_MODULE_COPY[m.key];
+    return patch ? { ...m, ...(patch.label ? { label: patch.label } : {}), ...(m.description !== undefined ? { description: patch.description } : {}) } : m;
+  };
   return {
     ...session,
     navGroups: session.navGroups
-      .map((g) => ({ ...g, modules: g.modules.filter((m) => !hidden(m.key)) }))
+      .map((g) => ({ ...g, modules: g.modules.filter((m) => !hidden(m.key)).map(adapt) }))
       .filter((g) => g.modules.length > 0)
   };
 }

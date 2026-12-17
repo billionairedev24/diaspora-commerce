@@ -44,7 +44,7 @@ function NoOrganisation() {
   return (
     <Centered>
       <h1 className="m-0 text-2xl font-bold">{t('sc.portalShell.startSellingOnAfrotransact')}</h1>
-      <p className="m-0 text-muted">{t('sc.portalShell.youDonTBelongTo')}</p>
+      <p className="m-0 text-muted">{services ? t('sc.portalShell.youDonTBelongTo') : t('sc.portalShell.youDonTBelongToSellers')}</p>
       <div className="flex flex-wrap justify-center gap-3">
         <a className={PILL} href="/onboarding?role=seller">
           {t('sc.portalShell.startSelling')}

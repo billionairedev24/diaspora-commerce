@@ -72,6 +72,17 @@ describe('footer renders from site config', () => {
     expect(screen.getByText('AfroTransact, Inc. · 600 Congress Ave · Austin, TX 78701')).toBeInTheDocument();
   });
 
+  it('uses Admin-configured support email dynamically and omits email when blank', () => {
+    renderWithProviders(<FooterView config={{ ...SITE_CONFIG, contacts: { ...SITE_CONFIG.contacts, supportEmail: 'help@afrotransact.com' } }} year={2026} />);
+    expect(screen.getByRole('link', { name: 'help@afrotransact.com' })).toHaveAttribute('href', 'mailto:help@afrotransact.com');
+    expect(screen.queryByText(/support@afrotransact\.com/)).not.toBeInTheDocument();
+
+    const { container } = renderWithProviders(
+      <FooterView config={{ ...SITE_CONFIG, contacts: { ...SITE_CONFIG.contacts, supportEmail: '  ' } }} year={2026} />
+    );
+    expect(container.querySelector('a[href^="mailto:"]')).toBeNull();
+  });
+
   it('hides the address when blank', () => {
     const { container } = renderWithProviders(<FooterView config={{ ...SITE_CONFIG, contacts: { ...SITE_CONFIG.contacts, address: '  ' } }} year={2026} />);
     expect(container.querySelector('address')).toBeNull();

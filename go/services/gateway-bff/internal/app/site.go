@@ -240,7 +240,7 @@ func (s *siteServiceImpl) DeliveryCoverage(ctx context.Context, c *domain.Caller
 		Location:     loc,
 		Areas:        orEmptySlice(snap.areas),
 		PickupPoints: orEmptySlice(snap.pickupPoints),
-		CarrierNames: []string{"USPS", "UPS", "FedEx"},
+		CarrierNames: []string{},
 	}
 }
 
@@ -314,7 +314,7 @@ func siteConfigBody(c port.ContentSiteConfig, enabled map[string]bool, membershi
 	return map[string]any{
 		"revision": c.Revision,
 		"socials":  socials,
-		"contacts": map[string]string{"phone": str("phone"), "phoneE164": str("phoneE164"), "supportEmail": firstNonEmpty(str("supportEmail"), "support@afrotransact.com"),
+		"contacts": map[string]string{"phone": str("phone"), "phoneE164": str("phoneE164"), "supportEmail": str("supportEmail"),
 			"privacyEmail": str("privacyEmail"), "accessibilityEmail": str("accessibilityEmail"),
 			"legalEmail": str("legalEmail"), "pressEmail": str("pressEmail"), "partnersEmail": str("partnersEmail"), "address": str("address")},
 		"legal":             legal,

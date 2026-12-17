@@ -65,6 +65,7 @@ class DurableAuditIT {
 
     @Test
     void eventsSurviveAKafkaOutageAndAreReplayedInOrder() {
+        assertThat(spool.size()).isZero();
         String subject = "audit-" + UUID.randomUUID();
         outage.down = true;
         List<String> ids = new ArrayList<>();

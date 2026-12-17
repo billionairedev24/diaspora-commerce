@@ -60,7 +60,7 @@ function CampaignDialog({ campaign, open, onClose, t }: { campaign: StaffTrialCa
     save.mutate();
   };
   const kindOptions = [
-    { value: '', label: t('st.plans.kind.ANY') },
+    { value: '', label: services ? t('st.plans.kind.ANY') : t('st.plans.kind.SELLER_ANY') },
     { value: 'SELLER', label: t('st.plans.kind.SELLER') },
     ...(services || f.kind === 'PROVIDER' ? [{ value: 'PROVIDER', label: t('st.plans.kind.PROVIDER') }] : [])
   ];

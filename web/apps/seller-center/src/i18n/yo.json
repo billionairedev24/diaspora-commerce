@@ -2360,5 +2360,7 @@
   "sc.settings.status.deliveryBoth": "Drivers deliver from {driver} of {total} · Customers collect at {pickup}",
   "sc.match.offer.fulfilmentBoth": "Tick both if customers can choose either.",
   "sc.match.cand.unitLabel": "Unit",
-  "sc.lola.minimise": "Minimise chat"
+  "sc.lola.minimise": "Minimise chat",
+  "sc.meta.descriptionSellers": "Seller Center fún àwọn olùtajà AfroTransact.",
+  "sc.portalShell.youDonTBelongToSellers": "O kò tíì wà nínú àjọ olùtajà kankan. Béèrè ní ìgbésẹ̀ díẹ̀ — o lè fi pamọ́ kí o sì parí rẹ̀ lẹ́yìn."
 }

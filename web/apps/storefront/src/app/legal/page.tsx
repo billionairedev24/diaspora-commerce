@@ -4,6 +4,7 @@ import { type Metadata } from 'next';
 import { LegalCenter } from '@/components/legal/LegalCenter';
 import { getLocale, getT } from '@/i18n/server';
 import { serverApi } from '@/lib/api/server';
+import { features } from '@/lib/features/flags';
 import { getQueryClient } from '@/lib/query/getQueryClient';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,5 +19,5 @@ export default async function LegalCenterPage() {
   const index = await getQueryClient()
     .fetchQuery(legalQueries.index(api))
     .catch(() => undefined);
-  return <LegalCenter documents={index?.documents ?? []} locale={locale} t={t} />;
+  return <LegalCenter documents={index?.documents ?? []} locale={locale} t={t} services={features().services} />;
 }

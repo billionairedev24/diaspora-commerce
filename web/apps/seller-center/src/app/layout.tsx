@@ -24,9 +24,10 @@ import { RuntimeConfigProvider } from '@/lib/runtime-config';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
+  const description = features().services ? t('sc.meta.description') : t('sc.meta.descriptionSellers');
   return {
     title: { default: t('sc.meta.title'), template: `%s · AfroTransact ${t('sc.meta.title')}` },
-    description: t('sc.meta.description'),
+    description,
     applicationName: 'AfroTransact Seller Central',
     icons: { icon: '/logo-mark.svg' },
     robots: { index: false, follow: false }

@@ -2176,5 +2176,11 @@
   "na.change": "Choose another place",
   "home.departments": "Shop by category",
   "home.allProducts": "All products",
-  "announcement.stop": "Don’t show this again"
+  "announcement.stop": "Don’t show this again",
+  "meta.descriptionSellers": "Groceries, fashion and beauty from verified diaspora sellers and AfroTransact — delivered across the USA.",
+  "legal.group.sellersOnly": "Sellers",
+  "legal.doc.paymentsTermsSellersOnly": "Payment Terms for Sellers",
+  "home.brandHero.subSellers": "Independent sellers list what they offer here.",
+  "home.sellBand.bodySellers": "Open a seller account to list your products for shoppers in your community.",
+  "ship.carrierFallback": "tracked national parcel carriers"
 }

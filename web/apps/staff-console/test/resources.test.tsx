@@ -123,3 +123,31 @@ describe('names instead of ids', () => {
     expect(within(dialog).queryByText('drv-1')).toBeNull();
   });
 });
+
+describe('site contacts & social links address autocomplete', () => {
+  beforeEach(() => {
+    resetStaffDb(new Date());
+    asRoles(null);
+  });
+
+  it('uses address autocomplete to suggest and populate city, state, postal code and country', async () => {
+    const user = userEvent.setup();
+    nav.set('/settings/site?tab=site-settings&open=site');
+    await renderScreen(<ResourceTable resource="site-settings" />);
+    const sheet = await screen.findByRole('dialog', { name: /Contacts & social links/i });
+    await user.click(within(sheet).getByRole('button', { name: 'Edit' }));
+    const editDialog = await screen.findByRole('dialog', { name: 'Edit contacts & social links' });
+    const street = within(editDialog).getByLabelText('Street address');
+    await user.clear(street);
+    await user.type(street, '9800 Westheimer');
+    const option = await within(editDialog).findByRole('option', { name: /9800 Westheimer Rd/i });
+    await user.click(option);
+    await waitFor(() => {
+      expect(within(editDialog).getByLabelText('Street address')).toHaveValue('9800 Westheimer Rd');
+      expect(within(editDialog).getByLabelText('City')).toHaveValue('Houston');
+      expect(within(editDialog).getByLabelText('State / region')).toHaveValue('TX');
+      expect(within(editDialog).getByLabelText('Postal code')).toHaveValue('77042');
+      expect(within(editDialog).getByLabelText('Country (ISO 2-letter)')).toHaveValue('US');
+    });
+  });
+});

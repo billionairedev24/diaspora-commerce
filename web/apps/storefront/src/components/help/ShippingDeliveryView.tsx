@@ -91,7 +91,7 @@ export function ShippingDeliveryView({ article }: { article: HelpArticle }) {
   const loc = coverage.data?.location;
   const areas = coverage.data?.areas ?? [];
   const pickupPoints = coverage.data?.pickupPoints ?? [];
-  const carriers = coverage.data?.carrierNames?.length ? coverage.data.carrierNames.join(', ') : 'USPS, UPS, FedEx';
+  const carriers = coverage.data?.carrierNames?.length ? coverage.data.carrierNames.join(', ') : t('ship.carrierFallback');
   const placeName = loc ? [loc.city, loc.state].filter(Boolean).join(', ') || loc.label : '';
 
   return (

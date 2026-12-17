@@ -9,6 +9,7 @@ import { PrivacyChoices } from '@/components/legal/PrivacyChoices';
 import { getLocale, getT } from '@/i18n/server';
 import { siteQueries } from '@/lib/api/queries';
 import { serverApi } from '@/lib/api/server';
+import { features } from '@/lib/features/flags';
 import { getQueryClient } from '@/lib/query/getQueryClient';
 
 type Props = { params: Promise<{ doc: string }>; searchParams: Promise<{ version?: string | string[] }> };
@@ -41,7 +42,7 @@ async function load(key: LegalDocumentKey, locale: string, version: string | und
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { key, version } = await resolve(props);
   const t = await getT();
-  const title = legalTitle(t, key);
+  const title = legalTitle(t, key, features().services);
   return {
     title: version ? `${title} · ${t('legal.version', { version })}` : title,
     description: `${t('legal.center')} · ${title}`,
@@ -65,7 +66,7 @@ export default async function LegalDocumentPage(props: Props) {
   }
   return (
     <HydrationBoundary state={dehydrate(qc)}>
-      <LegalDocumentView docKey={key} page={page} locale={locale} t={t}>
+      <LegalDocumentView docKey={key} page={page} locale={locale} t={t} services={features().services}>
         {interactive}
       </LegalDocumentView>
     </HydrationBoundary>

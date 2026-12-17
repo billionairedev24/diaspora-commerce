@@ -173,7 +173,7 @@ export const handlers = [
     pickupPoints: [
       { id: 'pl-aus', name: 'AfroTransact Austin Will Call', kind: 'PLATFORM_COUNTER', address: '600 Congress Ave, Austin, TX 78701', city: 'Austin', state: 'TX', postalCode: '78701', readyHours: 2 }
     ],
-    carrierNames: ['USPS', 'UPS', 'FedEx']
+    carrierNames: []
   }))),
   http.get('*/v1/delivery-location', route((ctx) => json(sessionLocation(ctx.session)))),
   http.put('*/v1/delivery-location', route(async (ctx) => {

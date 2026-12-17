@@ -2360,5 +2360,7 @@
   "sc.settings.status.deliveryBoth": "Livraison par chauffeur : {driver} sur {total} · Retrait : {pickup}",
   "sc.match.offer.fulfilmentBoth": "Cochez les deux si les clients peuvent choisir.",
   "sc.match.cand.unitLabel": "Unité",
-  "sc.lola.minimise": "Réduire le chat"
+  "sc.lola.minimise": "Réduire le chat",
+  "sc.meta.descriptionSellers": "Seller Center pour les vendeurs AfroTransact.",
+  "sc.portalShell.youDonTBelongToSellers": "Vous n’appartenez encore à aucune organisation de vendeurs. Postulez en quelques étapes — vous pouvez enregistrer et terminer plus tard."
 }

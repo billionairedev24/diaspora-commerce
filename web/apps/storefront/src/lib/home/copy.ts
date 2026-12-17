@@ -25,13 +25,15 @@ export function cellLabel(cell: HomeCell, locale: Locale, t: Translator<MessageK
 }
 
 /** The block with its copy resolved: `title`, `sub`, `body`, `cta`, the rail's title and every cell label are now plain text in the shopper's language. */
-export function localizeBlock(b: HomeBlock, t: Translator<MessageKey>, locale: Locale): HomeBlock {
+export function localizeBlock(b: HomeBlock, t: Translator<MessageKey>, locale: Locale, services = true): HomeBlock {
   const title = copyOf(t, b.titleKey, b.title, b.titleParams);
+  const subKey = !services && b.subKey === 'home.brandHero.sub' ? 'home.brandHero.subSellers' : b.subKey;
+  const bodyKey = !services && b.bodyKey === 'home.sellBand.body' ? 'home.sellBand.bodySellers' : b.bodyKey;
   const out: HomeBlock = {
     ...b,
     ...(title !== undefined ? { title } : {}),
-    ...(copyOf(t, b.subKey, b.sub) !== undefined ? { sub: copyOf(t, b.subKey, b.sub) } : {}),
-    ...(copyOf(t, b.bodyKey, b.body) !== undefined ? { body: copyOf(t, b.bodyKey, b.body) } : {}),
+    ...(copyOf(t, subKey, b.sub) !== undefined ? { sub: copyOf(t, subKey, b.sub) } : {}),
+    ...(copyOf(t, bodyKey, b.body) !== undefined ? { body: copyOf(t, bodyKey, b.body) } : {}),
     ...(copyOf(t, b.ctaKey, b.cta) !== undefined ? { cta: copyOf(t, b.ctaKey, b.cta) } : {})
   };
   if (b.rail && title !== undefined && !b.rail.title) out.rail = { ...b.rail, title };

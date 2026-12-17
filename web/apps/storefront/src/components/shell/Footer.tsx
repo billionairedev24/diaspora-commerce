@@ -174,8 +174,8 @@ export function FooterView({ config, navigation = EMPTY_NAVIGATION, locale, year
   const t = useT();
   const { services, dispatch } = useFeatures();
   const changeLocale = useChangeLocale();
-  const phone = config?.contacts.phone ?? '';
-  const supportEmail = config?.contacts.supportEmail?.trim() || 'support@afrotransact.com';
+  const phone = config?.contacts.phone.trim() ?? '';
+  const supportEmail = config?.contacts.supportEmail?.trim() ?? '';
   const rawAddress = config?.contacts.address.trim() ?? '';
   const address = rawAddress ? (rawAddress.startsWith('AfroTransact, Inc.') ? rawAddress : `AfroTransact, Inc. · ${rawAddress}`) : '';
   // Phones: the link columns fold into accordions (one heading button each) so the footer stays short.
@@ -203,27 +203,31 @@ export function FooterView({ config, navigation = EMPTY_NAVIGATION, locale, year
           <Logo size={36} />
           <p className={styles.blurb}>{t('footer.blurb')}</p>
           <Newsletter />
-          <div className={styles.helpBlock} data-testid="footer-help">
-            <p className={styles.helpLine}>
-              <Phone size={18} aria-hidden className={styles.helpIcon} />
-              <span>
-                {t('footer.helpPrefix')}{' '}
-                {phone ? (
-                  <>
-                    <a className={styles.helpLink} href={`tel:${phone.replace(/[^\d+]/g, '')}`}>
-                      {phone}
-                    </a>{' '}
-                    {t('footer.helpOr')}{' '}
-                  </>
-                ) : null}
-                <a className={styles.helpLink} href={`mailto:${supportEmail}`}>
-                  {supportEmail}
-                </a>
-                .
-              </span>
-            </p>
-            {address && <address className={styles.address}>{address}</address>}
-          </div>
+          {(phone || supportEmail || address) && (
+            <div className={styles.helpBlock} data-testid="footer-help">
+              {(phone || supportEmail) && (
+                <p className={styles.helpLine}>
+                  <Phone size={18} aria-hidden className={styles.helpIcon} />
+                  <span>
+                    {t('footer.helpPrefix')}{' '}
+                    {phone ? (
+                      <a className={styles.helpLink} href={`tel:${phone.replace(/[^\d+]/g, '')}`}>
+                        {phone}
+                      </a>
+                    ) : null}
+                    {phone && supportEmail ? ` ${t('footer.helpOr')} ` : null}
+                    {supportEmail ? (
+                      <a className={styles.helpLink} href={`mailto:${supportEmail}`}>
+                        {supportEmail}
+                      </a>
+                    ) : null}
+                    .
+                  </span>
+                </p>
+              )}
+              {address && <address className={styles.address}>{address}</address>}
+            </div>
+          )}
           {config && config.socials.length > 0 && (
             <ul className={styles.socials} aria-label={t('footer.followUs')}>
               {config.socials.map((s) => (

@@ -2183,5 +2183,11 @@
   "na.change": "Choisir un autre lieu",
   "home.departments": "Acheter par catégorie",
   "home.allProducts": "Tous les produits",
-  "announcement.stop": "Ne plus afficher"
+  "announcement.stop": "Ne plus afficher",
+  "meta.descriptionSellers": "Épicerie, mode et beauté de vendeurs de la diaspora vérifiés et d’AfroTransact — livrés partout aux États-Unis.",
+  "legal.group.sellersOnly": "Vendeurs",
+  "legal.doc.paymentsTermsSellersOnly": "Conditions de paiement pour les vendeurs",
+  "home.brandHero.subSellers": "Des vendeurs indépendants présentent ici leurs offres.",
+  "home.sellBand.bodySellers": "Ouvrez un compte vendeur pour présenter vos produits aux acheteurs de votre communauté.",
+  "ship.carrierFallback": "transporteurs nationaux avec suivi"
 }

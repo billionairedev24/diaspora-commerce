@@ -185,6 +185,14 @@ describe('legal center index', () => {
     }
   });
 
+  it('hides Service Provider Terms and provider wording when services are not launched', () => {
+    renderWithProviders(<LegalCenter documents={[]} locale="en" t={tEn} services={false} />);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Customers', 'Payments and money', 'Sellers', 'Privacy and cookies', 'Policies']);
+    expect(screen.queryByRole('link', { name: 'Service Provider Terms' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Payment Terms for Sellers and Providers' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Payment Terms for Sellers' })).toBeInTheDocument();
+  });
+
   it('shows version and effective date when the index loaded', () => {
     renderWithProviders(
       <LegalCenter documents={[{ key: 'gift-card-terms', title: 'Gift Card Terms', version: '1.2', effectiveDate: '2026-11-01', href: '/legal/gift-card-terms', draftBanner: false }]} locale="en" t={tEn} />

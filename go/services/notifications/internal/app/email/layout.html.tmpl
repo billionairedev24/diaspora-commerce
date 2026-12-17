@@ -133,8 +133,9 @@ u + #body a { color: inherit; text-decoration: none; font-size: inherit; font-fa
         </tr>
       </table>
       {{- end}}
-      {{- $supportEmail := or .Brand.SupportEmail "support@afrotransact.com"}}
-      <p style="margin:0 0 8px 0;color:#FFFFFF;font-size:14px;line-height:20px;">Questions? We're here to help{{if .Brand.SupportPhone}}: <a href="tel:{{.Brand.SupportPhoneE164}}" style="color:#FFD400;text-decoration:none;font-weight:700;">{{.Brand.SupportPhone}}</a> or {{else}}: {{end}}<a href="mailto:{{$supportEmail}}" style="color:#FFD400;text-decoration:none;font-weight:700;">{{$supportEmail}}</a>.</p>
+      {{- if or .Brand.SupportPhone .Brand.SupportEmail}}
+      <p style="margin:0 0 8px 0;color:#FFFFFF;font-size:14px;line-height:20px;">Questions? We're here to help{{if .Brand.SupportPhone}}: <a href="tel:{{.Brand.SupportPhoneE164}}" style="color:#FFD400;text-decoration:none;font-weight:700;">{{.Brand.SupportPhone}}</a>{{if .Brand.SupportEmail}} or {{end}}{{else}}: {{end}}{{if .Brand.SupportEmail}}<a href="mailto:{{.Brand.SupportEmail}}" style="color:#FFD400;text-decoration:none;font-weight:700;">{{.Brand.SupportEmail}}</a>{{end}}.</p>
+      {{- end}}
       {{- if .Brand.Address}}
       <p style="margin:0 0 16px 0;color:#A29D92;font-size:12px;line-height:18px;">{{.Brand.Address}}</p>
       {{- end}}

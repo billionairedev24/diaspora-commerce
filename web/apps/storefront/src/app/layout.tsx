@@ -28,19 +28,20 @@ import { getIndexingPolicy } from '@/lib/seo/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const [t, policy] = await Promise.all([getT(), getIndexingPolicy()]);
+  const description = features().services ? t('meta.description') : t('meta.descriptionSellers');
   return {
     title: { default: t('meta.title'), template: '%s · AfroTransact' },
     // Fail closed: a host that is not the prod canonical host is noindex in the markup too (the X-Robots-Tag header says the same).
     ...(policy.indexable ? {} : { robots: { index: false, follow: false } }),
-    description: t('meta.description'),
+    description,
     metadataBase: publicWebUrl(),
     applicationName: 'AfroTransact',
     // Installable web app (docs/engineering/pwa.md): the manifest link and the iOS Add to Home Screen icon and title.
     manifest: '/manifest.webmanifest',
     icons: { icon: '/logo-mark.svg', apple: '/icons/apple-touch-icon.png' },
     appleWebApp: { capable: true, title: 'AfroTransact', statusBarStyle: 'default' },
-    openGraph: { siteName: 'AfroTransact', type: 'website', title: t('meta.title'), description: t('meta.description') },
-    twitter: { card: 'summary', title: t('meta.title'), description: t('meta.description') }
+    openGraph: { siteName: 'AfroTransact', type: 'website', title: t('meta.title'), description },
+    twitter: { card: 'summary', title: t('meta.title'), description }
   };
 }
 

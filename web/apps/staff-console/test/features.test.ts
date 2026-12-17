@@ -20,6 +20,16 @@ describe('launch flags (FEATURE_PREORDERS)', () => {
     expect(out.navGroups).toEqual([{ key: 'ops', modules: [{ key: 'orders' }] }]);
     expect(launchedOnly(session, ALL)).toEqual(session);
   });
+
+  it('replaces "Sellers & providers" with "Sellers" when services are not launched', () => {
+    const partnersSession = {
+      navGroups: [{ key: 'partners', modules: [{ key: 'orgs', label: 'Sellers & providers', description: 'Every seller and service-provider organisation.' }] }]
+    };
+    const off = launchedOnly(partnersSession, { ...ALL, services: false });
+    expect(off.navGroups[0]?.modules[0]).toMatchObject({ key: 'orgs', label: 'Sellers' });
+    const on = launchedOnly(partnersSession, ALL);
+    expect(on.navGroups[0]?.modules[0]).toMatchObject({ key: 'orgs', label: 'Sellers & providers' });
+  });
 });
 
 describe('launch flags for credit and exchange rates', () => {

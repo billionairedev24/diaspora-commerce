@@ -2183,5 +2183,11 @@
   "na.change": "Elegir otro lugar",
   "home.departments": "Compra por categoría",
   "home.allProducts": "Todos los productos",
-  "announcement.stop": "No volver a mostrar"
+  "announcement.stop": "No volver a mostrar",
+  "meta.descriptionSellers": "Comestibles, moda y belleza de vendedores de la diáspora verificados y de AfroTransact, con entrega en todo EE. UU.",
+  "legal.group.sellersOnly": "Vendedores",
+  "legal.doc.paymentsTermsSellersOnly": "Términos de pago para vendedores",
+  "home.brandHero.subSellers": "Vendedores independientes publican aquí lo que ofrecen.",
+  "home.sellBand.bodySellers": "Abra una cuenta de vendedor para publicar sus productos para los compradores de su comunidad.",
+  "ship.carrierFallback": "transportistas nacionales con seguimiento"
 }

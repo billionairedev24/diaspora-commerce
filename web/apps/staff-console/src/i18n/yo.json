@@ -3579,5 +3579,12 @@
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
   "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
   "st.rates.planHow": "Gbogbo ètò ní òpó tirẹ̀, àwọn tuntun náà. Yan Ṣàtúnṣe owó, kọ ìdá-ọgọ́rùn-ún fún ẹ̀ka kọ̀ọ̀kan sí òpó ètò náà kí o sì fipamọ́: ó di ẹ̀yà tuntun. Ètò tí kò ní owó yóò lo owó ẹ̀ka.",
-  "st.lola.minimise": "Minimise chat"
+  "st.lola.minimise": "Minimise chat",
+  "st.plans.kind.SELLER_ANY": "Gbogbo olùtajà",
+  "st.plans.s.who.SELLER_ANY": "Àwọn olùtajà",
+  "st.tour.journey.partners.titleSellers": "Àwọn olùtajà",
+  "st.tour.payouts.page.bodySellers": "Owó tí ń lọ sí ọ̀dọ̀ àwọn olùtajà ni a ń tọ́jú níbí. Dídúró tàbí yíyọ owó nílò ìpele Fọwọ́sí.",
+  "st.tour.payouts.requests.bodySellers": "Ìsanwó kọ̀ọ̀kan tí olùtajà béèrè fún wà níbí pẹ̀lú iye rẹ̀ àti ipò rẹ̀.",
+  "st.tour.feesPlans.commission.bodySellers": "Wo ìdá owó tí ẹ̀ka àti ètò kọ̀ọ̀kan ń gba.",
+  "st.tour.feesPlans.plans.bodySellers": "Àwọn ètò olùtajà wà níbí, pẹ̀lú ìdánwò, ẹ̀bùn àti àtúnṣe ìsanwó ní àwọn taabu míì."
 }

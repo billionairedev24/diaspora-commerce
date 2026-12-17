@@ -1,16 +1,30 @@
 'use client';
 
-import { type FieldValue, type FormField, isFieldHidden, type StaffForm, validateStaffForm } from '@afrotransact/api-client';
-import { Button, Checkbox, DialogActions, Field, fieldStyles, Select, TextField } from '@afrotransact/ui';
+import { addressLookup, type FieldValue, type FormField, isFieldHidden, type StaffForm, validateStaffForm } from '@afrotransact/api-client';
+import { AddressFields, Button, Checkbox, DialogActions, Field, fieldStyles, type SearchAddresses, Select, TextField } from '@afrotransact/ui';
 import { type FormEvent, Fragment, useState } from 'react';
 
 import { Notice } from '@/components/ui/Notice';
 import { reasonRule } from '@/components/ui/ReasonField';
 import { useT } from '@/i18n/t';
+import { staffApi } from '@/lib/api';
 import { toLocalInput, toMinor } from '@/lib/format';
 
 import { FormErrors } from '../ui/FormErrors';
 import { LookupField } from './LookupField';
+
+const ADDRESS_PRIMARY_KEY = 'addressLine1';
+const ADDRESS_MANAGED_KEYS = ['addressLine1', 'addressLine2', 'addressCity', 'addressRegion', 'addressPostalCode'] as const;
+const ADDRESS_ID_MAP: Record<string, string> = {
+  addressLine1: 'fld-address-line1',
+  addressLine2: 'fld-address-line2',
+  addressCity: 'fld-address-city',
+  addressRegion: 'fld-address-state',
+  addressPostalCode: 'fld-address-zip'
+};
+const strDraft = (v: string | boolean | string[] | undefined): string => (typeof v === 'string' ? v : '');
+const staffAddressSearch = (country: string): SearchAddresses => (q, options) =>
+  addressLookup(staffApi(), /^[A-Za-z]{2}$/.test(country) ? { country: country.toUpperCase() } : {})(q, options);
 
 type Draft = Record<string, string | boolean | string[]>;
 
@@ -146,6 +160,8 @@ export function FormFields({
   const [attempts, setAttempts] = useState(0);
   const shown = { ...serverErrors, ...errors };
   const visible = form.fields.filter((f) => !isFieldHidden(f, draft));
+  const fieldByKey = new Map(visible.map((f) => [f.key, f]));
+  const hasAddressGroup = ADDRESS_MANAGED_KEYS.every((k) => fieldByKey.has(k));
   const initial = draftOf(form);
   // A form that names its change fields can only be saved once one of them differs from what it opened with.
   const unchanged = form.changeKeys !== undefined && form.changeKeys.length > 0 && form.changeKeys.every((k) => String(draft[k]) === String(initial[k]));
@@ -162,13 +178,75 @@ export function FormFields({
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-3">
       {form.intro ? <p className="m-0 text-sm text-muted">{form.intro}</p> : null}
-      <FormErrors errors={shown} ids={Object.fromEntries(visible.map((f) => [f.key, fieldId(f.key)]))} submitCount={attempts} />
-      {visible.map((f, i) => (
-        <Fragment key={f.key}>
-          {f.section && f.section !== visible[i - 1]?.section ? <h3 className="m-0 mt-2 border-b border-border pb-1 text-sm font-semibold">{f.section}</h3> : null}
-          <Input f={f} value={draft[f.key]} error={shown[f.key]} onChange={(v) => setDraft((d) => ({ ...d, [f.key]: v }))} />
-        </Fragment>
-      ))}
+      <FormErrors
+        errors={shown}
+        ids={Object.fromEntries(visible.map((f) => [f.key, (hasAddressGroup ? ADDRESS_ID_MAP[f.key] : undefined) ?? fieldId(f.key)]))}
+        submitCount={attempts}
+      />
+      {visible.map((f, i) => {
+        if (hasAddressGroup && f.key !== ADDRESS_PRIMARY_KEY && (ADDRESS_MANAGED_KEYS as readonly string[]).includes(f.key)) {
+          return null;
+        }
+        const sectionHeading =
+          f.section && f.section !== visible[i - 1]?.section ? (
+            <h3 className="m-0 mt-2 border-b border-border pb-1 text-sm font-semibold">{f.section}</h3>
+          ) : null;
+        if (hasAddressGroup && f.key === ADDRESS_PRIMARY_KEY) {
+          const line2Field = fieldByKey.get('addressLine2');
+          const cityField = fieldByKey.get('addressCity');
+          const regionField = fieldByKey.get('addressRegion');
+          const postalField = fieldByKey.get('addressPostalCode');
+          const country = strDraft(draft.addressCountry);
+          return (
+            <Fragment key={f.key}>
+              {sectionHeading}
+              <AddressFields
+                idPrefix="fld-address"
+                searchAddresses={staffAddressSearch(country)}
+                value={{
+                  line1: strDraft(draft.addressLine1),
+                  line2: strDraft(draft.addressLine2),
+                  city: strDraft(draft.addressCity),
+                  state: strDraft(draft.addressRegion),
+                  zip: strDraft(draft.addressPostalCode),
+                  country: country || 'US'
+                }}
+                labels={{
+                  line1: `${f.label}${f.required ? '' : ' (optional)'}`,
+                  line2: line2Field ? `${line2Field.label}${line2Field.required ? '' : ' (optional)'}` : undefined,
+                  city: cityField ? `${cityField.label}${cityField.required ? '' : ' (optional)'}` : undefined,
+                  state: regionField ? `${regionField.label}${regionField.required ? '' : ' (optional)'}` : undefined,
+                  zip: postalField ? `${postalField.label}${postalField.required ? '' : ' (optional)'}` : undefined
+                }}
+                errors={{
+                  line1: shown.addressLine1,
+                  line2: shown.addressLine2,
+                  city: shown.addressCity,
+                  state: shown.addressRegion,
+                  zip: shown.addressPostalCode
+                }}
+                onChange={(next) =>
+                  setDraft((d) => ({
+                    ...d,
+                    addressLine1: next.line1,
+                    addressLine2: next.line2,
+                    addressCity: next.city,
+                    addressRegion: next.state,
+                    addressPostalCode: next.zip,
+                    addressCountry: fieldByKey.has('addressCountry') && next.country ? next.country.toUpperCase() : strDraft(d.addressCountry)
+                  }))
+                }
+              />
+            </Fragment>
+          );
+        }
+        return (
+          <Fragment key={f.key}>
+            {sectionHeading}
+            <Input f={f} value={draft[f.key]} error={shown[f.key]} onChange={(v) => setDraft((d) => ({ ...d, [f.key]: v }))} />
+          </Fragment>
+        );
+      })}
       {error ? (
         <Notice tone="danger" title="Not saved." role="alert">
           {error}

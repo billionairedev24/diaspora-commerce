@@ -32,6 +32,9 @@ class HelpCenterIT extends ContentIntegrationTest {
         JsonNode hub = json(get("/v1/help/articles/help-center"));
         assertThat(hub.get("title").asString()).isEqualTo("Help center");
         assertThat(hub.get("sections").size()).isEqualTo(3);
+        assertThat(hub.get("sections").toString()).contains("help@afrotransact.com").doesNotContain("{support}");
+        JsonNode shipping = json(get("/v1/help/articles/shipping"));
+        assertThat(shipping.get("sections").toString()).contains("help@afrotransact.com").doesNotContain("{support}");
         assertThat(get("/v1/help/articles/nope").statusCode()).isEqualTo(404);
         TestActors.reset();
     }

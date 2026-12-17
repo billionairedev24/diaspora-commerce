@@ -3579,5 +3579,12 @@
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
   "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
   "st.rates.planHow": "Chaque plan a sa colonne, les nouveaux aussi. Choisissez Modifier les taux, saisissez le pourcentage de chaque catégorie dans la colonne du plan et enregistrez : cela crée une nouvelle version. Un plan sans taux utilise le taux de la catégorie.",
-  "st.lola.minimise": "Réduire le chat"
+  "st.lola.minimise": "Réduire le chat",
+  "st.plans.kind.SELLER_ANY": "Tous les vendeurs",
+  "st.plans.s.who.SELLER_ANY": "Les vendeurs",
+  "st.tour.journey.partners.titleSellers": "Vendeurs",
+  "st.tour.payouts.page.bodySellers": "L’argent destiné aux vendeurs est géré ici. Retenir ou débloquer des fonds nécessite le niveau Approuver.",
+  "st.tour.payouts.requests.bodySellers": "Chaque versement demandé par un vendeur figure ici avec son montant et son statut. Filtrez par statut pour trouver ceux qui vous attendent.",
+  "st.tour.feesPlans.commission.bodySellers": "Consultez la commission facturée par chaque catégorie et chaque forfait.",
+  "st.tour.feesPlans.plans.bodySellers": "Les forfaits vendeurs se trouvent ici, avec les essais, récompenses et ajustements de facturation dans les autres onglets."
 }

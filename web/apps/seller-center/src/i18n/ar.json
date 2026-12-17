@@ -2360,5 +2360,7 @@
   "sc.settings.status.deliveryBoth": "Drivers deliver from {driver} of {total} · Customers collect at {pickup}",
   "sc.match.offer.fulfilmentBoth": "Tick both if customers can choose either.",
   "sc.match.cand.unitLabel": "Unit",
-  "sc.lola.minimise": "Minimise chat"
+  "sc.lola.minimise": "Minimise chat",
+  "sc.meta.descriptionSellers": "Seller Center لبائعي AfroTransact.",
+  "sc.portalShell.youDonTBelongToSellers": "لا تنتمي إلى مؤسسة بائع بعد. قدّم الطلب في بضع خطوات — يمكنك الحفظ والإنهاء لاحقًا."
 }

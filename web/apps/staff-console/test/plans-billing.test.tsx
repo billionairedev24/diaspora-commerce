@@ -396,12 +396,16 @@ describe('Plans & billing (S292–S297)', { timeout: 30_000 }, () => {
     await user.click(await screen.findByRole('button', { name: 'New campaign' }));
     const trialDialog = await screen.findByRole('dialog', { name: 'New campaign' });
     expect(within(trialDialog).queryByRole('option', { name: 'Service provider' })).not.toBeInTheDocument();
+    expect(within(trialDialog).queryByRole('option', { name: 'Sellers and providers' })).not.toBeInTheDocument();
+    expect(within(trialDialog).getByRole('option', { name: 'All sellers' })).toBeInTheDocument();
     unmountTrials();
 
     const { unmount: unmountRewards } = await renderScreen(withServicesOff(<RewardsPanel />));
     await user.click(await screen.findByRole('button', { name: 'New reward rule' }));
     const rewardDialog = await screen.findByRole('dialog', { name: 'New reward rule' });
     expect(within(rewardDialog).queryByRole('option', { name: 'Service provider' })).not.toBeInTheDocument();
+    expect(within(rewardDialog).queryByRole('option', { name: 'Sellers and providers' })).not.toBeInTheDocument();
+    expect(within(rewardDialog).getByTestId('rule-sentence')).not.toHaveTextContent('Sellers and providers');
     unmountRewards();
 
     const { unmount: unmountCatalogue } = await renderScreen(withServicesOff(<CataloguePanel />));

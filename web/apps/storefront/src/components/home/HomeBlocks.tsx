@@ -69,7 +69,7 @@ export async function HomeBlocks({ blocks, lcpTiles = false }: { blocks: HomeBlo
     if (!render) continue;
     const gate = FEATURE_MODULES[raw.type];
     if (gate && !launched[gate]) continue;
-    const block = localizeBlock(raw, t, locale);
+    const block = localizeBlock(raw, t, locale, launched.services);
     const lcp = lcpAvailable && raw.type === 'department-tiles';
     const node = await render({ block, lcp });
     if (!node) continue;

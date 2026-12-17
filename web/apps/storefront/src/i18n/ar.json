@@ -2183,5 +2183,11 @@
   "na.change": "اختر مكانًا آخر",
   "home.departments": "تسوّق حسب الفئة",
   "home.allProducts": "كل المنتجات",
-  "announcement.stop": "لا تُظهر هذا مرة أخرى"
+  "announcement.stop": "لا تُظهر هذا مرة أخرى",
+  "meta.descriptionSellers": "بقالة وأزياء وجمال من بائعين موثّقين من الجاليات ومن AfroTransact — تُوصَّل في جميع أنحاء الولايات المتحدة.",
+  "legal.group.sellersOnly": "البائعون",
+  "legal.doc.paymentsTermsSellersOnly": "شروط الدفع للبائعين",
+  "home.brandHero.subSellers": "يعرض البائعون المستقلون ما لديهم هنا.",
+  "home.sellBand.bodySellers": "افتح حساب بائع لعرض منتجاتك على المتسوقين في مجتمعك.",
+  "ship.carrierFallback": "شركات الشحن الوطنية المزوّدة بالتتبع"
 }

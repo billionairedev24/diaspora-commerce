@@ -3579,5 +3579,12 @@
   "st.lola.mic.noSpeech": "I didn’t hear anything. Tap the microphone to try again.",
   "st.lola.mic.offline": "Voice input needs an internet connection in this browser.",
   "st.rates.planHow": "لكل باقة عمودها الخاص، حتى الباقات الجديدة. اختر تعديل الأسعار واكتب النسبة لكل فئة في عمود الباقة ثم احفظ: يُنشأ إصدار جديد. الباقة بلا أسعار تستخدم سعر الفئة.",
-  "st.lola.minimise": "Minimise chat"
+  "st.lola.minimise": "Minimise chat",
+  "st.plans.kind.SELLER_ANY": "جميع البائعين",
+  "st.plans.s.who.SELLER_ANY": "البائعون",
+  "st.tour.journey.partners.titleSellers": "البائعون",
+  "st.tour.payouts.page.bodySellers": "تُدار هنا الأموال المخصّصة للبائعين. ويتطلب حجز الأموال أو الإفراج عنها مستوى الموافقة.",
+  "st.tour.payouts.requests.bodySellers": "تُدرج هنا كل دفعة طلبها بائع مع قيمتها وحالتها. صفِّ حسب الحالة للعثور على ما ينتظر إجراءك.",
+  "st.tour.feesPlans.commission.bodySellers": "اطّلع على العمولة التي تفرضها كل فئة وخطة.",
+  "st.tour.feesPlans.plans.bodySellers": "توجد هنا خطط البائعين مع التجارب والمكافآت وتعديلات الفوترة في علامات التبويب الأخرى."
 }

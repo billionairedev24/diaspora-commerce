@@ -10,6 +10,7 @@ import { RunAdvertorials } from '@/components/runs/RunAdvertorials';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { siteQueries } from '@/lib/api/queries';
 import { serverApi } from '@/lib/api/server';
+import { features, launchedNavigation } from '@/lib/features/flags';
 import { isRealPhoto } from '@/lib/home/photo';
 import { getQueryClient } from '@/lib/query/getQueryClient';
 import { homeJsonLd } from '@/lib/seo/pages';
@@ -39,7 +40,7 @@ export default async function HomePage() {
       {dynamic || preorderPlaced ? null : <PreorderHome />}
       <RunAdvertorials />
       <Hero slides={home.hero} flat={dynamic} />
-      {nav ? <DepartmentShelf departments={nav.all} /> : null}
+      {nav ? <DepartmentShelf departments={launchedNavigation(nav, features()).all} /> : null}
       {dynamic ? null : <Tiles tiles={home.tiles} />}
       {/* No Suspense fallback: everything is already fetched, and a skeleton that is swapped for the real modules is a layout shift. */}
       <HomeBlocks blocks={home.blocks} lcpTiles={dynamic && !heroPhoto} />

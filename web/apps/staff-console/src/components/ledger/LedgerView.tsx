@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { ErrorState, Spinner } from '@/components/ui/States';
 import { staffApi } from '@/lib/api';
 import { dateTime, idempotencyKey, money } from '@/lib/format';
+import { useFeatures } from '@/lib/runtime-config';
 
 const ACCOUNT_CODES = /^[0-9]{4}$/;
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -36,6 +37,7 @@ const NUM = 'w-36 py-1.5 ps-3 text-right tabular-nums';
  */
 export function LedgerView() {
   const api = staffApi();
+  const { services } = useFeatures();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -65,7 +67,8 @@ export function LedgerView() {
     placeholderData: keepPreviousData
   });
   const all = summary.data ? [...summary.data.moneyIn, ...summary.data.heldForOthers, ...summary.data.costs, ...summary.data.cash] : [];
-  const accountOptions = [{ value: '', label: 'Every account' }, ...all.map((r) => ({ value: r.code, label: `${r.code} · ${r.title}` }))];
+  const labelAccount = (title: string) => (services ? title : title.replace(/sellers and providers/i, 'sellers'));
+  const accountOptions = [{ value: '', label: 'Every account' }, ...all.map((r) => ({ value: r.code, label: `${r.code} · ${labelAccount(r.title)}` }))];
 
   return (
     <div className="flex flex-col gap-8">
@@ -87,7 +90,25 @@ export function LedgerView() {
       <ReportDownloads from={from} to={to} disabled={!ok} />
       {summary.isPending && ok ? <Spinner /> : null}
       {summary.isError ? <ErrorState error={summary.error} onRetry={() => void summary.refetch()} /> : null}
-      {summary.data ? <Summary d={summary.data} /> : null}
+      {summary.data ? (
+        <Summary
+          d={
+            services
+              ? summary.data
+              : {
+                  ...summary.data,
+                  moneyIn: summary.data.moneyIn.map((r) => ({ ...r, title: labelAccount(r.title) })),
+                  heldForOthers: summary.data.heldForOthers.map((r) => ({ ...r, title: labelAccount(r.title) })),
+                  costs: summary.data.costs.map((r) => ({ ...r, title: labelAccount(r.title) })),
+                  cash: summary.data.cash.map((r) => ({ ...r, title: labelAccount(r.title) })),
+                  collected: {
+                    ...summary.data.collected,
+                    allocation: summary.data.collected.allocation.map((a) => ({ ...a, label: labelAccount(a.label) }))
+                  }
+                }
+          }
+        />
+      ) : null}
 
       <section aria-label="Journal" className="flex flex-col gap-3">
         <h3 className="m-0 text-lg font-bold">Every entry</h3>

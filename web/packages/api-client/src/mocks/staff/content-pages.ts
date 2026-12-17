@@ -170,7 +170,7 @@ function livePlaceholders(ctx: PreorderCtx): Record<string, string> {
   return {
     phone: site ? String(site.supportPhoneDisplay ?? cfg.contacts.phone) : cfg.contacts.phone,
     phoneE164: site ? String(site.supportPhone ?? cfg.contacts.phoneE164) : cfg.contacts.phoneE164,
-    support: site ? String(site.supportEmail ?? 'support@afrotransact.com') : 'support@afrotransact.com',
+    support: site ? String(site.supportEmail ?? cfg.contacts.supportEmail) : cfg.contacts.supportEmail,
     privacy: cfg.contacts.privacyEmail,
     legal: cfg.contacts.legalEmail,
     accessibility: cfg.contacts.accessibilityEmail,

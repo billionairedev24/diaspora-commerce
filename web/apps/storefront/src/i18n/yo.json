@@ -2183,5 +2183,11 @@
   "na.change": "Yan ibòmíràn",
   "home.departments": "Ra nǹkan nípasẹ̀ ẹ̀ka",
   "home.allProducts": "Gbogbo ọjà",
-  "announcement.stop": "Má ṣàfihàn èyí mọ́"
+  "announcement.stop": "Má ṣàfihàn èyí mọ́",
+  "meta.descriptionSellers": "Oúnjẹ, aṣọ àti ẹwà láti ọ̀dọ̀ àwọn olùtajà ìlú àjèjì tí a ti ṣàyẹ̀wò àti AfroTransact — a ń fi ránṣẹ́ jákèjádò USA.",
+  "legal.group.sellersOnly": "Àwọn olùtajà",
+  "legal.doc.paymentsTermsSellersOnly": "Àwọn àdéhùn ìsanwó fún àwọn olùtajà",
+  "home.brandHero.subSellers": "Àwọn olùtajà tó dá dúró ń gbé ohun tí wọ́n ní kalẹ̀ níbí.",
+  "home.sellBand.bodySellers": "Ṣí àkọọ́lẹ̀ olùtajà láti gbé àwọn ọjà rẹ kalẹ̀ fún àwọn oníbàárà ní àdúgbò rẹ.",
+  "ship.carrierFallback": "àwọn olùgbéṣẹ́ ifijiṣẹ́ orílẹ̀-èdè tí ó ní ìtọpa"
 }

@@ -84,11 +84,12 @@ const decidedAtWindowEnd = (i: StaffRewardRuleInput) => i.comparison === 'LESS_T
  * S299: the rule in plain words, e.g. "Sellers on Seller Growth who sell less than $1,000 in the first 30 days of their
  * subscription get 30 free days (checked 24 h before the trial ends)."
  */
-export function ruleSentence(i: StaffRewardRuleInput, plans: { code: string; name: string; trialDays: number }[], t: T): string {
+export function ruleSentence(i: StaffRewardRuleInput, plans: { code: string; name: string; trialDays: number }[], t: T, services = true): string {
   const amount = i.metric === 'GROSS_SALES' ? dollars(i.threshold / 100) : String(i.threshold);
   const cmp = t(`st.plans.s.cmp.${i.comparison ?? 'AT_LEAST'}` as MessageKey);
   const chosen = plans.filter((p) => i.eligiblePlans.includes(p.code));
-  const parts = [t(`st.plans.s.who.${i.kind ?? 'ANY'}` as MessageKey)];
+  const whoKey = !services && !i.kind ? 'st.plans.s.who.SELLER_ANY' : `st.plans.s.who.${i.kind ?? 'ANY'}`;
+  const parts = [t(whoKey as MessageKey)];
   if (chosen.length) parts.push(t('st.plans.s.on', { plans: chosen.map((p) => p.name).join(t('st.plans.s.or')) }));
   parts.push(t(`st.plans.s.metric.${i.metric}` as MessageKey, { cmp, amount }));
   const anchor = i.windowAnchor ?? 'APPROVAL';
@@ -160,6 +161,7 @@ function RuleDialog({ rule, open, onClose, t }: { rule: StaffRewardRule | null; 
   const qc = useQueryClient();
   const toast = useToast();
   const { services } = useFeatures();
+  const metricOptions = (services ? METRICS : METRICS.filter((m) => m !== 'COMPLETED_BOOKINGS')).map((m) => ({ value: m, label: t(`st.plans.metric.${m}`) }));
   const plans = useQuery(staffPlanQueries.plans(plansApi()));
   const [f, setF] = useState<RuleForm>(() => formOf(rule));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -195,11 +197,11 @@ function RuleDialog({ rule, open, onClose, t }: { rule: StaffRewardRule | null; 
         <TextField id="rr-name" label={t('st.plans.name')} value={f.name} error={errors.name} onChange={set('name')} />
         <TextField id="rr-desc" label={t('st.plans.description')} value={f.description} onChange={set('description')} />
         <div className="grid grid-cols-1 gap-x-3 md:grid-cols-3">
-          <Select id="rr-metric" label={t('st.plans.metric')} value={f.metric} onChange={set('metric')} options={METRICS.map((m) => ({ value: m, label: t(`st.plans.metric.${m}`) }))} />
+          <Select id="rr-metric" label={t('st.plans.metric')} value={f.metric} onChange={set('metric')} options={metricOptions} />
           <TextField id="rr-threshold" label={f.metric === 'GROSS_SALES' ? t('st.plans.thresholdDollars') : t('st.plans.threshold')} inputMode="decimal" value={f.threshold} error={errors.threshold} onChange={set('threshold')} />
           <Select id="rr-kind" label={t('st.plans.kind')} value={f.kind} onChange={set('kind')}
             options={[
-              { value: '', label: t('st.plans.kind.ANY') },
+              { value: '', label: services ? t('st.plans.kind.ANY') : t('st.plans.kind.SELLER_ANY') },
               { value: 'SELLER', label: t('st.plans.kind.SELLER') },
               ...(services || f.kind === 'PROVIDER' ? [{ value: 'PROVIDER', label: t('st.plans.kind.PROVIDER') }] : [])
             ]} />
@@ -233,7 +235,7 @@ function RuleDialog({ rule, open, onClose, t }: { rule: StaffRewardRule | null; 
         </div>
         <PlanPicker selected={f.eligiblePlans} onChange={(eligiblePlans) => setF((x) => ({ ...x, eligiblePlans }))} plans={planList} t={t} />
         <p className="m-0 rounded-md border border-border p-3 text-sm" data-testid="rule-sentence" aria-live="polite">
-          <strong>{t('st.plans.inPlainWords')}</strong> {ruleSentence(input, planList, t)}
+          <strong>{t('st.plans.inPlainWords')}</strong> {ruleSentence(input, planList, t, services)}
         </p>
         <Preview input={input} t={t} />
         {errors._ ? <p role="alert" className="m-0 text-sm text-danger">{errors._}</p> : null}
