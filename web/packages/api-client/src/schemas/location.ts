@@ -72,6 +72,7 @@ export const DeliveryCoverageSchema = z.object({
   location: DeliveryLocationSchema,
   areas: z.array(DeliveryCoverageAreaSchema),
   pickupPoints: z.array(DeliveryPickupPointSchema),
-  carrierNames: z.array(z.string())
+  carrierNames: z.array(z.string()),
+  carrierShippingEnabled: z.boolean().default(false)
 });
 export type DeliveryCoverage = z.infer<typeof DeliveryCoverageSchema>;

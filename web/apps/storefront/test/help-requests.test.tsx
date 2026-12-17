@@ -30,7 +30,14 @@ describe('Get help with an order — the list', () => {
     expect(links.map((a) => a.getAttribute('href'))).toEqual(
       expect.arrayContaining(['/account/help/new?order=AT-2026-104221', '/account/help/new?order=AT-2026-100873'])
     );
-    await userEvent.setup().click(within(card).getByRole('button', { name: 'Details' }));
+    expect(screen.getByRole('link', { name: 'Read Returns & Refunds policy' })).toHaveAttribute('href', '/legal/returns');
+    const user = userEvent.setup();
+    const search = screen.getByRole('searchbox', { name: 'Search delivered orders by order # or item' });
+    await user.type(search, 'AT-2026-104221');
+    expect(screen.getAllByTestId('help-order-row')).toHaveLength(1);
+    await user.clear(search);
+    expect(screen.getAllByTestId('help-order-row').length).toBeGreaterThan(1);
+    await user.click(within(card).getByRole('button', { name: 'Details' }));
     expect(within(card).getByText(/cover was torn/)).toBeInTheDocument();
     expect(within(card).getByText('2 photos')).toBeInTheDocument();
   });

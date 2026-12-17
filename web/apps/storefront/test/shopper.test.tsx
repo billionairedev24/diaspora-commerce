@@ -7,6 +7,7 @@ import { AddressBook } from '@/components/account/AddressBook';
 import { PaymentsView } from '@/components/account/PaymentsView';
 import { CheckoutFooter } from '@/components/checkout/CheckoutChrome';
 import { CheckoutView } from '@/components/checkout/CheckoutView';
+import { ProductView } from '@/components/product/ProductView';
 import { ServiceDetailView } from '@/components/services/ServiceDetailView';
 import { LolaSheet } from '@/components/shell/LolaSheet';
 import { tEn } from '@/i18n/t';
@@ -223,6 +224,26 @@ describe('checkout with AfroTransact Delivery from the seller’s store (S255)',
     await waitFor(() => expect(screen.queryByTestId('local-delivery-problem')).not.toBeInTheDocument());
     expect(screen.getAllByTestId('checkout-package')).toHaveLength(1);
     expect((await api.getCart()).itemCount).toBe(1);
+  });
+
+  it('Buy now isolates only the chosen product in checkout while leaving existing cart items saved', async () => {
+    const api = await signInDemo();
+    const existing = await api.getProduct('AT00000P23');
+    await api.addToCart({ offerId: existing.buyBox?.offerId ?? '', quantity: 1 });
+    const user = userEvent.setup();
+    renderWithProviders(<ProductView atin="AT000000P2" />);
+    const buyNow = await screen.findByRole('button', { name: 'Buy Now' });
+    await user.click(buyNow);
+    await waitFor(async () => {
+      const cart = await api.getCart();
+      const lines = cart.packages.flatMap((p) => p.lines);
+      expect(lines).toHaveLength(2);
+      const selected = lines.filter((l) => l.selected);
+      expect(selected).toHaveLength(1);
+      expect(selected[0]?.atin).toBe('AT000000P2');
+      const untouched = lines.find((l) => l.atin === 'AT00000P23');
+      expect(untouched?.selected).toBe(false);
+    });
   });
 });
 

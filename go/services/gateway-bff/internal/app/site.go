@@ -198,7 +198,8 @@ func (s *siteServiceImpl) DeliveryCoverage(ctx context.Context, c *domain.Caller
 		if s.d.Delivery != nil {
 			if pts, perr := s.d.Delivery.PickupLocations(ctx, "", ""); perr == nil {
 				for _, p := range pts {
-					if !p.Active {
+					// Platform counters and lockers only: never expose individual seller shops on the shipping coverage page.
+					if !p.Active || strings.EqualFold(p.Kind, "SELLER") {
 						continue
 					}
 					street := strings.TrimSpace(p.Address.Line1)
@@ -236,12 +237,99 @@ func (s *siteServiceImpl) DeliveryCoverage(ctx context.Context, c *domain.Caller
 	if err != nil {
 		snap = coverageSnapshot{areas: []domain.DeliveryCoverageArea{}, pickupPoints: []domain.DeliveryPickupPoint{}}
 	}
-	return domain.DeliveryCoverage{
-		Location:     loc,
-		Areas:        orEmptySlice(snap.areas),
-		PickupPoints: orEmptySlice(snap.pickupPoints),
-		CarrierNames: []string{},
+	areas, pickupPoints := snap.areas, snap.pickupPoints
+	if s.d.Content != nil {
+		countryCode := strings.ToUpper(strings.TrimSpace(s.d.Market))
+		if len(countryCode) != 2 {
+			countryCode = "US"
+		}
+		if mc, merr := s.d.Content.MarketCountry(ctx, countryCode); merr == nil {
+			areas, pickupPoints = filterCoverageByMarket(areas, pickupPoints, mc)
+		}
 	}
+	carrierEnabled := false
+	if setter, ok := s.d.Estimator.(domain.ShippingSettingsSetter); ok {
+		if ss, loaded := setter.ShippingSettings(); loaded {
+			carrierEnabled = ss.SellerSelfShippingEnabled || ss.SellerCarrierShippingEnabled
+		}
+	}
+	carriers := []string{}
+	if carrierEnabled {
+		carriers = []string{"Tracked national parcel carriers"}
+	}
+	return domain.DeliveryCoverage{
+		Location:               loc,
+		Areas:                  orEmptySlice(areas),
+		PickupPoints:           orEmptySlice(pickupPoints),
+		CarrierNames:           carriers,
+		CarrierShippingEnabled: carrierEnabled,
+	}
+}
+
+// filterCoverageByMarket restricts live Geo driver zones and platform pickup points to regions and cities that are
+// currently LIVE in Content Markets & locations, so switched-off/legacy states (e.g. NY when only TX is live) never show.
+func filterCoverageByMarket(areas []domain.DeliveryCoverageArea, pickups []domain.DeliveryPickupPoint, mc domain.MarketCountry) ([]domain.DeliveryCoverageArea, []domain.DeliveryPickupPoint) {
+	if strings.ToUpper(strings.TrimSpace(mc.Status)) != "LIVE" {
+		return []domain.DeliveryCoverageArea{}, []domain.DeliveryPickupPoint{}
+	}
+	type regionRule struct {
+		everyCity  bool
+		cityStatus map[string]string
+	}
+	liveRegions := make(map[string]regionRule, len(mc.Regions))
+	for _, r := range mc.Regions {
+		if strings.ToUpper(strings.TrimSpace(r.Status)) != "LIVE" {
+			continue
+		}
+		code := strings.ToUpper(strings.TrimSpace(r.Code))
+		if code == "" {
+			continue
+		}
+		cities := make(map[string]string, len(r.Cities))
+		for _, c := range r.Cities {
+			if name := strings.ToLower(strings.TrimSpace(c.Name)); name != "" {
+				cities[name] = strings.ToUpper(strings.TrimSpace(c.Status))
+			}
+		}
+		liveRegions[code] = regionRule{everyCity: r.EveryCity, cityStatus: cities}
+	}
+	isCityLive := func(stateCode, cityName string) bool {
+		rule, ok := liveRegions[strings.ToUpper(strings.TrimSpace(stateCode))]
+		if !ok {
+			return false
+		}
+		if name := strings.ToLower(strings.TrimSpace(cityName)); name != "" {
+			if st, listed := rule.cityStatus[name]; listed {
+				return st == "LIVE"
+			}
+		}
+		return rule.everyCity
+	}
+	filteredAreas := make([]domain.DeliveryCoverageArea, 0, len(areas))
+	for _, a := range areas {
+		st := strings.ToUpper(strings.TrimSpace(a.State))
+		rule, ok := liveRegions[st]
+		if !ok {
+			continue
+		}
+		if a.Kind == "STATE" {
+			if rule.everyCity {
+				filteredAreas = append(filteredAreas, a)
+			}
+			continue
+		}
+		cityPart, _, _ := strings.Cut(a.Name, ",")
+		if isCityLive(st, cityPart) {
+			filteredAreas = append(filteredAreas, a)
+		}
+	}
+	filteredPickups := make([]domain.DeliveryPickupPoint, 0, len(pickups))
+	for _, p := range pickups {
+		if isCityLive(p.State, p.City) {
+			filteredPickups = append(filteredPickups, p)
+		}
+	}
+	return filteredAreas, filteredPickups
 }
 
 func orEmptySlice[T any](s []T) []T {

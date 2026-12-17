@@ -154,15 +154,20 @@
   font-size: var(--at-text-sm);
 }
 
-/* 3 Delivery options comparison grid */
+/* Delivery options comparison grid (3 columns with carrier shipping, 2 without) */
 .methodsGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--at-space-4);
 }
 
+.methodsGridTwo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 @media (max-width: 820px) {
-  .methodsGrid {
+  .methodsGrid,
+  .methodsGridTwo {
     grid-template-columns: minmax(0, 1fr);
   }
 }

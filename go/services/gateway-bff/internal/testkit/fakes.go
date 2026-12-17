@@ -1266,6 +1266,16 @@ func (u *Upstreams) contentRoutes(mux *http.ServeMux) {
 		writeJSON(w, 200, map[string]any{"country": r.URL.Query().Get("country"), "countryStatus": "LIVE", "region": r.URL.Query().Get("state"),
 			"onboardingAllowed": true, "deliveryAllowed": allowed, "marketsVersion": 3})
 	})
+	mux.HandleFunc("GET /v1/markets/countries/{code}", func(w http.ResponseWriter, r *http.Request) {
+		cc := strings.ToUpper(r.PathValue("code"))
+		writeJSON(w, 200, map[string]any{
+			"code": cc, "name": "United States", "status": "LIVE",
+			"regions": []map[string]any{
+				{"code": "TX", "name": "Texas", "kind": "STATE", "status": "LIVE", "everyCity": true, "cities": []any{}},
+				{"code": "NY", "name": "New York", "kind": "STATE", "status": "OFF", "everyCity": false, "cities": []any{}},
+			},
+		})
+	})
 	mux.HandleFunc("POST /v1/newsletter/subscriptions", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 202, map[string]any{"status": "pending_confirmation"})
 	})

@@ -5565,7 +5565,7 @@ components:
         readyHours: {type: integer}
     DeliveryCoverage:
       type: object
-      required: [location, areas, pickupPoints, carrierNames]
+      required: [location, areas, pickupPoints, carrierNames, carrierShippingEnabled]
       properties:
         location: {$ref: '#/components/schemas/DeliveryLocation'}
         areas:
@@ -5577,6 +5577,8 @@ components:
         carrierNames:
           type: array
           items: {type: string}
+        carrierShippingEnabled:
+          type: boolean
     PostalAddress:
       type: object
       required: [line1, line2, city, state, zip, country, lat, lon]

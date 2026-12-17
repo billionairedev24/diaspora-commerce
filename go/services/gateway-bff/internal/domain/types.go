@@ -384,13 +384,14 @@ type DeliveryPickupPoint struct {
 	ReadyHours int    `json:"readyHours"`
 }
 
-// DeliveryCoverage summarises live AfroTransact Delivery areas, active pickup hubs, nationwide carriers, and the
+// DeliveryCoverage summarises live AfroTransact Delivery areas, active pickup hubs, carrier shipping status, and the
 // shopper's current deliver-to status for the Shipping & delivery page.
 type DeliveryCoverage struct {
-	Location     DeliveryLocation       `json:"location"`
-	Areas        []DeliveryCoverageArea `json:"areas"`
-	PickupPoints []DeliveryPickupPoint  `json:"pickupPoints"`
-	CarrierNames []string               `json:"carrierNames"`
+	Location               DeliveryLocation       `json:"location"`
+	Areas                  []DeliveryCoverageArea `json:"areas"`
+	PickupPoints           []DeliveryPickupPoint  `json:"pickupPoints"`
+	CarrierNames           []string               `json:"carrierNames"`
+	CarrierShippingEnabled bool                   `json:"carrierShippingEnabled"`
 }
 
 // Location precisions (DeliveryLocation.Precision, tax-returns shipTo.precision).

@@ -42,7 +42,7 @@ export function StorefrontClient({ store, initialQuery = EMPTY_STOREFRONT_QUERY 
       onAdd: (p) => mutation.mutate({ kind: 'add', offerId: p.offerId, quantity: 1, title: p.title }),
       onBuyNow: (p) =>
         mutation.mutate(
-          { kind: 'add', offerId: p.offerId, quantity: 1, title: p.title },
+          { kind: 'buyNow', offerId: p.offerId, quantity: 1, keepExistingQty: true, title: p.title },
           { onSuccess: () => router.push('/checkout') }
         ),
       busy: mutation.isPending

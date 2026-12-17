@@ -236,6 +236,21 @@ func (k *contentImpl) Eligibility(ctx context.Context, country, state, zip, city
 	}, k.ttl)
 }
 
+func (k *contentImpl) MarketCountry(ctx context.Context, code string) (domain.MarketCountry, error) {
+	cc := strings.ToUpper(strings.TrimSpace(code))
+	if cc == "" {
+		cc = "US"
+	}
+	return cached(k.cache, "content:market-country:"+cc, func() (domain.MarketCountry, http.Header, error) {
+		var out domain.MarketCountry
+		res, err := call(ctx, k.c, httpclient.Request{Path: "/v1/markets/countries/" + url.PathEscape(cc)}, &out)
+		if err != nil {
+			return out, nil, err
+		}
+		return out, res.Header, nil
+	}, k.ttl)
+}
+
 // ---------------------------------------------------------------- payments (planned paths)
 
 type paymentsImpl struct{ c httpclient.Client }

@@ -1,7 +1,8 @@
 import { createApiClient } from '@afrotransact/api-client';
+import { setShippingSettings } from '@afrotransact/api-client/mocks';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HelpArticleList } from '@/components/help/HelpArticleList';
 import { helpTopicOf } from '@/lib/help';
@@ -32,21 +33,35 @@ vi.mock('@/i18n/server', async () => {
 installMockBff();
 
 describe('help center routing', () => {
+  beforeEach(() => {
+    setShippingSettings({ sellerCarrierShippingEnabled: false });
+  });
+
   const article = async (slug: string) => {
     const { default: Page } = await import('@/app/(shop)/help/[slug]/page');
     return Page({ params: Promise.resolve({ slug }) });
   };
 
-  it('renders a help page from content with the design’s title and sections, under a Help center breadcrumb', async () => {
+  it('hides carrier shipping by default and omits seller pickup stores on shipping & delivery', async () => {
     renderWithProviders(await article('shipping'));
     expect(screen.getByRole('heading', { level: 1, name: 'Shipping & delivery' })).toBeInTheDocument();
-    for (const h of ['AfroTransact Delivery', 'Carrier shipping', 'Pickup']) expect(screen.getByRole('heading', { level: 2, name: h })).toBeInTheDocument();
+    for (const h of ['AfroTransact Delivery', 'Pickup']) expect(screen.getByRole('heading', { level: 2, name: h })).toBeInTheDocument();
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Help center' })).toHaveAttribute('href', '/help');
     const areas = await screen.findByTestId('shipping-active-areas');
     expect(await within(areas).findByText('Austin, TX')).toBeInTheDocument();
     expect(within(areas).getByText('Within 50 miles')).toBeInTheDocument();
     expect(within(areas).getByText('AfroTransact Austin Will Call')).toBeInTheDocument();
     expect(await screen.findByTestId('shipping-status')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Carrier shipping' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/participating seller/i)).not.toBeInTheDocument();
+  });
+
+  it('shows carrier shipping on shipping & delivery when platform setting enables it', async () => {
+    setShippingSettings({ sellerCarrierShippingEnabled: true });
+    renderWithProviders(await article('shipping'));
+    await screen.findByTestId('shipping-status');
+    expect(screen.getByRole('heading', { level: 2, name: 'Carrier shipping' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Carrier shipping' })).toBeInTheDocument();
   });
 
   it('turns Markdown links and email addresses into links', async () => {

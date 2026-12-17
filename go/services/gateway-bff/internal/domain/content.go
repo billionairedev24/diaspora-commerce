@@ -215,6 +215,30 @@ type MarketEligibility struct {
 	Message         string `json:"message"`
 }
 
+// MarketCity is one published city status inside a market region (content: GET /v1/markets/countries/{code}).
+type MarketCity struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
+}
+
+// MarketRegion is one published state/province inside a country (content: GET /v1/markets/countries/{code}).
+type MarketRegion struct {
+	Code      string       `json:"code"`
+	Name      string       `json:"name"`
+	Kind      string       `json:"kind"`
+	Status    string       `json:"status"`
+	EveryCity bool         `json:"everyCity"`
+	Cities    []MarketCity `json:"cities"`
+}
+
+// MarketCountry is a published country and its live/planned/off regions (content: GET /v1/markets/countries/{code}).
+type MarketCountry struct {
+	Code    string         `json:"code"`
+	Name    string         `json:"name"`
+	Status  string         `json:"status"`
+	Regions []MarketRegion `json:"regions"`
+}
+
 // Résumé upload limits (careers form): PDF only, at most 5 MB.
 const (
 	ResumeContentType = "application/pdf"

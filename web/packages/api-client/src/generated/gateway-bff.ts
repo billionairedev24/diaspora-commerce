@@ -4753,6 +4753,7 @@ export interface components {
             areas: components["schemas"]["DeliveryCoverageArea"][];
             pickupPoints: components["schemas"]["DeliveryPickupPoint"][];
             carrierNames: string[];
+            carrierShippingEnabled: boolean;
         };
         PostalAddress: {
             line1: string;

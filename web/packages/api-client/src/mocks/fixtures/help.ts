@@ -17,7 +17,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     sections: [
       { heading: 'AfroTransact Delivery', body: 'Our drivers deliver same-day or next-day across active local coverage areas—launching in the Greater Austin area and expanding metro by metro—with a doorstep photo and a one-time delivery code.' },
       { heading: 'Carrier shipping', body: 'Sellers and fulfilment hubs ship nationwide with tracked parcel delivery. Tracking numbers and live status updates appear automatically in [Your orders](/orders).' },
-      { heading: 'Pickup', body: 'Where offered near you, collect orders from an AfroTransact counter, locker, or participating seller’s shop—checkout notifies you when ready with your pickup code.' },
+      { heading: 'Pickup', body: 'Where offered near you, collect orders from an AfroTransact will-call counter or pickup locker—checkout notifies you when ready with your pickup code.' },
       { heading: 'Costs & cancelling before packing', body: 'Exact delivery fees and arrival dates are shown package by package at checkout before you pay. Regular orders can be cancelled for a full refund anytime before they are packed.' },
       { heading: 'Damaged or missing packages', body: 'If an order arrives damaged, wrong, or late, report it from [Get help with an order](/account/help) or reach us at support@afrotransact.com.' }
     ]

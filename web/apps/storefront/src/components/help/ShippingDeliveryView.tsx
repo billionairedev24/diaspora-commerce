@@ -90,9 +90,11 @@ export function ShippingDeliveryView({ article }: { article: HelpArticle }) {
 
   const loc = coverage.data?.location;
   const areas = coverage.data?.areas ?? [];
-  const pickupPoints = coverage.data?.pickupPoints ?? [];
+  const pickupPoints = (coverage.data?.pickupPoints ?? []).filter((pt) => pt.kind !== 'SELLER');
+  const carrierShippingEnabled = coverage.data?.carrierShippingEnabled ?? false;
   const carriers = coverage.data?.carrierNames?.length ? coverage.data.carrierNames.join(', ') : t('ship.carrierFallback');
   const placeName = loc ? [loc.city, loc.state].filter(Boolean).join(', ') || loc.label : '';
+  const visibleSections = article.sections.filter((s) => carrierShippingEnabled || !/carrier/i.test(s.heading));
 
   return (
     <article className={styles.page} aria-labelledby="ship-title">
@@ -106,7 +108,7 @@ export function ShippingDeliveryView({ article }: { article: HelpArticle }) {
         <h1 id="ship-title" className={styles.title}>
           {article.title}
         </h1>
-        <p className={styles.lead}>{t('ship.lead')}</p>
+        <p className={styles.lead}>{carrierShippingEnabled ? t('ship.lead') : t('ship.leadLocalOnly')}</p>
       </header>
 
       <section className={styles.checker} aria-labelledby="ship-checker-title" data-testid="shipping-checker">
@@ -164,12 +166,18 @@ export function ShippingDeliveryView({ article }: { article: HelpArticle }) {
                 <p className={styles.statusTitle}>
                   {loc.serviceable
                     ? t('ship.statusServedTitle', { place: placeName || loc.zip, zip: loc.zip })
-                    : t('ship.statusCarrierTitle', { place: placeName || loc.zip, zip: loc.zip })}
+                    : carrierShippingEnabled
+                      ? t('ship.statusCarrierTitle', { place: placeName || loc.zip, zip: loc.zip })
+                      : t('ship.statusOutsideTitle', { place: placeName || loc.zip, zip: loc.zip })}
                 </p>
                 <p className={styles.muted}>
                   {loc.serviceable
-                    ? t('ship.statusServedBody', { carriers })
-                    : t('ship.statusCarrierBody', { place: placeName || loc.zip, carriers })}
+                    ? carrierShippingEnabled
+                      ? t('ship.statusServedBody', { carriers })
+                      : t('ship.statusServedLocalBody')
+                    : carrierShippingEnabled
+                      ? t('ship.statusCarrierBody', { place: placeName || loc.zip, carriers })
+                      : t('ship.statusOutsideBody', { place: placeName || loc.zip })}
                 </p>
               </div>
             </div>
@@ -203,7 +211,7 @@ export function ShippingDeliveryView({ article }: { article: HelpArticle }) {
         <h2 id="ship-methods-title" className="at-visually-hidden">
           {t('ship.methodsAria')}
         </h2>
-        <div className={styles.methodsGrid}>
+        <div className={`${styles.methodsGrid} ${carrierShippingEnabled ? '' : styles.methodsGridTwo}`}>
           <div className={styles.methodCard}>
             <div className={styles.methodHead}>
               <span className={styles.methodIconWrap}>
@@ -219,20 +227,22 @@ export function ShippingDeliveryView({ article }: { article: HelpArticle }) {
             </ul>
           </div>
 
-          <div className={styles.methodCard}>
-            <div className={styles.methodHead}>
-              <span className={styles.methodIconWrap}>
-                <Package size={22} aria-hidden />
-              </span>
-              <Badge tone="brand">{t('ship.methodCarrierBadge')}</Badge>
+          {carrierShippingEnabled ? (
+            <div className={styles.methodCard}>
+              <div className={styles.methodHead}>
+                <span className={styles.methodIconWrap}>
+                  <Package size={22} aria-hidden />
+                </span>
+                <Badge tone="brand">{t('ship.methodCarrierBadge')}</Badge>
+              </div>
+              <h3 className={styles.methodTitle}>{t('ship.methodCarrierTitle')}</h3>
+              <ul className={styles.methodList}>
+                <li>{t('ship.methodCarrierPoint1', { carriers })}</li>
+                <li>{t('ship.methodCarrierPoint2')}</li>
+                <li>{t('ship.methodCarrierPoint3')}</li>
+              </ul>
             </div>
-            <h3 className={styles.methodTitle}>{t('ship.methodCarrierTitle')}</h3>
-            <ul className={styles.methodList}>
-              <li>{t('ship.methodCarrierPoint1', { carriers })}</li>
-              <li>{t('ship.methodCarrierPoint2')}</li>
-              <li>{t('ship.methodCarrierPoint3')}</li>
-            </ul>
-          </div>
+          ) : null}
 
           <div className={styles.methodCard}>
             <div className={styles.methodHead}>
@@ -303,9 +313,9 @@ export function ShippingDeliveryView({ article }: { article: HelpArticle }) {
         ) : null}
       </section>
 
-      {article.sections.length > 0 ? (
+      {visibleSections.length > 0 ? (
         <section className={styles.policies} aria-label={t('ship.policiesAria')}>
-          {article.sections.map((s, i) => (
+          {visibleSections.map((s, i) => (
             <section key={`${i}-${s.heading}`} className={styles.policyCard}>
               <h2 className={styles.policyHeading}>{s.heading}</h2>
               <LegalBlocks blocks={parseLegalMarkdown(s.body).intro} className={styles.policyBody} />

@@ -1,5 +1,15 @@
 /* Get help with an order: the request list and the report-a-problem form. Flat; design tokens only; logical properties. */
-.policy { margin: 0; max-inline-size: 70ch; padding-inline-start: var(--at-space-3); border-inline-start: 3px solid var(--at-color-border-strong); font-size: var(--at-text-md); line-height: var(--at-leading-normal); }
+.policyBanner { display: inline; font-size: var(--at-text-sm); line-height: var(--at-leading-normal); }
+.titleGroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--at-space-2); }
+.searchRow { margin-block-end: var(--at-space-3); max-inline-size: 26rem; }
+.searchInput { inline-size: 100%; block-size: var(--at-size-control); padding-inline: var(--at-space-3); border: 1px solid var(--at-color-border-strong); border-radius: var(--at-radius-md); background: var(--at-color-surface); color: var(--at-color-text); font: inherit; font-size: var(--at-text-sm); }
+.orderDetailWrap { display: flex; align-items: center; gap: var(--at-space-3); min-width: 0; margin-block-start: var(--at-space-1); }
+.orderThumb { inline-size: 48px; block-size: 48px; flex: 0 0 48px; border-radius: var(--at-radius-sm); background: var(--at-color-surface-muted); border: 1px solid var(--at-color-border); color: var(--at-color-text-muted); display: grid; place-items: center; overflow: hidden; }
+.orderThumb img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.orderMetaWrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.orderItems { font-size: var(--at-text-sm); color: var(--at-color-text); line-height: var(--at-leading-normal); }
+.orderSubMeta { font-size: var(--at-text-xs); color: var(--at-color-text-muted); }
+.orderActions { display: flex; flex-direction: column; align-items: flex-end; gap: var(--at-space-1); }
 .line { display: block; }
 .doneTitle { margin: 0; display: flex; gap: var(--at-space-2); align-items: center; font-size: var(--at-text-xl); }
 .resolution { display: flex; flex-direction: column; gap: var(--at-space-1); margin-block-start: var(--at-space-2); color: var(--at-color-text); }

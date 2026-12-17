@@ -77,10 +77,19 @@ export function ProductView({ atin }: { atin: string }) {
   const pre = availability.state.kind === 'preorder' ? availability.live : null;
   const lockedLabel = availability.locked ? (pre?.copy.pdpAddLabel ?? availability.card?.lockedLabel ?? null) : null;
 
-  const addToCart = (andCheckout = false) => {
+  const addToCart = () => {
     if (!bb || lockedLabel) return;
     const n = Math.max(1, Math.min(qty, max - inCart));
-    cartMutation.mutate({ kind: 'add', offerId: bb.offerId, quantity: n, title: p.title }, { onSuccess: () => andCheckout && router.push('/checkout') });
+    cartMutation.mutate({ kind: 'add', offerId: bb.offerId, quantity: n, title: p.title });
+  };
+
+  const buyNow = () => {
+    if (!bb || lockedLabel) return;
+    const n = Math.max(1, Math.min(qty, max));
+    cartMutation.mutate(
+      { kind: 'buyNow', offerId: bb.offerId, quantity: n, lineId: line?.lineId, title: p.title },
+      { onSuccess: () => router.push('/checkout') }
+    );
   };
 
   return (
@@ -271,13 +280,13 @@ export function ProductView({ atin }: { atin: string }) {
                       ))}
                     </select>
                   </label>
-                  <Button block loading={cartMutation.isPending} disabled={!!lockedLabel} onClick={() => addToCart(false)}>
+                  <Button block loading={cartMutation.isPending} disabled={!!lockedLabel} onClick={addToCart}>
                     {lockedLabel ?? t('pdp.addToCart')}
                   </Button>
                 </>
               )}
               {!lockedLabel && (
-                <Button block variant="secondary" onClick={() => (inCart > 0 ? router.push('/checkout') : addToCart(true))}>
+                <Button block variant="secondary" loading={cartMutation.isPending} onClick={buyNow}>
                   {t('pdp.buyNow')}
                 </Button>
               )}

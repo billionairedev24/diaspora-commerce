@@ -1,6 +1,6 @@
 'use client';
 
-import { type Cart, cartQueries, isApiError } from '@afrotransact/api-client';
+import { type Cart, cartQueries, checkoutKeys, isApiError } from '@afrotransact/api-client';
 import { useToast } from '@afrotransact/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -24,6 +24,7 @@ export function lineForOffer(cart: Cart | undefined, offerId: string) {
 
 type CartMutation =
   | { kind: 'add'; offerId: string; quantity: number; title: string }
+  | { kind: 'buyNow'; offerId: string; quantity: number; lineId?: string; keepExistingQty?: boolean; title: string }
   | { kind: 'quantity'; lineId: string; quantity: number; title: string }
   | { kind: 'select'; lineId: string; selected: boolean }
   | { kind: 'selectAll'; selected: boolean }
@@ -43,10 +44,20 @@ export function useCartMutation() {
   const key = cartQueries.current(api).queryKey;
 
   return useMutation({
-    mutationFn: (m: CartMutation): Promise<Cart> => {
+    mutationFn: async (m: CartMutation): Promise<Cart> => {
       switch (m.kind) {
         case 'add':
           return api.addToCart({ offerId: m.offerId, quantity: m.quantity });
+        case 'buyNow': {
+          // Deselect existing cart items so checkout only includes this product, leaving the rest saved in cart.
+          const cleared = await api.selectAllCartLines(false);
+          const existing = cleared.packages.flatMap((p) => p.lines).find((l) => l.offerId === m.offerId || (m.lineId && l.lineId === m.lineId));
+          if (existing) {
+            const quantity = m.keepExistingQty ? existing.quantity : Math.max(1, m.quantity);
+            return api.updateCartLine(existing.lineId, { quantity, selected: true });
+          }
+          return api.addToCart({ offerId: m.offerId, quantity: Math.max(1, m.quantity) });
+        }
         case 'quantity':
           return api.updateCartLine(m.lineId, { quantity: m.quantity });
         case 'select':
@@ -67,6 +78,9 @@ export function useCartMutation() {
     },
     onSuccess: (cart, m) => {
       qc.setQueryData(key, cart);
+      if (m.kind === 'buyNow') {
+        void qc.invalidateQueries({ queryKey: checkoutKeys.all });
+      }
       let msg = '';
       if (m.kind === 'add') msg = t('cart.added', { title: m.title });
       else if (m.kind === 'quantity') msg = t('cart.addedCount', { title: m.title, n: m.quantity });
