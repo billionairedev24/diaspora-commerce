@@ -202,6 +202,10 @@ func build(host Deps, closers *module.Closers) (Module, error) {
 		Sessions: sessions, Estimator: estimator, Log: log, Location: location, Market: cfg.Market, ShippingSettings: shippingSync,
 		Places: places, Arrival: arrival})
 	maintenance := app.NewMaintenanceService(valkey.NewMaintenance(rdb), nil, log)
+	var storePickup port.DeliveryFactsClient
+	if !up.Carrier.Disabled {
+		storePickup = upstreams.NewDeliveryFacts(nil, client("carrier-gateway", up.Carrier), client("geo", up.Geo), serviceTokens)
+	}
 	services := httpapi.Services{
 		Sessions: sessions, Maintenance: maintenance,
 		Auth: app.NewAuthService(sessions, store, store, identity, verifier, cart, payments, app.AuthOptions{
@@ -212,6 +216,8 @@ func build(host Deps, closers *module.Closers) (Module, error) {
 		Site: app.NewSiteService(app.SiteDeps{Content: content, Identity: identity, Search: search, Catalog: catalog, Inventory: inventory,
 			Offers: storefrontOffers, Orders: orders, Services: upstreams.NewCustomerBookings(client("bookings", up.Bookings)), Arrival: arrival,
 			Location: location, Estimator: estimator, Sellers: sellers, Market: cfg.Market, Log: log,
+			Membership: upstreams.NewMembership(paymentsClient), Tokens: serviceTokens,
+			GeoReach: geo.(port.ReachAreasClient), Delivery: storePickup,
 			Env: loader.Env(), HomeContent: upstreams.NewContentHome(client("content", up.Content)), Memory: valkey.NewHomeMemory(rdb), Metrics: homemetrics.New(reg), Cart: cart}),
 		Location: location,
 		Search: app.NewSearchService(search, storefrontOffers, location, estimator, cfg.Market, nil,
@@ -266,10 +272,6 @@ func build(host Deps, closers *module.Closers) (Module, error) {
 		log.Warn("storefront media: no allowed prefixes, set MEDIA_PUBLIC_URL; every storefront image will be refused")
 	} else {
 		log.Info("storefront media: allowed image prefixes", "prefixes", storePolicy.MediaPrefixes, "source", "MEDIA_PUBLIC_URL + STORE_MEDIA_PREFIXES")
-	}
-	var storePickup port.DeliveryFactsClient
-	if !up.Carrier.Disabled {
-		storePickup = upstreams.NewDeliveryFacts(nil, client("carrier-gateway", up.Carrier), client("geo", up.Geo), serviceTokens)
 	}
 	storefronts := app.NewStorefrontService(upstreams.NewStorefronts(client("seller", up.Seller)), services.Search, storePickup, storePolicy, nil,
 		app.WithSellerRatings(upstreams.NewReviews(client("catalog", up.Catalog))), app.WithProviders(upstreams.NewCustomerBookings(client("bookings", up.Bookings))))

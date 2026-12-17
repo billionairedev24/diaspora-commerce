@@ -14,7 +14,7 @@ import { nav } from './setup';
 async function withLogo(logoUrl: string) {
   getSellerDb().orgs = [];
   await mockApi().startOnboarding('SELLER');
-  await mockApi().saveOnboardingBusiness({ offering: 'PRODUCTS', entityType: 'SINGLE_MEMBER_LLC', country: 'US', storeName: 'Titi Foods', contactEmail: 't@titi.test', phone: '+17132490142' });
+  await mockApi().saveOnboardingBusiness({ offering: 'PRODUCTS', entityType: 'SINGLE_MEMBER_LLC', country: 'US', storeName: 'Titi Foods', contactEmail: 't@titi.test', phone: '+17132490142', description: 'West African foods' });
   const business = getSellerDb().onboarding.org_new?.form.business;
   if (business) business.logoUrl = logoUrl;
 }

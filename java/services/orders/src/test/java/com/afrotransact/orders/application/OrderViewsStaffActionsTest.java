@@ -2,10 +2,8 @@ package com.afrotransact.orders.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -45,7 +43,6 @@ class OrderViewsStaffActionsTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-14T15:00:00Z"), ZoneOffset.UTC);
         OrdersSettings settings = mock(OrdersSettings.class);
-        when(settings.cancellationWindow()).thenReturn(Duration.ofHours(1));
         OrdersAccess access = new OrdersAccess(tenants.permissions(), tenants.access(), tenants.resolver());
         views = new OrderViews(new DefaultShipmentTransitionPolicy(), mock(HandoverCodeVault.class),
                 mock(ReturnWindowPolicy.class), access, settings, mock(StaffDirectory.class), clock);

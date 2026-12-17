@@ -456,6 +456,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/delivery-coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active AfroTransact Delivery coverage areas, platform pickup hubs, and current location status */
+        get: operations["getDeliveryCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/delivery-location": {
         parameters: {
             query?: never;
@@ -4713,6 +4730,30 @@ export interface components {
              */
             source?: "chosen" | "detected" | "default";
         };
+        DeliveryCoverageArea: {
+            /** @enum {string} */
+            kind: "CITY" | "ZONE" | "STATE";
+            name: string;
+            radiusMiles: number;
+            state?: string;
+            country?: string;
+        };
+        DeliveryPickupPoint: {
+            id: string;
+            name: string;
+            kind: string;
+            address: string;
+            city: string;
+            state: string;
+            postalCode: string;
+            readyHours: number;
+        };
+        DeliveryCoverage: {
+            location: components["schemas"]["DeliveryLocation"];
+            areas: components["schemas"]["DeliveryCoverageArea"][];
+            pickupPoints: components["schemas"]["DeliveryPickupPoint"][];
+            carrierNames: string[];
+        };
         PostalAddress: {
             line1: string;
             line2: string;
@@ -4769,6 +4810,7 @@ export interface components {
                 phone: string;
                 /** @description The support phone in E.164 (+18335550199); also the number of the WhatsApp chat button in the storefront and Seller Center. Empty when not set (the button is then hidden). */
                 phoneE164: string;
+                supportEmail?: string;
                 privacyEmail: string;
                 accessibilityEmail: string;
                 legalEmail: string;
@@ -4806,6 +4848,8 @@ export interface components {
             };
             paymentMethods: string[];
             smsProgramName: string;
+            /** @description Whether AfroTransact+ membership is live and shown on the storefront. */
+            membershipEnabled?: boolean;
         };
         NewsletterRequest: {
             /** Format: email */
@@ -7670,6 +7714,26 @@ export interface operations {
             };
             422: components["responses"]["ValidationProblem"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getDeliveryCoverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery coverage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryCoverage"];
+                };
+            };
         };
     };
     getDeliveryLocation: {

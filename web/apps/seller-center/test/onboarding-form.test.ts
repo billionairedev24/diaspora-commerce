@@ -136,7 +136,7 @@ describe('Your business', () => {
       brandColor: 'green',
       logoUrl: ''
     };
-    expect(Object.keys(validateBusiness(v, 'SELLER')).sort()).toEqual(['brandColor', 'contactEmail', 'entityType', 'offering', 'phone', 'storeName']);
+    expect(Object.keys(validateBusiness(v, 'SELLER')).sort()).toEqual(['brandColor', 'contactEmail', 'description', 'entityType', 'offering', 'phone', 'storeName']);
     expect(
       validateBusiness(
         {
@@ -146,6 +146,7 @@ describe('Your business', () => {
           storeName: 'Ade’s Kitchen',
           contactEmail: 'a@b.co',
           phone: '(713) 249-0142',
+          description: 'Home-cooked meals',
           brandColor: '#1a7f4b'
         },
         'SELLER'

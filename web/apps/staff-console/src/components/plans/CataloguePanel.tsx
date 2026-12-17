@@ -15,6 +15,7 @@ import { useT } from '@/i18n/t';
 import { staffApi } from '@/lib/api';
 import { dateTime, humanize, money } from '@/lib/format';
 import { sellerName } from '@/lib/names';
+import { useFeatures } from '@/lib/runtime-config';
 
 import { centsOf, dollarsOf, errorsOf, intOf, plansApi, STATUS_TONE, type T, usePlanRights } from './kit';
 
@@ -82,6 +83,7 @@ function ChargeOrder({ t }: { t: T }) {
 function PlanDialog({ editing, onClose, t }: { editing: Editing; onClose: () => void; t: T }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const { services } = useFeatures();
   const plan = editing?.mode === 'edit' ? editing.plan : null;
   const open = editing?.mode === 'create' || editing?.mode === 'edit';
   const [f, setF] = useState(() => ({
@@ -135,7 +137,10 @@ function PlanDialog({ editing, onClose, t }: { editing: Editing; onClose: () => 
           <div className="grid grid-cols-1 gap-x-3 md:grid-cols-2">
             <TextField id="plan-code" label={t('st.plans.code')} help={t('st.plans.codeHelp')} value={f.code} error={errors.code} onChange={set('code')} />
             <Select id="plan-kind" label={t('st.plans.kind')} value={f.kind} onChange={set('kind')}
-              options={[{ value: 'SELLER', label: t('st.plans.kind.SELLER') }, { value: 'PROVIDER', label: t('st.plans.kind.PROVIDER') }]} />
+              options={[
+                { value: 'SELLER', label: t('st.plans.kind.SELLER') },
+                ...(services || f.kind === 'PROVIDER' ? [{ value: 'PROVIDER', label: t('st.plans.kind.PROVIDER') }] : [])
+              ]} />
           </div>
         ) : null}
         <TextField id="plan-name" label={t('st.plans.name')} value={f.name} error={errors.name} onChange={set('name')} />
@@ -375,7 +380,9 @@ export function CataloguePanel() {
   const qc = useQueryClient();
   const toast = useToast();
   const { manage } = usePlanRights();
+  const { services } = useFeatures();
   const plans = useQuery(staffPlanQueries.plans(plansApi()));
+  const visiblePlans = useMemo(() => (plans.data ?? []).filter((p) => services || p.kind !== 'PROVIDER'), [plans.data, services]);
   const state = useTableState({ searchParams: useSearchParams(), prefix: 'plans' });
   const [editing, setEditing] = useState<Editing>(null);
   const [retiring, setRetiring] = useState<StaffPlan | null>(null);
@@ -422,7 +429,7 @@ export function CataloguePanel() {
   ], [t, manage, act]);
   return (
     <div className="flex flex-col gap-4">
-      <DataTable<StaffPlan> id="staff.plans.catalogue" label={t('st.plans.tab.plans')} columns={columns} data={plans.data ?? []} getRowId={(p) => p.code} rowLabel={(p) => p.name} onRowClick={(p) => setEditing({ mode: 'view', plan: p })}
+      <DataTable<StaffPlan> id="staff.plans.catalogue" label={t('st.plans.tab.plans')} columns={columns} data={visiblePlans} getRowId={(p) => p.code} rowLabel={(p) => p.name} onRowClick={(p) => setEditing({ mode: 'view', plan: p })}
         state={state} mode="client" loading={plans.isPending} fetching={plans.isFetching} error={plans.isError ? <ErrorState error={plans.error} onRetry={() => void plans.refetch()} /> : undefined}
         toolbar={manage ? <Button size="sm" onClick={() => setEditing({ mode: 'create' })}>{t('st.plans.newPlan')}</Button> : null} empty={t('st.plans.noPlans')} />
       <ConfirmDelete

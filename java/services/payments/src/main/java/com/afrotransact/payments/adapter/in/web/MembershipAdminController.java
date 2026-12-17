@@ -115,8 +115,8 @@ class MembershipAdminController {
             description = "A reason is required, and the version the editor loaded.")
     @PutMapping("/v1/memberships/admin/settings")
     SettingsDto updateSettings(@Valid @RequestBody SettingsUpdate body) {
-        return SettingsDto.of(settings.update(new MembershipSettingsService.UpdateCommand(body.refundWindowDays(),
-                body.retryDays(), body.reason(), body.expectedVersion())));
+        return SettingsDto.of(settings.update(new MembershipSettingsService.UpdateCommand(body.enabled(),
+                body.refundWindowDays(), body.retryDays(), body.reason(), body.expectedVersion())));
     }
 
     @Operation(operationId = "listMembershipSettingsChanges", summary = "History of the billing rules, newest first "

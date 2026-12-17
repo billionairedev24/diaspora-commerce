@@ -675,6 +675,11 @@ func (u *Upstreams) shopperDeliveryRoutes(mux *http.ServeMux, authed func(http.H
 	mux.HandleFunc("GET /v1/zones/covering", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, map[string]any{"zones": []map[string]any{{"type": "DELIVERY", "ownerId": "fc_houston_tx", "name": "Houston metro"}}})
 	})
+	mux.HandleFunc("GET /v1/reach/areas", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, 200, map[string]any{"areas": []map[string]any{
+			{"kind": "CITY", "name": "Austin, TX", "radiusMiles": 50, "state": "TX", "country": "US"},
+		}})
+	})
 	mux.HandleFunc("GET /v1/tracking/{carrier}/{number}", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer svc-shipping:rate" {
 			problem(w, 403, "shipping.forbidden", "shipping:rate required", nil)

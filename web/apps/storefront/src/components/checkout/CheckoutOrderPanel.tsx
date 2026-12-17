@@ -1,8 +1,9 @@
 'use client';
 
-import { type CartPreorder, type CheckoutSummary, legalHref, type TotalChange } from '@afrotransact/api-client';
+import { type CartPreorder, type CheckoutSummary, legalHref, siteQueries, type TotalChange } from '@afrotransact/api-client';
 import { useFormatters } from '@afrotransact/i18n/react';
 import { Button, CaretLeft, CheckCircle, Circle, CircleNotch, InfoTip } from '@afrotransact/ui';
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type ReactNode } from 'react';
 
@@ -11,6 +12,7 @@ import { MembershipUpsell } from '@/components/membership/MembershipUpsell';
 import { benefitName } from '@/components/membership/memberText';
 import { RunNote } from '@/components/preorder/CartPreorder';
 import { useT } from '@/i18n/t';
+import { browserApi } from '@/lib/api/browser';
 
 import styles from './Checkout.module.css';
 import { CheckoutCrossSell } from './CheckoutCrossSell';
@@ -175,7 +177,9 @@ export function CheckoutOrderPanel(props: Props) {
     onDismissTotal
   } = props;
 
-  const waivedMinor = s.membershipWaivedMinor ?? 0;
+  const { data: siteConfig } = useQuery(siteQueries.config(browserApi()));
+  const membershipOn = siteConfig?.membershipEnabled === true;
+  const waivedMinor = membershipOn ? (s.membershipWaivedMinor ?? 0) : 0;
   const netShipping = Math.max(0, shippingMinor - s.shippingDiscountMinor - waivedMinor);
   const estimated = s.taxEstimateStatus === 'ESTIMATED';
   const reason = s.taxUnavailableReason;
@@ -345,12 +349,12 @@ export function CheckoutOrderPanel(props: Props) {
             </div>
           </dl>
           {props.promo ? <div className={styles.promoWrap}>{props.promo}</div> : null}
-          {(s.membership?.cashbackMinor ?? 0) > 0 && (
+          {membershipOn && (s.membership?.cashbackMinor ?? 0) > 0 && (
             <p className={styles.fine} data-testid="checkout-membership-earn">
               {t('co.mem.earn', { amount: fmt.money(s.membership?.cashbackMinor ?? 0) })}
             </p>
           )}
-          {s.membership?.upsell && (
+          {membershipOn && s.membership?.upsell && (
             <div className={styles.promoWrap}>
               <MembershipUpsell upsell={s.membership.upsell} />
             </div>

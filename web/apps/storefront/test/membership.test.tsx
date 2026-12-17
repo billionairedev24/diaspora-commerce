@@ -1,8 +1,9 @@
-import { markTrialUsed } from '@afrotransact/api-client/mocks';
+import { markTrialUsed, resetLiveSiteConfig, updateLiveSiteConfig } from '@afrotransact/api-client/mocks';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
+import { AccountHome } from '@/components/account/AccountHome';
 import { CartView } from '@/components/cart/CartView';
 import { CheckoutView } from '@/components/checkout/CheckoutView';
 import { MembershipManageView } from '@/components/membership/MembershipManageView';
@@ -209,5 +210,43 @@ describe('the member badge (S323)', () => {
     };
     renderWithProviders(<AccountMenu me={ada} memberTier="Plus" inline defaultOpen />);
     expect(screen.getByTestId('member-badge')).toHaveTextContent('Plus member');
+  });
+});
+
+describe('when membershipEnabled is off (admin setting)', () => {
+  afterEach(() => {
+    resetLiveSiteConfig();
+  });
+
+  it('hides AfroTransact+ across offer, manage, account hub, cart, and checkout', async () => {
+    const api = await cartWithSellerShipping();
+    await api.joinAccountMembership({ tierCode: 'plus', interval: 'MONTHLY' }, 'membership-ui-disabled-1');
+    updateLiveSiteConfig({ membershipEnabled: false });
+
+    const { unmount: uOffer } = renderWithProviders(<MembershipOfferView />);
+    expect(await screen.findByTestId('membership-unavailable')).toBeInTheDocument();
+    expect(screen.queryByTestId('membership-tier-plus')).not.toBeInTheDocument();
+    uOffer();
+
+    const { unmount: uManage } = renderWithProviders(<MembershipManageView />);
+    expect(await screen.findByTestId('membership-unavailable')).toBeInTheDocument();
+    uManage();
+
+    const { unmount: uHub } = renderWithProviders(<AccountHome />);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('link', { name: /Your membership/i })).not.toBeInTheDocument();
+    uHub();
+
+    const { unmount: uCart } = renderWithProviders(<CartView />);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByTestId('membership-upsell')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('membership-savings')).not.toBeInTheDocument();
+    uCart();
+
+    renderWithProviders(<CheckoutView />);
+    await screen.findByTestId('checkout-finish');
+    expect(screen.queryByTestId('checkout-membership-upsell')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('checkout-membership-waived')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('checkout-membership-earn')).not.toBeInTheDocument();
   });
 });

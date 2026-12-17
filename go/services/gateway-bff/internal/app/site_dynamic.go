@@ -372,6 +372,15 @@ func (s *siteServiceImpl) composeV2(ctx context.Context, req HomeRequest, st dom
 	}
 	// Staff placements and the personal rails (continue shopping, recently viewed) come first and claim their products.
 	pinned := decoratePinned(s.composeBodyAs(ctx, personalCaller(req), signedIn, loc, pl, sharedScope, now, c.used))
+	if !s.membershipEnabled(ctx) {
+		kept := pinned[:0]
+		for _, b := range pinned {
+			if b.Type != domain.BlockMembership {
+				kept = append(kept, b)
+			}
+		}
+		pinned = kept
+	}
 	if snap.Total == 0 { // nothing to have viewed: no empty "Recently viewed" slot on a catalogue-less page
 		kept := pinned[:0]
 		for _, b := range pinned {

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { CancelShipment } from '@/components/orders/CancelShipment';
 import { DeliveryProofLink } from '@/components/orders/DeliveryProofCard';
 import { OrderDetailView } from '@/components/orders/OrderDetailView';
 import { ShipmentCode } from '@/components/orders/OrderParts';
@@ -216,5 +217,11 @@ describe('honest wording per fulfilment mode (mock BFF)', () => {
     expect(pkg?.noFulfilment).toBe(true);
     expect(sum.canPlaceOrder).toBe(false);
     expect(sum.deliveryBlockedReason).toMatch(/offers neither pickup near you nor delivery/);
+  });
+
+  it('says customers can cancel until the order is packed when no fixed deadline applies', () => {
+    renderWithProviders(<CancelShipment shipment={{ items: 'Shea butter', cancellable: true, cancellableUntil: null }} onCancel={() => {}} loading={false} />);
+    expect(screen.getByText('You can cancel until it is packed')).toBeInTheDocument();
+    expect(screen.queryByText(/Cancel before/i)).not.toBeInTheDocument();
   });
 });

@@ -705,6 +705,7 @@ export const RESOURCES: Record<ResourceKey, MockResource> = {
           revision,
           phone: str(r.fields.supportPhoneDisplay),
           phoneE164: str(r.fields.supportPhone),
+          supportEmail: str(r.fields.supportEmail),
           address: addressSummary,
           smsProgramName: str(r.fields.smsProgramName)
         });
@@ -1397,12 +1398,13 @@ export const RESOURCES: Record<ResourceKey, MockResource> = {
   },
   'membership-settings': {
     title: 'Membership billing rules',
-    columns: [col('refundWindowDays', 'Refund window (days)', 'number', 20), col('retryText', 'Retries after a failed renewal (days)', 'text', 30), col('updatedByName', 'Last changed by', 'text', 24), col('updatedAt', 'Changed', 'datetime', 20)],
+    columns: [col('enabledLabel', 'Storefront visibility', 'text', 20), col('refundWindowDays', 'Refund window (days)', 'number', 18), col('retryText', 'Retries after a failed renewal (days)', 'text', 28), col('updatedByName', 'Last changed by', 'text', 22), col('updatedAt', 'Changed', 'datetime', 18)],
     facets: [],
     exportable: false,
     titleOf: () => 'Membership billing rules',
     subtitleOf: (r) => `Version ${str(r.fields.version)} · ${str(r.fields.updatedByName)}`,
     sections: [
+      ['Storefront visibility', ['enabledLabel']],
       ['Refund rule', ['refundWindowDays']],
       ['When a renewal fails', ['retryText']],
       ['Last change', ['updatedByName', 'updatedAt']]
@@ -1413,17 +1415,22 @@ export const RESOURCES: Record<ResourceKey, MockResource> = {
     edit: {
       permission: 'payments:configure',
       form: (r) => form('Change the membership billing rules', 'Save', [
+        field('enabled', 'Show AfroTransact+ membership on the storefront', 'toggle', false, { help: 'When off, AfroTransact+ bands, checkout upsells, header badges, and sign-ups are hidden everywhere.', value: Boolean(r.fields.enabled) }),
         field('refundWindowDays', 'Full refund when canceling within (days; 0 turns the refund off)', 'number', true, { min: 0, max: 60, value: num(r.fields.refundWindowDays) }),
         field('retryDays', 'Retry a failed renewal after these many days (up to 6, like 1, 3, 5)', 'text', false, { maxLength: 40, pattern: '^\\s*\\d{1,2}(\\s*,\\s*\\d{1,2}){0,5}\\s*$', help: 'For example 1, 3, 5', value: str(r.fields.retryText) }),
         field('reason', 'Why it changes (at least 15 characters; kept in the history)', 'textarea', true, { maxLength: 500, value: '' })
-      ], 'Takes effect at once. Every change is kept with who made it and why.', ['refundWindowDays', 'retryDays']),
+      ], 'Takes effect at once. Every change is kept with who made it and why.', ['enabled', 'refundWindowDays', 'retryDays']),
       apply: (r, v, ctx) => {
+        const enabled = Boolean(v.enabled);
+        r.fields.enabled = enabled;
+        r.fields.enabledLabel = enabled ? 'Live on storefront' : 'Hidden (off)';
         r.fields.refundWindowDays = num(v.refundWindowDays);
         r.fields.retryText = str(v.retryDays);
         r.fields.version = num(r.fields.version) + 1;
         r.fields.updatedByName = ctx?.actor ?? 'Platform Admin';
         r.fields.updatedAt = (ctx?.now ?? new Date()).toISOString();
         r.lines = [{ id: `sh-${num(r.fields.version)}`, changedAt: str(r.fields.updatedAt), changedByName: str(r.fields.updatedByName), reason: str(v.reason) }, ...(r.lines ?? [])];
+        updateLiveSiteConfig({ membershipEnabled: enabled });
       }
     }
   },

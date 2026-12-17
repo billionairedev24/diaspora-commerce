@@ -952,10 +952,43 @@ func TestPlusBandAppearsOnlyWhenStaffPlaceAMembershipPromo(t *testing.T) {
 		t.Errorf("a staff membership placement shows the band: %v", homeBlockTypes(h))
 	}
 	r = newHomeRig(t, 100, 10, "dev")
+	r.svc.d.Content = homeContent{pl: domain.Placements{Body: promo(`{"type":"membership-promo","title":"Join AfroTransact Plus","href":"/plus"}`)}}
+	r.svc.d.Membership = stubMembershipTiers(nil)
+	if h := r.compose(t, guest("v", "w")); hasBlockOfType(h, domain.BlockMembership) || hasModule(h, domain.ModPlus) {
+		t.Errorf("when membership is disabled, the Plus band must not appear: %v", homeBlockTypes(h))
+	}
+	r = newHomeRig(t, 100, 10, "dev")
 	r.svc.d.Content = homeContent{pl: domain.Placements{Body: promo(`{"type":"membership-promo","title":"","href":""}`)}}
 	if h := r.compose(t, guest("v", "w")); hasBlockOfType(h, domain.BlockMembership) {
 		t.Errorf("an empty placement is not a band: %v", homeBlockTypes(h))
 	}
+}
+
+type stubMembershipTiers []port.UpMembershipTier
+
+func (s stubMembershipTiers) Tiers(context.Context, string) ([]port.UpMembershipTier, error) {
+	return s, nil
+}
+func (stubMembershipTiers) Me(context.Context, string) (port.UpMyMembership, error) {
+	return port.UpMyMembership{}, nil
+}
+func (stubMembershipTiers) Join(context.Context, string, string, port.UpMembershipJoin) (port.UpMyMembership, error) {
+	return port.UpMyMembership{}, nil
+}
+func (stubMembershipTiers) Change(context.Context, string, string, port.UpMembershipJoin) (port.UpMyMembership, error) {
+	return port.UpMyMembership{}, nil
+}
+func (stubMembershipTiers) Cancel(context.Context, string, bool) (port.UpMyMembership, error) {
+	return port.UpMyMembership{}, nil
+}
+func (stubMembershipTiers) Resume(context.Context, string) (port.UpMyMembership, error) {
+	return port.UpMyMembership{}, nil
+}
+func (stubMembershipTiers) Uses(context.Context, string, int) ([]port.UpMembershipUse, error) {
+	return nil, nil
+}
+func (stubMembershipTiers) Savings(context.Context, string, port.UpMembershipSavingsRequest) (port.UpMembershipWaiverQuote, error) {
+	return port.UpMembershipWaiverQuote{}, nil
 }
 
 type asOfContent struct {

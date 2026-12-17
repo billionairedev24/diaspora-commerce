@@ -9,7 +9,7 @@ import { useRef, useState } from 'react';
 
 import { useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
-import { accountQueries } from '@/lib/api/queries';
+import { accountQueries, siteQueries } from '@/lib/api/queries';
 import { signInHref } from '@/lib/links';
 
 import { BenefitList } from './BenefitList';
@@ -37,10 +37,12 @@ export function MembershipOfferView() {
   const api = browserApi();
   const qc = useQueryClient();
   const toast = useToast();
+  const siteConfig = useQuery(siteQueries.config(api));
   const me = useQuery(accountQueries.me(api));
+  const membershipDisabled = !siteConfig.isPending && siteConfig.data?.membershipEnabled === false;
   const signedIn = me.data?.authenticated === true;
-  const offer = useQuery(membershipQueries.offer(api));
-  const account = useQuery({ ...membershipQueries.account(api), enabled: signedIn });
+  const offer = useQuery({ ...membershipQueries.offer(api), enabled: !membershipDisabled });
+  const account = useQuery({ ...membershipQueries.account(api), enabled: signedIn && !membershipDisabled });
   const [interval, setInterval] = useState<MembershipInterval>('MONTHLY');
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState<string | null>(null);
@@ -71,6 +73,17 @@ export function MembershipOfferView() {
   const tiers = offer.data?.tiers ?? [];
   const trialAvailable = account.data?.trialAvailable ?? true;
   const percent = bestYearlyPercent(tiers);
+
+  if (membershipDisabled || (!offer.isPending && !offer.isError && tiers.length === 0)) {
+    return (
+      <FlatPage width="wide">
+        <PageHeader title={t('mem.title')} />
+        <Message tone="muted" testId="membership-unavailable">
+          {t('mem.unavailable')}
+        </Message>
+      </FlatPage>
+    );
+  }
 
   // One tier: the page is that tier's offer (trial and price up front). Several: the tiers sit side by side.
   const only = tiers.length === 1 ? tiers[0] : undefined;

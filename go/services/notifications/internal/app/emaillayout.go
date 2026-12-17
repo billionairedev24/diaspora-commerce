@@ -381,7 +381,10 @@ func (l *layoutBuilder) textFooter(t domain.Template, data map[string]any) strin
 	_, _, unsub := splitReserved(data)
 	var lines []string
 	if b.SupportPhone != "" {
-		lines = append(lines, "Questions? Call "+b.SupportPhone+".")
+		supportEmail := firstNonEmptyStr(b.SupportEmail, "support@afrotransact.com")
+		lines = append(lines, "Questions? We're here to help: "+b.SupportPhone+" or "+supportEmail+".")
+	} else if b.SupportEmail != "" {
+		lines = append(lines, "Questions? We're here to help: "+b.SupportEmail+".")
 	}
 	if b.StorefrontURL != "" {
 		lines = append(lines, "Help Center: "+b.Link("/help"))

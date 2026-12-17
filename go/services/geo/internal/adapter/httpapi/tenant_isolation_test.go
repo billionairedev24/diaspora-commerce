@@ -18,8 +18,14 @@ type zoneBook struct {
 	saved int
 }
 
-func (z *zoneBook) List(context.Context, domain.ZoneType, string) ([]domain.Zone, error) {
-	return z.zones, nil
+func (z *zoneBook) List(_ context.Context, t domain.ZoneType, owner string) ([]domain.Zone, error) {
+	var out []domain.Zone
+	for _, x := range z.zones {
+		if (t == "" || x.Type == t) && (owner == "" || x.OwnerID == owner) {
+			out = append(out, x)
+		}
+	}
+	return out, nil
 }
 
 func (z *zoneBook) Save(_ context.Context, in domain.Zone) (domain.Zone, error) {
@@ -52,6 +58,22 @@ func TestZoneListHidesDraftZonesFromEveryoneWithoutZoneWrite(t *testing.T) {
 	if book.saved != 0 {
 		t.Fatal("a non-staff caller saved a zone")
 	}
+}
+
+func TestPublicReachAreasExcludesInactiveZones(t *testing.T) {
+	w := tenanttest.NewWorld(tenanttest.StaffPerms(httpapi.ZonesWrite))
+	book := &zoneBook{zones: []domain.Zone{
+		{ID: "z-austin", Type: domain.ZoneDelivery, OwnerID: "reach:city", Name: "Austin, TX", RadiusMiles: 50, Active: true},
+		{ID: "z-inactive", Type: domain.ZoneDelivery, OwnerID: "reach:city", Name: "Draft City, TX", RadiusMiles: 30, Active: false},
+		{ID: "z-state", Type: domain.ZoneServiceArea, OwnerID: httpapi.StateReachOwner, Name: "US:TX", RadiusMiles: 25, Active: true},
+		{ID: "z-provider", Type: domain.ZoneServiceArea, OwnerID: w.OrgB, Name: "SECRET Provider Zone", RadiusMiles: 15, Active: true},
+	}}
+	mux := http.NewServeMux()
+	httpapi.New(nil, nil, book, nil).Register(mux, w.Auth(true), w.Auth(false))
+
+	res := tenanttest.Do(mux, w.Anonymous, tenanttest.Get("/v1/reach/areas"))
+	tenanttest.All(tenanttest.Allowed(), tenanttest.Contains("Austin, TX"), tenanttest.Contains(`"kind":"STATE"`),
+		tenanttest.Leaks("Draft City", "SECRET Provider Zone"))(t, res)
 }
 
 func TestRouteMatrix(t *testing.T) {

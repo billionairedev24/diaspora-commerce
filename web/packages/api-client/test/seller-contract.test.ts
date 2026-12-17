@@ -372,7 +372,7 @@ describe('seller MSW mocks (every answer is parsed by the Zod client)', () => {
     // Stripe collects the payout bank account: nothing to show before the Stripe account.
     expect(started.form.payouts).toMatchObject({ status: 'NOT_STARTED', linked: false, accountLast4: null });
     expect(started.steps.find((s) => s.key === 'PAYOUTS')?.state).toBe('TODO');
-    const b = await api.saveOnboardingBusiness({ offering: 'PRODUCTS', entityType: 'SINGLE_MEMBER_LLC', country: 'US', storeName: 'Titi Foods', contactEmail: 't@titi.test', phone: '+17132490142' });
+    const b = await api.saveOnboardingBusiness({ offering: 'PRODUCTS', entityType: 'SINGLE_MEMBER_LLC', country: 'US', storeName: 'Titi Foods', contactEmail: 't@titi.test', phone: '+17132490142', description: 'West African foods and spices' });
     expect(b.steps.map((s) => `${s.slug}:${s.state}`)).toEqual(['business:DONE', 'business-details:TODO', 'owners:TODO', 'stripe-verification:TODO', 'payouts:TODO', 'plan:TODO', 'catalog-compliance:TODO', 'review:TODO']);
     expect(b.resumeStep).toBe('business-details');
     const d = await api.saveOnboardingDetails({ legalName: 'Titi Foods LLC', taxId: '12-3456789', stateOfFormation: 'TX', dateOfFormation: '2021-03-01', formationDocumentAssetId: 'asset-doc-1',

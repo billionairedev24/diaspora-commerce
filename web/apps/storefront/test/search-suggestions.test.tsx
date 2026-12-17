@@ -3,9 +3,10 @@ import { homeMock, locationForZip, resetHomeMock, suggest } from '@afrotransact/
 import { http, HttpResponse, mockServer } from '@afrotransact/api-client/mocks/node';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SearchResults } from '@/components/search/SearchResults';
 import { SearchBox } from '@/components/shell/SearchBox';
 
 import { installMockBff } from './mockBff';
@@ -131,5 +132,14 @@ describe('search box department selection', () => {
 
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     expect(useRouter().push).toHaveBeenCalledWith('/s?dept=Groceries%20%26%20Food');
+  });
+
+  it('shows the exact no-results copy with the searched term when nothing matches', async () => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams('q=xyzzyq') as unknown as ReturnType<typeof useSearchParams>);
+    renderWithProviders(<SearchResults />);
+    expect(await screen.findByTestId('results-empty')).toHaveTextContent(
+      'No results for "xyzzyq". Try another spelling, or browse by department.'
+    );
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams() as unknown as ReturnType<typeof useSearchParams>);
   });
 });

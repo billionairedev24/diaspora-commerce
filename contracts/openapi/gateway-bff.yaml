@@ -592,6 +592,18 @@ paths:
               schema: {$ref: '#/components/schemas/PrivacyRequestReceipt'}
         '422': {$ref: '#/components/responses/ValidationProblem'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+  /v1/delivery-coverage:
+    get:
+      tags: [Location]
+      operationId: getDeliveryCoverage
+      security: [{}, {sessionCookie: []}, {bearer: []}]
+      summary: Active AfroTransact Delivery coverage areas, platform pickup hubs, and current location status
+      responses:
+        '200':
+          description: Delivery coverage
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeliveryCoverage'}
   /v1/delivery-location:
     get:
       tags: [Location]
@@ -5530,6 +5542,41 @@ components:
           type: string
           enum: [chosen, detected, default]
           description: '`chosen` the shopper picked it; `detected` approximated from the request''s edge location headers (or the local override) on the first visit; `default` the market''s default.'
+    DeliveryCoverageArea:
+      type: object
+      required: [kind, name, radiusMiles]
+      properties:
+        kind: {type: string, enum: [CITY, ZONE, STATE]}
+        name: {type: string}
+        radiusMiles: {type: number}
+        state: {type: string}
+        country: {type: string}
+    DeliveryPickupPoint:
+      type: object
+      required: [id, name, kind, address, city, state, postalCode, readyHours]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        kind: {type: string}
+        address: {type: string}
+        city: {type: string}
+        state: {type: string}
+        postalCode: {type: string}
+        readyHours: {type: integer}
+    DeliveryCoverage:
+      type: object
+      required: [location, areas, pickupPoints, carrierNames]
+      properties:
+        location: {$ref: '#/components/schemas/DeliveryLocation'}
+        areas:
+          type: array
+          items: {$ref: '#/components/schemas/DeliveryCoverageArea'}
+        pickupPoints:
+          type: array
+          items: {$ref: '#/components/schemas/DeliveryPickupPoint'}
+        carrierNames:
+          type: array
+          items: {type: string}
     PostalAddress:
       type: object
       required: [line1, line2, city, state, zip, country, lat, lon]
@@ -5590,6 +5637,7 @@ components:
           properties:
             phone: {type: string}
             phoneE164: {type: string, description: 'The support phone in E.164 (+18335550199); also the number of the WhatsApp chat button in the storefront and Seller Center. Empty when not set (the button is then hidden).'}
+            supportEmail: {type: string}
             privacyEmail: {type: string}
             accessibilityEmail: {type: string}
             legalEmail: {type: string}
@@ -5640,6 +5688,7 @@ components:
             android: {type: [string, 'null']}
         paymentMethods: {type: array, items: {type: string}}
         smsProgramName: {type: string}
+        membershipEnabled: {type: boolean, description: Whether AfroTransact+ membership is live and shown on the storefront.}
     NewsletterRequest:
       type: object
       required: [email]

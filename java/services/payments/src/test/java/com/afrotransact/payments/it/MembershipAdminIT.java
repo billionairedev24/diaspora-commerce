@@ -169,21 +169,32 @@ class MembershipAdminIT extends MembershipSupport {
         long version = before.path("version").asLong();
         int window = before.path("refundWindowDays").asInt();
 
-        problem(send("PUT", "/v1/memberships/admin/settings", Map.of("refundWindowDays", 9, "retryDays", List.of(2),
-                "reason", "too short", "expectedVersion", version), null), 422, "payments.reason-required");
-        JsonNode changed = ok(send("PUT", "/v1/memberships/admin/settings", Map.of("refundWindowDays", 9, "retryDays",
-                List.of(2, 4), "reason", "Longer window after the support review", "expectedVersion", version),
-                null));
+        problem(send("PUT", "/v1/memberships/admin/settings", Map.of("enabled", true, "refundWindowDays", 9,
+                "retryDays", List.of(2), "reason", "too short", "expectedVersion", version), null), 422,
+                "payments.reason-required");
+        JsonNode changed = ok(send("PUT", "/v1/memberships/admin/settings", Map.of("enabled", false,
+                "refundWindowDays", 9, "retryDays", List.of(2, 4),
+                "reason", "Disable storefront membership and widen refund window", "expectedVersion", version), null));
+        assertThat(changed.path("enabled").asBoolean()).isFalse();
         assertThat(changed.path("refundWindowDays").asInt()).isEqualTo(9);
         assertThat(changed.path("retryDays").size()).isEqualTo(2);
+
+        // When disabled, public tiers & joins are suppressed while admin settings remain editable.
+        TestSupport.as(TestSupport.customer(shopperWithCard()));
+        assertThat(ok(send("GET", "/v1/memberships/tiers", null, null))).isEmpty();
+        problem(send("POST", "/v1/memberships/me/join", Map.of("tierCode", "plus", "interval", "MONTHLY"),
+                "join-disabled-" + tierCode("k")), 422, "payments.membership-disabled");
+
+        TestSupport.as(TestSupport.SUPER_ADMIN);
         problem(send("PUT", "/v1/memberships/admin/settings", Map.of("refundWindowDays", 3, "retryDays", List.of(1),
                 "reason", "Writing with a stale version of it", "expectedVersion", version), null), 409,
                 "payments.membership-settings-changed");
         JsonNode history = ok(send("GET", "/v1/memberships/admin/settings/changes", null, null));
-        assertThat(history.get(0).path("reason").asString()).isEqualTo("Longer window after the support review");
+        assertThat(history.get(0).path("reason").asString())
+                .isEqualTo("Disable storefront membership and widen refund window");
 
         // put it back for the other tests
-        ok(send("PUT", "/v1/memberships/admin/settings", Map.of("refundWindowDays", window, "retryDays",
+        ok(send("PUT", "/v1/memberships/admin/settings", Map.of("enabled", true, "refundWindowDays", window, "retryDays",
                 List.of(1, 3, 5), "reason", "Restoring the defaults after the test", "expectedVersion",
                 changed.path("version").asLong()), null));
     }

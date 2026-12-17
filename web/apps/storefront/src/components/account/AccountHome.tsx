@@ -10,7 +10,7 @@ import { type ReactNode } from 'react';
 
 import { type MessageKey, useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
-import { accountQueries, membershipQueries, shopperQueries } from '@/lib/api/queries';
+import { accountQueries, membershipQueries, shopperQueries, siteQueries } from '@/lib/api/queries';
 import { useFeatures } from '@/lib/features/FeaturesProvider';
 
 interface Entry {
@@ -37,9 +37,11 @@ export function AccountHome() {
   const at = useAccountT();
   const fmt = useFormatters();
   const api = browserApi();
+  const siteConfig = useQuery(siteQueries.config(api));
+  const membershipOn = siteConfig.data?.membershipEnabled === true;
   const me = useQuery(accountQueries.me(api));
   const credit = useInfiniteQuery(creditQueries.account(api));
-  const membership = useQuery(membershipQueries.account(api));
+  const membership = useQuery({ ...membershipQueries.account(api), enabled: membershipOn });
   const addresses = useQuery(shopperQueries.addresses(api));
   const cards = useQuery(shopperQueries.paymentMethods(api));
   const user = me.data?.user;
@@ -88,7 +90,7 @@ export function AccountHome() {
     {
       title: 'acct.group.membership',
       entries: [
-        { id: 'membership', href: '/account/membership', title: 'hub.membership', sub: 'hub.membershipSub', fact: membership.isSuccess ? (tier ? t('mem.badge', { tier }) : t('acct.fact.notMember')) : null },
+        ...(membershipOn ? [{ id: 'membership', href: '/account/membership', title: 'hub.membership', sub: 'hub.membershipSub', fact: membership.isSuccess ? (tier ? t('mem.badge', { tier }) : t('acct.fact.notMember')) : null } satisfies Entry] : []),
         { id: 'refer', href: '/account/refer', title: 'hub.refer', sub: 'hub.referSub' }
       ]
     },

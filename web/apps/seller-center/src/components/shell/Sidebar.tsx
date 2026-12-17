@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useT } from '@/i18n/t';
 import { MODULE_ICONS } from '@/lib/modules';
 import { hrefOf } from '@/lib/routes';
+import { useFeatures } from '@/lib/runtime-config';
 
 /** Modules that live under Settings now (shown there, not in the sidebar). */
 const SETTINGS_MODULES = new Set<ModuleKey>(['team']);
@@ -66,10 +67,12 @@ function orgSub(o: OrgSummary): string {
 /** Org switcher: every seller and provider organisation of the member (sellers vs providers vs both). */
 export function OrgSwitcher({ session, onSwitch, busy }: { session: SellerSession; onSwitch: (orgId: string) => void; busy: boolean }) {
   const t = useT();
+  const { services } = useFeatures();
   const active = session.activeOrg;
   if (!active) return null;
   const sellers = session.orgs.filter((o) => o.kind === 'SELLER');
-  const providers = session.orgs.filter((o) => o.kind === 'PROVIDER');
+  const providers = services ? session.orgs.filter((o) => o.kind === 'PROVIDER') : [];
+  const visibleCount = sellers.length + providers.length;
   const trigger = (
     <button
       type="button"
@@ -81,10 +84,10 @@ export function OrgSwitcher({ session, onSwitch, busy }: { session: SellerSessio
         <strong className="truncate text-md">{active.name}</strong>
         <span className="truncate text-xs text-muted">{orgSub(active)}</span>
       </span>
-      {session.orgs.length > 1 ? <CaretUpDown size={16} aria-hidden className="flex-none text-muted" /> : null}
+      {visibleCount > 1 ? <CaretUpDown size={16} aria-hidden className="flex-none text-muted" /> : null}
     </button>
   );
-  if (session.orgs.length < 2) return trigger;
+  if (visibleCount < 2) return trigger;
   const item = (o: OrgSummary) => (
     <MenuItem key={o.id} icon={o.id === active.id ? <Check size={16} aria-hidden /> : <span className="inline-block w-4" />} onSelect={() => onSwitch(o.id)}>
       <span className="flex flex-col">

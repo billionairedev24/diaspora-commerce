@@ -348,6 +348,20 @@ type InterestClient interface {
 	RecordInterest(ctx context.Context, in InterestRequest) error
 }
 
+// GeoReachArea is an active AfroTransact Delivery coverage area configured in Markets & locations.
+type GeoReachArea struct {
+	Kind        string  `json:"kind"`
+	Name        string  `json:"name"`
+	RadiusMiles float64 `json:"radiusMiles"`
+	State       string  `json:"state,omitempty"`
+	Country     string  `json:"country,omitempty"`
+}
+
+// ReachAreasClient reads active AfroTransact Delivery areas (geo GET /v1/reach/areas).
+type ReachAreasClient interface {
+	ReachAreas(ctx context.Context) ([]GeoReachArea, error)
+}
+
 // GeoCityZips are the ZIPs geo's table holds for a city; Zip is the representative one.
 type GeoCityZips struct {
 	City  string   `json:"city"`

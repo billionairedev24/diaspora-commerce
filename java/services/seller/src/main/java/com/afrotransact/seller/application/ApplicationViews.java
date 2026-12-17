@@ -100,10 +100,13 @@ class ApplicationViews {
             throw new SellerRuleViolation("seller.invalid-application", "Plan " + in.planCode() + " isn't available",
                     Map.of("planCode", "Unknown plan"));
         }
-        if (in.promoCode() != null && trials.promo(in.promoCode(), app.kind(), in.planCode(), signupAt(app))
-                .isEmpty()) {
-            throw new SellerRuleViolation("seller.invalid-promo-code", "Promo code " + in.promoCode()
-                    + " isn't valid for this plan", Map.of("promoCode", "This code isn't valid for this plan"));
+        if (in.promoCode() != null) {
+            if (plan.isPresent() && plan.get().isFree()) {
+                throw new SellerRuleViolation("seller.invalid-promo-code", "Promo codes apply to paid plans",
+                        Map.of("promoCode", "Choose a paid plan to use a promo code"));
+            }
+            trials.requireValidPromo(in.promoCode(), app.kind(), in.planCode(), signupAt(app),
+                    app.applicantUserId(), app.applicantEmail(), app.orgId());
         }
     }
 
@@ -139,7 +142,8 @@ class ApplicationViews {
                 : null;
         FirstCharge first = plan.isPresent() && data.plan().cadence() != null
                 ? PlanPricing.firstCharge(plan.get(), data.plan().cadence(), LocalDate.now(clock),
-                trials.decide(plan.get(), app.kind(), signupAt(app), data.plan().promoCode(), null).days()) : null;
+                trials.decide(plan.get(), app.kind(), signupAt(app), data.plan().promoCode(),
+                        app.applicantUserId(), app.applicantEmail(), app.orgId(), null).days()) : null;
         return new ApplicationView(app, pii, masked, full, steps(data.entityType()),
                 rules.completedSteps(data, plan, context(app)), first, plan.map(Plan::name).orElse(null),
                 documents(data), shown, log, planFees.options());

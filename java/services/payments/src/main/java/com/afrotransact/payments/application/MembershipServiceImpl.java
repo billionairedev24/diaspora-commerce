@@ -178,6 +178,10 @@ class MembershipServiceImpl implements MembershipService {
         Actor actor = access.customer();
         String customer = actor.subject();
         requireKey(key);
+        if (!settings.get().enabled()) {
+            throw new PaymentsRuleViolation("payments.membership-disabled",
+                    "AfroTransact+ membership is not currently available", Map.of());
+        }
         if (c == null || c.tierCode() == null || c.interval() == null) {
             throw new PaymentsRuleViolation("payments.invalid-request", "Choose a tier and monthly or yearly",
                     Map.of("tierCode", "Required", "interval", "Required"));
@@ -242,6 +246,10 @@ class MembershipServiceImpl implements MembershipService {
     public MemberView change(JoinCommand c, String key) {
         String customer = access.customer().subject();
         requireKey(key);
+        if (!settings.get().enabled()) {
+            throw new PaymentsRuleViolation("payments.membership-disabled",
+                    "AfroTransact+ membership is not currently available", Map.of());
+        }
         if (c == null || c.tierCode() == null || c.interval() == null) {
             throw new PaymentsRuleViolation("payments.invalid-request", "Choose a tier and monthly or yearly",
                     Map.of("tierCode", "Required", "interval", "Required"));

@@ -23,7 +23,7 @@ var testBrand = domain.Brand{Name: "AfroTransact", StorefrontURL: "https://afrot
 		{Network: "youtube", URL: "https://www.youtube.com/@afrotransact"}, {Network: "linkedin", URL: "https://www.linkedin.com/company/afrotransact"}},
 	WhatsAppCommunityURL: "https://chat.whatsapp.com/AfroTransactCommunity", AppStoreURL: "https://apps.apple.com/app/afrotransact/id1",
 	PlayStoreURL: "https://play.google.com/store/apps/details?id=com.afrotransact", SupportPhone: "+1 (833) 555-0199", SupportPhoneE164: "+18335550199",
-	SupportEmail: "help@afrotransact.com", Address: "AfroTransact, Inc. · 1001 Texas Ave, Suite 1400 · Houston, TX 77002",
+	SupportEmail: "support@afrotransact.com", Address: "AfroTransact, Inc. · 1001 Texas Ave, Suite 1400 · Houston, TX 77002",
 	Legal: []domain.BrandLink{{Label: "Privacy Notice", URL: "/legal/privacy"}, {Label: "Conditions of Use", URL: "/legal/conditions-of-use"}}}
 
 func brandedRenderer() app.Renderer {
@@ -85,7 +85,7 @@ func TestEveryEmailRendersOnTheBrandedLayout(t *testing.T) {
 			check(strings.Contains(h, "email/social/"+n+".png"), "no "+n+" icon")
 		}
 		check(strings.Contains(h, "Join our WhatsApp community") && strings.Contains(h, testBrand.WhatsAppCommunityURL), "no WhatsApp community link")
-		check(strings.Contains(h, "tel:&#43;18335550199") && strings.Contains(h, "1001 Texas Ave"), "no phone or address in the footer")
+		check(strings.Contains(h, "Questions? We're here to help:") && strings.Contains(h, "tel:&#43;18335550199") && strings.Contains(h, "mailto:support@afrotransact.com") && strings.Contains(h, "1001 Texas Ave"), "no phone, email, or address in the footer")
 		check(strings.Contains(h, "/legal/privacy") && strings.Contains(h, "/account/security"), "no legal or preferences links")
 		check(strings.Contains(h, "app-store.png") && strings.Contains(h, "google-play.png"), "no app store badges")
 		// Light only in every client: a white body between the black header and footer, never a dark-grey variant.

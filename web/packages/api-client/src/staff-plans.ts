@@ -227,6 +227,9 @@ export const StaffTrialCampaignSchema = z.object({
   maxRedemptions: nullableInt.default(null),
   redemptions: z.number().int(),
   status: z.enum(['ACTIVE', 'PAUSED', 'ENDED']),
+  targetType: z.enum(['GENERIC', 'SPECIFIC']).default('GENERIC'),
+  allowedUserIds: z.array(z.string()).default([]),
+  allowedEmails: z.array(z.string()).default([]),
   createdBy: nullableString.default(null),
   createdAt: nullableString.default(null),
   updatedBy: nullableString.default(null),
@@ -244,6 +247,9 @@ export interface StaffTrialCampaignInput {
   eligiblePlans: string[];
   maxRedemptions?: number | null;
   status?: 'ACTIVE' | 'PAUSED' | 'ENDED' | null;
+  targetType?: 'GENERIC' | 'SPECIFIC' | null;
+  allowedUserIds?: string[];
+  allowedEmails?: string[];
   expectedVersion?: number | null;
 }
 

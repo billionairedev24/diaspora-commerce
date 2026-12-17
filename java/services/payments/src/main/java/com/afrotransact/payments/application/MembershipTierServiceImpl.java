@@ -13,6 +13,7 @@ import com.afrotransact.payments.domain.PaymentsRuleViolation;
 import com.afrotransact.payments.domain.PaymentsStateConflict;
 import com.afrotransact.payments.domain.TierStatus;
 import com.afrotransact.payments.port.MembershipRepository;
+import com.afrotransact.payments.port.MembershipSettingsRepository;
 import com.afrotransact.payments.port.MembershipTierRepository;
 import com.afrotransact.platform.events.DomainEventPublisher;
 import com.afrotransact.platform.security.Actor;
@@ -30,18 +31,21 @@ class MembershipTierServiceImpl implements MembershipTierService {
     private final MoneyTransactions tx;
     private final PaymentsAccess access;
     private final PaymentsSettings settings;
+    private final MembershipSettingsRepository membershipSettings;
     private final DomainEventPublisher events;
     private final JsonMapper json;
     private final Clock clock;
 
     MembershipTierServiceImpl(MembershipTierRepository tiers, MembershipRepository memberships, MoneyTransactions tx,
-                              PaymentsAccess access, PaymentsSettings settings, DomainEventPublisher events,
+                              PaymentsAccess access, PaymentsSettings settings,
+                              MembershipSettingsRepository membershipSettings, DomainEventPublisher events,
                               JsonMapper json, Clock clock) {
         this.tiers = tiers;
         this.memberships = memberships;
         this.tx = tx;
         this.access = access;
         this.settings = settings;
+        this.membershipSettings = membershipSettings;
         this.events = events;
         this.json = json;
         this.clock = clock;
@@ -50,6 +54,9 @@ class MembershipTierServiceImpl implements MembershipTierService {
     @Override
     public List<MembershipTier> published() {
         access.current();
+        if (!membershipSettings.get().enabled()) {
+            return List.of();
+        }
         return tiers.published();
     }
 

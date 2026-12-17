@@ -116,6 +116,7 @@ export const SITE_CONFIG: SiteConfig = {
   contacts: {
     phone: '+1 (833) 555-0199',
     phoneE164: '+18335550199',
+    supportEmail: 'support@afrotransact.com',
     privacyEmail: 'privacy@afrotransact.com',
     accessibilityEmail: 'accessibility@afrotransact.com',
     legalEmail: 'legal@afrotransact.com',
@@ -160,7 +161,8 @@ export const SITE_CONFIG: SiteConfig = {
   market: { code: 'us', currency: 'USD', country: 'United States' },
   appLinks: { ios: null, android: null },
   paymentMethods: ['VISA', 'Mastercard', 'AMEX', 'Discover', 'Cash App', 'Apple Pay', 'Google Pay'],
-  smsProgramName: 'AfroTransact Alerts'
+  smsProgramName: 'AfroTransact Alerts',
+  membershipEnabled: true
 };
 
 const JOB_ROWS: Array<[title: string, team: string, location: string, type: string, pay: string]> = [
@@ -227,18 +229,22 @@ export function updateLiveSiteConfig(patch: {
   revision?: number;
   phone?: string;
   phoneE164?: string;
+  supportEmail?: string;
   address?: string;
   smsProgramName?: string;
+  membershipEnabled?: boolean;
 }): void {
   const cur = getLiveSiteConfig();
   (globalThis as SiteConfigGlobal)[SITE_CONFIG_KEY] = {
     ...cur,
     revision: patch.revision ?? cur.revision,
     smsProgramName: patch.smsProgramName ?? cur.smsProgramName,
+    membershipEnabled: patch.membershipEnabled ?? cur.membershipEnabled,
     contacts: {
       ...cur.contacts,
       phone: patch.phone ?? cur.contacts.phone,
       phoneE164: patch.phoneE164 ?? cur.contacts.phoneE164,
+      supportEmail: patch.supportEmail ?? cur.contacts.supportEmail,
       address: patch.address ?? cur.contacts.address
     }
   };

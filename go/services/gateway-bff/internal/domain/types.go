@@ -363,6 +363,36 @@ type DeliveryLocation struct {
 	Precision string `json:"precision,omitempty"`
 }
 
+// DeliveryCoverageArea is an active AfroTransact Delivery coverage area managed in Admin Console.
+type DeliveryCoverageArea struct {
+	Kind        string  `json:"kind"`
+	Name        string  `json:"name"`
+	RadiusMiles float64 `json:"radiusMiles"`
+	State       string  `json:"state,omitempty"`
+	Country     string  `json:"country,omitempty"`
+}
+
+// DeliveryPickupPoint is a public AfroTransact counter or locker where customers can collect orders.
+type DeliveryPickupPoint struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Kind       string `json:"kind"`
+	Address    string `json:"address"`
+	City       string `json:"city"`
+	State      string `json:"state"`
+	PostalCode string `json:"postalCode"`
+	ReadyHours int    `json:"readyHours"`
+}
+
+// DeliveryCoverage summarises live AfroTransact Delivery areas, active pickup hubs, nationwide carriers, and the
+// shopper's current deliver-to status for the Shipping & delivery page.
+type DeliveryCoverage struct {
+	Location     DeliveryLocation       `json:"location"`
+	Areas        []DeliveryCoverageArea `json:"areas"`
+	PickupPoints []DeliveryPickupPoint  `json:"pickupPoints"`
+	CarrierNames []string               `json:"carrierNames"`
+}
+
 // Location precisions (DeliveryLocation.Precision, tax-returns shipTo.precision).
 const (
 	PrecisionZip  = "ZIP"

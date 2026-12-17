@@ -167,6 +167,14 @@ export const handlers = [
   })),
 
   /* Location */
+  http.get('*/v1/delivery-coverage', route((ctx) => json({
+    location: sessionLocation(ctx.session),
+    areas: [{ kind: 'CITY', name: 'Austin, TX', radiusMiles: 50, state: 'TX', country: 'US' }],
+    pickupPoints: [
+      { id: 'pl-aus', name: 'AfroTransact Austin Will Call', kind: 'PLATFORM_COUNTER', address: '600 Congress Ave, Austin, TX 78701', city: 'Austin', state: 'TX', postalCode: '78701', readyHours: 2 }
+    ],
+    carrierNames: ['USPS', 'UPS', 'FedEx']
+  }))),
   http.get('*/v1/delivery-location', route((ctx) => json(sessionLocation(ctx.session)))),
   http.put('*/v1/delivery-location', route(async (ctx) => {
     const input = await body(ctx.request, z.union([z.object({ zip: ZipSchema }), z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }), z.object({ suggestionId: z.string().min(1).max(512), sessionToken: z.string().optional() })]));

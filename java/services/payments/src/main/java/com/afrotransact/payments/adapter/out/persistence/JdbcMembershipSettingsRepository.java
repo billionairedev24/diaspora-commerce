@@ -17,7 +17,7 @@ class JdbcMembershipSettingsRepository implements MembershipSettingsRepository {
 
     private static final TypeReference<List<Integer>> INTS = new TypeReference<>() { };
     private static final String SELECT = """
-            select refund_window_days, retry_days::text as retry_days, updated_by, updated_at, version
+            select enabled, refund_window_days, retry_days::text as retry_days, updated_by, updated_at, version
             from membership_settings where id = 1
             """;
 
@@ -42,10 +42,11 @@ class JdbcMembershipSettingsRepository implements MembershipSettingsRepository {
     @Override
     public MembershipSettings save(MembershipSettings next, UUID changeId, String reason, MembershipSettings before) {
         int updated = jdbc.sql("""
-                update membership_settings set refund_window_days = :window, retry_days = cast(:retries as jsonb),
-                    updated_by = :by, updated_at = :at, version = version + 1
+                update membership_settings set enabled = :enabled, refund_window_days = :window,
+                    retry_days = cast(:retries as jsonb), updated_by = :by, updated_at = :at, version = version + 1
                 where id = 1 and version = :version
                 """)
+                .param("enabled", next.enabled())
                 .param("window", next.refundWindowDays()).param("retries", json.write(next.retryDays()))
                 .param("by", next.updatedBy()).param("at", Sql.ts(next.updatedAt())).param("version", before.version())
                 .update();
@@ -76,7 +77,8 @@ class JdbcMembershipSettingsRepository implements MembershipSettingsRepository {
     }
 
     private MembershipSettings map(ResultSet rs, int n) throws SQLException {
-        return new MembershipSettings(rs.getInt("refund_window_days"), json.read(rs.getString("retry_days"), INTS),
-                rs.getString("updated_by"), Sql.instant(rs, "updated_at"), rs.getLong("version"));
+        return new MembershipSettings(rs.getBoolean("enabled"), rs.getInt("refund_window_days"),
+                json.read(rs.getString("retry_days"), INTS), rs.getString("updated_by"),
+                Sql.instant(rs, "updated_at"), rs.getLong("version"));
     }
 }

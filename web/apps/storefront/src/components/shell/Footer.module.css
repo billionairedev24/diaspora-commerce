@@ -15,6 +15,13 @@
 .newsMsg { margin: 0; font-size: var(--at-text-xs); min-height: 16px; }
 .newsOk { color: var(--at-gold-500); }
 .newsErr { color: var(--at-red-100); }
+.helpBlock { display: flex; flex-direction: column; gap: var(--at-space-2); max-width: 38ch; }
+.helpLine { display: flex; align-items: flex-start; gap: var(--at-space-2); margin: 0; font-size: var(--at-text-sm); line-height: var(--at-leading-relaxed); color: var(--at-color-header-text); }
+.helpIcon { flex: none; margin-top: 2px; color: var(--at-gold-500); }
+.helpLink { color: var(--at-color-header-text); font-weight: var(--at-weight-semibold); text-decoration: none; }
+@media (hover: hover) {
+  .helpLink:hover { text-decoration: underline; }
+}
 .phone { display: flex; align-items: center; gap: var(--at-space-2); color: var(--at-color-header-text); text-decoration: none; font-size: var(--at-text-sm); }
 @media (hover: hover) {
   .phone:hover { color: var(--at-color-header-text); text-decoration: underline; }

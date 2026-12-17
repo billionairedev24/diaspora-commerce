@@ -119,6 +119,7 @@ POST /v1/consent/records | PUBLIC | no per-person data; guest allowed (signed-in
 GET /v1/delivery-location | PUBLIC | no per-person data; guest allowed (signed-in calls relay the user token) | kit:customer-matrix
 PUT /v1/delivery-location | PUBLIC | no per-person data; guest allowed (signed-in calls relay the user token) | kit:customer-matrix
 POST /v1/delivery-location/interest | PUBLIC | write-only: an email for the session's own place, always 202, nothing returned; rate limited here and in geo | kit:customer-matrix
+GET /v1/delivery-coverage | PUBLIC | no per-person data; active driver zones, platform pickup points, and session location | kit:customer-matrix
 GET /v1/delivery-runs/advertorials | PUBLIC | no per-person data; guest allowed (signed-in calls relay the user token) | kit:customer-matrix
 POST /v1/delivery-runs/advertorials/{advertorialId}/events | PUBLIC | no per-person data; guest allowed (signed-in calls relay the user token) | kit:customer-matrix
 GET /v1/delivery-runs/locations | PUBLIC | no per-person data; guest allowed (signed-in calls relay the user token) | kit:customer-matrix

@@ -46,3 +46,32 @@ export const AddressSuggestionsSchema = z.object({
   sessionToken: z.string().default('')
 });
 export type AddressSuggestions = z.infer<typeof AddressSuggestionsSchema>;
+
+export const DeliveryCoverageAreaSchema = z.object({
+  kind: z.enum(['CITY', 'ZONE', 'STATE']),
+  name: z.string(),
+  radiusMiles: z.number(),
+  state: z.string().optional(),
+  country: z.string().optional()
+});
+export type DeliveryCoverageArea = z.infer<typeof DeliveryCoverageAreaSchema>;
+
+export const DeliveryPickupPointSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.string(),
+  address: z.string(),
+  city: z.string(),
+  state: z.string(),
+  postalCode: z.string(),
+  readyHours: z.number()
+});
+export type DeliveryPickupPoint = z.infer<typeof DeliveryPickupPointSchema>;
+
+export const DeliveryCoverageSchema = z.object({
+  location: DeliveryLocationSchema,
+  areas: z.array(DeliveryCoverageAreaSchema),
+  pickupPoints: z.array(DeliveryPickupPointSchema),
+  carrierNames: z.array(z.string())
+});
+export type DeliveryCoverage = z.infer<typeof DeliveryCoverageSchema>;

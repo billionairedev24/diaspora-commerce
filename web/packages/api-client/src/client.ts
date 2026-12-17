@@ -42,7 +42,16 @@ import {
   type PrivacyRequestReceipt,
   PrivacyRequestReceiptSchema
 } from './schemas/legal';
-import { type AddressSuggestions, AddressSuggestionsSchema, type DeliveryLocation, DeliveryLocationSchema, type PostalAddress, PostalAddressSchema } from './schemas/location';
+import {
+  type AddressSuggestions,
+  AddressSuggestionsSchema,
+  type DeliveryCoverage,
+  DeliveryCoverageSchema,
+  type DeliveryLocation,
+  DeliveryLocationSchema,
+  type PostalAddress,
+  PostalAddressSchema
+} from './schemas/location';
 import { type SearchPage, SearchPageSchema, type SearchQuery, type Suggestions, SuggestionsSchema } from './schemas/search';
 import { NewsletterResponseSchema, type SiteConfig, SiteConfigSchema } from './schemas/site';
 import { type SiteCommunityResolution, SiteCommunityResolutionSchema, type SiteNavigation, SiteNavigationSchema, type SiteSitemap, SiteSitemapSchema } from './schemas/site-nav';
@@ -98,6 +107,7 @@ export function createApiClient(options: ApiClientOptions) {
       request('/v1/privacy/requests', PrivacyRequestReceiptSchema, { method: 'POST', body: input }),
 
     /* Location */
+    getDeliveryCoverage: (signal?: AbortSignal): Promise<DeliveryCoverage> => request('/v1/delivery-coverage', DeliveryCoverageSchema, { signal }),
     getDeliveryLocation: (signal?: AbortSignal): Promise<DeliveryLocation> => request('/v1/delivery-location', DeliveryLocationSchema, { signal }),
     /** Set the deliver-to location by ZIP, a picked place suggestion, or device coordinates (explicit "Use my current location" only). */
     setDeliveryLocation: (input: { zip: string } | { lat: number; lon: number } | { suggestionId: string; sessionToken?: string }): Promise<DeliveryLocation> =>

@@ -1,4 +1,4 @@
-import { PENDING_ORG, PROVIDER_ORG, resetSellerDb } from '@afrotransact/api-client/mocks/seller';
+import { getSellerDb, PENDING_ORG, PROVIDER_ORG, resetSellerDb } from '@afrotransact/api-client/mocks/seller';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AccountEnv } from '@/components/account/AccountEnv';
 import { SellerSecurityPage } from '@/components/account/AccountPages';
 import { PortalShell } from '@/components/shell/PortalShell';
+import { ALL_FEATURES } from '@/lib/features';
+import { RuntimeConfigProvider } from '@/lib/runtime-config';
 
 import { asRole, mockApi } from './mock-api';
 import { renderWithProviders } from './render';
@@ -106,5 +108,31 @@ describe('My account in Seller Center', () => {
     );
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/onboarding'));
     expect(screen.queryByTestId('two-step')).not.toBeInTheDocument();
+  });
+
+  it('hides List your services and Provider Hub entries when services feature gate is off', async () => {
+    getSellerDb().orgs = [];
+    nav.pathname = '/';
+    renderWithProviders(
+      <RuntimeConfigProvider value={{ storefrontUrl: 'http://shop.test', features: { ...ALL_FEATURES, services: false } }}>
+        <PortalShell><p>home</p></PortalShell>
+      </RuntimeConfigProvider>
+    );
+    expect(await screen.findByRole('link', { name: 'Start selling' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'List your services' })).not.toBeInTheDocument();
+  });
+
+  it('hides Provider Hub orgs from the org switcher when services feature gate is off', async () => {
+    const user = userEvent.setup();
+    nav.pathname = '/';
+    renderWithProviders(
+      <RuntimeConfigProvider value={{ storefrontUrl: 'http://shop.test', features: { ...ALL_FEATURES, services: false } }}>
+        <PortalShell><p>home</p></PortalShell>
+      </RuntimeConfigProvider>
+    );
+    expect(await screen.findByText('home')).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: /Switch organisation/ })[0]!);
+    expect(await screen.findByText('Seller Center')).toBeInTheDocument();
+    expect(screen.queryByText('Provider Hub')).not.toBeInTheDocument();
   });
 });

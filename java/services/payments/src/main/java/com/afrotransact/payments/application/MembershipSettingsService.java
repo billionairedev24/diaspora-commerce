@@ -16,6 +16,7 @@ public interface MembershipSettingsService {
 
     List<MembershipSettingsRepository.Change> history(int limit);
 
-    record UpdateCommand(int refundWindowDays, List<Integer> retryDays, String reason, long expectedVersion) {
+    record UpdateCommand(Boolean enabled, int refundWindowDays, List<Integer> retryDays, String reason,
+                         long expectedVersion) {
     }
 }

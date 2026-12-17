@@ -434,12 +434,18 @@ class BillingServiceImpl implements BillingService {
         }
 
         Organisation org = orgs.findById(orgId).orElseThrow(() -> noSubscription(orgId));
-        TrialDecision trial = tx.execute(s -> trialFor(orgId, plan, org));
-        int trialDays = trial == null ? 0 : trial.days();
 
         List<String> toCollect = new ArrayList<>();
         tx.executeWithoutResult(s -> subs.lock(orgId).filter(x -> x.status() == SubscriptionStatus.PENDING_ACTIVATION)
                 .ifPresent(x -> {
+                    Application app = apps.findByOrg(orgId).orElse(null);
+                    TrialDecision trial = trialFor(orgId, plan, org, app);
+                    if (trial != null && trial.campaignId() != null && !trialsRedeem(trial, orgId, app)) {
+                        LOG.info("Campaign {} could not be redeemed while {} activated; falling back without it",
+                                trial.campaignId(), orgId);
+                        trial = trialWithoutCampaign(orgId, plan, org, app, trial.campaignId());
+                    }
+                    int trialDays = trial == null ? 0 : trial.days();
                     Instant t = Instant.now(clock);
                     Instant anchor;
                     SubscriptionStatus status;
@@ -465,9 +471,6 @@ class BillingServiceImpl implements BillingService {
                             false, t));
                     subs.setTrialSource(orgId, trial == null ? null : trial.source(),
                             trial == null ? null : trial.campaignId());
-                    if (trial != null && trial.campaignId() != null && !trialsRedeem(trial)) {
-                        LOG.info("Campaign {} reached its redemptions while {} activated", trial.campaignId(), orgId);
-                    }
                     publish(saved, "ACTIVATED", null, null, t);
                     if (trialEnd == null) {
                         issueAndCollect(saved, periodStart, periodEnd, Invoice.REASON_CREATE, toCollect);
@@ -758,15 +761,28 @@ class BillingServiceImpl implements BillingService {
     }
 
     /** The trial: staff override, else the longest of the plan's and the matching campaigns' (promo code, window). */
-    private TrialDecision trialFor(String orgId, Plan plan, Organisation org) {
-        Application app = apps.findByOrg(orgId).orElse(null);
+    private TrialDecision trialFor(String orgId, Plan plan, Organisation org, Application app) {
         String promo = app == null || app.data().plan() == null ? null : app.data().plan().promoCode();
         Instant signup = app == null || app.submittedAt() == null ? Instant.now(clock) : app.submittedAt();
-        return trials.decide(plan, org.kind(), signup, promo, subs.terms(orgId).trialDaysOverride());
+        String userId = app == null ? null : app.applicantUserId();
+        String email = app == null ? null : app.applicantEmail();
+        return trials.decide(plan, org.kind(), signup, promo, userId, email, orgId,
+                subs.terms(orgId).trialDaysOverride());
     }
 
-    private boolean trialsRedeem(TrialDecision trial) {
-        return trials.redeem(trial.campaignId());
+    private TrialDecision trialWithoutCampaign(String orgId, Plan plan, Organisation org, Application app,
+                                               UUID excludedCampaignId) {
+        Instant signup = app == null || app.submittedAt() == null ? Instant.now(clock) : app.submittedAt();
+        String userId = app == null ? null : app.applicantUserId();
+        String email = app == null ? null : app.applicantEmail();
+        return trials.decideExcluding(plan, org.kind(), signup, null, userId, email, orgId,
+                subs.terms(orgId).trialDaysOverride(), excludedCampaignId);
+    }
+
+    private boolean trialsRedeem(TrialDecision trial, String orgId, Application app) {
+        String userId = app == null ? null : app.applicantUserId();
+        String email = app == null ? null : app.applicantEmail();
+        return trials.redeem(trial.campaignId(), orgId, userId, email);
     }
 
     /**

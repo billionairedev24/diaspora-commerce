@@ -122,7 +122,7 @@ brand:
   # the staff console: Site settings (content GET /v1/site-config).
   supportPhone: "+1 (833) 555-0199"
   supportPhoneE164: "+18335550199"
-  supportEmail: help@afrotransact.com
+  supportEmail: support@afrotransact.com
   address: ""
   socials:
     - {network: tiktok, url: "https://www.tiktok.com/@afrotransact"}

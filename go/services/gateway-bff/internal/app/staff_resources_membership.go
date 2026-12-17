@@ -549,6 +549,13 @@ func membershipSettingsResource() *staffResource {
 		if _, ok := o["retryDays"].([]any); !ok {
 			o["retryDays"] = []any{}
 		}
+		enabled := boolean(o, "enabled")
+		o["enabled"] = enabled
+		if enabled {
+			o["enabledLabel"] = "Live on storefront"
+		} else {
+			o["enabledLabel"] = "Hidden (off)"
+		}
 		o["id"], o["retryText"] = "membership", retryText(o)
 		return o, nil
 	}
@@ -566,8 +573,8 @@ func membershipSettingsResource() *staffResource {
 	return &staffResource{
 		key: "membership-settings", module: "payouts", title: "Membership billing rules",
 		names: []nameRef{personRef("updatedBy", "Changed by"), personRef("changedBy", "Changed by").inList("history")},
-		columns: []domain.Column{col("refundWindowDays", "Refund window (days)", "number", 20), col("retryText", "Retries after a failed renewal (days)", "text", 30),
-			col("updatedByName", "Last changed by", "text", 24), col("updatedAt", "Changed", "datetime", 20)},
+		columns: []domain.Column{col("enabledLabel", "Storefront visibility", "text", 20), col("refundWindowDays", "Refund window (days)", "number", 18), col("retryText", "Retries after a failed renewal (days)", "text", 28),
+			col("updatedByName", "Last changed by", "text", 22), col("updatedAt", "Changed", "datetime", 18)},
 		list: func(ctx context.Context, sc staffCtx, _ staffQuery) (staffList, error) {
 			o, err := get(ctx, sc, "membership")
 			if err != nil {
@@ -582,6 +589,9 @@ func membershipSettingsResource() *staffResource {
 		version:    func(o jobj) string { return jstr(o, "version") },
 		sections: func(o jobj) []domain.DetailSection {
 			return []domain.DetailSection{
+				{Title: "Storefront visibility", Fields: []domain.DetailField{
+					fieldOf("AfroTransact+ membership", jstr(o, "enabledLabel"), "text"),
+				}},
 				{Title: "Refund rule", Fields: []domain.DetailField{
 					fieldOf("A member can cancel with a full refund for", jstr(o, "refundWindowDays")+" days after a charge, if no benefit was used", "text"),
 				}},
@@ -604,9 +614,11 @@ func membershipSettingsResource() *staffResource {
 		},
 		edit: &staffEdit{permission: "payments:configure",
 			form: func(o jobj) domain.Form {
-				return domain.Form{Title: "Change the membership billing rules", SubmitLabel: "Save", ChangeKeys: []string{"refundWindowDays", "retryDays"},
+				return domain.Form{Title: "Change the membership billing rules", SubmitLabel: "Save", ChangeKeys: []string{"enabled", "refundWindowDays", "retryDays"},
 					Intro: "Takes effect at once. Every change is kept with who made it and why.",
 					Fields: []domain.FormField{
+						withValue(withHelp(ff("enabled", "Show AfroTransact+ membership on the storefront", "toggle", false),
+							"When off, AfroTransact+ bands, checkout upsells, header badges, and sign-ups are hidden everywhere."), boolean(o, "enabled")),
 						withValue(withRange(ff("refundWindowDays", "Full refund when canceling within (days; 0 turns the refund off)", "number", true), 60), num(o, "refundWindowDays")),
 						withValue(withPattern(withMax(ff("retryDays", "Retry a failed renewal after these many days (up to 6, like 1, 3, 5)", "text", false), 40),
 							`^\s*\d{1,2}(\s*,\s*\d{1,2}){0,5}\s*$`, "For example 1, 3, 5"), jstr(o, "retryText")),
@@ -626,7 +638,7 @@ func membershipSettingsResource() *staffResource {
 					}
 					days = append(days, d)
 				}
-				body := jobj{"refundWindowDays": int(vn(v, "refundWindowDays")), "retryDays": days, "reason": vs(v, "reason"), "expectedVersion": int64(num(o, "version"))}
+				body := jobj{"enabled": vb(v, "enabled"), "refundWindowDays": int(vn(v, "refundWindowDays")), "retryDays": days, "reason": vs(v, "reason"), "expectedVersion": int64(num(o, "version"))}
 				return sc.call(ctx, sc.up.Payments, port.StaffCall{Method: http.MethodPut, Path: "/v1/memberships/admin/settings", Body: body}, nil)
 			}},
 	}

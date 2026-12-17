@@ -4,7 +4,7 @@ export { getDb, resetDb } from './db';
 export { addBusinessDays, arrivalWindow, etaDays, LOCAL_DELIVERY, localDeliveryQuote, locationForZip, type PlatformDeliveryConfig, platformDeliveryConfig, type PlatformDeliveryPricingMode, setPlatformDeliveryPricing } from './delivery';
 export { decideMockQuote, MOCK_QUOTE_VALIDITY_HOURS } from './delivery-quotes';
 export { atinOf, COMMUNITIES, DEPARTMENTS, type FixtureProduct, PLATFORM_SELLER, PRODUCTS } from './fixtures/catalog';
-export { DEMO_ACCOUNTS, DEMO_CODE, JOBS, PLACEMENTS, SITE_CONFIG } from './fixtures/content';
+export { DEMO_ACCOUNTS, DEMO_CODE, getLiveSiteConfig, JOBS, PLACEMENTS, resetLiveSiteConfig, SITE_CONFIG, updateLiveSiteConfig } from './fixtures/content';
 export { ADDRESSES, STREETS, US_STATES } from './fixtures/geo';
 export { handlers, SESSION_COOKIE } from './handlers';
 export { catalogueOf, composeDynamicHome, DEFAULT_SEED, defaultHomeSettings, fixtureCatalog, homeMock, MOCK_CATALOGUE_COOKIE, mockCatalogueSize, navigationOf, previewHome, resetHomeMock, seedOfVisit } from './home-dynamic';

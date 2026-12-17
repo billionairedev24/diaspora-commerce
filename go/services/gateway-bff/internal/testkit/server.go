@@ -18,6 +18,7 @@ import (
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/valkey"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/app"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
+	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/port"
 )
 
 // WebOrigin is the storefront origin the test BFF allows.
@@ -157,6 +158,8 @@ func NewBFF(u *Upstreams, cfg Config) *BFF {
 			BFFPath:    "/api/bff", Applications: sellerDeps.Sellers, OrgSync: sellerDeps.Orgs, Clock: clock.Now, Log: log}),
 		Native: app.NewNativeAuthService(upstreams.NewNativeSignIn(identityClient, upstreams.NewServiceTokens(identityClient, clientCreds)), app.NativeAuthOptions{}),
 		Site: app.NewSiteService(app.SiteDeps{Content: content, Identity: identity, Search: search, Catalog: catalog, Inventory: inventory, Offers: storefrontOffers, Orders: orders, Location: location,
+			Membership: upstreams.NewMembership(client("payments", base)), Tokens: upstreams.NewServiceTokens(identityClient, clientCreds),
+			GeoReach: geo.(port.ReachAreasClient), Delivery: upstreams.NewDeliveryFacts(nil, client("carrier-gateway", base), client("geo", base), upstreams.NewServiceTokens(identityClient, clientCreds)),
 			Estimator: estimator, Sellers: sellers, Market: "us", Clock: clock.Now, Log: log}),
 		Location: location,
 		Search: app.NewSearchService(search, storefrontOffers, location, estimator, "us", clock.Now,

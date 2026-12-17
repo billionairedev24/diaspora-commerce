@@ -16,8 +16,8 @@ import java.util.Set;
  * </pre>
  * The final approver must be a different person than the reviewer, and nobody reviews their own application.
  */
-public record Application(String id, String reference, String orgId, String applicantUserId, OrgKind kind,
-                          ApplicationStatus status, OnboardingStep currentStep, ApplicationData data,
+public record Application(String id, String reference, String orgId, String applicantUserId, String applicantEmail,
+                          OrgKind kind, ApplicationStatus status, OnboardingStep currentStep, ApplicationData data,
                           Set<String> prefilledFields, String reviewerId, Instant reviewedAt,
                           String finalApproverId, Instant decidedAt, List<String> failedChecks,
                           List<String> requestedItems, String reasonCode, int submissionCount,
@@ -26,25 +26,53 @@ public record Application(String id, String reference, String orgId, String appl
     public Application {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(status, "status");
+        applicantEmail = TrialCampaign.normaliseEmail(applicantEmail);
         data = data == null ? ApplicationData.empty() : data;
         prefilledFields = prefilledFields == null ? Set.of() : Set.copyOf(prefilledFields);
         failedChecks = failedChecks == null ? List.of() : List.copyOf(failedChecks);
         requestedItems = requestedItems == null ? List.of() : List.copyOf(requestedItems);
     }
 
+    /** Backwards-compatible constructor when applicantEmail is not tracked directly. */
+    public Application(String id, String reference, String orgId, String applicantUserId, OrgKind kind,
+                       ApplicationStatus status, OnboardingStep currentStep, ApplicationData data,
+                       Set<String> prefilledFields, String reviewerId, Instant reviewedAt, String finalApproverId,
+                       Instant decidedAt, List<String> failedChecks, List<String> requestedItems, String reasonCode,
+                       int submissionCount, Instant submittedAt, Instant createdAt, Instant updatedAt, long version) {
+        this(id, reference, orgId, applicantUserId, null, kind, status, currentStep, data, prefilledFields,
+                reviewerId, reviewedAt, finalApproverId, decidedAt, failedChecks, requestedItems, reasonCode,
+                submissionCount, submittedAt, createdAt, updatedAt, version);
+    }
+
     public static Application start(String id, String reference, String orgId, String applicantUserId, OrgKind kind,
                                     ApplicationData prefill, Set<String> prefilledFields, Instant now) {
-        return new Application(id, reference, orgId, applicantUserId, kind, ApplicationStatus.DRAFT,
+        return start(id, reference, orgId, applicantUserId, null, kind, prefill, prefilledFields, now);
+    }
+
+    public static Application start(String id, String reference, String orgId, String applicantUserId,
+                                    String applicantEmail, OrgKind kind, ApplicationData prefill,
+                                    Set<String> prefilledFields, Instant now) {
+        return new Application(id, reference, orgId, applicantUserId, applicantEmail, kind, ApplicationStatus.DRAFT,
                 OnboardingStep.BUSINESS, prefill, prefilledFields, null, null, null, null, List.of(), List.of(),
                 null, 0, null, now, now, 0);
+    }
+
+    public Application withApplicantEmail(String email) {
+        String norm = TrialCampaign.normaliseEmail(email);
+        if (norm == null || norm.equals(applicantEmail)) {
+            return this;
+        }
+        return new Application(id, reference, orgId, applicantUserId, norm, kind, status, currentStep, data,
+                prefilledFields, reviewerId, reviewedAt, finalApproverId, decidedAt, failedChecks, requestedItems,
+                reasonCode, submissionCount, submittedAt, createdAt, updatedAt, version);
     }
 
     /** Autosave of a step by the applicant (only while DRAFT or INFO_REQUESTED). */
     public Application edit(ApplicationData next, OnboardingStep step, Set<String> prefilled, Instant now) {
         requireEditable();
-        return new Application(id, reference, orgId, applicantUserId, kind, status, step, next, prefilled,
-                reviewerId, reviewedAt, finalApproverId, decidedAt, failedChecks, requestedItems, reasonCode,
-                submissionCount, submittedAt, createdAt, now, version);
+        return new Application(id, reference, orgId, applicantUserId, applicantEmail, kind, status, step, next,
+                prefilled, reviewerId, reviewedAt, finalApproverId, decidedAt, failedChecks, requestedItems,
+                reasonCode, submissionCount, submittedAt, createdAt, now, version);
     }
 
     /** The business changes how its public page looks; allowed in any status (it is not part of the review). */
@@ -53,21 +81,21 @@ public record Application(String id, String reference, String orgId, String appl
         BusinessSection next = b == null ? new BusinessSection(null, null, null, null, null, null, null, branding)
                 : new BusinessSection(b.offering(), b.entityType(), b.country(), b.storeName(), b.contactEmail(),
                         b.phone(), b.website(), branding);
-        return new Application(id, reference, orgId, applicantUserId, kind, status, currentStep,
+        return new Application(id, reference, orgId, applicantUserId, applicantEmail, kind, status, currentStep,
                 data.withBusiness(next), prefilledFields, reviewerId, reviewedAt, finalApproverId, decidedAt,
                 failedChecks, requestedItems, reasonCode, submissionCount, submittedAt, createdAt, now, version);
     }
 
     /** Stripe verification results are refreshed by the system at any time before approval. */
     public Application withStripe(StripeVerification stripe, Instant now) {
-        return new Application(id, reference, orgId, applicantUserId, kind, status, currentStep,
+        return new Application(id, reference, orgId, applicantUserId, applicantEmail, kind, status, currentStep,
                 data.withStripe(stripe), prefilledFields, reviewerId, reviewedAt, finalApproverId, decidedAt,
                 failedChecks, requestedItems, reasonCode, submissionCount, submittedAt, createdAt, now, version);
     }
 
     /** Stripe's verification results and the payout account it holds, mirrored from the connected account. */
     public Application withStripeAccount(StripeVerification stripe, PayoutSection payouts, Instant now) {
-        return new Application(id, reference, orgId, applicantUserId, kind, status, currentStep,
+        return new Application(id, reference, orgId, applicantUserId, applicantEmail, kind, status, currentStep,
                 data.withStripe(stripe).withPayouts(payouts), prefilledFields, reviewerId, reviewedAt,
                 finalApproverId, decidedAt, failedChecks, requestedItems, reasonCode, submissionCount, submittedAt,
                 createdAt, now, version);
@@ -75,7 +103,7 @@ public record Application(String id, String reference, String orgId, String appl
 
     public Application submit(Instant now) {
         requireEditable();
-        return new Application(id, reference, orgId, applicantUserId, kind, ApplicationStatus.PENDING_REVIEW,
+        return new Application(id, reference, orgId, applicantUserId, applicantEmail, kind, ApplicationStatus.PENDING_REVIEW,
                 OnboardingStep.REVIEW, data, prefilledFields, null, null, null, null, List.of(), List.of(), null,
                 submissionCount + 1, now, createdAt, now, version);
     }
@@ -144,9 +172,9 @@ public record Application(String id, String reference, String orgId, String appl
                 }
                 yield moved(ApplicationStatus.INFO_REQUESTED, approver, now, List.of(), items, reason);
             }
-            default -> new Application(id, reference, orgId, applicantUserId, kind, ApplicationStatus.PENDING_REVIEW,
-                    currentStep, data, prefilledFields, null, null, null, null, List.of(), List.of(), reason,
-                    submissionCount, submittedAt, createdAt, now, version);
+            default -> new Application(id, reference, orgId, applicantUserId, applicantEmail, kind,
+                    ApplicationStatus.PENDING_REVIEW, currentStep, data, prefilledFields, null, null, null, null,
+                    List.of(), List.of(), reason, submissionCount, submittedAt, createdAt, now, version);
         };
     }
 
@@ -198,15 +226,15 @@ public record Application(String id, String reference, String orgId, String appl
 
     private Application moved(ApplicationStatus next, String reviewer, Instant now, List<String> checks,
                               List<String> items, String reason) {
-        return new Application(id, reference, orgId, applicantUserId, kind, next, currentStep, data, prefilledFields,
-                reviewer, now, null, null, checks, items, reason, submissionCount, submittedAt, createdAt, now,
-                version);
+        return new Application(id, reference, orgId, applicantUserId, applicantEmail, kind, next, currentStep, data,
+                prefilledFields, reviewer, now, null, null, checks, items, reason, submissionCount, submittedAt,
+                createdAt, now, version);
     }
 
     private Application decided(ApplicationStatus next, String approver, String reason, Instant now) {
-        return new Application(id, reference, orgId, applicantUserId, kind, next, currentStep, data, prefilledFields,
-                reviewerId, reviewedAt, approver, now, failedChecks, requestedItems, reason, submissionCount,
-                submittedAt, createdAt, now, version);
+        return new Application(id, reference, orgId, applicantUserId, applicantEmail, kind, next, currentStep, data,
+                prefilledFields, reviewerId, reviewedAt, approver, now, failedChecks, requestedItems, reason,
+                submissionCount, submittedAt, createdAt, now, version);
     }
 
     private void requireEditable() {

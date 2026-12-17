@@ -161,6 +161,7 @@ func (h *handlersImpl) Register(mux *http.ServeMux) {
 	route("GET /v1/delivery-location", h.getLocation)
 	route("PUT /v1/delivery-location", h.setLocation)
 	route("POST /v1/delivery-location/interest", lookup(h.notifyWhenAvailable))
+	route("GET /v1/delivery-coverage", h.deliveryCoverage)
 	route("GET /v1/geo/address-suggestions", lookup(h.addressSuggestions))
 	route("GET /v1/geo/address-suggestions/{id}", lookup(h.resolveAddressSuggestion))
 	// Search & catalogue
@@ -451,6 +452,12 @@ func (h *handlersImpl) detectLocation(r *http.Request) {
 func (h *handlersImpl) getLocation(w http.ResponseWriter, r *http.Request) {
 	h.detectLocation(r)
 	h.reply(w, r, http.StatusOK, h.s.Location.Current(r.Context(), callerFrom(r.Context())), nil)
+}
+
+func (h *handlersImpl) deliveryCoverage(w http.ResponseWriter, r *http.Request) {
+	h.detectLocation(r)
+	w.Header().Set("Cache-Control", "no-store")
+	h.reply(w, r, http.StatusOK, h.s.Site.DeliveryCoverage(r.Context(), callerFrom(r.Context())), nil)
 }
 
 // notifyWhenAvailable takes an email for the session's place when AfroTransact does not serve it yet ("tell me when you're here").

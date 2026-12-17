@@ -23,6 +23,7 @@ import { StatusPill } from '@/components/ui/StatusPill';
 import { type MessageKey, useT } from '@/i18n/t';
 import { dollars, humanize, money, shortDate } from '@/lib/format';
 import { sellerName } from '@/lib/names';
+import { useFeatures } from '@/lib/runtime-config';
 
 import { centsOf, dollarsOf, errorsOf, intOf, plansApi, STATUS_TONE, type T, usePlanRights } from './kit';
 import { PlanPicker } from './TrialsPanel';
@@ -158,6 +159,7 @@ function Preview({ input, t }: { input: StaffRewardRuleInput; t: T }) {
 function RuleDialog({ rule, open, onClose, t }: { rule: StaffRewardRule | null; open: boolean; onClose: () => void; t: T }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const { services } = useFeatures();
   const plans = useQuery(staffPlanQueries.plans(plansApi()));
   const [f, setF] = useState<RuleForm>(() => formOf(rule));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -174,7 +176,9 @@ function RuleDialog({ rule, open, onClose, t }: { rule: StaffRewardRule | null; 
     },
     onError: (e) => setErrors(errorsOf(e))
   });
-  const planList = (plans.data ?? []).map((p) => ({ code: p.code, name: p.name, trialDays: p.trialDays }));
+  const planList = (plans.data ?? [])
+    .filter((p) => services || p.kind !== 'PROVIDER' || rule?.eligiblePlans.includes(p.code))
+    .map((p) => ({ code: p.code, name: p.name, trialDays: p.trialDays }));
   const atEnd = decidedAtWindowEnd(input);
   const set = (k: keyof RuleForm) => (e: { currentTarget: { value: string } }) => {
     const v = e.currentTarget.value;
@@ -194,7 +198,11 @@ function RuleDialog({ rule, open, onClose, t }: { rule: StaffRewardRule | null; 
           <Select id="rr-metric" label={t('st.plans.metric')} value={f.metric} onChange={set('metric')} options={METRICS.map((m) => ({ value: m, label: t(`st.plans.metric.${m}`) }))} />
           <TextField id="rr-threshold" label={f.metric === 'GROSS_SALES' ? t('st.plans.thresholdDollars') : t('st.plans.threshold')} inputMode="decimal" value={f.threshold} error={errors.threshold} onChange={set('threshold')} />
           <Select id="rr-kind" label={t('st.plans.kind')} value={f.kind} onChange={set('kind')}
-            options={[{ value: '', label: t('st.plans.kind.ANY') }, { value: 'SELLER', label: t('st.plans.kind.SELLER') }, { value: 'PROVIDER', label: t('st.plans.kind.PROVIDER') }]} />
+            options={[
+              { value: '', label: t('st.plans.kind.ANY') },
+              { value: 'SELLER', label: t('st.plans.kind.SELLER') },
+              ...(services || f.kind === 'PROVIDER' ? [{ value: 'PROVIDER', label: t('st.plans.kind.PROVIDER') }] : [])
+            ]} />
           <Select id="rr-comparison" label={t('st.plans.comparison')} value={f.comparison} onChange={set('comparison')} error={errors.comparison}
             options={COMPARISONS.map((c) => ({ value: c, label: t(`st.plans.comparison.${c}`) }))} />
           <Select id="rr-anchor" label={t('st.plans.windowAnchor')} value={f.windowAnchor} onChange={set('windowAnchor')} error={errors.windowAnchor}

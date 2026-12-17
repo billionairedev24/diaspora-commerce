@@ -170,7 +170,8 @@ export function seedPlans(now: Date): MockPlansState {
     plans: SEED_PLANS.map((p, i) => seedPlan(p, i, now)),
     campaigns: [{
       id: 'tc_grow60', name: 'Growth 60', promoCode: 'GROW60', trialDays: 60, signupFrom: null, signupTo: null, kind: 'SELLER', eligiblePlans: ['seller_growth', 'seller_pro'],
-      maxRedemptions: 100, redemptions: 14, status: 'ACTIVE', createdBy: 'Amaka Eze', createdAt: iso(-30), updatedBy: null, updatedAt: null, version: 0
+      maxRedemptions: 100, redemptions: 14, status: 'ACTIVE', targetType: 'GENERIC', allowedUserIds: [], allowedEmails: [],
+      createdBy: 'Amaka Eze', createdAt: iso(-30), updatedBy: null, updatedAt: null, version: 0
     }],
     rules: [{
       id: 'rr_sales', name: 'First $1,000 in sales', description: 'Reach $1,000 in delivered sales within 60 days of approval.', status: 'ACTIVE', kind: 'SELLER', metric: 'GROSS_SALES',
@@ -226,7 +227,8 @@ const CreatePlanBody = PlanBody.extend({
 const CampaignBody = z.object({
   name: z.string().trim().min(1, 'Enter a name'), promoCode: z.string().nullish(), trialDays: z.number().int().min(1, 'At least 1 day').max(365), signupFrom: z.string().nullish(),
   signupTo: z.string().nullish(), kind: z.enum(['SELLER', 'PROVIDER']).nullish(), eligiblePlans: z.array(z.string()).default([]), maxRedemptions: z.number().int().min(1).nullish(),
-  status: z.enum(['ACTIVE', 'PAUSED', 'ENDED']).nullish(), expectedVersion: z.number().int().nullish()
+  status: z.enum(['ACTIVE', 'PAUSED', 'ENDED']).nullish(), targetType: z.enum(['GENERIC', 'SPECIFIC']).nullish(),
+  allowedUserIds: z.array(z.string()).default([]), allowedEmails: z.array(z.string()).default([]), expectedVersion: z.number().int().nullish()
 });
 const RuleBody = z.object({
   name: z.string().trim().min(1, 'Enter a name'), description: z.string().nullish(), kind: z.enum(['SELLER', 'PROVIDER']).nullish(),
@@ -442,11 +444,21 @@ export function planHandlers(W: string, deps: PreorderHandlerDeps) {
       need(ctx, 'plans:manage');
       const b = await json(ctx.request, CampaignBody);
       const code = b.promoCode?.trim().toUpperCase() || null;
-      if (!code && !b.signupFrom) throw invalid({ signupFrom: 'A campaign needs a promo code or a sign-up window' });
+      const targetType = b.targetType ?? 'GENERIC';
+      const allowedUserIds = [...new Set(b.allowedUserIds.map((x) => x.trim()).filter(Boolean))];
+      const allowedEmails = [...new Set(b.allowedEmails.map((x) => x.trim().toLowerCase()).filter(Boolean))];
+      if (targetType === 'SPECIFIC') {
+        if (!code) throw invalid({ promoCode: 'Specific campaigns require a promo code' });
+        if (allowedUserIds.length === 0 && allowedEmails.length === 0) throw invalid({ allowedEmails: 'Add at least one account email or user ID' });
+      } else {
+        if (allowedUserIds.length > 0 || allowedEmails.length > 0) throw invalid({ targetType: 'Generic campaigns cannot list allowed users or emails' });
+        if (!code && !b.signupFrom) throw invalid({ signupFrom: 'A campaign needs a promo code or a sign-up window' });
+      }
       if (code && st(ctx).campaigns.some((c) => c.promoCode === code)) throw invalid({ promoCode: 'Already used' });
       const c: StaffTrialCampaign = {
         id: id(ctx, 'tc'), name: b.name, promoCode: code, trialDays: b.trialDays, signupFrom: b.signupFrom ?? null, signupTo: b.signupTo ?? null, kind: b.kind ?? null, eligiblePlans: b.eligiblePlans,
-        maxRedemptions: b.maxRedemptions ?? null, redemptions: 0, status: b.status ?? 'ACTIVE', createdBy: ctx.action.actor, createdAt: ctx.now.toISOString(), updatedBy: null, updatedAt: null, version: 0
+        maxRedemptions: b.maxRedemptions ?? null, redemptions: 0, status: b.status ?? 'ACTIVE', targetType, allowedUserIds, allowedEmails,
+        createdBy: ctx.action.actor, createdAt: ctx.now.toISOString(), updatedBy: null, updatedAt: null, version: 0
       };
       st(ctx).campaigns.unshift(c);
       return c;
@@ -457,8 +469,17 @@ export function planHandlers(W: string, deps: PreorderHandlerDeps) {
       if (!c) throw problem(404, 'NOT_FOUND', 'Not found', 'No such campaign.');
       const b = await json(ctx.request, CampaignBody);
       if (b.expectedVersion != null && b.expectedVersion !== c.version) throw problem(409, 'CONFLICT', 'Changed by someone else', 'Refresh to see the latest.');
-      Object.assign(c, { name: b.name, promoCode: b.promoCode?.trim().toUpperCase() || null, trialDays: b.trialDays, signupFrom: b.signupFrom ?? null, signupTo: b.signupTo ?? null,
-        kind: b.kind ?? null, eligiblePlans: b.eligiblePlans, maxRedemptions: b.maxRedemptions ?? null, updatedBy: ctx.action.actor, updatedAt: ctx.now.toISOString(), version: c.version + 1 });
+      const code = b.promoCode?.trim().toUpperCase() || null;
+      const targetType = b.targetType ?? c.targetType ?? 'GENERIC';
+      const allowedUserIds = [...new Set(b.allowedUserIds.map((x) => x.trim()).filter(Boolean))];
+      const allowedEmails = [...new Set(b.allowedEmails.map((x) => x.trim().toLowerCase()).filter(Boolean))];
+      if (targetType === 'SPECIFIC') {
+        if (!code) throw invalid({ promoCode: 'Specific campaigns require a promo code' });
+        if (allowedUserIds.length === 0 && allowedEmails.length === 0) throw invalid({ allowedEmails: 'Add at least one account email or user ID' });
+      }
+      Object.assign(c, { name: b.name, promoCode: code, trialDays: b.trialDays, signupFrom: b.signupFrom ?? null, signupTo: b.signupTo ?? null,
+        kind: b.kind ?? null, eligiblePlans: b.eligiblePlans, maxRedemptions: b.maxRedemptions ?? null, targetType, allowedUserIds, allowedEmails,
+        updatedBy: ctx.action.actor, updatedAt: ctx.now.toISOString(), version: c.version + 1 });
       return c;
     })),
     http.post(`${B}/trial-campaigns/:id/status`, route(async (ctx, p) => {

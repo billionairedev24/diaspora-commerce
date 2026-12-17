@@ -7,12 +7,18 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.junit.jupiter.api.BeforeEach;
 import tools.jackson.databind.JsonNode;
 
 /** Shared set-up of the membership ITs (S323): shoppers with a saved card, tiers, stubbed fee charges. */
 abstract class MembershipSupport extends PaymentsIntegrationTest {
 
     private static final AtomicInteger CARDS = new AtomicInteger(1000);
+
+    @BeforeEach
+    void enableMembershipForTestSuite() {
+        jdbc.sql("update membership_settings set enabled = true where id = 1").update();
+    }
 
     /** A shopper with a Stripe Customer and a default saved card that no other test run used (random expiry). */
     String shopperWithCard() {

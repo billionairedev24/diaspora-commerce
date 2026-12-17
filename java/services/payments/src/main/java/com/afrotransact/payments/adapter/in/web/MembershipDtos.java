@@ -332,17 +332,20 @@ final class MembershipDtos {
 
     // ------------------------------------------------------------------ settings
 
-    @Schema(name = "MembershipSettings", description = "Billing rules staff set")
-    record SettingsDto(int refundWindowDays, List<Integer> retryDays, String updatedBy, Instant updatedAt,
-                       long version) {
+    @Schema(name = "MembershipSettings", description = "Billing & program rules staff set")
+    record SettingsDto(boolean enabled, int refundWindowDays, List<Integer> retryDays, String updatedBy,
+                       Instant updatedAt, long version) {
 
         static SettingsDto of(MembershipSettings s) {
-            return new SettingsDto(s.refundWindowDays(), s.retryDays(), s.updatedBy(), s.updatedAt(), s.version());
+            return new SettingsDto(s.enabled(), s.refundWindowDays(), s.retryDays(), s.updatedBy(), s.updatedAt(),
+                    s.version());
         }
     }
 
     @Schema(name = "MembershipSettingsUpdate")
     record SettingsUpdate(
+            @Schema(description = "Whether AfroTransact+ membership is live and shown on the storefront")
+            Boolean enabled,
             @Min(0) @Max(60) int refundWindowDays,
             @NotNull @Size(max = 6) List<@Min(1) @Max(30) Integer> retryDays,
             @NotBlank @Size(max = 500) @Schema(description = "At least 15 characters") String reason,

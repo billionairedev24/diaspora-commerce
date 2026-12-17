@@ -81,6 +81,31 @@ class BillingCatalogTest {
                 .validate()).isInstanceOfSatisfying(SellerRuleViolation.class, e -> assertThat(e.fieldErrors())
                         .containsKeys("promoCode", "trialDays"));
         new CampaignInput("October", "oct-60", 60, null, null, OrgKind.SELLER, List.of(), 100, null).validate();
+
+        assertThatThrownBy(() -> new CampaignInput("Invite", null, 60, null, null, OrgKind.SELLER, List.of(), 1, null,
+                CampaignTarget.SPECIFIC, List.of("user-a"), List.of()).validate())
+                .isInstanceOfSatisfying(SellerRuleViolation.class, e -> assertThat(e.fieldErrors())
+                        .containsKey("promoCode"));
+        assertThatThrownBy(() -> new CampaignInput("Invite", "YUSGT", 60, null, null, OrgKind.SELLER, List.of(), 1,
+                null, CampaignTarget.SPECIFIC, List.of(), List.of()).validate())
+                .isInstanceOfSatisfying(SellerRuleViolation.class, e -> assertThat(e.fieldErrors())
+                        .containsKey("allowedEmails"));
+        assertThatThrownBy(() -> new CampaignInput("Generic", "GEN60", 60, null, null, OrgKind.SELLER, List.of(), 1,
+                null, CampaignTarget.GENERIC, List.of("user-a"), List.of()).validate())
+                .isInstanceOfSatisfying(SellerRuleViolation.class, e -> assertThat(e.fieldErrors())
+                        .containsKey("targetType"));
+
+        TrialCampaign targeted = new TrialCampaign(UUID.randomUUID(), "VIP", "YUSGT", 60, null, null, OrgKind.SELLER,
+                List.of("seller_growth"), 1, 0, CampaignStatus.ACTIVE, CampaignTarget.SPECIFIC, List.of("user-a"),
+                List.of("SellerA@Example.com"), "staff", NOW, "staff", NOW, 0);
+        assertThat(targeted.appliesTo(NOW, OrgKind.SELLER, "seller_growth", "yusgt", "user-a", null)).isTrue();
+        assertThat(targeted.appliesTo(NOW, OrgKind.SELLER, "seller_growth", "YUSGT", "other", "sellera@example.com"))
+                .isTrue();
+        assertThat(targeted.appliesTo(NOW, OrgKind.SELLER, "seller_growth", "YUSGT", "user-b", "sellerb@example.com"))
+                .isFalse();
+        assertThat(targeted.appliesTo(NOW, OrgKind.SELLER, "seller_growth", "YUSGT")).isFalse();
+        assertThat(targeted.rejectionReason(NOW, OrgKind.SELLER, "seller_growth", "YUSGT", "user-b",
+                "sellerb@example.com", false)).contains("This promo code isn't valid for your account");
     }
 
     @Test

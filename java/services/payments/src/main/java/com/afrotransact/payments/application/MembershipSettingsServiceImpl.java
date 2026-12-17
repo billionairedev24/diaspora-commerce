@@ -48,8 +48,9 @@ class MembershipSettingsServiceImpl implements MembershipSettingsService {
                 throw new PaymentsStateConflict("payments.membership-settings-changed",
                         "The settings were changed by someone else; reload and try again");
             }
-            MembershipSettings next = new MembershipSettings(c.refundWindowDays(), c.retryDays(), actor.subject(),
-                    Instant.now(clock), before.version());
+            boolean enabled = c.enabled() != null ? c.enabled() : before.enabled();
+            MembershipSettings next = new MembershipSettings(enabled, c.refundWindowDays(), c.retryDays(),
+                    actor.subject(), Instant.now(clock), before.version());
             return repository.save(next, UUID.randomUUID(), c.reason().trim(), before);
         });
     }

@@ -28,11 +28,28 @@ public interface TrialService {
 
     TrialCampaign setStatus(UUID id, CampaignStatus status);
 
-    /** The trial for a sign-up at {@code signupAt} (no access check; used by activation and onboarding). */
+    /** The trial for a sign-up at {@code signupAt} (generic eligibility; user/org-bound campaigns require identity). */
     TrialDecision decide(Plan plan, OrgKind kind, Instant signupAt, String promoCode, Integer overrideDays);
 
-    /** Counts a redemption at activation; false when the campaign is full (the trial is kept anyway). */
+    /** The trial for an applicant sign-up, enforcing SPECIFIC account targeting and prior-redemption rules. */
+    TrialDecision decide(Plan plan, OrgKind kind, Instant signupAt, String promoCode, String userId, String email,
+                         String orgId, Integer overrideDays);
+
+    /** Same as {@link #decide(Plan, OrgKind, Instant, String, String, String, String, Integer)}, excluding {@code excludedCampaignId}. */
+    default TrialDecision decideExcluding(Plan plan, OrgKind kind, Instant signupAt, String promoCode, String userId,
+                                          String email, String orgId, Integer overrideDays, UUID excludedCampaignId) {
+        return decide(plan, kind, signupAt, null, userId, email, orgId, overrideDays);
+    }
+
+    /** Atomically records redemption at activation for user/org; false if full, inactive, or already redeemed. */
+    boolean redeem(UUID campaignId, String orgId, String userId, String email);
+
+    /** Counts a redemption at activation; false when the campaign is full or inactive. */
     boolean redeem(UUID campaignId);
+
+    /** Checks an entered promo code strictly, throwing 422 seller.invalid-promo-code on any violation. */
+    void requireValidPromo(String code, OrgKind kind, String planCode, Instant at, String userId, String email,
+                           String orgId);
 
     /** The campaign a promo code names, if it applies to this sign-up. */
     Optional<TrialCampaign> promo(String code, OrgKind kind, String planCode, Instant at);

@@ -67,7 +67,8 @@ class OnboardingFlowIT extends SellerIntegrationTest {
 
         Response business = put("/v1/applications/me/steps/business", Map.of("offering", "PRODUCTS",
                 "entityType", "sole_proprietor", "country", "US", "storeName", "Ada's Pantry",
-                "contactEmail", "adaeze@example.com", "phone", "+17132490142"));
+                "contactEmail", "adaeze@example.com", "phone", "+17132490142",
+                "description", "West African pantry essentials and spices"));
         assertThat(business.status()).isEqualTo(200);
         assertThat(strings(business.body().path("prefilledFields"))).contains("business.phone",
                 "business.contactEmail");

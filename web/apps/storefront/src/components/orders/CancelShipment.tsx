@@ -32,7 +32,7 @@ export function CancelShipment({ shipment, onCancel, loading, block }: Props) {
       <Button size="sm" variant="neutral" block={block} onClick={() => setOpen(true)} loading={loading}>
         {t('ord.cancelItems')}
       </Button>
-      {until && <p className={styles.muted}>{t('ord.cancelUntil', { time: until })}</p>}
+      <p className={styles.muted}>{until ? t('ord.cancelUntil', { time: until }) : t('ord.cancelUntilPacked')}</p>
       <Dialog open={open} onOpenChange={setOpen} title={t('ord.cancelConfirmTitle')} description={t('ord.cancelConfirmBody', { items: shipment.items })}>
         <div className={styles.dialogActions}>
           <Button variant="neutral" onClick={() => setOpen(false)}>

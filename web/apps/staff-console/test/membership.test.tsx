@@ -1,3 +1,4 @@
+import { getLiveSiteConfig } from '@afrotransact/api-client/mocks';
 import { resetStaffDb } from '@afrotransact/api-client/mocks/staff';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -102,6 +103,7 @@ describe('membership tiers in Settings (S323)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Edit' }));
     const form = await screen.findByRole('dialog', { name: 'Change the membership billing rules' });
     expect(within(form).getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.click(within(form).getByLabelText('Show AfroTransact+ membership on the storefront'));
     const days = within(form).getByLabelText(/Full refund when canceling within/);
     await user.clear(days);
     await user.type(days, '14');
@@ -109,6 +111,8 @@ describe('membership tiers in Settings (S323)', () => {
     await user.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Change the membership billing rules' })).not.toBeInTheDocument());
     expect(await screen.findByText('Match the returns window')).toBeInTheDocument();
+    expect(await within(screen.getByRole('dialog', { name: 'Membership billing rules' })).findByText('Live on storefront')).toBeInTheDocument();
+    expect(getLiveSiteConfig().membershipEnabled).toBe(true);
   }, 20_000);
 
   it('does not let an auditor change a tier', async () => {

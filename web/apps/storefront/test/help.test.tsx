@@ -40,8 +40,13 @@ describe('help center routing', () => {
   it('renders a help page from content with the design’s title and sections, under a Help center breadcrumb', async () => {
     renderWithProviders(await article('shipping'));
     expect(screen.getByRole('heading', { level: 1, name: 'Shipping & delivery' })).toBeInTheDocument();
-    for (const h of ['Delivery fee', 'AfroTransact Delivery', 'Pickup']) expect(screen.getByRole('heading', { level: 2, name: h })).toBeInTheDocument();
+    for (const h of ['AfroTransact Delivery', 'Carrier shipping', 'Pickup']) expect(screen.getByRole('heading', { level: 2, name: h })).toBeInTheDocument();
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Help center' })).toHaveAttribute('href', '/help');
+    const areas = await screen.findByTestId('shipping-active-areas');
+    expect(await within(areas).findByText('Austin, TX')).toBeInTheDocument();
+    expect(within(areas).getByText('Within 50 miles')).toBeInTheDocument();
+    expect(within(areas).getByText('AfroTransact Austin Will Call')).toBeInTheDocument();
+    expect(await screen.findByTestId('shipping-status')).toBeInTheDocument();
   });
 
   it('turns Markdown links and email addresses into links', async () => {

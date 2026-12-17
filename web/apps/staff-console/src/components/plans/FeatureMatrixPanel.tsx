@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Card } from '@/components/ui/Card';
 import { ErrorState, Spinner } from '@/components/ui/States';
 import { useT } from '@/i18n/t';
+import { useFeatures } from '@/lib/runtime-config';
 
 import { plansApi } from './kit';
 
@@ -30,13 +31,14 @@ const FEATURES: FeatureRow[] = [
 /** Which plans unlock which feature: one row per capability, one column per live plan (read from each plan's limits). */
 export function FeatureMatrixPanel() {
   const t = useT();
+  const { services } = useFeatures();
   const plans = useQuery(staffPlanQueries.plans(plansApi()));
   if (plans.isPending) return <Spinner />;
   if (plans.isError) return <ErrorState error={plans.error} onRetry={() => void plans.refetch()} />;
   const live = (plans.data ?? []).filter((p: StaffPlan) => p.status !== 'RETIRED' && p.entitlements);
   const groups = [
     { kind: 'SELLER' as const, plans: live.filter((p) => p.kind === 'SELLER') },
-    { kind: 'PROVIDER' as const, plans: live.filter((p) => p.kind === 'PROVIDER') }
+    ...(services ? [{ kind: 'PROVIDER' as const, plans: live.filter((p) => p.kind === 'PROVIDER') }] : [])
   ].filter((g) => g.plans.length > 0);
   return (
     <div className="flex flex-col gap-4">

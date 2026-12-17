@@ -92,7 +92,7 @@ function submittedForm(db: MockSellerDb, org: MockOrg): OnboardingForm {
   const f = accountForm(db, org.kind);
   return {
     ...f,
-    business: { offering: 'PRODUCTS', entityType: 'SINGLE_MEMBER_LLC', country: 'US', storeName: org.name, contactEmail: 'hello@bonwire.example', phone: '+17132490142', description: null, brandColor: null, logoUrl: null },
+    business: { offering: 'PRODUCTS', entityType: 'SINGLE_MEMBER_LLC', country: 'US', storeName: org.name, contactEmail: 'hello@bonwire.example', phone: '+17132490142', description: 'Fresh West African ingredients, spices, and pantry staples.', brandColor: null, logoUrl: null },
     details: { ...f.details, legalName: `${org.name} LLC`, taxIdType: 'EIN', taxIdMasked: '••-•••6789', stateOfFormation: 'TX', dateOfFormation: '2021-03-01', formationDocumentAssetId: 'asset-articles' },
     owners: [{ firstName: 'Kwame', lastName: 'Asante', title: 'Owner', email: 'kwame@bonwire.example', ownershipPercent: 100, significantControl: true, dateOfBirth: '1984-05-02', address: { ...ACCOUNT_ADDRESS } }],
     payouts: { status: 'READY', bankName: 'Chase', accountLast4: '4417', bankStatus: 'verified', linked: true },
@@ -149,6 +149,7 @@ export function stepErrors(key: OnboardingStepKey, app: MockApplication, kind: O
       req(blank(f.business.storeName), 'business.storeName');
       req(blank(f.business.contactEmail), 'business.contactEmail');
       req(blank(f.business.phone), 'business.phone');
+      req(blank(f.business.description), 'business.branding.description');
       break;
     case 'BUSINESS_DETAILS': {
       const d = f.details;

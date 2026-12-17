@@ -52,16 +52,17 @@ class JdbcApplicationRepository implements ApplicationRepository {
     @Override
     public boolean insert(Application a) {
         return jdbc.sql("""
-                insert into application (id, reference, org_id, applicant_user_id, kind, status, current_step, data,
-                                         prefilled_fields, failed_checks, requested_items, submission_count,
-                                         created_at, updated_at, version)
-                values (:id, :ref, :org, :user, :kind, :status, :step, cast(:data as jsonb),
+                insert into application (id, reference, org_id, applicant_user_id, applicant_email, kind, status,
+                                         current_step, data, prefilled_fields, failed_checks, requested_items,
+                                         submission_count, created_at, updated_at, version)
+                values (:id, :ref, :org, :user, :email, :kind, :status, :step, cast(:data as jsonb),
                         cast(:prefilled as jsonb), '[]', '[]', 0, :created, :updated, 0)
                 on conflict (applicant_user_id, kind) do nothing
                 """)
                 .param("id", a.id()).param("ref", a.reference()).param("org", a.orgId())
-                .param("user", a.applicantUserId()).param("kind", a.kind().name()).param("status", a.status().name())
-                .param("step", a.currentStep().name()).param("data", json.write(a.data()))
+                .param("user", a.applicantUserId()).param("email", a.applicantEmail()).param("kind", a.kind().name())
+                .param("status", a.status().name()).param("step", a.currentStep().name())
+                .param("data", json.write(a.data()))
                 .param("prefilled", json.write(a.prefilledFields().stream().sorted().toList()))
                 .param("created", Sql.ts(a.createdAt())).param("updated", Sql.ts(a.updatedAt()))
                 .update() == 1;
@@ -70,7 +71,8 @@ class JdbcApplicationRepository implements ApplicationRepository {
     @Override
     public Application update(Application a) {
         int rows = jdbc.sql("""
-                update application set status = :status, current_step = :step, data = cast(:data as jsonb),
+                update application set applicant_email = coalesce(applicant_email, :email),
+                       status = :status, current_step = :step, data = cast(:data as jsonb),
                        prefilled_fields = cast(:prefilled as jsonb), reviewer_id = :reviewer, reviewed_at = :reviewedAt,
                        final_approver_id = :approver, decided_at = :decidedAt,
                        failed_checks = cast(:checks as jsonb), requested_items = cast(:items as jsonb),
@@ -78,6 +80,7 @@ class JdbcApplicationRepository implements ApplicationRepository {
                        updated_at = :updated, version = version + 1
                 where id = :id and version = :version
                 """)
+                .param("email", a.applicantEmail())
                 .param("status", a.status().name()).param("step", a.currentStep().name())
                 .param("data", json.write(a.data()))
                 .param("prefilled", json.write(a.prefilledFields().stream().sorted().toList()))
@@ -302,7 +305,7 @@ class JdbcApplicationRepository implements ApplicationRepository {
 
     private Application map(ResultSet rs, int n) throws SQLException {
         return new Application(rs.getString("id"), rs.getString("reference"), rs.getString("org_id"),
-                rs.getString("applicant_user_id"), OrgKind.valueOf(rs.getString("kind")),
+                rs.getString("applicant_user_id"), rs.getString("applicant_email"), OrgKind.valueOf(rs.getString("kind")),
                 ApplicationStatus.valueOf(rs.getString("status")), OnboardingStep.valueOf(rs.getString("current_step")),
                 json.read(rs.getString("data"), ApplicationData.class),
                 new HashSet<>(json.strings(rs.getString("prefilled_fields"))), rs.getString("reviewer_id"),

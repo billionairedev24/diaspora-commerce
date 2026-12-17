@@ -664,9 +664,9 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		t["status"] = body["status"]
 		writeJ(w, 200, t)
 	case p == "/v1/memberships/admin/settings" && r.Method == http.MethodGet:
-		writeJ(w, 200, map[string]any{"refundWindowDays": 7, "retryDays": []any{1, 3, 5}, "updatedBy": "stf-1", "updatedAt": now, "version": 2})
+		writeJ(w, 200, map[string]any{"enabled": false, "refundWindowDays": 7, "retryDays": []any{1, 3, 5}, "updatedBy": "stf-1", "updatedAt": now, "version": 2})
 	case p == "/v1/memberships/admin/settings" && r.Method == http.MethodPut:
-		writeJ(w, 200, map[string]any{"refundWindowDays": body["refundWindowDays"], "retryDays": body["retryDays"], "updatedBy": "stf-1", "updatedAt": now, "version": 3})
+		writeJ(w, 200, map[string]any{"enabled": body["enabled"], "refundWindowDays": body["refundWindowDays"], "retryDays": body["retryDays"], "updatedBy": "stf-1", "updatedAt": now, "version": 3})
 	case p == "/v1/memberships/admin/settings/changes":
 		writeJ(w, 200, []any{map[string]any{"id": "0f0f0f0f-0000-4000-8000-0000000000d2", "changedBy": "stf-1", "changedAt": now, "reason": "Match the returns window", "beforeJson": "{}", "afterJson": "{}"}})
 	case p == "/v1/memberships/admin/members":
@@ -1312,9 +1312,9 @@ func TestStaffContractConformance(t *testing.T) {
 	if rules["title"] != "Membership billing rules" {
 		t.Fatalf("rules sheet = %v", rules["title"])
 	}
-	do("admin", "PATCH", "/v1/staff/resources/membership-settings/membership", map[string]any{"values": map[string]any{"refundWindowDays": 7, "retryDays": "1, 3, 5", "reason": "No change at all here"}}, 422)
-	do("admin", "PATCH", "/v1/staff/resources/membership-settings/membership", map[string]any{"values": map[string]any{"refundWindowDays": 14, "retryDays": "2, 4", "reason": "Match the returns window"}}, 200)
-	if sent := f.bodies["PUT /v1/memberships/admin/settings"]; sent["refundWindowDays"] != float64(14) || len(sent["retryDays"].([]any)) != 2 || sent["expectedVersion"] != float64(2) {
+	do("admin", "PATCH", "/v1/staff/resources/membership-settings/membership", map[string]any{"values": map[string]any{"enabled": false, "refundWindowDays": 7, "retryDays": "1, 3, 5", "reason": "No change at all here"}}, 422)
+	do("admin", "PATCH", "/v1/staff/resources/membership-settings/membership", map[string]any{"values": map[string]any{"enabled": true, "refundWindowDays": 14, "retryDays": "2, 4", "reason": "Match the returns window"}}, 200)
+	if sent := f.bodies["PUT /v1/memberships/admin/settings"]; sent["enabled"] != true || sent["refundWindowDays"] != float64(14) || len(sent["retryDays"].([]any)) != 2 || sent["expectedVersion"] != float64(2) {
 		t.Fatalf("membership settings body = %v", sent)
 	}
 	members := do("admin", "GET", "/v1/staff/resources/memberships", nil, 200)

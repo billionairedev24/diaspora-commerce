@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 
 import { HelpArticleView } from '@/components/help/HelpArticleView';
+import { ShippingDeliveryView } from '@/components/help/ShippingDeliveryView';
 import { getT } from '@/i18n/server';
 import { helpQueries } from '@/lib/api/queries';
 import { serverApi } from '@/lib/api/server';
@@ -38,5 +39,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** A help page (shipping & delivery, returns, Fulfilled by AfroTransact, advertising, press…) from content-service. */
 export default async function HelpArticlePage({ params }: Props) {
   const [article, t] = await Promise.all([load((await params).slug), getT()]);
+  if (article.slug === 'shipping') {
+    return <ShippingDeliveryView article={article} />;
+  }
   return <HelpArticleView article={article} t={t} />;
 }

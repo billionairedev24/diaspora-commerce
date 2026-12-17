@@ -103,8 +103,8 @@ class OrderViews {
                 && !s.status().terminal() ? vault.reveal(s.id(), s.handoverCodeSealed()) : null;
         int units = s.lines().stream().mapToInt(OrderLine::quantity).sum();
         String label = "Shipment " + s.seq() + " of " + count + (s.sellerName() == null ? "" : " · " + s.sellerName());
-        boolean cancellable = customerMayCancel(order, s);
-        Instant cancellableUntil = cancellable ? cancelWindowEnd(order, s) : null;
+        boolean cancellable = customerMayCancel(s);
+        Instant cancellableUntil = cancellable ? cancelWindowEnd(s) : null;
         if (s.preorderShipment()) {
             label = (s.preorder().run() ? "Delivery run · delivered " : "Pre-order · delivered ")
                     + s.preorder().deliversOn()
@@ -147,29 +147,22 @@ class OrderViews {
     }
 
     /**
-     * The customer's Cancel: only before the parcel is packed (placed, or confirmed by the seller) and inside the
-     * cancellation window (a pre-order: until its window closes). The same two rules the cancel itself enforces, so
-     * the button is never shown for a cancel that would be refused.
+     * The customer's Cancel: only before the parcel is packed (placed, or confirmed by the seller; pre-orders also
+     * require their window to still be open). Matches the state machine and staff guide.
      */
-    private boolean customerMayCancel(Order order, Shipment s) {
+    private boolean customerMayCancel(Shipment s) {
         if (s.status() != ShipmentStatus.PLACED && s.status() != ShipmentStatus.CONFIRMED) {
             return false;
         }
-        Instant now = Instant.now(clock);
         if (s.preorderShipment()) {
-            return s.preorder().cancellableAt(now);
+            return s.preorder().cancellableAt(Instant.now(clock));
         }
-        Instant until = cancelWindowEnd(order, s);
-        return until != null && !now.isAfter(until);
+        return true;
     }
 
-    /** When that window ends: placing plus the cancellation window, or the pre-order's close (null: not known). */
-    private Instant cancelWindowEnd(Order order, Shipment s) {
-        if (s.preorderShipment()) {
-            return s.preorder().closesAt();
-        }
-        return order == null || order.placedAt() == null ? null
-                : order.placedAt().plus(settings.cancellationWindow());
+    /** When that window ends: the pre-order's close, or null for regular shipments (cancellable until packed). */
+    private Instant cancelWindowEnd(Shipment s) {
+        return s.preorderShipment() ? s.preorder().closesAt() : null;
     }
 
     private List<String> nextActions(Order order, Shipment s, Viewer viewer) {

@@ -9,6 +9,8 @@ import { RewardsPanel } from '@/components/plans/RewardsPanel';
 import { PlanFeeDisputesPanel, SellerBillingPanel } from '@/components/plans/SellerBillingPanel';
 import { SettingsPanel } from '@/components/plans/SettingsPanel';
 import { TrialsPanel } from '@/components/plans/TrialsPanel';
+import { ALL_FEATURES } from '@/lib/features';
+import { RuntimeConfigProvider } from '@/lib/runtime-config';
 
 import { asRoles } from './mock-api';
 import { renderScreen } from './render';
@@ -353,5 +355,64 @@ describe('Plans & billing (S292–S297)', { timeout: 30_000 }, () => {
     await renderScreen(<SettingsPanel />);
     expect(await screen.findByLabelText('Default for new sellers')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  });
+
+  it('creates an account-bound promo trial campaign and requires an allowed email or user ID', async () => {
+    const user = userEvent.setup();
+    await renderScreen(<TrialsPanel />);
+    await user.click(await screen.findByRole('button', { name: 'New campaign' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New campaign' });
+    await user.type(within(dialog).getByLabelText('Name'), 'Yusgt Private Trial');
+    await user.type(within(dialog).getByLabelText('Promo code'), 'yusgt');
+    const days = within(dialog).getByLabelText('Trial days');
+    await user.clear(days);
+    await user.type(days, '60');
+    await user.selectOptions(within(dialog).getByLabelText('Audience'), 'SPECIFIC');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('Add at least one account email or user ID')).toBeInTheDocument();
+
+    await user.type(within(dialog).getByLabelText('Allowed account emails'), 'seller-a@yusgt.test');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Seller Pro' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const table = screen.getByRole('table', { name: 'Trials & promotions' });
+    const row = await within(table).findByRole('row', { name: /YUSGT/ });
+    expect(within(row).getByText('seller-a@yusgt.test')).toBeInTheDocument();
+    expect(getStaffDb().plans.campaigns[0]).toMatchObject({
+      promoCode: 'YUSGT',
+      targetType: 'SPECIFIC',
+      allowedEmails: ['seller-a@yusgt.test']
+    });
+  });
+
+  it('hides service-provider plans and kinds when services feature gate is off', async () => {
+    const user = userEvent.setup();
+    const withServicesOff = (ui: React.ReactElement) => (
+      <RuntimeConfigProvider value={{ storefrontUrl: 'http://shop.test', features: { ...ALL_FEATURES, services: false } }}>
+        {ui}
+      </RuntimeConfigProvider>
+    );
+
+    const { unmount: unmountTrials } = await renderScreen(withServicesOff(<TrialsPanel />));
+    await user.click(await screen.findByRole('button', { name: 'New campaign' }));
+    const trialDialog = await screen.findByRole('dialog', { name: 'New campaign' });
+    expect(within(trialDialog).queryByRole('option', { name: 'Service provider' })).not.toBeInTheDocument();
+    unmountTrials();
+
+    const { unmount: unmountRewards } = await renderScreen(withServicesOff(<RewardsPanel />));
+    await user.click(await screen.findByRole('button', { name: 'New reward rule' }));
+    const rewardDialog = await screen.findByRole('dialog', { name: 'New reward rule' });
+    expect(within(rewardDialog).queryByRole('option', { name: 'Service provider' })).not.toBeInTheDocument();
+    unmountRewards();
+
+    const { unmount: unmountCatalogue } = await renderScreen(withServicesOff(<CataloguePanel />));
+    await screen.findByRole('table', { name: 'Plans' });
+    await user.click(await screen.findByRole('button', { name: 'New plan' }));
+    const planDialog = await screen.findByRole('dialog', { name: 'New plan' });
+    expect(within(planDialog).queryByRole('option', { name: 'Service provider' })).not.toBeInTheDocument();
+    unmountCatalogue();
+
+    await renderScreen(withServicesOff(<FeatureMatrixPanel />));
+    expect(await screen.findByRole('table', { name: 'Seller plans' })).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'Service provider plans' })).not.toBeInTheDocument();
   });
 });

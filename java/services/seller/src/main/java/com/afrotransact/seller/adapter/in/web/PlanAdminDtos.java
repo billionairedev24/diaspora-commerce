@@ -9,6 +9,7 @@ import com.afrotransact.seller.application.MigrationResult;
 import com.afrotransact.seller.application.PlanAdminView;
 import com.afrotransact.seller.domain.CampaignInput;
 import com.afrotransact.seller.domain.CampaignStatus;
+import com.afrotransact.seller.domain.CampaignTarget;
 import com.afrotransact.seller.domain.OrgKind;
 import com.afrotransact.seller.domain.Plan;
 import com.afrotransact.seller.domain.PlanChargePolicy;
@@ -135,17 +136,21 @@ final class PlanAdminDtos {
     record MigrationFailureView(String orgId, String error) {
     }
 
-    @Schema(name = "TrialCampaignRequest", description = "A promo code, a sign-up window, or both")
+    @Schema(name = "TrialCampaignRequest", description = "A promo code, a sign-up window, or both; generic or restricted to listed users/emails")
     record CampaignBody(String name, String promoCode, Integer trialDays, Instant signupFrom, Instant signupTo,
                         @Schema(allowableValues = {"SELLER", "PROVIDER"}) String kind, List<String> eligiblePlans,
                         Integer maxRedemptions,
                         @Schema(allowableValues = {"ACTIVE", "PAUSED", "ENDED"}) String status,
+                        @Schema(allowableValues = {"GENERIC", "SPECIFIC"}) String targetType,
+                        List<String> allowedUserIds, List<String> allowedEmails,
                         Long expectedVersion) {
 
         CampaignInput toInput() {
             return new CampaignInput(name, promoCode, trialDays, signupFrom, signupTo,
                     kind == null ? null : Inputs.kind(kind), eligiblePlans, maxRedemptions,
-                    Inputs.enumOf(CampaignStatus.class, status, "status"));
+                    Inputs.enumOf(CampaignStatus.class, status, "status"),
+                    Inputs.enumOf(CampaignTarget.class, targetType, "targetType"),
+                    allowedUserIds, allowedEmails);
         }
     }
 
@@ -156,15 +161,16 @@ final class PlanAdminDtos {
     @Schema(name = "TrialCampaign")
     record CampaignResponse(String id, String name, String promoCode, int trialDays, Instant signupFrom,
                             Instant signupTo, String kind, List<String> eligiblePlans, Integer maxRedemptions,
-                            int redemptions, String status, String createdBy, Instant createdAt, String updatedBy,
+                            int redemptions, String status, String targetType, List<String> allowedUserIds,
+                            List<String> allowedEmails, String createdBy, Instant createdAt, String updatedBy,
                             Instant updatedAt, long version) {
 
         static CampaignResponse of(TrialCampaign c) {
             OrgKind k = c.kind();
             return new CampaignResponse(c.id().toString(), c.name(), c.promoCode(), c.trialDays(), c.signupFrom(),
                     c.signupTo(), k == null ? null : k.name(), c.eligiblePlans(), c.maxRedemptions(),
-                    c.redemptions(), c.status().name(), c.createdBy(), c.createdAt(), c.updatedBy(), c.updatedAt(),
-                    c.version());
+                    c.redemptions(), c.status().name(), c.targetType().name(), c.allowedUserIds(), c.allowedEmails(),
+                    c.createdBy(), c.createdAt(), c.updatedBy(), c.updatedAt(), c.version());
         }
     }
 }

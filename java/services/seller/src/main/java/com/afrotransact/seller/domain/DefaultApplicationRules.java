@@ -86,7 +86,7 @@ public class DefaultApplicationRules implements ApplicationRules {
             }
         }
         e.required(complete && phone == null, "phone");
-        BusinessSection.Branding branding = branding(in.branding(), e);
+        BusinessSection.Branding branding = branding(in.branding(), e, complete);
         return new Validated<>(new BusinessSection(in.offering(), in.entityType(), country, store,
                 email == null ? null : email.toLowerCase(Locale.ROOT), e164 != null ? e164 : phone, null, branding),
                 e.map());
@@ -566,11 +566,12 @@ public class DefaultApplicationRules implements ApplicationRules {
         }
     }
 
-    private static BusinessSection.Branding branding(BusinessSection.Branding in, Errors e) {
+    private static BusinessSection.Branding branding(BusinessSection.Branding in, Errors e, boolean complete) {
+        String description = in == null ? null : trim(in.description());
+        e.required(complete && description == null, "branding.description");
         if (in == null) {
             return null;
         }
-        String description = trim(in.description());
         if (description != null && description.length() > MAX_PAGE_DESCRIPTION) {
             e.put("branding.description", "At most " + MAX_PAGE_DESCRIPTION + " characters");
         }

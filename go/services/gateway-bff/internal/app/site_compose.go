@@ -432,7 +432,7 @@ func (s *siteServiceImpl) resolveBlock(ctx context.Context, c *domain.Caller, lo
 			return resolved{block: b}
 		}
 	case domain.BlockMembership:
-		if p.Title != "" && p.Href != "" {
+		if p.Title != "" && p.Href != "" && s.membershipEnabled(ctx) {
 			return resolved{block: b}
 		}
 	case domain.BlockSignIn:

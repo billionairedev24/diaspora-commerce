@@ -22,7 +22,9 @@ export const siteQueries = {
   recentlyViewed: (api: ApiClient, atins: readonly string[]) =>
     queryOptions({ queryKey: siteKeys.recentlyViewed(atins), queryFn: ({ signal }) => api.getRecentlyViewed(atins, signal), staleTime: MINUTE, enabled: atins.length > 0 }),
   deliveryLocation: (api: ApiClient) =>
-    queryOptions({ queryKey: siteKeys.deliveryLocation(), queryFn: ({ signal }) => api.getDeliveryLocation(signal), staleTime: 10 * MINUTE })
+    queryOptions({ queryKey: siteKeys.deliveryLocation(), queryFn: ({ signal }) => api.getDeliveryLocation(signal), staleTime: 10 * MINUTE }),
+  deliveryCoverage: (api: ApiClient) =>
+    queryOptions({ queryKey: siteKeys.deliveryCoverage(), queryFn: ({ signal }) => api.getDeliveryCoverage(signal), staleTime: MINUTE })
 };
 
 export const legalQueries = {

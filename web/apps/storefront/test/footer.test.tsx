@@ -19,6 +19,9 @@ describe('footer renders from site config', () => {
     expect(links[0]).toHaveAttribute('rel', 'noopener noreferrer');
     expect(within(socials).getByRole('link', { name: 'Instagram (opens in a new tab)' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /\+1 \(833\) 555-0199/ })).toHaveAttribute('href', 'tel:+18335550199');
+    expect(screen.getByRole('link', { name: 'support@afrotransact.com' })).toHaveAttribute('href', 'mailto:support@afrotransact.com');
+    expect(screen.getByTestId('footer-help')).toHaveTextContent("Questions? We're here to help: +1 (833) 555-0199 or support@afrotransact.com.");
+    expect(screen.getByTestId('footer-help')).toHaveTextContent('AfroTransact, Inc. ·');
     const legal = screen.getByRole('navigation', { name: 'Legal' });
     expect(within(legal).getByRole('link', { name: 'Privacy Notice' })).toHaveAttribute('href', '/legal/privacy');
     expect(within(screen.getByRole('list', { name: 'Payment methods we accept' })).getAllByRole('listitem')).toHaveLength(7);

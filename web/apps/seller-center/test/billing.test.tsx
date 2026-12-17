@@ -117,7 +117,7 @@ describe('onboarding Plan step: promo code (S295)', () => {
     getSellerDb().orgs = [];
     const api = mockApi();
     await api.startOnboarding('SELLER');
-    await api.saveOnboardingBusiness({ offering: 'PRODUCTS', entityType: 'SOLE_PROPRIETOR', country: 'US', storeName: 'Titi Foods', contactEmail: 't@titi.test', phone: '+17132490142' });
+    await api.saveOnboardingBusiness({ offering: 'PRODUCTS', entityType: 'SOLE_PROPRIETOR', country: 'US', storeName: 'Titi Foods', contactEmail: 't@titi.test', phone: '+17132490142', description: 'West African foods' });
     await api.saveOnboardingDetails({ legalFirstName: 'Titi', legalLastName: 'A', taxId: '123-45-6789', dateOfBirth: '1990-01-01',
       address: { line1: '1 Main St', city: 'Houston', state: 'TX', postalCode: '77002' } });
     await api.createOnboardingStripeSession();
@@ -243,7 +243,7 @@ describe('onboarding Plan step: how the plan is paid (S298)', () => {
     getSellerDb().orgs = [];
     const api = mockApi();
     await api.startOnboarding('SELLER');
-    await api.saveOnboardingBusiness({ offering: 'PRODUCTS', entityType: 'SOLE_PROPRIETOR', country: 'US', storeName: 'Titi Foods', contactEmail: 't@titi.test', phone: '+17132490142' });
+    await api.saveOnboardingBusiness({ offering: 'PRODUCTS', entityType: 'SOLE_PROPRIETOR', country: 'US', storeName: 'Titi Foods', contactEmail: 't@titi.test', phone: '+17132490142', description: 'West African foods' });
     await api.saveOnboardingDetails({ legalFirstName: 'Titi', legalLastName: 'A', taxId: '123-45-6789', dateOfBirth: '1990-01-01',
       address: { line1: '1 Main St', city: 'Houston', state: 'TX', postalCode: '77002' } });
     await api.createOnboardingStripeSession();

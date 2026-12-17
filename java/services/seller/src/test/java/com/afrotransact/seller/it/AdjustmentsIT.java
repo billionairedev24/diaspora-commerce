@@ -16,6 +16,7 @@ import com.afrotransact.seller.application.BillingService;
 import com.afrotransact.seller.application.SellerPermissions;
 import com.afrotransact.seller.domain.Cadence;
 import com.afrotransact.seller.domain.Offering;
+import com.afrotransact.seller.port.CallerProfile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,6 +73,50 @@ class AdjustmentsIT extends SellerIntegrationTest {
         assertThat(r.status()).isEqualTo(422);
         assertThat(r.text("/code")).isEqualTo("seller.invalid-promo-code");
         assertThat(r.body().path("fieldErrors").has("promoCode")).isTrue();
+    }
+
+    @Test
+    void userBoundPromoCodeAllowsTargetSellerAndBlocksOthers() {
+        String code = "YUSGT" + unique("u").substring(2).toUpperCase().replace("-", "");
+        String sellerA = unique("sellera");
+        String sellerB = unique("sellerb");
+        String sellerAEmail = sellerA + "@example.com";
+
+        TestActors.as(TestActors.staff(unique("plans"), SellerPermissions.PLANS_MANAGE));
+        Response created = post("/v1/billing/trial-campaigns", Map.of(
+                "name", "Invited 60-day trial",
+                "promoCode", code,
+                "trialDays", 60,
+                "kind", "SELLER",
+                "eligiblePlans", List.of("seller_growth"),
+                "maxRedemptions", 2,
+                "targetType", "SPECIFIC",
+                "allowedEmails", List.of(sellerAEmail.toUpperCase())));
+        assertThat(created.status()).isEqualTo(201);
+        assertThat(created.text("/targetType")).isEqualTo("SPECIFIC");
+        assertThat(created.body().path("allowedEmails").get(0).asString()).isEqualTo(sellerAEmail);
+
+        // Seller B cannot use Seller A's code even if Seller B enters Seller A's email on the Business contact field.
+        TestActors.as(TestActors.applicant(sellerB));
+        TestActors.profile(new CallerProfile("Bob", "B", "Bob B",
+                sellerB + "@example.com", null));
+        post("/v1/applications/me", Map.of("kind", "SELLER"));
+        Response rejected = put("/v1/applications/me/steps/plan", Map.of("planCode", "seller_growth",
+                "cadence", "MONTHLY", "promoCode", code));
+        assertThat(rejected.status()).isEqualTo(422);
+        assertThat(rejected.text("/code")).isEqualTo("seller.invalid-promo-code");
+        assertThat(rejected.body().path("fieldErrors").path("promoCode").asString())
+                .isEqualTo("This promo code isn't valid for your account");
+
+        // Seller A (authenticated with matching account email) gets the 60-day trial cleanly.
+        TestActors.profile(new CallerProfile("Alice", "A", "Alice A",
+                sellerAEmail, null));
+        Instant before = Instant.now();
+        String org = approvedSeller(sellerA, "seller_growth", Cadence.MONTHLY, Offering.PRODUCTS, code);
+        Instant trialEnd = timestamp(org, "trial_ends_at");
+        assertThat(trialEnd).isBetween(before.plus(Duration.ofDays(60)).minusSeconds(5),
+                Instant.now().plus(Duration.ofDays(60)).plusSeconds(5));
+        assertThat(column(org, "trial_source")).isEqualTo("CAMPAIGN");
     }
 
     @Test

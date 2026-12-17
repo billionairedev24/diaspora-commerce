@@ -228,6 +228,9 @@ function RecentlyViewedRail() {
 export function CartView() {
   const fmt = useFormatters();
   const t = useT();
+  const api = browserApi();
+  const { data: siteConfig } = useQuery(siteQueries.config(api));
+  const membershipOn = siteConfig?.membershipEnabled === true;
   const { data: cart, isPending, isError, refetch } = useCart();
   const { data: preorder } = usePreorderResolution();
   const m = useCartMutation();
@@ -360,7 +363,7 @@ export function CartView() {
                 />
               </div>
             )}
-            {cart.selectedCount > 0 && <CartMembershipUpsell subtotalMinor={cart.subtotalMinor} selectedCount={cart.selectedCount} />}
+            {membershipOn && cart.selectedCount > 0 && <CartMembershipUpsell subtotalMinor={cart.subtotalMinor} selectedCount={cart.selectedCount} />}
             <label className={styles.gift}>
               <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
               {t('cart.gift')}

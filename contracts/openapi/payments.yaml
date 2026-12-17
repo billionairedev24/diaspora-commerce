@@ -7402,6 +7402,8 @@ components:
       type: object
       description: Billing rules staff set
       properties:
+        enabled:
+          type: boolean
         refundWindowDays:
           type: integer
           format: int32
@@ -7438,6 +7440,9 @@ components:
     MembershipSettingsUpdate:
       type: object
       properties:
+        enabled:
+          type: boolean
+          description: Whether AfroTransact+ membership is live and shown on the storefront
         refundWindowDays:
           type: integer
           format: int32

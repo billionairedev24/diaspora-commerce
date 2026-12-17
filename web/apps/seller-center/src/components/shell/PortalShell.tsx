@@ -40,6 +40,7 @@ const PILL = 'rounded-pill bg-primary px-6 py-2.5 font-bold text-on-primary no-u
 
 function NoOrganisation() {
   const t = useT();
+  const { services } = useFeatures();
   return (
     <Centered>
       <h1 className="m-0 text-2xl font-bold">{t('sc.portalShell.startSellingOnAfrotransact')}</h1>
@@ -48,9 +49,11 @@ function NoOrganisation() {
         <a className={PILL} href="/onboarding?role=seller">
           {t('sc.portalShell.startSelling')}
         </a>
-        <a className="rounded-pill border border-border px-6 py-2.5 font-bold text-text no-underline hover:no-underline" href="/onboarding?role=provider">
-          {t('sc.portalShell.offerYourServices')}
-        </a>
+        {services ? (
+          <a className="rounded-pill border border-border px-6 py-2.5 font-bold text-text no-underline hover:no-underline" href="/onboarding?role=provider">
+            {t('sc.portalShell.offerYourServices')}
+          </a>
+        ) : null}
       </div>
     </Centered>
   );

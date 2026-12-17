@@ -158,7 +158,7 @@ class ShipmentServiceImpl implements ShipmentService {
         ShipmentTransitions.Outcome outcome = transitions.apply(new ShipmentTransitions.Request(shipmentId,
                 ShipmentStatus.CANCELLED, (o, s) -> new TransitionActor(ActorKind.CUSTOMER, customer.subject(), null),
                 reason == null || reason.isBlank() ? "Cancelled by the customer" : reason, TransitionSource.API,
-                idempotencyKey, null, null, s -> cancellableByCustomer(order, s)));
+                idempotencyKey, null, null, this::cancellableByCustomer));
         return views.of(outcome.order(), new Viewer(Viewer.Kind.CUSTOMER, null),
                 orders.history(outcome.order().id()));
     }
@@ -213,16 +213,10 @@ class ShipmentServiceImpl implements ShipmentService {
                 s.lines().stream().mapToInt(OrderLine::quantity).sum(), s.sellerName(), s.nodeId());
     }
 
-    /** S272: a pre-order is cancelled by the customer (full refund incl. delivery fee) only until its window closes. */
-    private void cancellableByCustomer(Order o, Shipment s) {
+    /** S272: pre-order shipments are cancelled by the customer only until the window closes; regular orders cancel until packed. */
+    private void cancellableByCustomer(Shipment s) {
         if (s.preorderShipment() && !s.preorder().cancellableAt(Instant.now(clock))) {
             throw TransitionRefused.preorderClosed(s.preorder().closesAt());
-        }
-        if (!s.preorderShipment() && o.placedAt() != null) {
-            Instant expiry = o.placedAt().plus(settings.cancellationWindow());
-            if (Instant.now(clock).isAfter(expiry)) {
-                throw TransitionRefused.cancelWindowExpired(o.placedAt());
-            }
         }
     }
 

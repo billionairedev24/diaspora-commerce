@@ -13,6 +13,8 @@ import { type StepHandle } from '@/components/onboarding/WizardKit';
 import { Header } from '@/components/shell/Header';
 import { PortalShell } from '@/components/shell/PortalShell';
 import { sellerApi } from '@/lib/api';
+import { ALL_FEATURES } from '@/lib/features';
+import { RuntimeConfigProvider } from '@/lib/runtime-config';
 import { stripeRetry } from '@/lib/stripe-session';
 
 import { mockApi } from './mock-api';
@@ -53,7 +55,8 @@ async function throughBusiness(entityType: 'SOLE_PROPRIETOR' | 'SINGLE_MEMBER_LL
     country: 'US',
     storeName: 'Titi Foods',
     contactEmail: 't@titi.test',
-    phone: '+17132490142'
+    phone: '+17132490142',
+    description: 'West African foods and spices'
   });
 }
 
@@ -79,20 +82,23 @@ describe('application wizard', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Your business' })).toBeInTheDocument();
     expect(screen.getAllByText('Step 1 of 8')).not.toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Save and continue' }));
-    const summary = (await screen.findByText(/There are 2 problems with this step/)).closest('[role="alert"]') as HTMLElement;
-    expect(within(summary).getByText(/There are 2 problems with this step/)).toBeInTheDocument();
+    const summary = (await screen.findByText(/There are 3 problems with this step/)).closest('[role="alert"]') as HTMLElement;
+    expect(within(summary).getByText(/There are 3 problems with this step/)).toBeInTheDocument();
     expect(within(summary).getByRole('link', { name: 'Choose your business type' })).toHaveAttribute('href', '#ob-entityType');
     expect(within(summary).getByRole('link', { name: 'Enter your business name' })).toBeInTheDocument();
+    expect(within(summary).getByRole('link', { name: 'Describe what you sell' })).toHaveAttribute('href', '#ob-description');
     expect(nav.push).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('radio', { name: /Single-member LLC/ }));
     await user.type(screen.getByLabelText(/Business name/), 'Titi Foods');
+    await user.type(screen.getByLabelText('What you sell'), 'West African spices and grains');
     await user.click(screen.getByRole('button', { name: 'Save and continue' }));
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/onboarding/business-details'));
     expect(getSellerDb().onboarding.org_new?.form.business).toMatchObject({
       entityType: 'SINGLE_MEMBER_LLC',
       storeName: 'Titi Foods',
-      phone: '(713) 249-0142'
+      phone: '(713) 249-0142',
+      description: 'West African spices and grains'
     });
   });
 
@@ -405,5 +411,16 @@ describe('Seller Center while the application is in progress', () => {
       expect(screen.queryByText('page')).not.toBeInTheDocument();
       unmount();
     }
+  });
+
+  it('hides Products and services offering during onboarding when services feature gate is off', async () => {
+    await started();
+    await renderScreen(
+      <RuntimeConfigProvider value={{ storefrontUrl: 'http://shop.test', features: { ...ALL_FEATURES, services: false } }}>
+        <OnboardingWizard slug="business" />
+      </RuntimeConfigProvider>
+    );
+    expect(await screen.findByText('Products')).toBeInTheDocument();
+    expect(screen.queryByText('Products and services')).not.toBeInTheDocument();
   });
 });

@@ -1226,7 +1226,7 @@ func (u *Upstreams) contentRoutes(mux *http.ServeMux) {
 		writeJSON(w, 200, map[string]any{"revision": 7,
 			"socials": []map[string]any{{"network": "instagram", "url": "https://instagram.com/afrotransact", "label": "Instagram"},
 				{"network": "myspace", "url": "https://myspace.com/x", "label": "MySpace"}},
-			"contacts": map[string]any{"phone": "+1 713 555 0100", "phoneE164": "+17135550100", "supportEmail": "help@afrotransact.com", "privacyEmail": "privacy@afrotransact.com",
+			"contacts": map[string]any{"phone": "+1 713 555 0100", "phoneE164": "+17135550100", "supportEmail": "support@afrotransact.com", "privacyEmail": "privacy@afrotransact.com",
 				"accessibilityEmail": "a11y@afrotransact.com", "legalEmail": "legal@afrotransact.com", "pressEmail": "press@afrotransact.com",
 				"partnersEmail": "partners@afrotransact.com", "careersEmail": "jobs@afrotransact.com", "address": "Houston, TX",
 				"postalAddress": map[string]any{"line1": "1 Main", "city": "Houston", "region": "TX", "postalCode": "77002", "country": "US"}},

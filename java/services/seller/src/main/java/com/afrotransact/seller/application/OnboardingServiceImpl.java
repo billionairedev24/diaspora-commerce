@@ -129,8 +129,8 @@ class OnboardingServiceImpl implements OnboardingService {
         ApplicationData data = fillBlanks(ApplicationData.empty(), known, prefilled);
         Organisation org = orgs.insert(Organisation.draft(Ids.org(), kind, null, now));
         orgs.addMember(new OrgMember(org.id(), actor.subject(), kind.ownerRole(), now));
-        Application app = Application.start(Ids.application(), apps.nextReference(), org.id(), actor.subject(), kind,
-                data, prefilled, now);
+        Application app = Application.start(Ids.application(), apps.nextReference(), org.id(), actor.subject(),
+                known.email(), kind, data, prefilled, now);
         if (!apps.insert(app)) {
             throw new SellerStateConflict("seller.application-in-flight",
                     "Your application is being created; reload to continue");
@@ -173,15 +173,16 @@ class OnboardingServiceImpl implements OnboardingService {
      * started before the address was saved); answers the applicant gave are never replaced.
      */
     private Application resumeFilled(Application app, Known known) {
-        if (!app.status().editableByApplicant()) {
+        Application withEmail = app.withApplicantEmail(known.email());
+        if (!withEmail.status().editableByApplicant()) {
+            return withEmail;
+        }
+        Set<String> prefilled = new HashSet<>(withEmail.prefilledFields());
+        ApplicationData next = fillBlanks(withEmail.data(), known, prefilled);
+        if (next.equals(withEmail.data()) && Objects.equals(withEmail.applicantEmail(), app.applicantEmail())) {
             return app;
         }
-        Set<String> prefilled = new HashSet<>(app.prefilledFields());
-        ApplicationData next = fillBlanks(app.data(), known, prefilled);
-        if (next.equals(app.data())) {
-            return app;
-        }
-        return apps.update(app.edit(next, app.currentStep(), prefilled, Instant.now(clock)));
+        return apps.update(withEmail.edit(next, withEmail.currentStep(), prefilled, Instant.now(clock)));
     }
 
     /** Fills the empty prefillable answers from {@code known}, marking each one filled in {@code prefilled}. */
@@ -241,6 +242,7 @@ class OnboardingServiceImpl implements OnboardingService {
             throw new SellerStateConflict("seller.application-locked",
                     "Application " + app.reference() + " is " + app.status() + " and can't be edited");
         }
+        app = app.withApplicantEmail(clean(profiles.current().email()));
         RuleContext ctx = step == OnboardingStep.CATALOG_COMPLIANCE ? views.strictContext(app) : views.context(app);
         ApplicationData data = app.data();
         ApplicationData next = switch (step) {
@@ -290,6 +292,8 @@ class OnboardingServiceImpl implements OnboardingService {
             throw new SellerRuleViolation("seller.application-incomplete",
                     "Some steps are incomplete or invalid; fix the highlighted fields and submit again", errors);
         }
+        app = app.withApplicantEmail(clean(profiles.current().email()));
+        views.checkPlanChoice(app, app.data().plan());
         Instant now = Instant.now(clock);
         boolean resubmission = app.status() == ApplicationStatus.INFO_REQUESTED;
         Application submitted = apps.update(app.submit(now));

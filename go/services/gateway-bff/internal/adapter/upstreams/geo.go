@@ -98,3 +98,14 @@ func (g *geoImpl) RecordInterest(ctx context.Context, in port.InterestRequest) e
 	_, err := call(ctx, g.c, httpclient.Request{Method: http.MethodPost, Path: "/v1/interest", JSON: in, RetryUnsafe: true}, nil)
 	return err
 }
+
+var _ port.ReachAreasClient = (*geoImpl)(nil)
+
+// ReachAreas is geo's GET /v1/reach/areas: active AfroTransact Delivery areas (no drafts/inactive zones).
+func (g *geoImpl) ReachAreas(ctx context.Context) ([]port.GeoReachArea, error) {
+	var out struct {
+		Areas []port.GeoReachArea `json:"areas"`
+	}
+	_, err := call(ctx, g.c, httpclient.Request{Path: "/v1/reach/areas"}, &out)
+	return out.Areas, err
+}

@@ -100,7 +100,7 @@ export function LocationPicker({ open, onOpenChange, anchorRef }: { open: boolea
       try {
         const loc = await api.setDeliveryLocation(input);
         qc.setQueryData(siteKeys.deliveryLocation(), loc);
-        await Promise.all([siteKeys.home(), searchKeys.all, productKeys.all, cartKeys.all, preorderKeys.all, serviceKeys.all].map((queryKey) => qc.invalidateQueries({ queryKey })));
+        await Promise.all([siteKeys.home(), siteKeys.deliveryCoverage(), searchKeys.all, productKeys.all, cartKeys.all, preorderKeys.all, serviceKeys.all].map((queryKey) => qc.invalidateQueries({ queryKey })));
         onOpenChange(false);
         toast.show(t('location.delivering', { label: loc.label }));
         router.refresh();

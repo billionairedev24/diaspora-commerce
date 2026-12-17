@@ -8408,6 +8408,10 @@ export interface components {
             redemptions: number;
             /** @enum {string} */
             status: "ACTIVE" | "PAUSED" | "ENDED";
+            /** @enum {string} */
+            targetType?: "GENERIC" | "SPECIFIC";
+            allowedUserIds?: string[];
+            allowedEmails?: string[];
             createdBy?: string | null;
             /** Format: date-time */
             createdAt?: string | null;
@@ -8432,6 +8436,10 @@ export interface components {
             maxRedemptions?: number | null;
             /** @enum {string|null} */
             status?: "ACTIVE" | "PAUSED" | "ENDED" | null;
+            /** @enum {string|null} */
+            targetType?: "GENERIC" | "SPECIFIC" | null;
+            allowedUserIds?: string[];
+            allowedEmails?: string[];
             /** Format: int64 */
             expectedVersion?: number | null;
         };

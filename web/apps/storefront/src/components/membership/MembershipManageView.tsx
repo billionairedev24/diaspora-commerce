@@ -38,6 +38,7 @@ import { useState } from 'react';
 import { AccountHeader } from '@/components/account/AccountHeader';
 import { type MessageKey, useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
+import { siteQueries } from '@/lib/api/queries';
 
 import { BenefitList } from './BenefitList';
 import styles from './Membership.module.css';
@@ -65,7 +66,9 @@ export function MembershipManageView() {
   const api = browserApi();
   const qc = useQueryClient();
   const toast = useToast();
-  const account = useQuery(membershipQueries.account(api));
+  const siteConfig = useQuery(siteQueries.config(api));
+  const membershipDisabled = !siteConfig.isPending && siteConfig.data?.membershipEnabled === false;
+  const account = useQuery({ ...membershipQueries.account(api), enabled: !membershipDisabled });
   const uses = useQuery({ ...membershipQueries.benefits(api), enabled: account.data?.member === true });
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'cancel' | 'refund' | null>(null);
@@ -115,6 +118,16 @@ export function MembershipManageView() {
 
   const header = <AccountHeader title={t('mem.manage.title')} crumb={t('account.membership')} actions={<Link href="/membership" className={textLinkClassName}>{t('mem.title')}</Link>} />;
 
+  if (membershipDisabled) {
+    return (
+      <FlatPage>
+        <AccountHeader title={t('mem.manage.title')} crumb={t('account.membership')} />
+        <Message tone="muted" testId="membership-unavailable">
+          {t('mem.unavailable')}
+        </Message>
+      </FlatPage>
+    );
+  }
   if (account.isPending) {
     return (
       <FlatPage>

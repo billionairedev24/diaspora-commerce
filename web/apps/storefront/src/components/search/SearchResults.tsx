@@ -241,8 +241,8 @@ export function SearchResults({ heading }: { heading?: string } = {}) {
               <strong>{t('error.title')}</strong> <button type="button" className="link-button" onClick={() => void refetch()}>{t('error.retry')}</button>
             </div>
           ) : total === 0 ? (
-            <div className={styles.empty}>
-              <strong>{t('results.empty')}</strong> {t('results.emptyHint')}
+            <div className={styles.empty} data-testid="results-empty">
+              <strong>{query.q ? t('results.emptyQuery', { term: query.q }) : t('results.empty')}</strong> {t('results.emptyHint')}
             </div>
           ) : (
             <ul className={`${styles.grid} ${isFetching && !isFetchingNextPage ? styles.stale : ''}`} aria-busy={isFetching} data-testid="results-grid">

@@ -47,6 +47,7 @@ func (h *handlersImpl) Register(mux *http.ServeMux, public, authenticated func(h
 	mux.Handle("GET /v1/reverse", public(http.HandlerFunc(h.reverseGeocode)))
 	mux.Handle("GET /v1/zones/covering", public(http.HandlerFunc(h.covering)))
 	mux.Handle("GET /v1/reach/state", public(http.HandlerFunc(h.stateReach)))
+	mux.Handle("GET /v1/reach/areas", public(http.HandlerFunc(h.publicReachAreas)))
 	mux.Handle("POST /v1/distance", public(http.HandlerFunc(h.distance)))
 	mux.Handle("POST /v1/distance/batch", public(http.HandlerFunc(h.distanceBatch)))
 	mux.Handle("POST /v1/geocode", public(http.HandlerFunc(h.geocode)))
@@ -236,6 +237,76 @@ func (h *handlersImpl) stateReach(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"country": country, "state": state, "miles": miles})
+}
+
+type publicReachArea struct {
+	Kind        string  `json:"kind"`
+	Name        string  `json:"name"`
+	RadiusMiles float64 `json:"radiusMiles"`
+	State       string  `json:"state,omitempty"`
+	Country     string  `json:"country,omitempty"`
+}
+
+// publicReachAreas answers GET /v1/reach/areas with every active AfroTransact driver coverage area set by staff
+// (city circles, state-wide distances, and legacy active delivery zones; drafts/inactive zones are excluded).
+func (h *handlersImpl) publicReachAreas(w http.ResponseWriter, r *http.Request) {
+	deliv, err := h.zones.List(r.Context(), domain.ZoneDelivery, "")
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	states, err := h.zones.List(r.Context(), domain.ZoneServiceArea, StateReachOwner)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	best := map[string]publicReachArea{}
+	put := func(a publicReachArea) {
+		k := a.Kind + "|" + a.Name
+		if prev, ok := best[k]; !ok || a.RadiusMiles > prev.RadiusMiles {
+			best[k] = a
+		}
+	}
+	for _, z := range deliv {
+		if !z.Active || z.RadiusMiles <= 0 || strings.TrimSpace(z.Name) == "" {
+			continue
+		}
+		kind, state := "ZONE", ""
+		if z.OwnerID == "reach:city" {
+			kind = "CITY"
+		}
+		if _, after, ok := strings.Cut(z.Name, ","); ok {
+			st := strings.TrimSpace(after)
+			if len(st) == 2 {
+				state = strings.ToUpper(st)
+			}
+		}
+		put(publicReachArea{Kind: kind, Name: strings.TrimSpace(z.Name), RadiusMiles: z.RadiusMiles, State: state, Country: "US"})
+	}
+	for _, z := range states {
+		if !z.Active || z.OwnerID != StateReachOwner || z.RadiusMiles <= 0 {
+			continue
+		}
+		cc, st, ok := strings.Cut(strings.TrimSpace(z.Name), ":")
+		if !ok || strings.TrimSpace(st) == "" {
+			continue
+		}
+		cc, st = strings.ToUpper(strings.TrimSpace(cc)), strings.ToUpper(strings.TrimSpace(st))
+		put(publicReachArea{Kind: "STATE", Name: st, RadiusMiles: z.RadiusMiles, State: st, Country: cc})
+	}
+	areas := make([]publicReachArea, 0, len(best))
+	for _, a := range best {
+		areas = append(areas, a)
+	}
+	order := map[string]int{"CITY": 0, "ZONE": 1, "STATE": 2}
+	slices.SortFunc(areas, func(a, b publicReachArea) int {
+		if order[a.Kind] != order[b.Kind] {
+			return order[a.Kind] - order[b.Kind]
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	w.Header().Set("Cache-Control", "public, max-age=60")
+	writeJSON(w, http.StatusOK, map[string]any{"areas": areas})
 }
 
 type distanceRequest struct {

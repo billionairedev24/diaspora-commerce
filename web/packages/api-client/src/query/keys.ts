@@ -11,7 +11,8 @@ export const siteKeys = {
   navigation: () => [...siteKeys.all, 'navigation'] as const,
   recentlyViewedRail: (atins: readonly string[]) => [...siteKeys.all, 'recently-viewed-rail', ...atins] as const,
   recentlyViewed: (atins: readonly string[]) => [...siteKeys.all, 'recently-viewed', ...atins] as const,
-  deliveryLocation: () => [...siteKeys.all, 'delivery-location'] as const
+  deliveryLocation: () => [...siteKeys.all, 'delivery-location'] as const,
+  deliveryCoverage: () => [...siteKeys.all, 'delivery-coverage'] as const
 };
 
 export const legalKeys = {

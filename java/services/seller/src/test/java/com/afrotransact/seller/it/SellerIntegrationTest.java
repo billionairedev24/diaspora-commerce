@@ -203,7 +203,8 @@ abstract class SellerIntegrationTest {
         TestActors.as(TestActors.applicant(user));
         onboarding.start(OrgKind.SELLER);
         onboarding.saveStep(OnboardingStep.BUSINESS, StepInput.business(new BusinessSection(offering,
-                EntityType.SINGLE_MEMBER_LLC, "US", "Store " + user, user + "@example.com", "+17132490142", null)));
+                EntityType.SINGLE_MEMBER_LLC, "US", "Store " + user, user + "@example.com", "+17132490142", null,
+                new BusinessSection.Branding("West African goods", null, null))));
         onboarding.saveStep(OnboardingStep.BUSINESS_DETAILS, StepInput.businessDetails(new BusinessDetailsInput(null,
                 null, "Store " + user + " LLC", null, "12-3456789", null, "TX", LocalDate.of(2020, 1, 1), ADDRESS,
                 "asset-formation", null)));

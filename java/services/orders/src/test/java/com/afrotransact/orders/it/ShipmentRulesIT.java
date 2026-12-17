@@ -109,10 +109,16 @@ class ShipmentRulesIT extends OrdersIntegrationTest {
         Order order = placedOrder(customer, UUID.randomUUID().toString(),
                 spec(org, FulfilmentType.SELLER_FULFILLED, DeliveryMethod.CARRIER),
                 spec(id("org-2"), FulfilmentType.SELLER_FULFILLED, DeliveryMethod.CARRIER));
+        // Even hours after ordering, an unpacked shipment stays cancellable with no arbitrary time cutoff.
+        jdbc.sql("update customer_order set placed_at = now() - interval '6 hours' where id = :id")
+                .param("id", UUID.fromString(order.id())).update();
         String first = order.shipments().get(0).id();
         String second = order.shipments().get(1).id();
 
         TestSupport.as(TestSupport.customer(customer));
+        JsonNode beforeCancel = ok(send("GET", "/v1/orders/" + order.number(), null));
+        assertThat(beforeCancel.path("shipments").get(0).path("cancellable").asBoolean()).isTrue();
+        assertThat(beforeCancel.path("shipments").get(0).path("cancellableUntil").isNull()).isTrue();
         JsonNode view = ok(send("POST", "/v1/orders/" + order.number() + "/shipments/" + first + "/cancel",
                 "{\"reason\":\"Changed my mind\"}"));
         assertThat(view.path("orderNumber").asString()).isEqualTo(order.number());

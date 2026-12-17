@@ -423,7 +423,7 @@ function seed(now: Date): MockStaffDb {
       revision: 14,
       supportPhone: '+18324300000',
       supportPhoneDisplay: '(832) 430-0000',
-      supportEmail: 'help@afrotransact.com',
+      supportEmail: 'support@afrotransact.com',
       addressName: DEFAULT_SITE_ADDRESS.name,
       addressLine1: DEFAULT_SITE_ADDRESS.line1,
       addressLine2: DEFAULT_SITE_ADDRESS.line2,
@@ -641,7 +641,7 @@ function seed(now: Date): MockStaffDb {
     rec('mem-2', { customerId: customers[1]?.id ?? 'cus-1001', customerName: customers[1]?.name ?? 'Kofi Mensah', tierCode: 'plus', tierName: 'Plus', status: 'TRIALING', interval: 'Yearly', priceMinor: 9900, source: 'Paid', startedAt: ago(3, 0), periodEnd: ago(-11, 0), cancelAtPeriodEnd: 'No', refundPossible: 'No', refundWhy: 'Not paid' }, [], [])
   ];
   const membershipSettings = [
-    rec('membership', { refundWindowDays: 7, retryText: '1, 3, 5', updatedByName: 'Platform Admin', updatedAt: ago(20, 0), version: 2 }, [], [
+    rec('membership', { enabled: false, enabledLabel: 'Hidden (off)', refundWindowDays: 7, retryText: '1, 3, 5', updatedByName: 'Platform Admin', updatedAt: ago(20, 0), version: 2 }, [], [
       { id: 'sh-1', changedAt: ago(20, 0), changedByName: 'Platform Admin', reason: 'Launch rules: seven day refund window' }
     ])
   ];

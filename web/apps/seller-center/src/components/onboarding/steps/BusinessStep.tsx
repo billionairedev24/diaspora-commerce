@@ -6,13 +6,15 @@ import { useImperativeHandle } from 'react';
 
 import { sellerApi } from '@/lib/api';
 import { businessValues, ENTITY_TYPES, fieldId, isPrefilled, OFFERINGS, toBusinessInput, validateBusiness } from '@/lib/onboarding-form';
+import { useFeatures } from '@/lib/runtime-config';
 
 import { BrandColourField } from '../../ui/BrandColourField';
-import { Cell, ChoiceCards, FieldGrid, FromAccount, Optional, StepErrors, type StepProps, useStepForm } from '../WizardKit';
+import { Cell, ChoiceCards, FieldGrid, FromAccount, StepErrors, type StepProps, useStepForm } from '../WizardKit';
 import { LogoField } from './LogoField';
 
 /** Step 1 "Your business": what you offer, how you're organised, and how shoppers and our team reach you. */
 export function BusinessStep({ status, ref }: StepProps) {
+  const { services } = useFeatures();
   const kind = status.kind;
   const form = status.form;
   const disabled = !form.editable;
@@ -30,7 +32,9 @@ export function BusinessStep({ status, ref }: StepProps) {
       )
   }));
 
-  const offerings = OFFERINGS.filter((o) => (kind === 'PROVIDER' ? o.value !== 'PRODUCTS' : o.value !== 'SERVICES'));
+  const offerings = OFFERINGS.filter((o) =>
+    !services && kind !== 'PROVIDER' ? o.value === 'PRODUCTS' : kind === 'PROVIDER' ? o.value !== 'PRODUCTS' : o.value !== 'SERVICES'
+  );
   return (
     <div className="flex flex-col gap-4">
       <StepErrors errors={f.errors} submitCount={f.submitCount} />
@@ -100,12 +104,7 @@ export function BusinessStep({ status, ref }: StepProps) {
         <Cell span={12}>
           <Field
             id={fieldId('description')}
-            label={
-              <>
-                What you {kind === 'PROVIDER' ? 'provide' : 'sell'}
-                <Optional />
-              </>
-            }
+            label={<>What you {kind === 'PROVIDER' ? 'provide' : 'sell'}</>}
             help="A few sentences. We make a simple page for your business from this and your brand, and give it to Stripe as your website."
             error={f.errors.description}
           >

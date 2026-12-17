@@ -18,7 +18,7 @@ function fill(markdown: string): string {
   const cfg = getLiveSiteConfig();
   const c = cfg.contacts;
   const values: Record<string, string> = {
-    phone: c.phone, support: 'help@afrotransact.com', privacy: c.privacyEmail, legal: c.legalEmail, accessibility: c.accessibilityEmail, address: c.address,
+    phone: c.phone, support: c.supportEmail, privacy: c.privacyEmail, legal: c.legalEmail, accessibility: c.accessibilityEmail, address: c.address,
     smsProgramName: cfg.smsProgramName
   };
   return markdown.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (m, k: string) => values[k] ?? m);

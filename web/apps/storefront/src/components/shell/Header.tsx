@@ -96,10 +96,12 @@ export function Header() {
   const { data: location } = useQuery(siteQueries.deliveryLocation(api));
   // What exists right now: the department bar, the All menu and the Services, Deals and Brand entries all follow the gateway's live counts.
   const { data: navData } = useQuery(siteQueries.navigation(api));
+  const { data: siteConfig } = useQuery(siteQueries.config(api));
+  const membershipOn = siteConfig?.membershipEnabled === true;
   const { data: cart } = useQuery(cartQueries.current(api));
   const { data: me } = useQuery(accountQueries.me(api));
-  // The member badge (S323): the tier's name, only for a signed-in shopper who has the benefits now.
-  const { data: member } = useQuery({ ...membershipQueries.account(api), enabled: me?.authenticated === true });
+  // The member badge (S323): the tier's name, only for a signed-in shopper when membership is enabled.
+  const { data: member } = useQuery({ ...membershipQueries.account(api), enabled: me?.authenticated === true && membershipOn });
   const [locOpen, setLocOpen] = useState(false);
   const locRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
@@ -133,7 +135,7 @@ export function Header() {
             <SearchBox />
           </div>
           <span className={styles.spacer} />
-          <AccountMenu me={me} memberTier={member?.member ? (member.tier?.name ?? null) : null} />
+          <AccountMenu me={me} memberTier={membershipOn && member?.member ? (member.tier?.name ?? null) : null} />
           <Link href="/cart" className={styles.chromeBtn} aria-label={t('header.cartAria', { count })}>
             <span className={styles.cartIcon}>
               <ShoppingCart size={30} aria-hidden />

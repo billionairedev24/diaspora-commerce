@@ -10,6 +10,7 @@ POST /v1/distance | PUBLIC | stateless calculation on the caller's own points | 
 POST /v1/distance/batch | PUBLIC | stateless calculation, capped at 100 destinations | n/a
 POST /v1/geocode | PUBLIC | stateless calculation | n/a
 GET /v1/reach/state | PUBLIC | the state-wide delivery distance in miles (shown at checkout and to sellers) | n/a
+GET /v1/reach/areas | PUBLIC | active driver delivery coverage areas (draft and inactive zones are excluded) | TestPublicReachAreasExcludesInactiveZones
 POST /v1/interest | PUBLIC | a shopper leaves an email to hear when we reach their place: write-only, always the same 202, rate-limited, nothing is returned | TestInterestIsWriteOnlyForThePublicAndStaffReadOnly
 GET /v1/interest | STAFF_ONLY | geo:zones:write (staff roles only); contact data is never public | TestInterestIsWriteOnlyForThePublicAndStaffReadOnly
 GET /v1/zones | ORG_SCOPED_LIST | signed-in only; callers without geo:zones:write see active zones only (drafts are staff data) | TestZoneListHidesDraftZonesFromEveryoneWithoutZoneWrite

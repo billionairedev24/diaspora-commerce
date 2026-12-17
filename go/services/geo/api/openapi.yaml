@@ -182,6 +182,32 @@ paths:
           description: Distance
           content: {application/json: {schema: {type: object, properties: {country: {type: string}, state: {type: string}, miles: {type: number}}}}}
         '400': {$ref: '#/components/responses/Problem'}
+  /v1/reach/areas:
+    get:
+      tags: [Zones]
+      operationId: publicReachAreas
+      summary: Active AfroTransact Delivery coverage areas (cities, zones, state-wide distances)
+      security: []
+      responses:
+        '200':
+          description: Active delivery coverage areas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [areas]
+                properties:
+                  areas:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, name, radiusMiles]
+                      properties:
+                        kind: {type: string, enum: [CITY, ZONE, STATE]}
+                        name: {type: string}
+                        radiusMiles: {type: number}
+                        state: {type: string}
+                        country: {type: string}
   /v1/interest:
     post:
       tags: [Zones]

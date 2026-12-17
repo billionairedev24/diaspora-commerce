@@ -59,12 +59,17 @@ class DefaultApplicationRulesTest {
     @Test
     void phoneIsNormalisedToE164AndMustBeAValidNumber() {
         Validated<BusinessSection> ok = rules.business(new BusinessSection(Offering.PRODUCTS,
-                EntityType.SOLE_PROPRIETOR, "us", "Ade's Kitchen", "Ade@Example.com", "(713) 249-0142", null),
-                SELLER, true);
+                EntityType.SOLE_PROPRIETOR, "us", "Ade's Kitchen", "Ade@Example.com", "(713) 249-0142", null,
+                new BusinessSection.Branding("Nigerian foods", null, null)), SELLER, true);
         assertThat(ok.errors()).isEmpty();
         assertThat(ok.value().phone()).isEqualTo("+17132490142");
         assertThat(ok.value().country()).isEqualTo("US");
         assertThat(ok.value().contactEmail()).isEqualTo("ade@example.com");
+
+        Validated<BusinessSection> missingDesc = rules.business(new BusinessSection(Offering.PRODUCTS,
+                EntityType.SOLE_PROPRIETOR, "us", "Ade's Kitchen", "Ade@Example.com", "(713) 249-0142", null),
+                SELLER, true);
+        assertThat(missingDesc.errors()).containsOnlyKeys("business.branding.description");
 
         Validated<BusinessSection> bad = rules.business(new BusinessSection(null, null, null, null, null, "12345",
                 null), SELLER, false);

@@ -86,6 +86,7 @@ func TestContractConformance(t *testing.T) {
 	b.do("POST", "/v1/newsletter/subscriptions", map[string]any{"email": "ada@example.com"})
 	b.do("POST", "/v1/newsletter/subscriptions", map[string]any{"email": "nope"})
 	b.do("GET", "/v1/delivery-location", nil)
+	b.do("GET", "/v1/delivery-coverage", nil)
 	b.do("PUT", "/v1/delivery-location", map[string]any{"zip": "77042"})
 	b.do("PUT", "/v1/delivery-location", map[string]any{"zip": "99999"})
 	b.do("GET", "/v1/geo/address-suggestions?q=9800", nil)

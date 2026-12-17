@@ -169,10 +169,10 @@ class MembershipTest {
 
     @Test
     void settingsKeepTheRetryScheduleShort() {
-        assertThatThrownBy(() -> new MembershipSettings(7, List.of(1, 2, 3, 4, 5, 6, 7), "x", T0, 0))
+        assertThatThrownBy(() -> new MembershipSettings(true, 7, List.of(1, 2, 3, 4, 5, 6, 7), "x", T0, 0))
                 .isInstanceOf(PaymentsRuleViolation.class);
-        assertThatThrownBy(() -> new MembershipSettings(90, List.of(1), "x", T0, 0))
+        assertThatThrownBy(() -> new MembershipSettings(true, 90, List.of(1), "x", T0, 0))
                 .isInstanceOf(PaymentsRuleViolation.class);
-        assertThat(new MembershipSettings(7, List.of(1, 3, 5), "x", T0, 0).retryDays()).containsExactly(1, 3, 5);
+        assertThat(new MembershipSettings(false, 7, List.of(1, 3, 5), "x", T0, 0).retryDays()).containsExactly(1, 3, 5);
     }
 }

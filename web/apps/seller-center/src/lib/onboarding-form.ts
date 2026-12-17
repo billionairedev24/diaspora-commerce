@@ -164,7 +164,8 @@ export function validateBusiness(v: BusinessValues, kind: OrgKind): Errors {
   else if (name.length < 2 || name.length > 80) e.storeName = '2 to 80 characters';
   if (!EMAIL.test(v.contactEmail.trim())) e.contactEmail = 'Enter a valid email address';
   if (digitsOf(v.phone).length !== 10) e.phone = 'Enter a 10-digit US mobile number';
-  if (v.description.length > 500) e.description = 'At most 500 characters';
+  if (!v.description.trim()) e.description = kind === 'PROVIDER' ? 'Describe what you provide' : 'Describe what you sell';
+  else if (v.description.length > 500) e.description = 'At most 500 characters';
   if (v.brandColor.trim() && normaliseHex(v.brandColor) === null) e.brandColor = 'Choose a colour from the list, or enter a hex code';
   if (v.logoUrl.trim() && !isLogoAddress(v.logoUrl)) e.logoUrl = 'We couldn’t use this logo. Remove it and upload it again, or continue without a logo.';
   return e;

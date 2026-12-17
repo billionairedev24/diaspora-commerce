@@ -63,6 +63,8 @@ type SiteService interface {
 	HelpArticles(ctx context.Context, q domain.HelpQuery) (domain.HelpArticlePage, error)
 	// HelpArticle is one published help page (domain.HelpHub is the help center hub); unknown pages are 404.
 	HelpArticle(ctx context.Context, slug string) (domain.HelpArticle, error)
+	// DeliveryCoverage returns live active driver coverage areas, active platform pickup locations, and current ZIP status.
+	DeliveryCoverage(ctx context.Context, c *domain.Caller) domain.DeliveryCoverage
 	// RecordConsent stores the caller's cookie choice under the BFF-chosen subject; secGPC is the Sec-GPC header.
 	RecordConsent(ctx context.Context, c *domain.Caller, in domain.ConsentChoice, secGPC bool) (domain.ConsentRecord, error)
 	// SubmitPrivacyRequest validates and forwards a privacy request (the signed-in account is attached).
@@ -101,15 +103,28 @@ type SiteDeps struct {
 	Wishlist port.WishlistSignals
 	// Cart (optional): a signed-in shopper's cart products are left out of discovery modules. Read per request, never stored.
 	Cart port.CartClient
+	// Membership & Tokens (optional): controls whether AfroTransact+ membership is live (Settings > Membership).
+	Membership port.MembershipClient
+	Tokens     port.ServiceTokens
+	// GeoReach & Delivery (optional): feed active driver zones and pickup hubs for /v1/delivery-coverage.
+	GeoReach port.ReachAreasClient
+	Delivery port.DeliveryFactsClient
+}
+
+type coverageSnapshot struct {
+	areas        []domain.DeliveryCoverageArea
+	pickupPoints []domain.DeliveryPickupPoint
 }
 
 type siteServiceImpl struct {
-	d             SiteDeps
-	settingsCache *ttlCache[domain.HomeSettings]
-	registryCache *ttlCache[[]domain.CommunityEntry]
-	snapCache     *ttlCache[homeSnapshot]
-	poolCache     *ttlCache[[]domain.ProductSummary]
-	nearCache     *ttlCache[[]port.UpBkListing]
+	d               SiteDeps
+	settingsCache   *ttlCache[domain.HomeSettings]
+	registryCache   *ttlCache[[]domain.CommunityEntry]
+	snapCache       *ttlCache[homeSnapshot]
+	poolCache       *ttlCache[[]domain.ProductSummary]
+	nearCache       *ttlCache[[]port.UpBkListing]
+	membershipCache *ttlCache[bool]
+	coverageCache   *ttlCache[coverageSnapshot]
 	prevMu        sync.Mutex
 	prevShown     map[string]bool
 	attrMu        sync.Mutex
@@ -128,7 +143,112 @@ func NewSiteService(d SiteDeps) SiteService {
 	return &siteServiceImpl{d: d, prevShown: map[string]bool{},
 		settingsCache: newTTLCache[domain.HomeSettings](fresh, stale), registryCache: newTTLCache[[]domain.CommunityEntry](fresh, stale),
 		snapCache: newTTLCache[homeSnapshot](fresh, stale), poolCache: newTTLCache[[]domain.ProductSummary](fresh, stale),
-		nearCache: newTTLCache[[]port.UpBkListing](fresh, stale)}
+		nearCache:       newTTLCache[[]port.UpBkListing](fresh, stale),
+		membershipCache: newTTLCache[bool](10*time.Second, 30*time.Second),
+		coverageCache:   newTTLCache[coverageSnapshot](fresh, stale)}
+}
+
+func (s *siteServiceImpl) membershipEnabled(ctx context.Context) bool {
+	if s.d.Membership == nil {
+		return true
+	}
+	v, _, err := s.membershipCache.get("enabled", s.d.Clock.now(), func() (bool, error) {
+		bearer := ""
+		callCtx := port.WithServiceBearer(ctx)
+		if s.d.Tokens != nil {
+			t, terr := s.d.Tokens.Token(ctx, GuestMembershipOfferScope)
+			if terr != nil {
+				return false, terr
+			}
+			bearer = t
+		}
+		tiers, derr := s.d.Membership.Tiers(callCtx, bearer)
+		if derr != nil {
+			return false, derr
+		}
+		return len(tiers) > 0, nil
+	})
+	if err != nil {
+		s.d.Log.InfoContext(ctx, "membership status check failed; hiding membership surfaces", "error", err)
+		return false
+	}
+	return v
+}
+
+// DeliveryCoverage returns live active AfroTransact driver zones, active platform pickup counters/lockers, and the
+// caller's current deliver-to status (best effort per upstream).
+func (s *siteServiceImpl) DeliveryCoverage(ctx context.Context, c *domain.Caller) domain.DeliveryCoverage {
+	loc := s.d.Location.Current(ctx, c)
+	snap, _, err := s.coverageCache.get("coverage", s.d.Clock.now(), func() (coverageSnapshot, error) {
+		out := coverageSnapshot{
+			areas:        []domain.DeliveryCoverageArea{},
+			pickupPoints: []domain.DeliveryPickupPoint{},
+		}
+		if s.d.GeoReach != nil {
+			if areas, aerr := s.d.GeoReach.ReachAreas(ctx); aerr == nil {
+				for _, a := range areas {
+					out.areas = append(out.areas, domain.DeliveryCoverageArea{
+						Kind: a.Kind, Name: a.Name, RadiusMiles: a.RadiusMiles, State: a.State, Country: a.Country,
+					})
+				}
+			} else {
+				s.d.Log.WarnContext(ctx, "reach areas lookup failed", "error", aerr)
+			}
+		}
+		if s.d.Delivery != nil {
+			if pts, perr := s.d.Delivery.PickupLocations(ctx, "", ""); perr == nil {
+				for _, p := range pts {
+					if !p.Active {
+						continue
+					}
+					street := strings.TrimSpace(p.Address.Line1)
+					if l2 := strings.TrimSpace(p.Address.Line2); l2 != "" {
+						street += ", " + l2
+					}
+					locPart := strings.TrimSpace(p.Address.City)
+					if p.Address.State != "" {
+						if locPart != "" {
+							locPart += ", "
+						}
+						locPart += p.Address.State
+					}
+					if p.Address.PostalCode != "" {
+						locPart += " " + p.Address.PostalCode
+					}
+					addr := strings.TrimSpace(street)
+					if locPart = strings.TrimSpace(locPart); locPart != "" {
+						if addr != "" {
+							addr += ", "
+						}
+						addr += locPart
+					}
+					out.pickupPoints = append(out.pickupPoints, domain.DeliveryPickupPoint{
+						ID: p.ID, Name: p.Name, Kind: p.Kind, Address: addr,
+						City: p.Address.City, State: p.Address.State, PostalCode: p.Address.PostalCode, ReadyHours: p.ReadyHours,
+					})
+				}
+			} else {
+				s.d.Log.WarnContext(ctx, "pickup locations lookup failed", "error", perr)
+			}
+		}
+		return out, nil
+	})
+	if err != nil {
+		snap = coverageSnapshot{areas: []domain.DeliveryCoverageArea{}, pickupPoints: []domain.DeliveryPickupPoint{}}
+	}
+	return domain.DeliveryCoverage{
+		Location:     loc,
+		Areas:        orEmptySlice(snap.areas),
+		PickupPoints: orEmptySlice(snap.pickupPoints),
+		CarrierNames: []string{"USPS", "UPS", "FedEx"},
+	}
+}
+
+func orEmptySlice[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
 }
 
 // SiteConfig maps content's public site configuration onto the contract and merges identity's enabled social
@@ -146,7 +266,8 @@ func (s *siteServiceImpl) SiteConfig(ctx context.Context) (domain.SiteConfig, er
 	} else {
 		s.d.Log.InfoContext(ctx, "identity providers unavailable; social sign-in shown as disabled", "error", err)
 	}
-	body, err := json.Marshal(siteConfigBody(cfg, enabled))
+	membershipOn := s.membershipEnabled(ctx)
+	body, err := json.Marshal(siteConfigBody(cfg, enabled, membershipOn))
 	if err != nil {
 		return domain.SiteConfig{}, fmt.Errorf("encode site config: %w", err)
 	}
@@ -156,7 +277,7 @@ func (s *siteServiceImpl) SiteConfig(ctx context.Context) (domain.SiteConfig, er
 
 var socialNetworks = map[string]bool{"tiktok": true, "instagram": true, "facebook": true, "x": true, "youtube": true, "linkedin": true, "whatsapp": true}
 
-func siteConfigBody(c port.ContentSiteConfig, enabled map[string]bool) map[string]any {
+func siteConfigBody(c port.ContentSiteConfig, enabled map[string]bool, membershipEnabled bool) map[string]any {
 	str := func(k string) string {
 		v, _ := c.Contacts[k].(string)
 		return v
@@ -193,7 +314,8 @@ func siteConfigBody(c port.ContentSiteConfig, enabled map[string]bool) map[strin
 	return map[string]any{
 		"revision": c.Revision,
 		"socials":  socials,
-		"contacts": map[string]string{"phone": str("phone"), "phoneE164": str("phoneE164"), "privacyEmail": str("privacyEmail"), "accessibilityEmail": str("accessibilityEmail"),
+		"contacts": map[string]string{"phone": str("phone"), "phoneE164": str("phoneE164"), "supportEmail": firstNonEmpty(str("supportEmail"), "support@afrotransact.com"),
+			"privacyEmail": str("privacyEmail"), "accessibilityEmail": str("accessibilityEmail"),
 			"legalEmail": str("legalEmail"), "pressEmail": str("pressEmail"), "partnersEmail": str("partnersEmail"), "address": str("address")},
 		"legal":             legal,
 		"identityProviders": providers,
@@ -201,8 +323,9 @@ func siteConfigBody(c port.ContentSiteConfig, enabled map[string]bool) map[strin
 		"market": map[string]string{"code": firstNonEmpty(c.Market.Code, "us"), "currency": firstNonEmpty(c.Market.Currency, domain.Currency),
 			"country": firstNonEmpty(c.Market.Country, "US")},
 		"appLinks":       map[string]*string{"ios": strPtr(c.AppLinks.IOS), "android": strPtr(c.AppLinks.Android)},
-		"paymentMethods": orEmpty(c.PaymentMethods),
-		"smsProgramName": c.SMSProgramName,
+		"paymentMethods":    orEmpty(c.PaymentMethods),
+		"smsProgramName":    c.SMSProgramName,
+		"membershipEnabled": membershipEnabled,
 	}
 }
 

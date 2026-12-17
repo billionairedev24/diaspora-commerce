@@ -12,27 +12,34 @@ import { ErrorState, problemMessage } from '@/components/ui/States';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { useT } from '@/i18n/t';
 import { humanize, shortDate } from '@/lib/format';
+import { useFeatures } from '@/lib/runtime-config';
 
 import { errorsOf, intOf, plansApi, STATUS_TONE, type T, usePlanRights } from './kit';
 
 const dayOf = (iso: string | null) => (iso ? iso.slice(0, 10) : '');
 const isoOf = (day: string, end = false) => (day ? `${day}T${end ? '23:59:59' : '00:00:00'}Z` : null);
+const parseList = (raw: string) => raw.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
 
 /** A campaign matches by promo code (entered on the onboarding Plan step) or by sign-up window; the longest trial wins. */
 function CampaignDialog({ campaign, open, onClose, t }: { campaign: StaffTrialCampaign | null; open: boolean; onClose: () => void; t: T }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const { services } = useFeatures();
   const plans = useQuery(staffPlanQueries.plans(plansApi()));
   const [f, setF] = useState(() => ({
     name: campaign?.name ?? '', promoCode: campaign?.promoCode ?? '', trialDays: String(campaign?.trialDays ?? 60), signupFrom: dayOf(campaign?.signupFrom ?? null),
-    signupTo: dayOf(campaign?.signupTo ?? null), kind: campaign?.kind ?? '', eligiblePlans: campaign?.eligiblePlans ?? [], maxRedemptions: campaign?.maxRedemptions == null ? '' : String(campaign.maxRedemptions)
+    signupTo: dayOf(campaign?.signupTo ?? null), kind: campaign?.kind ?? '', eligiblePlans: campaign?.eligiblePlans ?? [], maxRedemptions: campaign?.maxRedemptions == null ? '' : String(campaign.maxRedemptions),
+    targetType: campaign?.targetType ?? 'GENERIC', allowedEmails: (campaign?.allowedEmails ?? []).join(', '), allowedUserIds: (campaign?.allowedUserIds ?? []).join(', ')
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: () => {
+      const targetType = f.targetType as 'GENERIC' | 'SPECIFIC';
       const body = {
         name: f.name.trim(), promoCode: f.promoCode.trim() || null, trialDays: intOf(f.trialDays) ?? 0, signupFrom: isoOf(f.signupFrom), signupTo: isoOf(f.signupTo, true),
-        kind: (f.kind || null) as 'SELLER' | 'PROVIDER' | null, eligiblePlans: f.eligiblePlans, maxRedemptions: intOf(f.maxRedemptions), expectedVersion: campaign?.version ?? null
+        kind: (f.kind || null) as 'SELLER' | 'PROVIDER' | null, eligiblePlans: f.eligiblePlans, maxRedemptions: intOf(f.maxRedemptions),
+        targetType, allowedEmails: targetType === 'SPECIFIC' ? parseList(f.allowedEmails) : [], allowedUserIds: targetType === 'SPECIFIC' ? parseList(f.allowedUserIds) : [],
+        expectedVersion: campaign?.version ?? null
       };
       return campaign ? plansApi().updateCampaign(campaign.id, body) : plansApi().createCampaign(body);
     },
@@ -52,6 +59,14 @@ function CampaignDialog({ campaign, open, onClose, t }: { campaign: StaffTrialCa
     setErrors({});
     save.mutate();
   };
+  const kindOptions = [
+    { value: '', label: t('st.plans.kind.ANY') },
+    { value: 'SELLER', label: t('st.plans.kind.SELLER') },
+    ...(services || f.kind === 'PROVIDER' ? [{ value: 'PROVIDER', label: t('st.plans.kind.PROVIDER') }] : [])
+  ];
+  const eligiblePlanChoices = (plans.data ?? [])
+    .filter((p) => services || p.kind !== 'PROVIDER' || f.eligiblePlans.includes(p.code))
+    .map((p) => ({ code: p.code, name: p.name }));
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title={campaign ? t('st.plans.editCampaign') : t('st.plans.newCampaign')} description={t('st.plans.campaignHelp')} width={560} closeLabel={t('st.plans.close')}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-2">
@@ -62,13 +77,20 @@ function CampaignDialog({ campaign, open, onClose, t }: { campaign: StaffTrialCa
             setF((x) => ({ ...x, promoCode: v }));
           }} />
           <TextField id="tc-days" label={t('st.plans.trialDays')} inputMode="numeric" value={f.trialDays} error={errors.trialDays} onChange={set('trialDays')} />
+          <Select id="tc-target" label={t('st.plans.target')} value={f.targetType} error={errors.targetType} onChange={set('targetType')}
+            options={[{ value: 'GENERIC', label: t('st.plans.target.GENERIC') }, { value: 'SPECIFIC', label: t('st.plans.target.SPECIFIC') }]} />
+          <Select id="tc-kind" label={t('st.plans.kind')} value={f.kind} onChange={set('kind')} options={kindOptions} />
           <TextField id="tc-from" type="date" label={t('st.plans.signupFrom')} value={f.signupFrom} error={errors.signupFrom} onChange={set('signupFrom')} />
           <TextField id="tc-to" type="date" label={t('st.plans.signupTo')} value={f.signupTo} error={errors.signupTo} onChange={set('signupTo')} />
-          <Select id="tc-kind" label={t('st.plans.kind')} value={f.kind} onChange={set('kind')}
-            options={[{ value: '', label: t('st.plans.kind.ANY') }, { value: 'SELLER', label: t('st.plans.kind.SELLER') }, { value: 'PROVIDER', label: t('st.plans.kind.PROVIDER') }]} />
           <TextField id="tc-max" label={t('st.plans.maxRedemptions')} inputMode="numeric" value={f.maxRedemptions} error={errors.maxRedemptions} onChange={set('maxRedemptions')} />
         </div>
-        <PlanPicker selected={f.eligiblePlans} onChange={(eligiblePlans) => setF((x) => ({ ...x, eligiblePlans }))} plans={(plans.data ?? []).map((p) => ({ code: p.code, name: p.name }))} t={t} />
+        {f.targetType === 'SPECIFIC' ? (
+          <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-muted p-3">
+            <TextField id="tc-emails" label={t('st.plans.allowedEmails')} help={t('st.plans.allowedEmailsHelp')} placeholder="seller@business.com" value={f.allowedEmails} error={errors.allowedEmails} onChange={set('allowedEmails')} />
+            <TextField id="tc-uids" label={t('st.plans.allowedUserIds')} help={t('st.plans.allowedUserIdsHelp')} value={f.allowedUserIds} error={errors.allowedUserIds} onChange={set('allowedUserIds')} />
+          </div>
+        ) : null}
+        <PlanPicker selected={f.eligiblePlans} onChange={(eligiblePlans) => setF((x) => ({ ...x, eligiblePlans }))} plans={eligiblePlanChoices} t={t} />
         {errors._ ? <p role="alert" className="m-0 text-sm text-danger">{errors._}</p> : null}
         <div className="flex justify-end gap-2">
           <Button variant="neutral" onClick={onClose}>{t('st.plans.cancel')}</Button>
@@ -112,6 +134,13 @@ export function TrialsPanel() {
   const columns = useMemo<ColumnDef<StaffTrialCampaign>[]>(() => [
     { id: 'name', accessorFn: (c) => c.name, header: t('st.plans.name'), size: 200, meta: { kind: 'strong' } },
     { id: 'promoCode', accessorFn: (c) => c.promoCode ?? '', header: t('st.plans.promoCode'), size: 130, meta: { kind: 'mono' }, cell: ({ row }) => <span className="font-mono text-xs">{row.original.promoCode ?? '—'}</span> },
+    { id: 'targetType', accessorFn: (c) => c.targetType, header: t('st.plans.audience'), size: 170,
+      cell: ({ row }) => {
+        const c = row.original;
+        if (c.targetType !== 'SPECIFIC') return t('st.plans.audience.generic');
+        const list = [...c.allowedEmails, ...c.allowedUserIds];
+        return <span title={list.join(', ')}>{list.length === 1 ? list[0] : t('st.plans.audience.specific', { count: list.length })}</span>;
+      } },
     { id: 'trialDays', accessorFn: (c) => c.trialDays, header: t('st.plans.trialDays'), size: 90, meta: { kind: 'number', align: 'end' } },
     { id: 'window', accessorFn: (c) => c.signupFrom ?? '', header: t('st.plans.signupWindow'), size: 200,
       cell: ({ row }) => (row.original.signupFrom || row.original.signupTo ? `${shortDate(row.original.signupFrom)} – ${shortDate(row.original.signupTo)}` : '—') },

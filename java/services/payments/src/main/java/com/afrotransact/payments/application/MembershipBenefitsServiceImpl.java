@@ -18,6 +18,7 @@ import com.afrotransact.payments.domain.PaymentLine;
 import com.afrotransact.payments.domain.TierBenefit;
 import com.afrotransact.payments.port.MembershipActivityRepository;
 import com.afrotransact.payments.port.MembershipRepository;
+import com.afrotransact.payments.port.MembershipSettingsRepository;
 import com.afrotransact.payments.port.MembershipTierRepository;
 import com.afrotransact.payments.port.PaymentRepository;
 import org.slf4j.Logger;
@@ -34,19 +35,21 @@ class MembershipBenefitsServiceImpl implements MembershipBenefitsService {
     private final MembershipActivityRepository activity;
     private final PaymentRepository payments;
     private final MembershipCredits credits;
+    private final MembershipSettingsRepository settings;
     private final MoneyTransactions tx;
     private final PaymentsAccess access;
     private final Clock clock;
 
     MembershipBenefitsServiceImpl(MembershipRepository memberships, MembershipTierRepository tiers,
                                   MembershipActivityRepository activity, PaymentRepository payments,
-                                  MembershipCredits credits, MoneyTransactions tx, PaymentsAccess access,
-                                  Clock clock) {
+                                  MembershipCredits credits, MembershipSettingsRepository settings,
+                                  MoneyTransactions tx, PaymentsAccess access, Clock clock) {
         this.memberships = memberships;
         this.tiers = tiers;
         this.activity = activity;
         this.payments = payments;
         this.credits = credits;
+        this.settings = settings;
         this.tx = tx;
         this.access = access;
         this.clock = clock;
@@ -69,6 +72,9 @@ class MembershipBenefitsServiceImpl implements MembershipBenefitsService {
     }
 
     private Entitlements entitlements(String customerId) {
+        if (!settings.get().enabled()) {
+            return none(customerId);
+        }
         Optional<Membership> found = memberships.liveOf(customerId);
         if (found.isEmpty() || !found.get().benefitsActive()) {
             return none(customerId);
@@ -107,6 +113,9 @@ class MembershipBenefitsServiceImpl implements MembershipBenefitsService {
     }
 
     private WaiverQuote waivers(String customerId, long itemsMinor, List<FeeWaivers.Fee> fees, boolean withUpsell) {
+        if (!settings.get().enabled()) {
+            return new WaiverQuote(false, null, null, List.of(), 0, 0, null);
+        }
         Optional<Membership> found = memberships.liveOf(customerId).filter(Membership::benefitsActive);
         if (found.isPresent()) {
             Membership m = found.get();

@@ -6,14 +6,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Billing rules staff set in Settings, Membership (each change with a reason).
+ * Billing & program rules staff set in Settings, Membership (each change with a reason).
  *
+ * @param enabled          whether AfroTransact+ membership is live and visible on the storefront (defaults to false)
  * @param refundWindowDays a member who cancels within this many days of a charge, having used no benefit since, gets the
  *                         fee back to the card; 0 turns the automatic refund off
  * @param retryDays        days after a failed renewal to try again; when the last retry fails the membership lapses
  */
-public record MembershipSettings(int refundWindowDays, List<Integer> retryDays, String updatedBy, Instant updatedAt,
-                                 long version) {
+public record MembershipSettings(boolean enabled, int refundWindowDays, List<Integer> retryDays, String updatedBy,
+                                 Instant updatedAt, long version) {
 
     public static final int MAX_RETRIES = 6;
 

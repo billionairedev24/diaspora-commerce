@@ -9050,6 +9050,9 @@ components:
         maxRedemptions: {type: [integer, 'null']}
         redemptions: {type: integer}
         status: {type: string, enum: [ACTIVE, PAUSED, ENDED]}
+        targetType: {type: string, enum: [GENERIC, SPECIFIC]}
+        allowedUserIds: {type: array, items: {type: string}}
+        allowedEmails: {type: array, items: {type: string}}
         createdBy: {type: [string, 'null']}
         createdAt: {type: [string, 'null'], format: date-time}
         updatedBy: {type: [string, 'null']}
@@ -9069,6 +9072,9 @@ components:
         eligiblePlans: {type: array, items: {type: string}}
         maxRedemptions: {type: [integer, 'null'], minimum: 1}
         status: {type: [string, 'null'], enum: [ACTIVE, PAUSED, ENDED, null]}
+        targetType: {type: [string, 'null'], enum: [GENERIC, SPECIFIC, null]}
+        allowedUserIds: {type: array, items: {type: string}}
+        allowedEmails: {type: array, items: {type: string}}
         expectedVersion: {type: [integer, 'null'], format: int64}
     StaffBillingStatusRequest:
       type: object

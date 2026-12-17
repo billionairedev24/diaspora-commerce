@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import com.afrotransact.platform.security.Actor;
@@ -50,8 +51,8 @@ class TrialServiceImpl implements TrialService {
         Instant now = Instant.now(clock);
         TrialCampaign c = new TrialCampaign(UUID.randomUUID(), in.name().trim(), in.promoCode(), in.trialDays(),
                 in.signupFrom(), in.signupTo(), in.kind(), in.eligiblePlans(), in.maxRedemptions(), 0,
-                in.status() == null ? CampaignStatus.ACTIVE : in.status(), actor.subject(), now, actor.subject(), now,
-                0);
+                in.status() == null ? CampaignStatus.ACTIVE : in.status(), in.targetType(), in.allowedUserIds(),
+                in.allowedEmails(), actor.subject(), now, actor.subject(), now, 0);
         try {
             campaigns.insert(c);
         } catch (DuplicateKeyException e) {
@@ -66,10 +67,16 @@ class TrialServiceImpl implements TrialService {
         Actor actor = access.staff(SellerPermissions.PLANS_MANAGE);
         in.validate();
         TrialCampaign old = campaign(id);
+        if (in.maxRedemptions() != null && in.maxRedemptions() < old.redemptions()) {
+            throw new SellerRuleViolation("seller.invalid-campaign",
+                    "Max redemptions cannot be below already-completed redemptions (" + old.redemptions() + ")",
+                    Map.of("maxRedemptions", "At least " + old.redemptions()));
+        }
         TrialCampaign next = new TrialCampaign(id, in.name().trim(), in.promoCode(), in.trialDays(), in.signupFrom(),
                 in.signupTo(), in.kind(), in.eligiblePlans(), in.maxRedemptions(), old.redemptions(),
-                in.status() == null ? old.status() : in.status(), old.createdBy(), old.createdAt(), actor.subject(),
-                Instant.now(clock), expectedVersion);
+                in.status() == null ? old.status() : in.status(), in.targetType(), in.allowedUserIds(),
+                in.allowedEmails(), old.createdBy(), old.createdAt(), actor.subject(), Instant.now(clock),
+                expectedVersion);
         try {
             if (!campaigns.update(next)) {
                 throw new ConflictException("seller.concurrent-update", "The campaign changed; reload and retry");
@@ -87,7 +94,8 @@ class TrialServiceImpl implements TrialService {
         TrialCampaign c = campaign(id);
         TrialCampaign next = new TrialCampaign(id, c.name(), c.promoCode(), c.trialDays(), c.signupFrom(),
                 c.signupTo(), c.kind(), c.eligiblePlans(), c.maxRedemptions(), c.redemptions(), status,
-                c.createdBy(), c.createdAt(), actor.subject(), Instant.now(clock), c.version());
+                c.targetType(), c.allowedUserIds(), c.allowedEmails(), c.createdBy(), c.createdAt(), actor.subject(),
+                Instant.now(clock), c.version());
         if (!campaigns.update(next)) {
             throw new ConflictException("seller.concurrent-update", "The campaign changed; reload and retry");
         }
@@ -96,15 +104,60 @@ class TrialServiceImpl implements TrialService {
 
     @Override
     public TrialDecision decide(Plan plan, OrgKind kind, Instant signupAt, String promoCode, Integer overrideDays) {
+        return decideExcluding(plan, kind, signupAt, promoCode, null, null, null, overrideDays, null);
+    }
+
+    @Override
+    public TrialDecision decide(Plan plan, OrgKind kind, Instant signupAt, String promoCode, String userId,
+                                String email, String orgId, Integer overrideDays) {
+        return decideExcluding(plan, kind, signupAt, promoCode, userId, email, orgId, overrideDays, null);
+    }
+
+    @Override
+    public TrialDecision decideExcluding(Plan plan, OrgKind kind, Instant signupAt, String promoCode, String userId,
+                                         String email, String orgId, Integer overrideDays, UUID excludedCampaignId) {
         Instant at = signupAt == null ? Instant.now(clock) : signupAt;
+        Set<UUID> redeemed = campaigns.redeemedCampaignIds(userId, orgId);
         List<TrialCampaign> matching = campaigns.active().stream()
-                .filter(c -> c.appliesTo(at, kind, plan.code(), promoCode)).toList();
+                .filter(c -> !c.id().equals(excludedCampaignId))
+                .filter(c -> !redeemed.contains(c.id()))
+                .filter(c -> c.appliesTo(at, kind, plan.code(), promoCode, userId, email))
+                .toList();
         return TrialDecision.decide(plan, overrideDays, matching);
+    }
+
+    @Override
+    public boolean redeem(UUID campaignId, String orgId, String userId, String email) {
+        if (campaignId == null) {
+            return false;
+        }
+        if (userId == null || userId.isBlank()) {
+            return campaigns.redeem(campaignId);
+        }
+        return campaigns.redeem(campaignId, orgId, userId, email, Instant.now(clock));
     }
 
     @Override
     public boolean redeem(UUID campaignId) {
         return campaigns.redeem(campaignId);
+    }
+
+    @Override
+    public void requireValidPromo(String code, OrgKind kind, String planCode, Instant at, String userId, String email,
+                                  String orgId) {
+        String norm = TrialCampaign.normalise(code);
+        if (norm == null) {
+            return;
+        }
+        Instant when = at == null ? Instant.now(clock) : at;
+        TrialCampaign campaign = campaigns.byPromoCode(norm)
+                .orElseThrow(() -> invalidPromo("Promo code " + norm + " isn't valid for this plan",
+                        "This code isn't valid for this plan"));
+        boolean already = campaigns.hasRedeemed(campaign.id(), userId, orgId);
+        Optional<String> reason = campaign.rejectionReason(when, kind, planCode, norm, userId, email, already);
+        if (reason.isPresent()) {
+            throw invalidPromo(reason.get(), reason.get());
+        }
     }
 
     @Override
@@ -120,5 +173,9 @@ class TrialServiceImpl implements TrialService {
     private static SellerRuleViolation duplicateCode() {
         return new SellerRuleViolation("seller.invalid-campaign", "Another campaign uses this promo code",
                 Map.of("promoCode", "Already used"));
+    }
+
+    private static SellerRuleViolation invalidPromo(String detail, String fieldError) {
+        return new SellerRuleViolation("seller.invalid-promo-code", detail, Map.of("promoCode", fieldError));
     }
 }
