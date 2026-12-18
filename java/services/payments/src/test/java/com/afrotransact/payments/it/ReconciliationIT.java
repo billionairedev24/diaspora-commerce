@@ -60,8 +60,16 @@ class ReconciliationIT extends PaymentsIntegrationTest {
         assertThat(run.path("driftMinor").asLong()).isEqualTo(1000);
         assertThat(run.path("drifts").size()).isEqualTo(1);
         assertThat(driftMetric()).isEqualTo(1000);
-        assertThat(ok(send("GET", "/v1/reconciliation/runs?limit=5", null, null)).get(0).path("driftMinor")
-                .asLong()).isEqualTo(1000);
+        // This run, found by its id: another test's run can be newer, so the first listed one is not necessarily this one.
+        String runId = run.path("id").asString();
+        JsonNode listed = null;
+        for (JsonNode r : ok(send("GET", "/v1/reconciliation/runs?limit=30", null, null))) {
+            if (runId.equals(r.path("id").asString())) {
+                listed = r;
+            }
+        }
+        assertThat(listed).as("the run is listed").isNotNull();
+        assertThat(listed.path("driftMinor").asLong()).isEqualTo(1000);
         TestSupport.as(TestSupport.ORDERS_SERVICE);
         problem(send("POST", "/v1/reconciliation/runs", Map.of("date", "2031-03-11"), null), 403,
                 "auth.missing-permission");
