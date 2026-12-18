@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -29,9 +30,11 @@ import com.afrotransact.orders.port.CartClient;
 import com.afrotransact.orders.port.DeliveryQuoteRepository;
 import com.afrotransact.orders.port.DeliveryQuoteRepository.QuoteEvent;
 import com.afrotransact.orders.port.DeliveryQuoteSettingsRepository;
+import com.afrotransact.orders.port.ProductFactsClient;
 import com.afrotransact.platform.events.DomainEventPublisher;
 import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.web.error.NotFoundException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -51,12 +54,22 @@ class DeliveryQuoteServiceImpl implements DeliveryQuoteService {
     private final DeliveryQuoteDeskService desk;
     private final DomainEventPublisher events;
     private final TransactionOperations tx;
+    private final ProductFactsClient catalog;
+    private final OrdersSettings ordersSettings;
     private final Clock clock;
 
     DeliveryQuoteServiceImpl(OrdersAccess access, DeliveryQuoteRepository quotes,
                              DeliveryQuoteSettingsRepository settings, CartClient cart, AddressBook addresses,
                              DeliveryQuoteDeskService desk, DomainEventPublisher events, TransactionOperations tx,
                              Clock clock) {
+        this(access, quotes, settings, cart, addresses, desk, events, tx, null, null, clock);
+    }
+
+    @Autowired
+    DeliveryQuoteServiceImpl(OrdersAccess access, DeliveryQuoteRepository quotes,
+                             DeliveryQuoteSettingsRepository settings, CartClient cart, AddressBook addresses,
+                             DeliveryQuoteDeskService desk, DomainEventPublisher events, TransactionOperations tx,
+                             ProductFactsClient catalog, OrdersSettings ordersSettings, Clock clock) {
         this.access = access;
         this.quotes = quotes;
         this.settings = settings;
@@ -65,6 +78,8 @@ class DeliveryQuoteServiceImpl implements DeliveryQuoteService {
         this.desk = desk;
         this.events = events;
         this.tx = tx;
+        this.catalog = catalog;
+        this.ordersSettings = ordersSettings;
         this.clock = clock;
     }
 
@@ -80,9 +95,10 @@ class DeliveryQuoteServiceImpl implements DeliveryQuoteService {
             throw new OrdersRuleViolation("orders.quote-note-too-long", "Keep your note to " + MAX_NOTE
                     + " characters");
         }
-        // The remote calls (cart, address book) happen before the transaction: no database connection waits on them.
+        // The remote calls (cart, catalog, address book) happen before the transaction: no database connection waits on them.
         CartClient.Snapshot snapshot = cart.cart(customerBearer);
-        List<CartClient.Item> items = CheckoutServiceImpl.select(snapshot, lines == null ? List.of() : lines);
+        List<CartClient.Item> items = resolveItems(snapshot, lines == null ? List.of() : lines, catalog,
+                ordersSettings, false);
         if (items.isEmpty()) {
             throw new OrdersRuleViolation(CheckoutCodes.CART_EMPTY, "Your cart is empty");
         }
@@ -93,10 +109,76 @@ class DeliveryQuoteServiceImpl implements DeliveryQuoteService {
         ShipTo to = addresses.find(customerBearer, addressId.trim())
                 .orElseThrow(() -> new OrdersRuleViolation(CheckoutCodes.ADDRESS_NOT_FOUND,
                         "That address is not in your address book"));
-        String currency = snapshot.currency() == null || snapshot.currency().isBlank() ? "USD" : snapshot.currency();
+        String currency = items.stream().map(CartClient.Item::currency)
+                .filter(c -> c != null && !c.isBlank()).findFirst()
+                .orElse(snapshot.currency() == null || snapshot.currency().isBlank() ? "USD" : snapshot.currency());
         QuoteSnapshot what = snapshot(items, to, currency, contact == null ? QuoteContact.EMAIL : contact, text);
         DeliveryQuote result = tx.execute(status -> create(customer.subject(), what));
         return DeliveryQuoteView.of(result, Instant.now(clock));
+    }
+
+    /**
+     * Resolves selected lines from the shopper's cart first, falling back to live catalog listings when a product-page
+     * arranged-shipment request (or quote checkout) names variants that are not in the cart.
+     */
+    static List<CartClient.Item> resolveItems(CartClient.Snapshot snapshot, List<CheckoutCommand.SelectedLine> lines,
+                                              ProductFactsClient catalog, OrdersSettings settings,
+                                              boolean requireCartForDirectLines) {
+        if (lines == null || lines.isEmpty()) {
+            return snapshot.items();
+        }
+        Map<String, CartClient.Item> byAtin = new LinkedHashMap<>();
+        snapshot.items().forEach(i -> byAtin.put(i.variantAtin(), i));
+        List<String> missing = new ArrayList<>();
+        for (CheckoutCommand.SelectedLine l : lines) {
+            CartClient.Item item = byAtin.get(l.variantAtin());
+            if (item == null && (requireCartForDirectLines || catalog == null)) {
+                return CheckoutServiceImpl.select(snapshot, lines);
+            }
+            if (item == null) {
+                missing.add(l.variantAtin());
+            }
+        }
+        if (missing.isEmpty()) {
+            return CheckoutServiceImpl.select(snapshot, lines);
+        }
+        Map<String, ProductFactsClient.Listing> listings = catalog.listings(missing.stream().distinct().toList());
+        String retailOrg = settings == null ? "" : settings.retailOrgId();
+        List<CartClient.Item> out = new ArrayList<>(lines.size());
+        for (CheckoutCommand.SelectedLine l : lines) {
+            CartClient.Item inCart = byAtin.get(l.variantAtin());
+            if (inCart != null) {
+                int qty = l.quantity() <= 0 ? inCart.quantity() : l.quantity();
+                out.add(new CartClient.Item(inCart.variantAtin(), inCart.productAtin(), inCart.title(),
+                        inCart.imageUrl(), inCart.sellerOrgId(), inCart.sellerName(), inCart.sellerKind(),
+                        inCart.fulfilment(), inCart.priceMinor(), inCart.currency(), qty, inCart.unavailable(),
+                        inCart.offerId()));
+                continue;
+            }
+            ProductFactsClient.Listing listing = listings.get(l.variantAtin());
+            if (listing == null || listing.sellerOrgId() == null || listing.sellerOrgId().isBlank()) {
+                throw new OrdersRuleViolation(CheckoutCodes.CART_NOT_CHECKOUTABLE,
+                        "Some items you selected can no longer be bought.");
+            }
+            int qty = Math.max(1, l.quantity());
+            boolean retail = "PLATFORM".equalsIgnoreCase(listing.ownerKind())
+                    || (!retailOrg.isBlank() && retailOrg.equals(listing.sellerOrgId()));
+            out.add(new CartClient.Item(
+                    listing.variantAtin(),
+                    listing.productAtin(),
+                    listing.title(),
+                    listing.imageUrl(),
+                    listing.sellerOrgId(),
+                    retail ? "AfroTransact Retail" : "Seller store",
+                    retail ? "PLATFORM" : "SELLER",
+                    retail ? "AFROTRANSACT" : "SELLER",
+                    listing.priceMinor(),
+                    listing.currency() == null || listing.currency().isBlank() ? "USD" : listing.currency(),
+                    qty,
+                    false,
+                    null));
+        }
+        return out;
     }
 
     @Override

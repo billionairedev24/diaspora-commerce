@@ -166,9 +166,27 @@ func hasOption(p domain.CheckoutPackage, key string) bool {
 // and promise dates for every option (promise). Each fact is best effort: without it the cart's estimate stays.
 func (s *checkoutPaymentServiceImpl) summary(ctx context.Context, c *domain.Caller, addressID string,
 	packageDelivery map[string]string, couponCode string) (domain.CheckoutSummary, error) {
+	return s.summaryWithQuote(ctx, c, addressID, packageDelivery, couponCode, "")
+}
+
+func (s *checkoutPaymentServiceImpl) summaryWithQuote(ctx context.Context, c *domain.Caller, addressID string,
+	packageDelivery map[string]string, couponCode, quoteID string) (domain.CheckoutSummary, error) {
 	sum, err := s.d.Checkout.Summary(ctx, c, addressID)
 	if err != nil {
 		return sum, fmt.Errorf("checkout summary: %w", err)
+	}
+	var usableQuote *domain.QuoteRequest
+	if qid := strings.TrimSpace(quoteID); qid != "" && s.d.Quotes != nil && c.Authenticated() {
+		if q, qerr := s.d.Quotes.Get(ctx, c.BearerToken, qid); qerr == nil {
+			if q.Usable {
+				usableQuote = &q
+			}
+			if !allQuoteLinesInPackages(q.Lines, sum.Packages) {
+				sum.Packages = s.quotedPackages(ctx, q)
+				sum.Currency = firstNonEmpty(q.Currency, sum.Currency, domain.Currency)
+				recalcPackageSummaryTotals(&sum)
+			}
+		}
 	}
 	sum.PublishableKey = s.d.PublishableKey
 	sum.CanPlaceOrder, sum.BlockedLines, sum.TaxLines = true, []domain.CheckoutBlockedLine{}, []domain.CheckoutTaxLine{}
@@ -190,7 +208,9 @@ func (s *checkoutPaymentServiceImpl) summary(ctx context.Context, c *domain.Call
 	if s.d.ShippingSettings != nil {
 		s.d.ShippingSettings.Ensure(ctx)
 	}
-	s.priceLocalDelivery(ctx, &sum, addr)
+	if usableQuote == nil {
+		s.priceLocalDelivery(ctx, &sum, addr)
+	}
 	selfShip := s.selfShippingCharges(ctx, &sum)
 	if s.d.Delivery == nil || addr == nil || len(addr.PostalCode) < 5 {
 		for i := range sum.Packages {
@@ -206,7 +226,11 @@ func (s *checkoutPaymentServiceImpl) summary(ctx context.Context, c *domain.Call
 		s.priceCoupon(ctx, c, &sum, packageDelivery, couponCode)
 		s.priceTax(ctx, &sum, addr, packageDelivery)
 		markDeliveryUnavailable(&sum)
-		s.blockUndeliverable(&sum, packageDelivery)
+		if usableQuote == nil {
+			s.blockUndeliverable(&sum, packageDelivery)
+		} else {
+			applyQuotedShippingSummary(&sum, *usableQuote, packageDelivery)
+		}
 		recalcCheckoutTotal(&sum)
 		s.issueTaxQuote(c, &sum, addr, packageDelivery)
 		return sum, nil
@@ -214,7 +238,7 @@ func (s *checkoutPaymentServiceImpl) summary(ctx context.Context, c *domain.Call
 	zip := addr.PostalCode[:5]
 	log := s.d.log()
 
-	outside := outsideDeliveryArea(ctx, s.d.Delivery, addr, log)
+	outside := usableQuote == nil && outsideDeliveryArea(ctx, s.d.Delivery, addr, log)
 	anyServed := false
 	platformPoints, platformErr := platformPickupLocations(ctx, s.d.Delivery, zip)
 	if platformErr != nil {
@@ -246,7 +270,7 @@ func (s *checkoutPaymentServiceImpl) summary(ctx context.Context, c *domain.Call
 			log.InfoContext(ctx, "no store pickup offered for the package", "seller", p.Seller.ID, "sellerPickupPlaces", len(own), "zip", zip,
 				"reason", p.PickupUnavailableReason)
 		}
-		p.NoFulfilment = p.Fulfilment == domain.ShipsFromSeller && len(p.DeliveryOptions) == 0 &&
+		p.NoFulfilment = usableQuote == nil && p.Fulfilment == domain.ShipsFromSeller && len(p.DeliveryOptions) == 0 &&
 			p.PickupUnavailableReason != "" && p.PickupUnavailableReason != domain.PickupWhyLookupFailed &&
 			p.PickupUnavailableReason != domain.PickupWhyNeedsAddress
 		if outside && p.Fulfilment != domain.ShipsFromSeller {
@@ -275,7 +299,11 @@ func (s *checkoutPaymentServiceImpl) summary(ctx context.Context, c *domain.Call
 	s.priceCoupon(ctx, c, &sum, packageDelivery, couponCode)
 	s.priceTax(ctx, &sum, addr, packageDelivery)
 	markDeliveryUnavailable(&sum)
-	s.blockUndeliverable(&sum, packageDelivery)
+	if usableQuote == nil {
+		s.blockUndeliverable(&sum, packageDelivery)
+	} else {
+		applyQuotedShippingSummary(&sum, *usableQuote, packageDelivery)
+	}
 	recalcCheckoutTotal(&sum)
 	s.issueTaxQuote(c, &sum, addr, packageDelivery)
 	return sum, nil
@@ -728,4 +756,192 @@ func (s *checkoutPaymentServiceImpl) quotePackage(ctx context.Context, p *domain
 		ld.ChargeMinor = &charge
 	}
 	return ld
+}
+
+func firstQuoteSelection(sels []port.UpDeliverySelection) string {
+	for _, s := range sels {
+		if s.QuoteID != "" {
+			return s.QuoteID
+		}
+	}
+	return ""
+}
+
+func allQuoteLinesInPackages(qLines []domain.QuoteRequestLine, pkgs []domain.CheckoutPackage) bool {
+	if len(qLines) == 0 {
+		return false
+	}
+	qtyByAtin := map[string]int{}
+	for _, p := range pkgs {
+		for _, l := range p.Lines {
+			qtyByAtin[l.LineID] += l.Quantity
+		}
+	}
+	for _, ql := range qLines {
+		if qtyByAtin[ql.VariantAtin] < ql.Quantity {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *checkoutPaymentServiceImpl) quotedPackages(ctx context.Context, q domain.QuoteRequest) []domain.CheckoutPackage {
+	packMeta := map[string]domain.QuoteRequestPackage{}
+	for _, p := range q.Packages {
+		packMeta[p.PackageID] = p
+	}
+	byPack := map[string][]domain.QuoteRequestLine{}
+	var order []string
+	for _, l := range q.Lines {
+		if _, ok := byPack[l.PackageID]; !ok {
+			order = append(order, l.PackageID)
+		}
+		byPack[l.PackageID] = append(byPack[l.PackageID], l)
+	}
+	var shipCharge int64
+	if q.AmountMinor != nil {
+		shipCharge = *q.AmountMinor
+	}
+	out := make([]domain.CheckoutPackage, 0, len(order))
+	for idx, pid := range order {
+		qlines := byPack[pid]
+		meta := packMeta[pid]
+		sellerOrg, _, _ := strings.Cut(pid, ":")
+		fulfilment := normFulfilment(meta.Fulfilment)
+		sellerName := "Marketplace seller"
+		if meta.SellerName != nil && strings.TrimSpace(*meta.SellerName) != "" {
+			sellerName = strings.TrimSpace(*meta.SellerName)
+		}
+		kind := domain.SellerKindSeller
+		if strings.EqualFold(sellerName, "AfroTransact Retail") {
+			kind = domain.SellerKindPlatform
+		}
+		var sub int64
+		var count int
+		lines := make([]domain.CartLine, 0, len(qlines))
+		for _, ql := range qlines {
+			line := domain.CartLine{
+				LineID:         ql.VariantAtin,
+				VariantATIN:    ql.VariantAtin,
+				ATIN:           ql.VariantAtin,
+				OfferID:        ql.VariantAtin,
+				Title:          ql.VariantAtin,
+				PriceMinor:     ql.UnitPriceMinor,
+				LineTotalMinor: ql.UnitPriceMinor * int64(ql.Quantity),
+				Quantity:       ql.Quantity,
+				MaxQuantity:    max(1, ql.Quantity),
+				AvailableQty:   max(1, ql.Quantity),
+				StockStatus:    domain.InStock,
+				Selected:       true,
+			}
+			if ql.Title != nil && *ql.Title != "" {
+				line.Title = *ql.Title
+			}
+			if s.d.Catalog != nil {
+				if v, err := s.d.Catalog.Variant(ctx, ql.VariantAtin); err == nil {
+					line.ATIN = firstNonEmpty(v.Product.ATIN, ql.VariantAtin)
+					line.Title = firstNonEmpty(line.Title, v.Product.Title)
+					line.Department = departmentFor(ctx, s.d.Catalog, v.Product.CategoryID)
+					line.Unit = firstNonEmpty(optionsLabel(v.Variant.Options), attr(v.Product.Attributes, "unit", "size", "netContent", "packSize"))
+					line.ProductType = strings.TrimSpace(v.Product.ProductType)
+					line.Perishable = perishableProduct(v.Product)
+					line.SellerBehaviour = v.Product.SellerBehaviourFor(sellerOrg)
+					line.ImageURL = strPtr(catalogImageURL(v.Product))
+				} else {
+					line.FactsMissing = true
+				}
+			}
+			if s.d.Offers != nil {
+				if bb, err := s.d.Offers.BuyBox(ctx, ql.VariantAtin); err == nil && bb.BuyBox != nil {
+					line.OfferID = bb.BuyBox.OfferID
+					if bb.BuyBox.Seller.Name != "" {
+						sellerName = bb.BuyBox.Seller.Name
+					}
+					if bb.BuyBox.Seller.Kind != "" {
+						kind = normSellerKind(bb.BuyBox.Seller.Kind)
+					}
+				}
+			}
+			sub += line.LineTotalMinor
+			count += line.Quantity
+			lines = append(lines, line)
+		}
+		fee := int64(0)
+		if idx == 0 {
+			fee = shipCharge
+		}
+		pkg := domain.CheckoutPackage{
+			CartPackage: domain.CartPackage{
+				PackageID:    pid,
+				Seller:       domain.Seller{ID: firstNonEmpty(sellerOrg, "seller"), Name: sellerName, Kind: kind},
+				Fulfilment:   fulfilment,
+				Heading:      "Sold by " + sellerName,
+				ShipsFrom:    sellerName,
+				SellerOrgRaw: sellerOrg,
+				Lines:        lines,
+				ItemCount:    count,
+				SubtotalMinor: sub,
+				Delivery:     s.d.Estimator.Promise(fulfilment),
+				DeliveryOptions: []domain.DeliveryOption{{
+					Key:      domain.OptionDelivery,
+					Label:    "Arranged delivery (" + q.Reference + ")",
+					FeeMinor: fee,
+					Free:     fee == 0,
+				}},
+			},
+			PickupPoints: []domain.PickupPoint{},
+		}
+		out = append(out, pkg)
+	}
+	return out
+}
+
+func recalcPackageSummaryTotals(sum *domain.CheckoutSummary) {
+	sum.SubtotalMinor, sum.ShippingMinor = 0, 0
+	sellers := map[string]bool{}
+	for _, p := range sum.Packages {
+		sum.SubtotalMinor += p.SubtotalMinor
+		if len(p.DeliveryOptions) > 0 {
+			sum.ShippingMinor += p.DeliveryOptions[0].FeeMinor
+		}
+		sellers[p.Seller.ID] = true
+	}
+	sum.SellerCount = len(sellers)
+	sum.TotalMinor = sum.SubtotalMinor + sum.ShippingMinor + sum.TaxMinor
+}
+
+func applyQuotedShippingSummary(sum *domain.CheckoutSummary, q domain.QuoteRequest, packageDelivery map[string]string) {
+	if q.AmountMinor == nil {
+		return
+	}
+	amount := *q.AmountMinor
+	chargedFirst := false
+	sum.ShippingMinor = 0
+	for i := range sum.Packages {
+		p := &sum.Packages[i]
+		if len(p.Preorder) > 0 {
+			continue
+		}
+		p.DeliveryUnavailableReason = ""
+		opt, ok := chosenOption(*p, packageDelivery)
+		if ok && opt.Key == domain.OptionPickup {
+			continue
+		}
+		fee := int64(0)
+		if !chargedFirst {
+			fee = amount
+			chargedFirst = true
+		}
+		if len(p.DeliveryOptions) == 0 || (len(p.DeliveryOptions) == 1 && p.DeliveryOptions[0].Key == domain.OptionQuoteRequired) {
+			p.DeliveryOptions = []domain.DeliveryOption{{
+				Key:      domain.OptionDelivery,
+				Label:    "Arranged delivery (" + q.Reference + ")",
+				FeeMinor: fee,
+				Free:     fee == 0,
+			}}
+		}
+		sum.ShippingMinor += fee
+	}
+	sum.DeliveryBlockedReason = ""
+	sum.CanPlaceOrder = len(sum.BlockedLines) == 0
 }

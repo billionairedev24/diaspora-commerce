@@ -34,6 +34,8 @@ type ShopperDeps struct {
 	// LocalDelivery and Offers price AfroTransact Delivery from the seller's store on the checkout page (S255; optional).
 	LocalDelivery port.LocalDeliveryClient
 	Offers        port.StorefrontOffersClient
+	Catalog       port.CatalogClient
+	Quotes        port.CustomerQuotesClient
 	// SelfShipping reads the sellers that ship themselves and their flat charge (orders; optional). Empty while the staff switch
 	// is off (the default), so the checkout then offers nothing but pickup and Delivered by AfroTransact.
 	SelfShipping port.SelfShippingClient
@@ -525,6 +527,7 @@ func (s *customerOrdersServiceImpl) Cancel(ctx context.Context, c *domain.Caller
 // Delivery eligibility per package (S047/S048, S238).
 type CheckoutPaymentService interface {
 	Summary(ctx context.Context, c *domain.Caller, addressID string, packageDelivery map[string]string, couponCode string) (domain.CheckoutSummary, error)
+	SummaryForQuote(ctx context.Context, c *domain.Caller, addressID string, packageDelivery map[string]string, couponCode, quoteID string) (domain.CheckoutSummary, error)
 	Place(ctx context.Context, c *domain.Caller, key string, req domain.PlaceOrderRequest) (port.PlaceOrderResult, error)
 	Status(ctx context.Context, c *domain.Caller, number string) (domain.OrderConfirmation, error)
 	Confirm(ctx context.Context, c *domain.Caller, number string) (domain.OrderConfirmation, error)
@@ -666,6 +669,11 @@ func (s *checkoutPaymentServiceImpl) Place(ctx context.Context, c *domain.Caller
 	pkgs, err := selected(cart)
 	if err != nil {
 		return port.PlaceOrderResult{}, err
+	}
+	if quoteID := firstNonEmpty(strings.TrimSpace(req.QuoteID), firstQuoteSelection(sels)); quoteID != "" && s.d.Quotes != nil {
+		if q, qerr := s.d.Quotes.Get(ctx, c.BearerToken, quoteID); qerr == nil && !allQuoteLinesInPackages(q.Lines, pkgs) {
+			pkgs = s.quotedPackages(ctx, q)
+		}
 	}
 	var lines []port.OrderLine
 	for _, p := range pkgs {

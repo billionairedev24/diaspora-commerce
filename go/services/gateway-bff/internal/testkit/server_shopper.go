@@ -2,6 +2,7 @@ package testkit
 
 import (
 	"log/slog"
+	"time"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/httpapi"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/adapter/httpclient"
@@ -29,7 +30,10 @@ func shopperServices(u *Upstreams, client func(name, url string) httpclient.Clie
 		Lola:       upstreams.NewLola(client("ai-gateway", base), upstreams.LolaOptions{BaseURL: base}),
 		Arrival:    app.NewArrivalService(upstreams.NewPromise(client("promise", base)), log),
 		Delivery:   upstreams.NewDeliveryFacts(client("promise", base), client("carrier-gateway", base), client("geo", base), tokens),
-		Credit:     upstreams.NewCredit(client("payments", base)),
+		Offers:        upstreams.NewStorefrontOffers(client("offers", base), nil, time.Minute),
+		Catalog:       upstreams.NewCatalog(client("catalog", u.URL()), nil, 0, 0),
+		Quotes:        upstreams.NewCustomerQuotes(client("orders", base)),
+		Credit:        upstreams.NewCredit(client("payments", base)),
 		Membership: upstreams.NewMembership(client("payments", base)),
 		Identity:   identity, Checkout: s.Checkout, Carts: s.Cart, Location: s.Location, Estimator: estimator,
 		PublishableKey: TestPublishableKey, IdentityPublicURL: u.URL(), Clock: clock.Now, Log: log,

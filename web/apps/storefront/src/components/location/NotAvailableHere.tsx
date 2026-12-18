@@ -3,7 +3,7 @@
 import { isApiError, siteQueries } from '@afrotransact/api-client';
 import { Button, MapPin, TextField } from '@afrotransact/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { useT } from '@/i18n/t';
@@ -19,7 +19,7 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
  * end); the header stays so the place can be changed, and help, account and order pages stay reachable. Renders its children when the
  * place is served or still unknown.
  */
-const OPEN_PATHS = ['/help', '/about', '/careers', '/orders', '/account', '/legal', '/gift-cards'];
+const OPEN_PATHS = ['/p', '/cart', '/help', '/about', '/careers', '/orders', '/account', '/legal', '/gift-cards'];
 
 export function SiteLocationGate({ children }: { children: ReactNode }) {
   const path = usePathname() ?? '';
@@ -30,6 +30,8 @@ export function SiteLocationGate({ children }: { children: ReactNode }) {
 export function NotAvailableHere({ children, source }: { children: ReactNode; source: 'site' | 'checkout' }) {
   const api = browserApi();
   const loc = useQuery(siteQueries.deliveryLocation(api));
+  const searchParams = useSearchParams();
+  if (source === 'checkout' && searchParams?.get('quote')) return <>{children}</>;
   if (!loc.data || loc.data.serviceable) return <>{children}</>;
   return <NotAvailableCard city={loc.data.city || loc.data.label} message={loc.data.message} source={source} />;
 }

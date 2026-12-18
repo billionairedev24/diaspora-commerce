@@ -2503,6 +2503,10 @@ paths:
           in: query
           schema: {type: string, maxLength: 20}
           description: Optional coupon to price against the cart (offers validate; does not redeem until place order).
+        - name: quoteId
+          in: query
+          description: Optional delivery quote id when checking out quoted items directly without cart lines.
+          schema: {type: string}
       responses:
         '200':
           description: Summary
@@ -4552,6 +4556,9 @@ components:
         availableQty: {type: integer, minimum: 0}
         stockStatus: {$ref: '#/components/schemas/StockStatus'}
         delivery: {$ref: '#/components/schemas/DeliveryPromise'}
+        deliverable: {type: boolean, description: 'true when deliverable to the shopper destination, false when outside delivery coverage'}
+        deliveryIssue: {type: string, description: 'Plain-language reason when deliverable is false'}
+        deliveryCoverageHint: {type: string, description: 'Dynamic summary of active local delivery coverage areas'}
     ProductSummary:
       type: object
       description: Product card data (search hit, rail item, typeahead product). Superset of the search service Hit.
@@ -4579,6 +4586,9 @@ components:
         lowStock: {type: boolean}
         stockStatus: {$ref: '#/components/schemas/StockStatus'}
         delivery: {$ref: '#/components/schemas/DeliveryPromise'}
+        deliverable: {type: boolean, description: 'true when deliverable to the shopper destination, false when outside delivery coverage'}
+        deliveryIssue: {type: string, description: 'Plain-language reason when deliverable is false'}
+        deliveryCoverageHint: {type: string, description: 'Dynamic summary of active local delivery coverage areas'}
         offerCount: {type: integer, minimum: 1}
         minOfferPriceMinor: {type: integer}
         sponsor:
@@ -5141,6 +5151,8 @@ components:
         selected: {type: boolean}
         perishable: {type: boolean, description: 'Catalog product type or attribute perishable: hand delivery with a code, no safe place'}
         productType: {type: string, description: 'Catalog product type code for sales-tax category mapping'}
+        deliverable: {type: boolean, description: 'false when this line cannot be delivered to the shopper destination'}
+        deliveryIssue: {type: string, description: 'Plain-language reason when deliverable is false'}
     DeliveryOption:
       type: object
       required: [key, label, eta, feeMinor, free]
@@ -5228,6 +5240,10 @@ components:
         subtotalMinor: {type: integer}
         allSelected: {type: boolean}
         sellerCount: {type: integer}
+        undeliverableCount: {type: integer, description: 'Count of cart lines that cannot be delivered to the current destination'}
+        deliveryCoverageHint: {type: string, description: 'Dynamic summary of active local delivery coverage areas'}
+        destinationZip: {type: string}
+        destinationLabel: {type: string}
     AddToCartRequest:
       type: object
       required: [offerId, quantity]
@@ -6452,6 +6468,9 @@ components:
         taxQuoteId:
           type: string
           description: The `taxQuoteId` of the summary the shopper is looking at. With it orders never charges more than that summary's `totalMinor` (409 `CHECKOUT_TOTAL_CHANGED` with the new numbers instead, before any payment is created). After a 409, send the `taxQuoteId` the problem carries (or of a refreshed summary) with a NEW Idempotency-Key once the shopper has confirmed the new total.
+        quoteId:
+          type: string
+          description: Optional approved delivery quote id when checking out quoted items directly without cart lines.
         deliverySelections:
           type: array
           items:

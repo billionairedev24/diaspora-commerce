@@ -485,4 +485,53 @@ class DeliveryQuoteIT extends OrdersIntegrationTest {
         assertThat(ok(send("GET", "/v1/staff/delivery-quote-settings", null)).path("slaBusinessDays").asInt())
                 .isEqualTo(2);
     }
+
+    @Test
+    void directProductQuoteWorksWithoutPuttingItemInCart() {
+        String customer = id("cust");
+        String bearer = "tok-" + customer;
+        String org = id("org-sel");
+        String atin = id("ATP");
+        UPSTREAMS.cart(bearer); // empty cart: item is never added to cart
+        UPSTREAMS.addresses(bearer, "addr-1", "CA");
+        // Market disabled in CA would block normal checkout, while an agreed quote lets the arranged shipment proceed.
+        UPSTREAMS.json(WireMock.get(WireMock.urlPathEqualTo("/v1/markets/eligibility"))
+                .withQueryParam("state", WireMock.equalTo("CA")), 200,
+                "{\"country\":\"US\",\"state\":\"CA\",\"deliveryAllowed\":false,\"message\":\"Not live\"}");
+        UPSTREAMS.json(WireMock.get(WireMock.urlPathEqualTo("/v1/public/variants/" + atin)), 200,
+                "{\"product\":{\"atin\":\"P" + atin + "\",\"title\":\"Plantain Box\",\"sellerOrgId\":\"" + org
+                        + "\",\"ownerKind\":\"SELLER\",\"images\":[{\"url\":\"https://cdn/img.jpg\"}]},"
+                        + "\"variant\":{\"atin\":\"" + atin + "\",\"priceMinor\":4000,\"currency\":\"USD\"}}");
+
+        TestSupport.as(TestSupport.customer(customer));
+        JsonNode created = ok(send("POST", "/v1/delivery-quotes", "{\"addressId\":\"addr-1\",\"lines\":[{\"variantAtin\":\""
+                + atin + "\",\"quantity\":2}],\"contact\":\"EMAIL\",\"note\":\"Arrange courier\"}",
+                "Authorization", "Bearer " + bearer));
+        String quoteId = created.path("id").asString();
+        assertThat(created.path("lines")).hasSize(1);
+        assertThat(created.path("lines").get(0).path("variantAtin").asString()).isEqualTo(atin);
+        assertThat(created.path("lines").get(0).path("quantity").asInt()).isEqualTo(2);
+
+        claim(agent("agent-1"), quoteId);
+        agree(agent("agent-1"), quoteId, 3500);
+
+        String pack = org + ":SELLER";
+        // Without a quote, direct checkout of a non-cart item is still rejected.
+        TestSupport.as(TestSupport.customer(customer));
+        problem(send("POST", "/v1/checkout", "{\"addressId\":\"addr-1\",\"lines\":[{\"variantAtin\":\"" + atin
+                + "\",\"quantity\":2}],\"deliverySelections\":[{\"packageId\":\"" + pack
+                + "\",\"option\":\"afrotransact_delivery\"}]}",
+                "Idempotency-Key", "idem-noq-" + customer, "Authorization", "Bearer " + bearer),
+                422, "orders.line-not-in-cart");
+
+        String paymentId = UUID.randomUUID().toString();
+        UPSTREAMS.paymentIntent(customer, paymentId);
+        TestSupport.as(TestSupport.customer(customer));
+        JsonNode order = ok(send("POST", "/v1/checkout", "{\"addressId\":\"addr-1\",\"lines\":[{\"variantAtin\":\"" + atin
+                + "\",\"quantity\":2}],\"deliverySelections\":[{\"packageId\":\"" + pack
+                + "\",\"option\":\"afrotransact_delivery\",\"quoteId\":\"" + quoteId + "\"}]}",
+                "Idempotency-Key", "idem-dir-" + customer, "Authorization", "Bearer " + bearer), 201);
+        assertThat(order.path("shippingMinor").asLong()).isEqualTo(3500);
+        assertThat(quoteStatus(quoteId)).isEqualTo("USED");
+    }
 }

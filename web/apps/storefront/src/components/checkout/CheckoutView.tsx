@@ -19,7 +19,7 @@ type Cart,  cartKeys,
 import { getTelemetry } from '@afrotransact/telemetry';
 import { Button, Plus, Skeleton, useToast } from '@afrotransact/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { AddressDialog } from '@/components/account/AddressDialog';
@@ -101,8 +101,9 @@ export function CheckoutView() {
   /** Sent to the BFF so shipping, tax and coupons match the selected delivery option per package. */
   const [packageDeliveryKey, setPackageDeliveryKey] = useState<string | undefined>();
   /** The delivery quote the shopper came back with (/checkout?quote=<id>, the pay link in the email). */
+  const quoteParam = useSearchParams()?.get('quote') ?? undefined;
   const applied = useAppliedQuote();
-  const summary = useQuery(shopperQueries.checkoutSummary(api, addressId, packageDeliveryKey, appliedCoupon || undefined));
+  const summary = useQuery(shopperQueries.checkoutSummary(api, addressId, packageDeliveryKey, appliedCoupon || undefined, quoteParam));
   const s = summary.data;
   // The cart itself (the header's badge counts every item, the checkout only the ticked ones): tells "empty" from "none selected".
   const cart = useCart();
@@ -221,7 +222,7 @@ export function CheckoutView() {
   // Card payment is out and nothing else pays the order: Place order says why it is off.
   const paymentReason = cardDown && !paymentChosen ? t('co.payDown.placeNote') : null;
   // AfroTransact Delivery the chosen address can't be served by blocks the order until removed or picked up instead (S255).
-  const undeliverable = (s?.packages ?? []).some((p) => p.localDelivery?.available === false && (choices[p.packageId]?.option ?? initialChoice(p).option) !== 'pickup');
+  const undeliverable = !applied.usable && (s?.packages ?? []).some((p) => p.localDelivery?.available === false && (choices[p.packageId]?.option ?? initialChoice(p).option) !== 'pickup');
   // Lines without a definite tax decision can't be sold yet: the order can't be placed until the shopper removes them.
   const blockedLines = s?.blockedLines ?? [];
   // No estimate (tax-returns could not answer, an address without a state or ZIP code, no ZIP yet) stops the order too: the shopper
@@ -238,7 +239,7 @@ export function CheckoutView() {
   // Pick up is the only way for a package and the shopper has not confirmed the location: the order waits for them (never silent).
   const pickupUnconfirmed = (s?.packages ?? []).some((p) => needsPickupConfirm(choices[p.packageId] ?? initialChoice(p)));
   // A package with no way to reach the shopper at all (no delivery, no pick up near) can't be bought as it is.
-  const noWay = (s?.packages ?? []).some((p) => !p.preorder && fulfilmentOf(p).mode === 'none');
+  const noWay = !applied.usable && (s?.packages ?? []).some((p) => !p.preorder && fulfilmentOf(p).mode === 'none');
   const deliveryReason = quoteBlocked ? t('co.quote.blocked') : feeUnknown ? t('co.fee.unknownBlocked') : stockIssue ? t('co.line.placeHint') : pickupUnconfirmed ? t('co.pickupOnly.placeNote') : null;
   const blocked = undeliverable || preLocked || taxBlocked || quoteBlocked || feeUnknown || stockIssue || pickupUnconfirmed || noWay;
   const [removing, setRemoving] = useState<string | null>(null);
@@ -377,7 +378,16 @@ export function CheckoutView() {
       const attribution = readAttribution() ?? undefined;
       const couponCode = s?.coupon?.applicable ? s.coupon.code : undefined;
       const conf = await api.placeOrder(
-        { addressId: address.id, ...pay, useCredit: split.appliedMinor > 0 ? true : undefined, deliverySelections: selections(), attribution, couponCode, taxQuoteId: confirmedLock.current ?? s?.taxQuoteId },
+        {
+          addressId: address.id,
+          ...pay,
+          useCredit: split.appliedMinor > 0 ? true : undefined,
+          deliverySelections: selections(),
+          attribution,
+          couponCode,
+          taxQuoteId: confirmedLock.current ?? s?.taxQuoteId,
+          quoteId: applied.usable?.id
+        },
         keyRef.current
       );
       orderRef.current = conf.orderNumber;

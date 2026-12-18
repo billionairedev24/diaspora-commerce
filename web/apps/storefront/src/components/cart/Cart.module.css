@@ -108,3 +108,8 @@
 /* Pre-order package (S273): lines under the dark group header, then the door / pickup choice. */
 .preorderLines { border: 1px solid var(--at-color-border); border-top: 0; border-radius: 0 0 var(--at-radius-md) var(--at-radius-md); padding: 0 var(--at-space-3) var(--at-space-3); margin-bottom: var(--at-space-4); }
 .taxEstimate { display: flex; flex-direction: column; gap: var(--at-space-2); font-size: var(--at-text-sm); }
+.undeliverableBanner { margin-top: var(--at-space-3); padding: var(--at-space-3) var(--at-space-4); background: var(--at-color-surface-muted); border: 1px solid var(--at-color-danger); border-radius: var(--at-radius-sm); display: flex; flex-direction: column; gap: var(--at-space-2); }
+.undeliverableBannerText { margin: 0; color: var(--at-color-danger); font-size: var(--at-text-sm); font-weight: var(--at-weight-medium); }
+.undeliverableBannerActions { display: flex; flex-wrap: wrap; gap: var(--at-space-2); }
+.lineUndeliverable { margin: var(--at-space-1) 0 0; font-size: var(--at-text-xs); font-weight: var(--at-weight-medium); color: var(--at-color-danger); }
+.checkoutBlockedNote { margin: 0; font-size: var(--at-text-xs); color: var(--at-color-danger); }

@@ -198,14 +198,17 @@ func build(host Deps, closers *module.Closers) (Module, error) {
 	// The shopper's place in one priority order (saved address, chosen place, detected place, default) for the cart, the
 	// product page and the checkout (tax estimate and delivery windows).
 	places := app.NewPlaceResolver(app.PlaceDeps{Identity: identity, Location: location, ZipLookup: zipLookup, Log: log})
-	carts := app.NewCartService(app.CartDeps{Cart: cart, Catalog: catalog, Inventory: inventory, Offers: storefrontOffers, Selection: store,
-		Sessions: sessions, Estimator: estimator, Log: log, Location: location, Market: cfg.Market, ShippingSettings: shippingSync,
-		Places: places, Arrival: arrival})
-	maintenance := app.NewMaintenanceService(valkey.NewMaintenance(rdb), nil, log)
 	var storePickup port.DeliveryFactsClient
 	if !up.Carrier.Disabled {
 		storePickup = upstreams.NewDeliveryFacts(nil, client("carrier-gateway", up.Carrier), client("geo", up.Geo), serviceTokens)
 	}
+	localDelivery := upstreams.NewLocalDelivery(client("seller", up.Seller), client("geo", up.Geo), paymentsClient, serviceTokens)
+	selfShipping := upstreams.NewSelfShipping(ordersClient)
+	carts := app.NewCartService(app.CartDeps{Cart: cart, Catalog: catalog, Inventory: inventory, Offers: storefrontOffers, Selection: store,
+		Sessions: sessions, Estimator: estimator, Log: log, Location: location, Market: cfg.Market, ShippingSettings: shippingSync,
+		Places: places, Arrival: arrival, GeoZip: geo.Zip, Delivery: storePickup, LocalDelivery: localDelivery,
+		GeoReach: geo.(port.ReachAreasClient), Content: content, SelfShipping: selfShipping})
+	maintenance := app.NewMaintenanceService(valkey.NewMaintenance(rdb), nil, log)
 	services := httpapi.Services{
 		Sessions: sessions, Maintenance: maintenance,
 		Auth: app.NewAuthService(sessions, store, store, identity, verifier, cart, payments, app.AuthOptions{
@@ -224,6 +227,8 @@ func build(host Deps, closers *module.Closers) (Module, error) {
 			app.WithServices(upstreams.NewCustomerBookings(client("bookings", up.Bookings)))),
 		Products: app.NewProductService(app.ProductDeps{Catalog: catalog, Inventory: inventory, Places: places, Arrival: arrival, Offers: storefrontOffers,
 			Notifications: notifications, Tokens: serviceTokens, Limiter: store, Location: location, Estimator: estimator, Sellers: sellers, Log: log,
+			GeoZip: geo.Zip, Delivery: storePickup, LocalDelivery: localDelivery, GeoReach: geo.(port.ReachAreasClient),
+			Content: content, SelfShipping: selfShipping, Market: cfg.Market,
 			AlertLimits: app.StockAlertLimits{PerIPPerHour: cfg.RateLimit.StockAlertPerIPPerHour, PerEmailPerHour: cfg.RateLimit.StockAlertPerEmailPerHour,
 				PerATINPerHour: cfg.RateLimit.StockAlertPerATINPerHour}}),
 		Cart:     carts,
@@ -264,7 +269,7 @@ func build(host Deps, closers *module.Closers) (Module, error) {
 		Shell: services.SellerShell, Dashboard: services.SellerDashboard})
 	// Storefront account, checkout payment, services & bookings, Lola (cmd/gateway-bff/shopper.go).
 	services.Shopper = shopperServices(cfg, client, shopperClients{payments: paymentsClient, orders: ordersClient, identity: identityClient,
-		identityAPI: identity, serviceTokens: serviceTokens, offers: storefrontOffers, proofLinks: proofLinks, media: media, receipts: store, limiter: store, estimator: estimator, shippingSync: shippingSync,
+		identityAPI: identity, catalog: catalog, serviceTokens: serviceTokens, offers: storefrontOffers, proofLinks: proofLinks, media: media, receipts: store, limiter: store, estimator: estimator, shippingSync: shippingSync,
 		taxMetrics: taxmetrics.New(reg), zipLookup: zipLookup, places: places, arrival: arrival}, services, log)
 	// A seller's branded storefront /b/{slug}: public read, and the Settings > Store page editor with its draft preview.
 	storePolicy := domain.StorePolicy{MediaPrefixes: cfg.StoreMediaPrefixes(loader.Env()), OnDiversionReject: onDiversion}

@@ -60,9 +60,19 @@ type CartDeps struct {
 	// optional: without either no package carries a date.
 	Places  PlaceResolver
 	Arrival ArrivalService
+	// Optional deliverability dependencies; when omitted deliverability is not restricted.
+	GeoZip        func(ctx context.Context, zip string) (port.GeoAddress, error)
+	Delivery      port.DeliveryFactsClient
+	LocalDelivery port.LocalDeliveryClient
+	GeoReach      port.ReachAreasClient
+	Content       port.ContentClient
+	SelfShipping  port.SelfShippingClient
 }
 
-type cartServiceImpl struct{ d CartDeps }
+type cartServiceImpl struct {
+	d              CartDeps
+	deliverability *deliverabilityEvaluator
+}
 
 var _ CartService = (*cartServiceImpl)(nil)
 
@@ -71,7 +81,12 @@ func NewCartService(d CartDeps) CartService {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
-	return &cartServiceImpl{d: d}
+	eval := newDeliverabilityEvaluator(deliverabilityDeps{
+		Location: d.Location, Places: d.Places, GeoZip: d.GeoZip, Delivery: d.Delivery,
+		LocalDelivery: d.LocalDelivery, GeoReach: d.GeoReach, Content: d.Content,
+		SelfShipping: d.SelfShipping, Estimator: d.Estimator, Market: d.Market, Log: d.Log,
+	})
+	return &cartServiceImpl{d: d, deliverability: eval}
 }
 
 func owner(c *domain.Caller) port.CartOwner {
@@ -293,6 +308,9 @@ func (s *cartServiceImpl) Add(ctx context.Context, c *domain.Caller, offerID str
 		atin, title, err = s.resolveOffer(ctx, offerID)
 	}
 	if err != nil {
+		return domain.Cart{}, err
+	}
+	if err := s.ensureAddDeliverable(ctx, c, atin, chosen); err != nil {
 		return domain.Cart{}, err
 	}
 	up, err := s.d.Cart.Add(ctx, s.owner(ctx, c), atin, chosen, qty)
@@ -579,6 +597,7 @@ func (s *cartServiceImpl) present(ctx context.Context, c *domain.Caller, up port
 		cart.Packages = append(cart.Packages, pkg)
 	}
 	s.dateAndPlace(ctx, c, &cart, now)
+	s.applyCartDeliverability(ctx, c, &cart)
 	for _, l := range up.Saved {
 		cart.Saved = append(cart.Saved, domain.SavedItem{SavedID: l.VariantATIN, ATIN: firstNonEmpty(l.ProductATIN, l.VariantATIN),
 			OfferID: firstNonEmpty(l.OfferID, l.VariantATIN), Title: l.Title, ImageURL: strPtr(l.ImageURL), PriceMinor: l.PriceMinor,
@@ -671,4 +690,84 @@ func (s *cartServiceImpl) destinationZIP(ctx context.Context, c *domain.Caller) 
 		return firstFive(s.d.Location.Current(ctx, c).ZIP)
 	}
 	return ""
+}
+
+func (s *cartServiceImpl) ensureAddDeliverable(ctx context.Context, c *domain.Caller, atin, offerID string) error {
+	if !s.deliverability.enabled() {
+		return nil
+	}
+	target := deliveryTarget{Key: atin}
+	if offerID != "" && s.d.Offers != nil {
+		if d, err := s.d.Offers.Offer(ctx, offerID); err == nil {
+			target.Fulfilment = normFulfilment(d.Offer.Fulfilment)
+			target.SellerOrgID = d.Offer.Seller.ID
+			target.ShipFromLocationID = d.Offer.ShipFromLocationID
+		}
+	}
+	if target.Fulfilment == "" && s.d.Offers != nil && atin != "" {
+		if bb, err := s.d.Offers.BuyBox(ctx, atin); err == nil && bb.BuyBox != nil {
+			target.Fulfilment = normFulfilment(bb.BuyBox.Fulfilment)
+			target.SellerOrgID = bb.BuyBox.Seller.ID
+			target.ShipFromLocationID = bb.BuyBox.ShipFromLocationID
+		}
+	}
+	if target.Fulfilment == "" && s.d.Catalog != nil && atin != "" {
+		if v, err := s.d.Catalog.Variant(ctx, atin); err == nil {
+			target.Fulfilment = normFulfilment(v.Product.OwnerKind)
+			target.SellerOrgID = v.Product.SellerOrgID
+		}
+	}
+	if target.Fulfilment == "" {
+		return nil
+	}
+	_, _, verdicts := s.deliverability.evaluate(ctx, c, []deliveryTarget{target})
+	if v, ok := verdicts[target.Key]; ok && v.Deliverable != nil && !*v.Deliverable {
+		return deliveryUnavailableProblem(v.Issue)
+	}
+	return nil
+}
+
+func (s *cartServiceImpl) applyCartDeliverability(ctx context.Context, c *domain.Caller, cart *domain.Cart) {
+	if !s.deliverability.enabled() || len(cart.Packages) == 0 {
+		return
+	}
+	var targets []deliveryTarget
+	for i := range cart.Packages {
+		p := &cart.Packages[i]
+		isPre := len(p.Preorder) > 0
+		for j := range p.Lines {
+			l := &p.Lines[j]
+			var shipFrom string
+			if p.Fulfilment == domain.AfroTransactDelivery && !isPre && s.d.Offers != nil && l.OfferID != "" && l.OfferID != l.LineID {
+				if d, err := s.d.Offers.Offer(ctx, l.OfferID); err == nil {
+					shipFrom = d.Offer.ShipFromLocationID
+				}
+			}
+			targets = append(targets, deliveryTarget{
+				Key:                l.LineID,
+				Fulfilment:         p.Fulfilment,
+				SellerOrgID:        firstNonEmpty(p.SellerOrgRaw, p.Seller.ID),
+				ShipFromLocationID: shipFrom,
+				Preorder:           isPre,
+			})
+		}
+	}
+	dest, hint, verdicts := s.deliverability.evaluate(ctx, c, targets)
+	cart.DeliveryCoverageHint = hint
+	cart.DestinationZIP = dest.ZIP
+	cart.DestinationLabel = dest.Label
+	undeliverable := 0
+	for i := range cart.Packages {
+		for j := range cart.Packages[i].Lines {
+			l := &cart.Packages[i].Lines[j]
+			if v, ok := verdicts[l.LineID]; ok {
+				l.Deliverable = v.Deliverable
+				l.DeliveryIssue = v.Issue
+				if v.Deliverable != nil && !*v.Deliverable {
+					undeliverable++
+				}
+			}
+		}
+	}
+	cart.UndeliverableCount = undeliverable
 }

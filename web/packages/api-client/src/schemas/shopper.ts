@@ -432,6 +432,8 @@ export const PlaceOrderRequestSchema = z.object({
   couponCode: z.string().max(20).optional(),
   /** The summary's taxQuoteId: with it orders never charges more than the total that summary showed (409 CHECKOUT_TOTAL_CHANGED instead). */
   taxQuoteId: z.string().optional(),
+  /** Optional approved delivery quote id when checking out quoted items directly without cart lines. */
+  quoteId: z.string().optional(),
   deliverySelections: z.array(DeliverySelectionSchema),
   /** Last-touch channel (?src=&cr=&po= or the on-site pre-order placement), stored on the order (S273). */
   attribution: PreorderAttributionSchema.optional()

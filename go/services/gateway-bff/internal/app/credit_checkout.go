@@ -14,7 +14,13 @@ const minCardMinor = 50
 // (S320). Credit is best effort: without it the page offers the card only.
 func (s *checkoutPaymentServiceImpl) Summary(ctx context.Context, c *domain.Caller, addressID string,
 	packageDelivery map[string]string, couponCode string) (domain.CheckoutSummary, error) {
-	sum, err := s.summary(ctx, c, addressID, packageDelivery, couponCode)
+	return s.SummaryForQuote(ctx, c, addressID, packageDelivery, couponCode, "")
+}
+
+// SummaryForQuote is Summary scoped to an arranged-shipment quote's lines when those items are not already in the cart.
+func (s *checkoutPaymentServiceImpl) SummaryForQuote(ctx context.Context, c *domain.Caller, addressID string,
+	packageDelivery map[string]string, couponCode, quoteID string) (domain.CheckoutSummary, error) {
+	sum, err := s.summaryWithQuote(ctx, c, addressID, packageDelivery, couponCode, quoteID)
 	if err != nil {
 		return sum, err
 	}

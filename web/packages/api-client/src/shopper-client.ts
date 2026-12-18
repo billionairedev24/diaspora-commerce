@@ -166,8 +166,8 @@ export function shopperMethods(request: Requester, options: ApiClientOptions) {
       request('/v1/account/notification-preferences', NotificationPreferencesSchema, { method: 'PUT', body }),
 
     /* Checkout (orders saga + Stripe) */
-    getCheckoutSummary: (addressId?: string, packageDelivery?: string, couponCode?: string, signal?: AbortSignal): Promise<CheckoutSummary> =>
-      request('/v1/checkout/summary', CheckoutSummarySchema, { query: { addressId, packageDelivery, couponCode }, signal }),
+    getCheckoutSummary: (addressId?: string, packageDelivery?: string, couponCode?: string, signal?: AbortSignal, quoteId?: string): Promise<CheckoutSummary> =>
+      request('/v1/checkout/summary', CheckoutSummarySchema, { query: { addressId, packageDelivery, couponCode, quoteId }, signal }),
     /** Estimated tax for a ZIP code typed before an address exists (cart page, a new shopper); same tax-returns quote as the checkout. */
     getTaxEstimate: (zip: string, packageDelivery?: string, signal?: AbortSignal): Promise<CartTaxEstimate> =>
       request('/v1/checkout/tax-estimate', CartTaxEstimateSchema, { query: { zip, packageDelivery }, signal }),

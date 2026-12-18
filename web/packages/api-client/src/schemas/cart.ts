@@ -27,7 +27,10 @@ export const CartLineSchema = z.object({
   /** Catalog product type (tax-returns category-by-product-type). */
   productType: z.string().optional(),
   /** Catalogue: eligible for the delivery place's pre-order window (category in the window, not shipsNow). */
-  preorderEligible: z.boolean().optional()
+  preorderEligible: z.boolean().optional(),
+  /** Deliverability evaluation for the shopper's current destination. */
+  deliverable: z.boolean().optional(),
+  deliveryIssue: z.string().optional()
 });
 export type CartLine = z.infer<typeof CartLineSchema>;
 
@@ -95,7 +98,11 @@ export const CartSchema = z.object({
   selectedCount: z.number().int().min(0),
   subtotalMinor: MinorSchema,
   allSelected: z.boolean(),
-  sellerCount: z.number().int().min(0)
+  sellerCount: z.number().int().min(0),
+  undeliverableCount: z.number().int().min(0).optional(),
+  deliveryCoverageHint: z.string().optional(),
+  destinationZip: z.string().optional(),
+  destinationLabel: z.string().optional()
 });
 export type Cart = z.infer<typeof CartSchema>;
 

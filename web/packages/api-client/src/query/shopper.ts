@@ -30,8 +30,8 @@ export const securityKeys = {
 
 export const checkoutKeys = {
   all: [...accountKeys.all, 'checkout'] as const,
-  summary: (addressId: string | null, packageDelivery?: string, couponCode?: string) =>
-    [...checkoutKeys.all, 'summary', addressId ?? 'default', packageDelivery ?? '', couponCode ?? ''] as const
+  summary: (addressId: string | null, packageDelivery?: string, couponCode?: string, quoteId?: string) =>
+    [...checkoutKeys.all, 'summary', addressId ?? 'default', packageDelivery ?? '', couponCode ?? '', quoteId ?? ''] as const
 };
 
 export const serviceKeys = {
@@ -94,10 +94,10 @@ export const shopperQueries = {
   security: (api: ApiClient) => queryOptions({ queryKey: securityKeys.overview(), queryFn: ({ signal }) => api.getSecurity(signal), staleTime: 0 }),
   notificationPreferences: (api: ApiClient) =>
     queryOptions({ queryKey: securityKeys.preferences(), queryFn: ({ signal }) => api.getNotificationPreferences(signal), staleTime: MINUTE }),
-  checkoutSummary: (api: ApiClient, addressId: string | null, packageDelivery?: string, couponCode?: string) =>
+  checkoutSummary: (api: ApiClient, addressId: string | null, packageDelivery?: string, couponCode?: string, quoteId?: string) =>
     queryOptions({
-      queryKey: checkoutKeys.summary(addressId, packageDelivery, couponCode),
-      queryFn: ({ signal }) => api.getCheckoutSummary(addressId ?? undefined, packageDelivery, couponCode, signal),
+      queryKey: checkoutKeys.summary(addressId, packageDelivery, couponCode, quoteId),
+      queryFn: ({ signal }) => api.getCheckoutSummary(addressId ?? undefined, packageDelivery, couponCode, signal, quoteId),
       staleTime: 0,
       placeholderData: keepPreviousData
     }),

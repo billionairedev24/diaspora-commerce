@@ -7,6 +7,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { ArrangedShipmentPanel } from '@/components/checkout/ArrangedShipmentPanel';
 import { TaxZipEstimate } from '@/components/checkout/TaxZipEstimate';
 import { CartMembershipUpsell } from '@/components/membership/MembershipUpsell';
 import { CartPreorderHeader, CartPreorderSummary, CartShipsNowHeader, FulfilmentChoice, RunNote } from '@/components/preorder/CartPreorder';
@@ -15,6 +16,7 @@ import { browserApi } from '@/lib/api/browser';
 import { searchQueries } from '@/lib/api/queries';
 import { pickRelated,RELATED_SHOWN } from '@/lib/cart/related';
 import { useCart, useCartMutation } from '@/lib/cart/useCart';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
 import { productHref, searchHref } from '@/lib/links-search';
 import { usePreorderResolution } from '@/lib/preorder/usePreorder';
 import { railItems, readViewed } from '@/lib/recent/recentlyViewed';
@@ -45,10 +47,15 @@ function Line({ line, pkg }: { line: CartLine; pkg: CartPackage }) {
         <span className={styles.small}>
           {t('cart.soldBy')} <span style={{ color: 'var(--at-color-link)' }}>{pkg.seller.name}</span> · {line.unit}
         </span>
-        {hasDeliveryWindow(pkg.delivery) && (
+        {hasDeliveryWindow(pkg.delivery) && line.deliverable !== false && (
           <span className={styles.eta}>
             {pkg.delivery.prefix} <strong>{pkg.delivery.label}</strong>
           </span>
+        )}
+        {line.deliverable === false && (
+          <p className={styles.lineUndeliverable} role="alert" data-testid="cart-line-undeliverable">
+            {line.deliveryIssue || t('cart.undeliverableLine')}
+          </p>
         )}
         <div className={styles.actions}>
           <QuantityStepper
@@ -229,12 +236,15 @@ export function CartView() {
   const fmt = useFormatters();
   const t = useT();
   const api = browserApi();
+  const launched = useFeatures();
   const { data: siteConfig } = useQuery(siteQueries.config(api));
+  const { data: location } = useQuery(siteQueries.deliveryLocation(api));
   const membershipOn = siteConfig?.membershipEnabled === true;
   const { data: cart, isPending, isError, refetch } = useCart();
   const { data: preorder } = usePreorderResolution();
   const m = useCartMutation();
   const [gift, setGift] = useState(false);
+  const [arrangedOpen, setArrangedOpen] = useState(false);
 
   if (isPending) {
     return (
@@ -261,6 +271,9 @@ export function CartView() {
     );
   }
   const lines = cart.packages.flatMap((p) => p.lines);
+  const undeliverableLines = lines.filter((l) => l.deliverable === false);
+  const selectedUndeliverable = lines.some((l) => l.selected && l.deliverable === false);
+  const where = cart.destinationLabel || cart.destinationZip || location?.label || location?.zip || t('pdp.yourArea');
   const subtotal = t('cart.subtotal', { count: cart.selectedCount });
   return (
     <div className={styles.layout}>
@@ -287,6 +300,30 @@ export function CartView() {
             </div>
           ) : (
             <>
+              {undeliverableLines.length > 0 && (
+                <div className={styles.undeliverableBanner} role="alert" data-testid="cart-undeliverable-banner">
+                  <p className={styles.undeliverableBannerText}>
+                    {t('cart.undeliverableBanner', { count: undeliverableLines.length, where })}
+                  </p>
+                  {launched.deliveryQuotes && (
+                    <div className={styles.undeliverableBannerActions}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        aria-expanded={arrangedOpen}
+                        onClick={() => setArrangedOpen((v) => !v)}
+                        data-testid="cart-request-arranged"
+                      >
+                        {t('pdp.requestArranged')}
+                      </Button>
+                    </div>
+                  )}
+                  {arrangedOpen && launched.deliveryQuotes && (
+                    <ArrangedShipmentPanel lines={undeliverableLines.map((l) => ({ variantAtin: l.lineId, quantity: l.quantity }))} />
+                  )}
+                </div>
+              )}
               {cart.packages.map((p, i) => {
                 if (p.preorder) return <PreorderPackage key={p.packageId} pkg={{ ...p, preorder: p.preorder }} />;
                 // With a pre-order in the cart, the other packages are grouped under "Ships now".
@@ -340,7 +377,7 @@ export function CartView() {
             </span>
             <CartPreorderSummary cart={cart}>
               {({ locked, lockedLabel }) =>
-                cart.selectedCount > 0 && !locked ? (
+                cart.selectedCount > 0 && !locked && !selectedUndeliverable ? (
                   <Link href="/checkout" className={buttonClassName({ block: true })}>
                     {t('cart.checkout')}
                   </Link>
@@ -351,6 +388,11 @@ export function CartView() {
                 )
               }
             </CartPreorderSummary>
+            {selectedUndeliverable && (
+              <p className={styles.checkoutBlockedNote} role="status" data-testid="cart-checkout-blocked">
+                {t('cart.checkoutBlockedUndeliverable')}
+              </p>
+            )}
           </div>
           <div className={styles.details}>
             {cart.selectedCount > 0 && (

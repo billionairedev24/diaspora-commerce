@@ -236,8 +236,8 @@ func parseCheckoutPackageDelivery(q map[string][]string) map[string]string {
 func (h *handlersImpl) checkoutSummary(w http.ResponseWriter, r *http.Request) {
 	delivery := parseCheckoutPackageDelivery(r.URL.Query())
 	if h.s.Shopper.enabled() {
-		v, err := h.s.Shopper.Checkout.Summary(r.Context(), callerFrom(r.Context()), r.URL.Query().Get("addressId"), delivery,
-			r.URL.Query().Get("couponCode"))
+		v, err := h.s.Shopper.Checkout.SummaryForQuote(r.Context(), callerFrom(r.Context()), r.URL.Query().Get("addressId"), delivery,
+			r.URL.Query().Get("couponCode"), r.URL.Query().Get("quoteId"))
 		h.reply(w, r, http.StatusOK, v, err)
 		return
 	}

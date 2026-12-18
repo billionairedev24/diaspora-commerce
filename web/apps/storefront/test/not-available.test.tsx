@@ -48,17 +48,38 @@ describe('place not served yet', () => {
     await waitFor(() => expect(sent.some((r) => r.method === 'POST' && r.url.includes('/v1/delivery-location/interest'))).toBe(true));
   });
 
-  it('stands in for the shop pages as soon as the place is known, but leaves help and account pages open', async () => {
+  it('stands in for landing/search pages when unserved, while keeping product, cart, help, and quote checkout open', async () => {
     unserved();
-    nav.path = '/p/AT00000P23';
+    nav.path = '/s';
     const first = renderWithProviders(
+      <SiteLocationGate>
+        <p>THE SEARCH</p>
+      </SiteLocationGate>
+    );
+    expect(await screen.findByTestId('not-available-here')).toBeInTheDocument();
+    expect(screen.queryByText('THE SEARCH')).toBeNull();
+    first.unmount();
+
+    nav.path = '/p/AT00000P23';
+    const pdp = renderWithProviders(
       <SiteLocationGate>
         <p>THE PRODUCT</p>
       </SiteLocationGate>
     );
-    expect(await screen.findByTestId('not-available-here')).toBeInTheDocument();
-    expect(screen.queryByText('THE PRODUCT')).toBeNull();
-    first.unmount();
+    expect(await screen.findByText('THE PRODUCT')).toBeInTheDocument();
+    expect(screen.queryByTestId('not-available-here')).toBeNull();
+    pdp.unmount();
+
+    nav.path = '/cart';
+    const cart = renderWithProviders(
+      <SiteLocationGate>
+        <p>THE CART</p>
+      </SiteLocationGate>
+    );
+    expect(await screen.findByText('THE CART')).toBeInTheDocument();
+    expect(screen.queryByTestId('not-available-here')).toBeNull();
+    cart.unmount();
+
     nav.path = '/help/shipping';
     renderWithProviders(
       <SiteLocationGate>

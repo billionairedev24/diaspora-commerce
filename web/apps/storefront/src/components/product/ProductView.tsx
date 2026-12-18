@@ -9,12 +9,14 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 
 import { PdpPreorderBanner, PdpPreorderBox, PdpStandardDelivery } from '@/components/preorder/PdpPreorder';
+import { ArrangedShipmentPanel } from '@/components/checkout/ArrangedShipmentPanel';
 import { ProductReviews } from '@/components/reviews/ProductReviews';
 import { LocationPicker } from '@/components/shell/LocationPicker';
 import { useT } from '@/i18n/t';
 import { browserApi } from '@/lib/api/browser';
 import { siteQueries } from '@/lib/api/queries';
 import { lineForOffer, useCart, useCartMutation } from '@/lib/cart/useCart';
+import { useFeatures } from '@/lib/features/FeaturesProvider';
 import { productHref } from '@/lib/links';
 import { useAvailability } from '@/lib/preorder/useAvailability';
 
@@ -28,6 +30,7 @@ function OfferCartControl({ offer, title, label }: { offer: Offer; title: string
   const m = useCartMutation();
   const line = lineForOffer(cart, offer.offerId);
   if (offer.availableQty <= 0) return <span className={styles.offerMeta}>{t('card.unavailable')}</span>;
+  if (offer.deliverable === false) return <span className={styles.offerMeta}>{t('pdp.offerUndeliverable')}</span>;
   if (line)
     return (
       <QuantityStepper
@@ -52,6 +55,7 @@ export function ProductView({ atin }: { atin: string }) {
   const fmt = useFormatters();
   const t = useT();
   const api = browserApi();
+  const launched = useFeatures();
   const router = useRouter();
   const { data } = useQuery(productQueries.detail(api, atin));
   const { data: location } = useQuery(siteQueries.deliveryLocation(api));
@@ -61,6 +65,7 @@ export function ProductView({ atin }: { atin: string }) {
   const [img, setImg] = useState(0);
   const [qty, setQty] = useState(1);
   const [locOpen, setLocOpen] = useState(false);
+  const [arrangedOpen, setArrangedOpen] = useState(false);
   const locRef = useRef<HTMLButtonElement>(null);
   const availability = useAvailability(data?.product.preorderEligible);
 
@@ -72,19 +77,28 @@ export function ProductView({ atin }: { atin: string }) {
   const dimensions = pickerDimensions(p.variants);
   const images = p.images.length ? p.images : [{ url: null, alt: p.title }];
   const current = images[img] ?? images[0];
+  const activeVariantAtin = p.variants.find((v) => v.selected)?.atin ?? atin;
+  const isUndeliverable = !!bb && bb.deliverable === false;
+  const undeliverableMessage = isUndeliverable
+    ? bb.deliveryIssue ||
+      t('pdp.undeliverable', {
+        zip: location?.zip || location?.label || t('pdp.yourArea'),
+        coverage: bb.deliveryCoverageHint || t('pdp.defaultCoverage')
+      })
+    : null;
 
   // Pre-order (S273): delivery box by stage; adding is blocked until the window opens / after it closes.
   const pre = availability.state.kind === 'preorder' ? availability.live : null;
   const lockedLabel = availability.locked ? (pre?.copy.pdpAddLabel ?? availability.card?.lockedLabel ?? null) : null;
 
   const addToCart = () => {
-    if (!bb || lockedLabel) return;
+    if (!bb || lockedLabel || isUndeliverable) return;
     const n = Math.max(1, Math.min(qty, max - inCart));
     cartMutation.mutate({ kind: 'add', offerId: bb.offerId, quantity: n, title: p.title });
   };
 
   const buyNow = () => {
-    if (!bb || lockedLabel) return;
+    if (!bb || lockedLabel || isUndeliverable) return;
     const n = Math.max(1, Math.min(qty, max));
     cartMutation.mutate(
       { kind: 'buyNow', offerId: bb.offerId, quantity: n, lineId: line?.lineId, title: p.title },
@@ -247,6 +261,14 @@ export function ProductView({ atin }: { atin: string }) {
                 <MapPin aria-hidden />
                 {t('header.deliverTo')} {location?.label || t('header.setLocation')}
               </button>
+              {isUndeliverable && (
+                <div className={styles.undeliverableBox} role="alert" data-testid="pdp-undeliverable">
+                  <p className={styles.undeliverableText}>{undeliverableMessage}</p>
+                  <button type="button" className="link-button" onClick={() => setLocOpen(true)}>
+                    {t('pdp.changeZip')}
+                  </button>
+                </div>
+              )}
               <p className={`${styles.stock} ${bb.stockStatus === 'LOW_STOCK' ? styles.lowStock : styles.inStock}`} data-testid="stock-label">
                 {bb.stockStatus === 'LOW_STOCK' ? t('pdp.onlyLeft', { n: bb.availableQty }) : t('pdp.inStock')}
               </p>
@@ -256,7 +278,7 @@ export function ProductView({ atin }: { atin: string }) {
                     size="md"
                     block
                     value={inCart}
-                    max={lockedLabel ? inCart : line.maxQuantity}
+                    max={lockedLabel || isUndeliverable ? inCart : line.maxQuantity}
                     busy={cartMutation.isPending}
                     itemLabel={p.title}
                     format={(n) => t('card.inCart', { n })}
@@ -280,15 +302,30 @@ export function ProductView({ atin }: { atin: string }) {
                       ))}
                     </select>
                   </label>
-                  <Button block loading={cartMutation.isPending} disabled={!!lockedLabel} onClick={addToCart}>
+                  <Button block loading={cartMutation.isPending} disabled={!!lockedLabel || isUndeliverable} onClick={addToCart}>
                     {lockedLabel ?? t('pdp.addToCart')}
                   </Button>
                 </>
               )}
-              {!lockedLabel && (
+              {!lockedLabel && !isUndeliverable && (
                 <Button block variant="secondary" loading={cartMutation.isPending} onClick={buyNow}>
                   {t('pdp.buyNow')}
                 </Button>
+              )}
+              {isUndeliverable && launched.deliveryQuotes && (
+                <div className={styles.arrangedWrap}>
+                  <Button
+                    type="button"
+                    block
+                    variant="secondary"
+                    aria-expanded={arrangedOpen}
+                    onClick={() => setArrangedOpen((v) => !v)}
+                    data-testid="pdp-request-arranged"
+                  >
+                    {t('pdp.requestArranged')}
+                  </Button>
+                  {arrangedOpen && <ArrangedShipmentPanel lines={[{ variantAtin: activeVariantAtin, quantity: qty }]} />}
+                </div>
               )}
             </>
           ) : (

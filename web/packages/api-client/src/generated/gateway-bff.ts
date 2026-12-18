@@ -3703,6 +3703,12 @@ export interface components {
             availableQty: number;
             stockStatus: components["schemas"]["StockStatus"];
             delivery: components["schemas"]["DeliveryPromise"];
+            /** @description true when deliverable to the shopper destination, false when outside delivery coverage */
+            deliverable?: boolean;
+            /** @description Plain-language reason when deliverable is false */
+            deliveryIssue?: string;
+            /** @description Dynamic summary of active local delivery coverage areas */
+            deliveryCoverageHint?: string;
         };
         /** @description Product card data (search hit, rail item, typeahead product). Superset of the search service Hit. */
         ProductSummary: {
@@ -3729,6 +3735,12 @@ export interface components {
             lowStock: boolean;
             stockStatus: components["schemas"]["StockStatus"];
             delivery: components["schemas"]["DeliveryPromise"];
+            /** @description true when deliverable to the shopper destination, false when outside delivery coverage */
+            deliverable?: boolean;
+            /** @description Plain-language reason when deliverable is false */
+            deliveryIssue?: string;
+            /** @description Dynamic summary of active local delivery coverage areas */
+            deliveryCoverageHint?: string;
             offerCount: number;
             minOfferPriceMinor: number;
             /** @description Present on sponsored products — render "Sponsored · {advertiser}" with the reason. */
@@ -4296,6 +4308,10 @@ export interface components {
             perishable?: boolean;
             /** @description Catalog product type code for sales-tax category mapping */
             productType?: string;
+            /** @description false when this line cannot be delivered to the shopper destination */
+            deliverable?: boolean;
+            /** @description Plain-language reason when deliverable is false */
+            deliveryIssue?: string;
         };
         DeliveryOption: {
             /**
@@ -4380,6 +4396,12 @@ export interface components {
             subtotalMinor: number;
             allSelected: boolean;
             sellerCount: number;
+            /** @description Count of cart lines that cannot be delivered to the current destination */
+            undeliverableCount?: number;
+            /** @description Dynamic summary of active local delivery coverage areas */
+            deliveryCoverageHint?: string;
+            destinationZip?: string;
+            destinationLabel?: string;
         };
         AddToCartRequest: {
             /** @description The offers-service offer id (buy box or Other sellers; validated as buyable), or a product / variant ATIN when offers has none */
@@ -5630,6 +5652,8 @@ export interface components {
             couponCode?: string;
             /** @description The `taxQuoteId` of the summary the shopper is looking at. With it orders never charges more than that summary's `totalMinor` (409 `CHECKOUT_TOTAL_CHANGED` with the new numbers instead, before any payment is created). After a 409, send the `taxQuoteId` the problem carries (or of a refreshed summary) with a NEW Idempotency-Key once the shopper has confirmed the new total. */
             taxQuoteId?: string;
+            /** @description Optional approved delivery quote id when checking out quoted items directly without cart lines. */
+            quoteId?: string;
             deliverySelections: {
                 packageId: string;
                 /**
@@ -9996,6 +10020,8 @@ export interface operations {
                 packageDelivery?: string[];
                 /** @description Optional coupon to price against the cart (offers validate; does not redeem until place order). */
                 couponCode?: string;
+                /** @description Optional delivery quote id when checking out quoted items directly without cart lines. */
+                quoteId?: string;
             };
             header?: never;
             path?: never;

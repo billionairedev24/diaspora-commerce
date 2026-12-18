@@ -68,6 +68,13 @@ type Offer struct {
 	AvailableQty   int             `json:"availableQty"`
 	StockStatus    string          `json:"stockStatus"`
 	Delivery       DeliveryPromise `json:"delivery"`
+	// Deliverable is true when the offer can be delivered to the shopper's destination, false when outside coverage
+	// (the storefront blocks standard Add to Cart / Buy Now and offers Request arranged shipment instead).
+	Deliverable *bool `json:"deliverable,omitempty"`
+	// DeliveryIssue explains in plain words why the offer cannot be delivered to the shopper's destination.
+	DeliveryIssue string `json:"deliveryIssue,omitempty"`
+	// DeliveryCoverageHint summarizes active local delivery areas (never hardcoded), used for prompt messaging.
+	DeliveryCoverageHint string `json:"deliveryCoverageHint,omitempty"`
 }
 
 // Sponsor labels a sponsored placement.
@@ -253,6 +260,10 @@ type CartLine struct {
 	// FactsMissing is true when catalog's facts for the line could not be read: the tax estimate then says so instead
 	// of quoting without them (orders would quote with them); never serialised.
 	FactsMissing bool `json:"-"`
+	// Deliverable is false when the line cannot be delivered to the shopper's current destination.
+	Deliverable *bool `json:"deliverable,omitempty"`
+	// DeliveryIssue explains in plain words why the line cannot be delivered to the shopper's destination.
+	DeliveryIssue string `json:"deliveryIssue,omitempty"`
 }
 
 // DeliveryOption is one way to ship a package.
@@ -335,15 +346,19 @@ type SavedItem struct {
 
 // Cart is the cart page / mini cart.
 type Cart struct {
-	CartID        string        `json:"cartId"`
-	Currency      string        `json:"currency"`
-	Packages      []CartPackage `json:"packages"`
-	Saved         []SavedItem   `json:"saved"`
-	ItemCount     int           `json:"itemCount"`
-	SelectedCount int           `json:"selectedCount"`
-	SubtotalMinor int64         `json:"subtotalMinor"`
-	AllSelected   bool          `json:"allSelected"`
-	SellerCount   int           `json:"sellerCount"`
+	CartID               string        `json:"cartId"`
+	Currency             string        `json:"currency"`
+	Packages             []CartPackage `json:"packages"`
+	Saved                []SavedItem   `json:"saved"`
+	ItemCount            int           `json:"itemCount"`
+	SelectedCount        int           `json:"selectedCount"`
+	SubtotalMinor        int64         `json:"subtotalMinor"`
+	AllSelected          bool          `json:"allSelected"`
+	SellerCount          int           `json:"sellerCount"`
+	UndeliverableCount   int           `json:"undeliverableCount,omitempty"`
+	DeliveryCoverageHint string        `json:"deliveryCoverageHint,omitempty"`
+	DestinationZIP       string        `json:"destinationZip,omitempty"`
+	DestinationLabel     string        `json:"destinationLabel,omitempty"`
 }
 
 // DeliveryLocation is the session's deliver-to location.
@@ -916,6 +931,8 @@ type PlaceOrderRequest struct {
 	TaxQuoteID string `json:"taxQuoteId,omitempty"`
 	// Attribution is the last-touch source {src, cr, po}; the handler falls back to the at_attr cookie.
 	Attribution *Attribution `json:"attribution,omitempty"`
+	// QuoteID optionally identifies an approved delivery quote when checking out quoted items directly without cart lines.
+	QuoteID string `json:"quoteId,omitempty"`
 }
 
 // OrderConfirmationShipment is one shipment of a placed order.

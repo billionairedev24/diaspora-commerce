@@ -62,7 +62,10 @@ export const OfferSchema = z.object({
   fulfilment: FulfilmentSchema,
   availableQty: z.number().int().min(0),
   stockStatus: StockStatusSchema,
-  delivery: DeliveryPromiseSchema
+  delivery: DeliveryPromiseSchema,
+  deliverable: z.boolean().optional(),
+  deliveryIssue: z.string().optional(),
+  deliveryCoverageHint: z.string().optional()
 });
 export type Offer = z.infer<typeof OfferSchema>;
 

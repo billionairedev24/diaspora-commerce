@@ -18,6 +18,7 @@ import (
 type shopperClients struct {
 	payments, orders, identity httpclient.Client
 	identityAPI                port.IdentityClient
+	catalog                    port.CatalogClient
 	offers                     port.StorefrontOffersClient
 	serviceTokens              port.ServiceTokens
 	proofLinks                 port.ProofLinks
@@ -54,6 +55,8 @@ func shopperServices(cfg config.Config, client func(string, config.Upstream) htt
 			sc.serviceTokens),
 		LocalDelivery: upstreams.NewLocalDelivery(client("seller", up.Seller), client("geo", up.Geo), sc.payments, sc.serviceTokens),
 		Offers:        sc.offers,
+		Catalog:       sc.catalog,
+		Quotes:        upstreams.NewCustomerQuotes(sc.orders),
 		SelfShipping:  upstreams.NewSelfShipping(sc.orders),
 		ProofLinks:    sc.proofLinks,
 		Coupons:       upstreams.NewCheckoutCoupons(client("offers", up.Offers)),

@@ -21,13 +21,16 @@ import com.afrotransact.orders.port.AddressBook;
 import com.afrotransact.orders.port.CartClient;
 import com.afrotransact.orders.port.CheckoutRequestRepository;
 import com.afrotransact.orders.port.CheckoutRequestRepository.CheckoutRequest;
+import com.afrotransact.orders.port.DeliveryQuoteRepository;
 import com.afrotransact.orders.port.HandoverCodeVault;
 import com.afrotransact.orders.port.OrderRepository;
 import com.afrotransact.orders.port.PaymentsClient;
+import com.afrotransact.orders.port.ProductFactsClient;
 import com.afrotransact.orders.port.UpstreamFailure;
 import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.web.error.ConflictException;
 import com.afrotransact.platform.web.error.NotFoundException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -67,12 +70,24 @@ class CheckoutServiceImpl implements CheckoutService {
     private final OrderPlacementService placement;
     private final OrdersSettings settings;
     private final DeliveryQuoteRedemptionService quotes;
+    private final DeliveryQuoteRepository quoteRepository;
+    private final ProductFactsClient catalog;
     private final Clock clock;
 
     CheckoutServiceImpl(OrdersAccess access, CheckoutRequestRepository requests, OrderRepository orders,
                         CartClient cart, AddressBook addresses, CheckoutWorkflows workflows, PaymentsClient payments,
                         OrderNumberGenerator numbers, HandoverCodeVault vault, OrderPlacementService placement,
                         OrdersSettings settings, DeliveryQuoteRedemptionService quotes, Clock clock) {
+        this(access, requests, orders, cart, addresses, workflows, payments, numbers, vault, placement, settings,
+                quotes, null, null, clock);
+    }
+
+    @Autowired
+    CheckoutServiceImpl(OrdersAccess access, CheckoutRequestRepository requests, OrderRepository orders,
+                        CartClient cart, AddressBook addresses, CheckoutWorkflows workflows, PaymentsClient payments,
+                        OrderNumberGenerator numbers, HandoverCodeVault vault, OrderPlacementService placement,
+                        OrdersSettings settings, DeliveryQuoteRedemptionService quotes,
+                        DeliveryQuoteRepository quoteRepository, ProductFactsClient catalog, Clock clock) {
         this.access = access;
         this.requests = requests;
         this.orders = orders;
@@ -85,6 +100,8 @@ class CheckoutServiceImpl implements CheckoutService {
         this.placement = placement;
         this.settings = settings;
         this.quotes = quotes;
+        this.quoteRepository = quoteRepository;
+        this.catalog = catalog;
         this.clock = clock;
     }
 
@@ -221,14 +238,31 @@ class CheckoutServiceImpl implements CheckoutService {
         ShipTo shipTo = addresses.find(cmd.customerBearer(), cmd.addressId().trim())
                 .orElseThrow(() -> new OrdersRuleViolation(CheckoutCodes.ADDRESS_NOT_FOUND,
                         "Address " + cmd.addressId() + " is not in your address book"));
-        String currency = snapshot.currency() == null || snapshot.currency().isBlank() ? "USD" : snapshot.currency();
-        List<CartClient.Item> items = select(snapshot, cmd.lines());
+        List<String> quoteIds = cmd.selections().stream().filter(s -> s.quote() != null)
+                .map(s -> s.quote().quoteId()).distinct().toList();
+        boolean ownsQuote = quoteIds.size() == 1 && quoteRepository != null && hasOwnedQuote(quoteIds.getFirst(),
+                request.customerId());
+        List<CartClient.Item> items = DeliveryQuoteServiceImpl.resolveItems(snapshot, cmd.lines(), catalog, settings,
+                !ownsQuote);
+        String currency = snapshot.currency() == null || snapshot.currency().isBlank()
+                ? items.stream().map(CartClient.Item::currency).filter(c -> c != null && !c.isBlank()).findFirst()
+                .orElse("USD")
+                : snapshot.currency();
         return new CheckoutInput(request.orderId(), request.orderNumber(), request.customerId(),
                 request.idempotencyKey(), request.workflowId(), currency, shipTo, items,
                 redeemQuote(request, cmd.selections(), items, shipTo), settings.paymentTimeout().toSeconds(),
                 Instant.now(clock), cmd.couponCode(),
                 cmd.attribution(), snapshot.preorderFulfilment(), null, cmd.savePaymentMethod(), cmd.useCredit(),
                 cmd.taxGuard());
+    }
+
+    private boolean hasOwnedQuote(String id, String customerId) {
+        try {
+            return quoteRepository.findById(UUID.fromString(id).toString())
+                    .filter(q -> q.customerId().equals(customerId)).isPresent();
+        } catch (IllegalArgumentException | NullPointerException e) {
+            return false;
+        }
     }
 
     /**

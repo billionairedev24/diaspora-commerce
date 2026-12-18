@@ -27,20 +27,21 @@ type ProductService interface {
 }
 
 type productServiceImpl struct {
-	catalog       port.CatalogClient
-	inventory     port.InventoryClient
-	places        PlaceResolver
-	arrival       ArrivalService
-	notifications port.NotificationsClient
-	tokens        port.ServiceTokens
-	limiter       port.RateLimiter
-	limits        StockAlertLimits
-	offers        port.StorefrontOffersClient
-	location      LocationService
-	estimator     domain.Estimator
-	sellers       SellerDirectory
-	clock         Clock
-	log           *slog.Logger
+	catalog        port.CatalogClient
+	inventory      port.InventoryClient
+	places         PlaceResolver
+	arrival        ArrivalService
+	notifications  port.NotificationsClient
+	tokens         port.ServiceTokens
+	limiter        port.RateLimiter
+	limits         StockAlertLimits
+	offers         port.StorefrontOffersClient
+	location       LocationService
+	estimator      domain.Estimator
+	sellers        SellerDirectory
+	deliverability *deliverabilityEvaluator
+	clock          Clock
+	log            *slog.Logger
 }
 
 var _ ProductService = (*productServiceImpl)(nil)
@@ -63,8 +64,16 @@ type ProductDeps struct {
 	Location  LocationService
 	Estimator domain.Estimator
 	Sellers   SellerDirectory
-	Clock     Clock
-	Log       *slog.Logger
+	// Optional deliverability dependencies; when omitted deliverability is not restricted.
+	GeoZip        func(ctx context.Context, zip string) (port.GeoAddress, error)
+	Delivery      port.DeliveryFactsClient
+	LocalDelivery port.LocalDeliveryClient
+	GeoReach      port.ReachAreasClient
+	Content       port.ContentClient
+	SelfShipping  port.SelfShippingClient
+	Market        string
+	Clock         Clock
+	Log           *slog.Logger
 }
 
 // NewProductService returns the ProductService.
@@ -72,8 +81,13 @@ func NewProductService(d ProductDeps) ProductService {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
+	eval := newDeliverabilityEvaluator(deliverabilityDeps{
+		Location: d.Location, Places: d.Places, GeoZip: d.GeoZip, Delivery: d.Delivery,
+		LocalDelivery: d.LocalDelivery, GeoReach: d.GeoReach, Content: d.Content,
+		SelfShipping: d.SelfShipping, Estimator: d.Estimator, Market: d.Market, Log: d.Log,
+	})
 	return &productServiceImpl{catalog: d.Catalog, inventory: d.Inventory, places: d.Places, arrival: d.Arrival, notifications: d.Notifications, tokens: d.Tokens, limiter: d.Limiter, limits: d.AlertLimits.withDefaults(),
-		offers: d.Offers, location: d.Location, estimator: d.Estimator, sellers: d.Sellers, clock: d.Clock, log: d.Log}
+		offers: d.Offers, location: d.Location, estimator: d.Estimator, sellers: d.Sellers, deliverability: eval, clock: d.Clock, log: d.Log}
 }
 
 var atinRe = regexp.MustCompile(`^AT[0-9A-Z]{8}$`)
@@ -197,17 +211,20 @@ func (s *productServiceImpl) Detail(ctx context.Context, c *domain.Caller, atin 
 	if fulfilment == domain.FulfilledByAfroTransact {
 		shipsFrom = "AfroTransact"
 	}
+	shipFromByOffer := map[string]string{}
 	if bb, ok := s.offerBuyBox(ctx, sel.ATIN); ok {
 		// The offers service decides: winner (nil = currently unavailable) and the other listed sellers.
 		windows := s.windows(ctx, zip, bb, now)
 		if bb.BuyBox != nil {
 			o := s.offerOf(*bb.BuyBox, windows[bb.BuyBox.OfferID])
 			buyBox = &o
+			shipFromByOffer[bb.BuyBox.OfferID] = bb.BuyBox.ShipFromLocationID
 			shipsFrom = firstNonEmpty(bb.BuyBox.ShipsFrom, o.Seller.Name)
 			soldBy = firstNonEmpty(bb.BuyBox.SoldBy, o.Seller.Name)
 			seller, fulfilment = o.Seller, o.Fulfilment
 		}
 		for _, other := range bb.OtherOffers {
+			shipFromByOffer[other.OfferID] = other.ShipFromLocationID
 			otherOffers = append(otherOffers, s.offerOf(other, windows[other.OfferID]))
 		}
 	} else if qty > 0 {
@@ -217,6 +234,7 @@ func (s *productServiceImpl) Detail(ctx context.Context, c *domain.Caller, atin 
 		buyBox = &domain.Offer{OfferID: sel.ATIN, Seller: seller, PriceMinor: sel.PriceMinor, ListPriceMinor: nil, Currency: currency,
 			Fulfilment: fulfilment, AvailableQty: qty, StockStatus: domain.StockStatusFor(qty), Delivery: s.estimator.Promise(fulfilment).WithArrival(w)}
 	}
+	s.applyOfferDeliverability(ctx, c, buyBox, otherOffers, shipFromByOffer)
 	variants := []domain.VariantOption{}
 	if len(p.Variants) > 1 {
 		for _, v := range p.Variants {
@@ -352,6 +370,43 @@ func (s *productServiceImpl) windows(ctx context.Context, zip string, bb port.Of
 // offerOf maps an offers-service offer onto the contract's Offer with its real window (none when it has no basis).
 func (s *productServiceImpl) offerOf(o port.PublicOffer, a domain.Arrival) domain.Offer {
 	return offerFromPublic(o, s.estimator.Promise(normFulfilment(o.Fulfilment)).WithArrival(a))
+}
+
+func (s *productServiceImpl) applyOfferDeliverability(ctx context.Context, c *domain.Caller, buyBox *domain.Offer,
+	others []domain.Offer, shipFrom map[string]string) {
+	if !s.deliverability.enabled() {
+		return
+	}
+	var targets []deliveryTarget
+	if buyBox != nil {
+		targets = append(targets, deliveryTarget{
+			Key: buyBox.OfferID, Fulfilment: buyBox.Fulfilment, SellerOrgID: buyBox.Seller.ID,
+			ShipFromLocationID: shipFrom[buyBox.OfferID],
+		})
+	}
+	for _, o := range others {
+		targets = append(targets, deliveryTarget{
+			Key: o.OfferID, Fulfilment: o.Fulfilment, SellerOrgID: o.Seller.ID,
+			ShipFromLocationID: shipFrom[o.OfferID],
+		})
+	}
+	if len(targets) == 0 {
+		return
+	}
+	_, _, verdicts := s.deliverability.evaluate(ctx, c, targets)
+	applyVerdict := func(o *domain.Offer) {
+		if v, ok := verdicts[o.OfferID]; ok {
+			o.Deliverable = v.Deliverable
+			o.DeliveryIssue = v.Issue
+			o.DeliveryCoverageHint = v.CoverageHint
+		}
+	}
+	if buyBox != nil {
+		applyVerdict(buyBox)
+	}
+	for i := range others {
+		applyVerdict(&others[i])
+	}
 }
 
 func returnsPolicy(fulfilment, department string) string {

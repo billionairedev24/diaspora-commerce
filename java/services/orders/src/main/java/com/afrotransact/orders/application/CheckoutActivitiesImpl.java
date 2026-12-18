@@ -157,12 +157,15 @@ class CheckoutActivitiesImpl implements CheckoutActivities {
             throw new OrdersRuleViolation(CheckoutCodes.CURRENCY_MISMATCH, "All items must be in " + in.currency());
         }
         ShipTo to = in.shipTo();
-        markets.check(to.country(), to.state(), to.postalCode()).ifPresent(r -> {
-            if (!r.deliveryAllowed()) {
-                throw new OrdersRuleViolation(CheckoutCodes.MARKET_DISABLED, r.message() != null ? r.message()
-                        : "We don't deliver to " + to.summary() + " yet");
-            }
-        });
+        boolean hasDeliveryQuote = in.selections().stream().anyMatch(s -> s.quote() != null);
+        if (!hasDeliveryQuote) {
+            markets.check(to.country(), to.state(), to.postalCode()).ifPresent(r -> {
+                if (!r.deliveryAllowed()) {
+                    throw new OrdersRuleViolation(CheckoutCodes.MARKET_DISABLED, r.message() != null ? r.message()
+                            : "We don't deliver to " + to.summary() + " yet");
+                }
+            });
+        }
         Map<String, ProductFactsClient.Facts> facts = catalog.facts(items.stream()
                 .map(CartClient.Item::variantAtin).distinct().toList());
         // S272: lines delivery-runs sells as a pre-order where the customer is go into one package per open window.
@@ -235,7 +238,7 @@ class CheckoutActivitiesImpl implements CheckoutActivities {
             }
             if (method == DeliveryMethod.SELLER_SELF_SHIPS) {
                 requireSelfShipping(first, sellerStore, in.currency());
-            } else if (!sellerStore && method != DeliveryMethod.PICKUP
+            } else if (!sellerStore && method != DeliveryMethod.PICKUP && (sel == null || sel.quote() == null)
                     && fulfilmentType(first) == FulfilmentType.SELLER_FULFILLED) {
                 // The seller is not Fulfilled by AfroTransact (no collection location) and AfroTransact does not hold the
                 // stock, so the only way to get this package is Seller pickup (or the seller's own shipping, only when the
@@ -275,6 +278,7 @@ class CheckoutActivitiesImpl implements CheckoutActivities {
                         f.map(x -> x.behaviourFor(i.sellerOrgId())).orElse(Map.of())));
             }
             LocalDelivery quoted = sellerStore && method == DeliveryMethod.AFROTRANSACT_DELIVERY
+                    && (sel == null || sel.quote() == null)
                     ? localDelivery.quote(first.sellerOrgId(), first.sellerName(), pickups.get(offerKey(first)), to)
                     : null;
             if (quoted != null) {
