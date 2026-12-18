@@ -8,8 +8,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 
-import { PdpPreorderBanner, PdpPreorderBox, PdpStandardDelivery } from '@/components/preorder/PdpPreorder';
 import { ArrangedShipmentPanel } from '@/components/checkout/ArrangedShipmentPanel';
+import { PdpPreorderBanner, PdpPreorderBox, PdpStandardDelivery } from '@/components/preorder/PdpPreorder';
 import { ProductReviews } from '@/components/reviews/ProductReviews';
 import { LocationPicker } from '@/components/shell/LocationPicker';
 import { useT } from '@/i18n/t';

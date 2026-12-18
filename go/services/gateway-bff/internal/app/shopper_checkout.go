@@ -872,16 +872,16 @@ func (s *checkoutPaymentServiceImpl) quotedPackages(ctx context.Context, q domai
 		}
 		pkg := domain.CheckoutPackage{
 			CartPackage: domain.CartPackage{
-				PackageID:    pid,
-				Seller:       domain.Seller{ID: firstNonEmpty(sellerOrg, "seller"), Name: sellerName, Kind: kind},
-				Fulfilment:   fulfilment,
-				Heading:      "Sold by " + sellerName,
-				ShipsFrom:    sellerName,
-				SellerOrgRaw: sellerOrg,
-				Lines:        lines,
-				ItemCount:    count,
+				PackageID:     pid,
+				Seller:        domain.Seller{ID: firstNonEmpty(sellerOrg, "seller"), Name: sellerName, Kind: kind},
+				Fulfilment:    fulfilment,
+				Heading:       "Sold by " + sellerName,
+				ShipsFrom:     sellerName,
+				SellerOrgRaw:  sellerOrg,
+				Lines:         lines,
+				ItemCount:     count,
 				SubtotalMinor: sub,
-				Delivery:     s.d.Estimator.Promise(fulfilment),
+				Delivery:      s.d.Estimator.Promise(fulfilment),
 				DeliveryOptions: []domain.DeliveryOption{{
 					Key:      domain.OptionDelivery,
 					Label:    "Arranged delivery (" + q.Reference + ")",
