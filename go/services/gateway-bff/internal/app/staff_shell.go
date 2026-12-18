@@ -307,6 +307,8 @@ func (s *staffShellImpl) badges(ctx context.Context, sc staffCtx) map[string]int
 		{"catalog", "catalog:moderate", sc.up.Catalog, "/v1/change-requests", url.Values{"status": {"PENDING"}, "size": {"1"}}},
 		// Held pictures wait in media-service (listed whole, not paged): counted by the length of the list.
 		{"catalog", "catalog:moderate", sc.up.Media, "/v1/assets/held", url.Values{"limit": {"100"}}},
+		// Delivery quotes nobody holds yet: a shopper asked for a price and is waiting.
+		{domain.DeliveryQuotesModule, domain.PermQuotesView, sc.up.Orders, quotesPath, url.Values{"queue": {"UNASSIGNED"}, "page": {"0"}, "size": {"1"}}},
 		{"tax", domain.PermTaxRead, sc.up.TaxReturns, "/v1/tax/variant-classifications", url.Values{"status": {"PENDING_REVIEW"}, "size": {"1"}}},
 	}
 	out := map[string]int{}
