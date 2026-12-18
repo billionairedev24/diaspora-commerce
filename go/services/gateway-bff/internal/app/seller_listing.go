@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -418,21 +419,32 @@ func (s *sellerListingImpl) DeleteDraft(ctx context.Context, c *domain.Caller, i
 	return mapErr("catalog", l.DeleteDraft(ctx, c.BearerToken, id))
 }
 
-// aiUsePermission is identity's permission for AI tools (organisation owners and staff).
-const aiUsePermission = "ai:use"
+func (s *sellerListingImpl) writerCounterKey(orgID string) string { return "writer:" + orgID }
 
-// aiWriter decides whether the member may use the AI listing writer: an organisation owner (ai:use) on a plan
-// whose features include it.
+// aiWriter decides whether this team member's organisation may use the AI listing writer (bound strictly to Lola
+// tier + configured daily writing quota) and reads today's remaining org drafts.
 func (s *sellerListingImpl) aiWriter(ctx context.Context, c *domain.Caller, sc sellerCtx) domain.AIListingWriter {
 	reason := func(r string) domain.AIListingWriter { return domain.AIListingWriter{Reason: &r} }
-	if s.r.d.Writer == nil || (!slices.Contains(sc.member.Permissions, aiUsePermission) && !strings.HasSuffix(sc.org.Role, ".owner")) {
+	if s.r.d.Writer == nil || !sc.access.Allows("listings", domain.LevelEdit) {
 		return reason(domain.AIUnavailableRole)
 	}
-	b, err := s.r.d.Sellers.Billing(ctx, c.BearerToken, sc.org.ID)
-	if err != nil || !domain.PlanHasAIListingWriter(b.PlanCode, b.Entitlements != nil && b.Entitlements.AIListingWriter, b.Entitlements != nil) {
+	e, err := s.r.entitlementsFresh(ctx, c, sc.org.ID)
+	if err != nil || e == nil || !e.Allows(domain.CapAIWriter) {
 		return reason(domain.AIUnavailablePlan)
 	}
-	return domain.AIListingWriter{Available: true}
+	limit := e.AIWriterDailyDrafts
+	used := 0
+	if s.r.d.Counter != nil {
+		if u, uerr := s.r.d.Counter.Add(ctx, s.writerCounterKey(sc.org.ID), 0); uerr == nil {
+			used = u
+		}
+	}
+	rem := max(0, limit-used)
+	if rem <= 0 {
+		r := domain.AIUnavailableLimit
+		return domain.AIListingWriter{Available: false, Reason: &r, DailyLimit: limit, Used: min(used, limit), Remaining: 0}
+	}
+	return domain.AIListingWriter{Available: true, DailyLimit: limit, Used: min(used, limit), Remaining: rem}
 }
 
 func (s *sellerListingImpl) Context(ctx context.Context, c *domain.Caller) (domain.ListingContext, error) {
@@ -462,17 +474,37 @@ func (s *sellerListingImpl) Write(ctx context.Context, c *domain.Caller, in doma
 	if err != nil {
 		return domain.ListingWriterDraft{}, err
 	}
-	switch w := s.aiWriter(ctx, c, sc); {
-	case w.Available:
-	case *w.Reason == domain.AIUnavailablePlan:
-		return domain.ListingWriterDraft{}, domain.NewProblem(http.StatusForbidden, domain.CodePlanFeatureRequired, "Upgrade to use it",
-			"The AI listing writer comes with Seller Growth and Seller Pro.")
-	default:
-		return domain.ListingWriterDraft{}, domain.NewProblem(http.StatusForbidden, domain.CodeForbidden, "Forbidden",
-			"Ask an owner of your organisation to use the AI listing writer.")
+	w := s.aiWriter(ctx, c, sc)
+	if !w.Available {
+		switch {
+		case w.Reason != nil && *w.Reason == domain.AIUnavailableLimit:
+			return domain.ListingWriterDraft{}, domain.NewProblem(http.StatusTooManyRequests, "AI_WRITER_LIMIT", "AI listing writer limit reached",
+				fmt.Sprintf("You've used today's %d AI listing drafts on your plan. Try again at midnight UTC.", w.DailyLimit))
+		case w.Reason != nil && *w.Reason == domain.AIUnavailablePlan:
+			return domain.ListingWriterDraft{}, domain.NewProblem(http.StatusForbidden, domain.CodePlanFeatureRequired, "Not part of your plan",
+				"The AI listing writer isn't included in your plan.")
+		default:
+			return domain.ListingWriterDraft{}, domain.NewProblem(http.StatusForbidden, domain.CodeForbidden, "Forbidden",
+				"Your role can't edit listings with the AI listing writer.")
+		}
+	}
+	key := s.writerCounterKey(sc.org.ID)
+	if s.r.d.Counter != nil && w.DailyLimit > 0 {
+		used, cerr := s.r.d.Counter.Add(ctx, key, 1)
+		if cerr != nil {
+			return domain.ListingWriterDraft{}, mapErr("valkey", cerr)
+		}
+		if used > w.DailyLimit {
+			_, _ = s.r.d.Counter.Add(ctx, key, -1)
+			return domain.ListingWriterDraft{}, domain.NewProblem(http.StatusTooManyRequests, "AI_WRITER_LIMIT", "AI listing writer limit reached",
+				fmt.Sprintf("You've used today's %d AI listing drafts on your plan. Try again at midnight UTC.", w.DailyLimit))
+		}
 	}
 	out, err := s.r.d.Writer.Write(ctx, c.BearerToken, in)
 	if err != nil {
+		if s.r.d.Counter != nil && w.DailyLimit > 0 {
+			_, _ = s.r.d.Counter.Add(ctx, key, -1)
+		}
 		return domain.ListingWriterDraft{}, mapErr("ai-gateway", err)
 	}
 	return out, nil

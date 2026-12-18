@@ -93,7 +93,7 @@ import {
   validateOfferSheet,
   validateStockCsv
 } from './bulk-modes';
-import { capabilitiesOf, CATEGORY_TREE, departmentsOf, getSellerDb, MOCK_BRANDS, type MockOrg, type MockSellerDb, plansFor, PRODUCT_TYPES, resetSellerDb, SELLER_ORG } from './db';
+import { capabilitiesOf, capabilitiesOfEntitlements, CATEGORY_TREE, departmentsOf, entitlementsOf, getSellerDb, MOCK_BRANDS, type MockOrg, type MockSellerDb, plansFor, PRODUCT_TYPES, resetSellerDb, SELLER_ORG } from './db';
 import { MOCK_DEPARTMENTS, MOCK_ORG_DEPARTMENTS } from './departments';
 import { homeModules } from './home-modules';
 import {
@@ -395,7 +395,8 @@ function session(ctx: Ctx): SellerSession {
   const badges: Partial<Record<ModuleKey, number>> = { 'account-health': org.kind === 'SELLER' ? 2 : 0 };
   if (org.kind === 'SELLER') badges.orders = toShip(db);
   else badges.requests = requested(db).length;
-  const capabilities = capabilitiesOf(db.subscription[org.kind].planCode);
+  const sub = db.subscription[org.kind];
+  const capabilities = sub.entitlements ? capabilitiesOfEntitlements(sub.entitlements) : capabilitiesOf(sub.planCode);
   const allGroups = navigation(org.kind, role, approved, badges);
   const navGroups = capabilities.includes('coupons') ? allGroups : allGroups.map((g) => ({ ...g, modules: g.modules.filter((m) => m.key !== 'coupons') })).filter((g) => g.modules.length > 0);
   return {
@@ -532,7 +533,7 @@ function dashboard(ctx: Ctx, rangeDays: number): Dashboard {
 const MOCK_NEGOTIATED_UNTIL = '2026-12-31T23:59:59Z';
 export function mockConnectionFees(): SellerRateCard {
   return {
-    kind: 'SERVICE', version: 2, effectiveFrom: '2026-08-01T05:00:00Z', planCode: 'provider_studio', planName: 'Provider Studio',
+    kind: 'SERVICE', version: 2, effectiveFrom: '2026-08-01T05:00:00Z', planCode: 'provider_studio', planName: 'Provider Studio', absorbStripeFees: false,
     other: { category: '', label: 'Other services', bps: 800, source: 'PLAN', planCode: 'provider_studio', planName: 'Provider Studio', negotiatedUntil: null },
     categories: [{ category: 'hair & beauty', label: 'Hair & beauty', bps: 700, source: 'OVERRIDE', planCode: 'provider_studio', planName: 'Provider Studio', negotiatedUntil: MOCK_NEGOTIATED_UNTIL }],
     negotiated: [{ type: 'CONNECTION_FEE', category: 'hair & beauty', label: 'Hair & beauty', rateBps: 700, amountMinor: null, startsAt: '2026-10-01T00:00:00Z', endsAt: MOCK_NEGOTIATED_UNTIL, status: 'ACTIVE' }]
@@ -586,7 +587,7 @@ function providerFees(db: MockSellerDb) {
 
 /** Fees as payments' effective-fee reads give them: v2 in force (fashion 11.50 %, the org's own override), v4 scheduled
     in three weeks (fashion 13.00 %, FBA $3.50). */
-function sellerFees(kind: string, now: Date): SellerFeesView {
+function sellerFees(kind: string, absorb: boolean, now: Date): SellerFeesView {
   const upcomingAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 21, 5, 0, 0)).toISOString();
   const launch: Record<string, number> = { beauty: 1000, books: 1000, fashion: 1150, groceries: 800, health: 1000, 'home & art': 1200, party: 1000, services: 1000 };
   const override: [string, number] = kind === 'PROVIDER' ? ['services', 900] : ['groceries', 700];
@@ -606,6 +607,7 @@ function sellerFees(kind: string, now: Date): SellerFeesView {
     cardFixedMinor: 30,
     fbaPerUnitMinor: fba,
     reverseCommissionOnRefund: true,
+    absorbStripeFees: absorb,
     deliveryFee:
       kind === 'PROVIDER'
         ? null
@@ -672,8 +674,19 @@ const WriterBody = z.object({
   attributes: z.record(z.string(), z.string()).optional(),
   tone: z.enum(['warm', 'concise', 'premium']).optional()
 });
-/** Plans whose features include the AI listing writer (gateway-bff AIListingWriterPlans). */
-const AI_PLANS = ['seller_growth', 'seller_pro'];
+function aiWriterStatusFor(ctx: Ctx) {
+  const sub = ctx.db.subscription.SELLER;
+  const ent = sub.entitlements ?? entitlementsOf(sub.planCode);
+  const roleOk = allows(ctx.org.kind, ctx.role, 'listings', 'EDIT');
+  const planOk = Boolean(ent && ent.lolaTier !== 'NONE' && ent.aiListingWriter && ent.aiWriterDailyDrafts > 0);
+  if (!roleOk) return { available: false, reason: 'ROLE' as const, dailyLimit: 0, used: 0, remaining: 0 };
+  if (!planOk || !ent) return { available: false, reason: 'PLAN' as const, dailyLimit: 0, used: 0, remaining: 0 };
+  const dailyLimit = ent.aiWriterDailyDrafts;
+  const used = Math.min(ctx.db.writerUsed ?? 0, dailyLimit);
+  const remaining = Math.max(0, dailyLimit - used);
+  if (remaining <= 0) return { available: false, reason: 'LIMIT' as const, dailyLimit, used, remaining: 0 };
+  return { available: true, reason: null, dailyLimit, used, remaining };
+}
 
 const SPREADSHEET_TYPES: Record<string, string> = { csv: 'text/csv; charset=utf-8', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 /** A generated file (the mock writes CSV text even for .xlsx names: it isn't parsed back except as a download). */
@@ -1838,9 +1851,7 @@ export const sellerHandlers = [
     `${W}/catalog/listing-context`,
     route((ctx) => {
       require(ctx, 'listings', 'VIEW', 'SELLER');
-      const planOk = AI_PLANS.includes(ctx.db.subscription.SELLER.planCode);
-      const roleOk = ctx.role === 'seller.owner' || ctx.role === 'seller.admin' || ctx.role === 'seller.catalog';
-      return { aiListingWriter: { available: planOk && roleOk, reason: !roleOk ? 'ROLE' : !planOk ? 'PLAN' : null }, moderated: true, importLimits: IMPORT_LIMITS };
+      return { aiListingWriter: aiWriterStatusFor(ctx), moderated: true, importLimits: IMPORT_LIMITS };
     })
   ),
   http.post(
@@ -1848,7 +1859,14 @@ export const sellerHandlers = [
     route(async (ctx) => {
       const b = await body(ctx.request, WriterBody);
       require(ctx, 'listings', 'EDIT', 'SELLER');
-      if (!AI_PLANS.includes(ctx.db.subscription.SELLER.planCode)) throw new SellerProblem(403, 'PLAN_FEATURE_REQUIRED', 'Upgrade your plan', 'The AI listing writer is part of Seller Growth and Seller Pro.');
+      const status = aiWriterStatusFor(ctx);
+      if (!status.available) {
+        if (status.reason === 'LIMIT') {
+          throw new SellerProblem(429, 'AI_WRITER_LIMIT', 'AI listing writer limit reached', `You've used today's ${status.dailyLimit} AI listing drafts on your plan. Try again at midnight UTC.`);
+        }
+        throw new SellerProblem(403, 'PLAN_FEATURE_REQUIRED', 'Not part of your plan', "The AI listing writer isn't included in your plan.");
+      }
+      ctx.db.writerUsed = (ctx.db.writerUsed ?? 0) + 1;
       const details = Object.entries(b.attributes ?? {}).filter(([k, v]) => v && k !== 'brand').map(([k, v]) => `${PRODUCT_TYPES[b.productType]?.attributes.find((a) => a.key === k)?.label ?? k}: ${v}`);
       return { title: b.title, description: `${b.title} — made for everyday cooking and gifting, packed with care and shipped quickly.${details.length ? ` ${details.slice(0, 3).join('. ')}.` : ''}`,
         bullets: details.slice(0, 5) };
@@ -2469,7 +2487,9 @@ export const sellerHandlers = [
     `${W}/fees`,
     route((ctx): SellerFeesView => {
       require(ctx, 'fees', 'VIEW');
-      return sellerFees(ctx.org.kind, ctx.now);
+      const sub = ctx.db.subscription[ctx.org.kind];
+      const absorb = (sub.entitlements ?? entitlementsOf(sub.planCode))?.absorbStripeFees ?? false;
+      return sellerFees(ctx.org.kind, absorb, ctx.now);
     })
   ),
   http.get(
@@ -2589,7 +2609,7 @@ export const sellerHandlers = [
       if (plan.code === sub.planCode && b.cadence === sub.cadence) applied = 'NO_CHANGE';
       else if (plan.monthlyMinor > (cur?.monthlyMinor ?? 0) && b.cadence === sub.cadence) {
         applied = 'IMMEDIATE_UPGRADE';
-        Object.assign(sub, { planCode: plan.code, planName: plan.name, priceLabel: price?.perMonthLabel ?? '', billedLabel: price?.billedLabel ?? '', pendingChange: null });
+        Object.assign(sub, { planCode: plan.code, planName: plan.name, entitlements: plan.entitlements, priceLabel: price?.perMonthLabel ?? '', billedLabel: price?.billedLabel ?? '', pendingChange: null });
       } else {
         sub.pendingChange = { planCode: plan.code, planName: plan.name, cadence: b.cadence, effectiveAt: sub.currentPeriodEnd ?? ctx.now.toISOString() };
       }

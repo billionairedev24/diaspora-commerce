@@ -170,3 +170,43 @@ func TestSellerAssistantEssentialsHasFewerToolsAndADailyLimit(t *testing.T) {
 		t.Fatalf("after the limit = %v", j)
 	}
 }
+
+func TestSellerAssistantNonePlanDeniedFailClosed(t *testing.T) {
+	bff, b := sellerSetup(t, testkit.Options{})
+	bff.Upstreams.SetSellerPlan("seller_custom_no_ai")
+	mustStatus(t, b.do("GET", "/v1/seller/assistant", nil), 403)
+	chat := b.do("POST", "/v1/seller/assistant/chat", map[string]any{"message": "hello"})
+	mustStatus(t, chat, 403)
+	if problemCode(t, chat) != "PLAN_FEATURE_REQUIRED" {
+		t.Fatalf("none chat code = %s", chat.body)
+	}
+}
+
+func TestSellerAssistantTeamMemberSharesOrgQuotaAndSeesRbacTools(t *testing.T) {
+	bff, b := sellerSetup(t, testkit.Options{SellerPending: true})
+	bff.Upstreams.SetSellerPlan("seller_growth")
+	// Owner uses 1 message from the org quota.
+	mustStatus(t, b.do("POST", "/v1/seller/assistant/chat", map[string]any{"message": "hello"}), 200)
+
+	// Switch caller to a fulfilment team member on the same org: Lola is allowed for every team member,
+	// her tools narrow to orders/inventory/listings view (no payouts or coupons), and the org quota increments to 2.
+	bff.Upstreams.MemberOrgs = []testkit.MemberOrg{{ID: testkit.SellerOrgID, Kind: "SELLER", Name: "Ade's Kitchen", Status: "APPROVED", Role: "seller.fulfilment"}}
+	st := b.do("GET", "/v1/seller/assistant", nil)
+	mustStatus(t, st, 200)
+	sj := st.json(t)
+	if num(sj, "used") != 1 || num(sj, "remaining") != 99 {
+		t.Fatalf("team member shared status = %v", sj)
+	}
+	offered := toStrings(sj["limits"].(map[string]any)["tools"])
+	if !slices.Contains(offered, "my_orders") || slices.Contains(offered, "payouts") || slices.Contains(offered, "my_coupons") {
+		t.Fatalf("fulfilment status tools = %v", offered)
+	}
+	mustStatus(t, b.do("POST", "/v1/seller/assistant/chat", map[string]any{"message": "Any orders?"}), 200)
+	callTools := lastModelCall(bff).Tools
+	if !slices.Contains(callTools, "my_orders") || slices.Contains(callTools, "payouts") || slices.Contains(callTools, "fees_and_plan") {
+		t.Fatalf("fulfilment model tools = %v", callTools)
+	}
+	if after := b.do("GET", "/v1/seller/assistant", nil).json(t); num(after, "used") != 2 {
+		t.Fatalf("shared quota used = %v, want 2", after["used"])
+	}
+}

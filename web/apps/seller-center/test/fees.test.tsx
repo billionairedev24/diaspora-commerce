@@ -1,4 +1,4 @@
-import { PROVIDER_ORG, resetSellerDb } from '@afrotransact/api-client/mocks/seller';
+import { getSellerDb, PROVIDER_ORG, resetSellerDb } from '@afrotransact/api-client/mocks/seller';
 import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -62,5 +62,15 @@ describe('Fees & commission page (read-only)', () => {
     expect(await screen.findByText('Connection fee (8%)')).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Connection fees on bookings' })).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader', { name: /Connection fee/ }).length).toBeGreaterThan(0);
+  });
+
+  it('shows card fees as Included in plan when absorbStripeFees is enabled', async () => {
+    const db = getSellerDb();
+    db.subscription.SELLER.entitlements = { ...db.subscription.SELLER.entitlements!, absorbStripeFees: true };
+    await renderScreen(<FeesView />);
+    const cards = await screen.findAllByText('Included in plan');
+    expect(cards.length).toBeGreaterThan(0);
+    expect(screen.getAllByText('AfroTransact covers Stripe card processing fees for this plan').length).toBeGreaterThan(0);
+    expect(screen.queryByText('2.90% + $0.30')).not.toBeInTheDocument();
   });
 });

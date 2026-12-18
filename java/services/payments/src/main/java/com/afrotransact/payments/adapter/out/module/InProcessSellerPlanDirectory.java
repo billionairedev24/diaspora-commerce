@@ -1,5 +1,6 @@
 package com.afrotransact.payments.adapter.out.module;
 
+import java.util.Map;
 import java.util.Optional;
 
 import com.afrotransact.module.CallerPrincipals;
@@ -42,7 +43,8 @@ class InProcessSellerPlanDirectory implements SellerPlanDirectory {
         try {
             Optional<BillingPlanApi.Plan> plan = InProcessCalls.as(callers.getObject().principalFor("payments"), "seller",
                     () -> api.getObject().currentPlan(orgId));
-            return Optional.of(plan.map(p -> new Plan(p.planCode(), p.status())).orElse(new Plan(null, null)));
+            return Optional.of(plan.map(p -> new Plan(p.planCode(), p.status(), p.absorbStripeFees()))
+                    .orElse(new Plan(null, null, false)));
         } catch (ModuleApiException e) {
             LOG.warn("Seller refused the plan of {} ({}): rates fall back to category rates", orgId, e.status());
             return Optional.empty();
@@ -50,6 +52,17 @@ class InProcessSellerPlanDirectory implements SellerPlanDirectory {
             LOG.warn("Seller unavailable for the plan of {} ({}): rates fall back to category rates", orgId,
                     e.getMessage());
             return Optional.empty();
+        }
+    }
+
+    @Override
+    public Map<String, Boolean> planAbsorbsStripeFees() {
+        try {
+            return InProcessCalls.as(callers.getObject().principalFor("payments"), "seller",
+                    () -> api.getObject().planAbsorbsStripeFees());
+        } catch (RuntimeException e) {
+            LOG.warn("Seller unavailable for plan Stripe-fee settings ({})", e.getMessage());
+            return Map.of();
         }
     }
 }

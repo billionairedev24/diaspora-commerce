@@ -52,7 +52,7 @@ type ShipmentDetail struct {
 	// pickup or preorder_run. The app words "AfroTransact delivers" and shows proof only for the AfroTransact modes.
 	FulfilmentMode string `json:"fulfilmentMode"`
 	Cancellable    bool   `json:"cancellable"`
-	// CancellableUntil is when Cancel stops being offered (before packing and inside the cancellation window); null when
+	// CancellableUntil is when Cancel stops being offered (before shipping/pickup-ready and inside the cancellation window); null when
 	// it is not offered now.
 	CancellableUntil *string         `json:"cancellableUntil"`
 	Carrier          *string         `json:"carrier"`

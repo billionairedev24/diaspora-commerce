@@ -204,6 +204,30 @@ describe('product form v2 (S309): wide cards of sections with proper dropdowns',
     expect(await screen.findByRole('link', { name: 'Zobo leaves, dried' })).toHaveAttribute('href', expect.stringContaining('/listings/new?draft='));
     nav.search = new URLSearchParams();
   });
+
+  it('binds the AI listing writer strictly to Lola tier and shows daily remaining or limit reached', async () => {
+    const { unmount: unmountFirst } = await renderScreen(<ProductForm />);
+    expect(await screen.findByRole('button', { name: 'Write with AI' })).toBeInTheDocument();
+    expect(screen.getByText(/20 of 20 left today/)).toBeInTheDocument();
+    unmountFirst();
+
+    resetSellerDb(new Date());
+    const db2 = getSellerDb();
+    db2.writerUsed = 20;
+    const { unmount: unmountLimit } = await renderScreen(<ProductForm />);
+    expect(await screen.findByTestId('ai-writer-limit')).toHaveTextContent('You’ve used today’s 20 AI listing drafts');
+    expect(screen.queryByRole('button', { name: 'Write with AI' })).not.toBeInTheDocument();
+    unmountLimit();
+
+    resetSellerDb(new Date());
+    const db3 = getSellerDb();
+    db3.subscription.SELLER.entitlements = { ...db3.subscription.SELLER.entitlements!, lolaTier: 'NONE', lolaDailyMessages: 0, aiListingWriter: false, aiWriterDailyDrafts: 0 };
+    await renderScreen(<ProductForm />);
+    await screen.findByLabelText('Product title');
+    expect(screen.queryByRole('button', { name: 'Write with AI' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/See plans/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ai-writer-limit')).not.toBeInTheDocument();
+  });
 });
 
 describe('attributes come from the product type (owner feedback)', () => {

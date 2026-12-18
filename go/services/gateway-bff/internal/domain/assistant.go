@@ -9,8 +9,9 @@ import (
 // confirm, and how many messages a day.
 type AssistantTier string
 
-// The tiers, one per Seller plan.
+// The tiers: NONE fails closed with zero AI access; otherwise ESSENTIALS, GROWTH or PRO per plan.
 const (
+	AssistantNone       AssistantTier = "NONE"
 	AssistantEssentials AssistantTier = "ESSENTIALS"
 	AssistantGrowth     AssistantTier = "GROWTH"
 	AssistantPro        AssistantTier = "PRO"
@@ -57,8 +58,7 @@ const AssistantMaxInput = assistantMaxInput
 // paid and why a payout is held, so that never needs a support chat.
 var essentialsTools = []string{ToolMyOrders, ToolOrderDetail, ToolMyListings, ToolStockLevels, ToolPayouts, ToolAccountHealth, ToolMyReturns, ToolMyDisputes}
 
-// AssistantLimitsOf is what each tier allows. Essentials looks at orders, listings, stock, payouts and account health; Growth adds fees, plan billing, coupons
-// and can prepare changes; Pro adds sales summaries and the most messages.
+// AssistantLimitsOf returns the base toolset and bounds of a tier (NONE = all zeroes).
 func AssistantLimitsOf(t AssistantTier) AssistantLimits {
 	switch t {
 	case AssistantPro:
@@ -67,28 +67,41 @@ func AssistantLimitsOf(t AssistantTier) AssistantLimits {
 	case AssistantGrowth:
 		return AssistantLimits{Label: "Lola Growth", DailyMessages: 100, MaxToolRounds: 4, History: 10, CanPropose: true,
 			Tools: append(append([]string{}, essentialsTools...), ToolFeesAndPlan, ToolPlanBilling, ToolMyCoupons, ToolProposeStock, ToolProposeNext)}
-	default:
+	case AssistantEssentials:
 		return AssistantLimits{Label: "Lola Essentials", DailyMessages: 15, MaxToolRounds: 3, History: 6,
 			Tools: append([]string{}, essentialsTools...)}
-	}
-}
-
-// AssistantTierOf maps a plan code to its Lola tier; an unknown or missing plan gets Essentials.
-func AssistantTierOf(planCode string) AssistantTier {
-	code := strings.ToLower(strings.TrimSpace(planCode))
-	switch {
-	case strings.HasSuffix(code, "_pro"):
-		return AssistantPro
-	case strings.HasSuffix(code, "_growth"):
-		return AssistantGrowth
 	default:
-		return AssistantEssentials
+		return AssistantLimits{Label: "No assistant", DailyMessages: 0, MaxToolRounds: 0, History: 0, Tools: []string{}}
 	}
 }
 
-// AssistantTierFor is the Lola tier a plan's entitlements give (staff set it per plan). A plan that carries no
-// entitlement (an older seller service) falls back to the plan code's name.
-func AssistantTierFor(lolaTier, planCode string) AssistantTier {
+// AssistantLimitsFor builds Lola's limits from the plan's entitlements and configured daily quota.
+func AssistantLimitsFor(e *PlanEntitlementsView) AssistantLimits {
+	if e == nil || !e.Allows(CapLola) {
+		return AssistantLimitsOf(AssistantNone)
+	}
+	l := AssistantLimitsOf(AssistantTierFor(e.LolaTier))
+	if e.LolaDailyMessages >= 0 {
+		l.DailyMessages = e.LolaDailyMessages
+	}
+	if !e.Allows(CapCoupons) {
+		l.Tools = slicesDelete(l.Tools, ToolMyCoupons)
+	}
+	return l
+}
+
+func slicesDelete(in []string, target string) []string {
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		if s != target {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// AssistantTierFor maps a configured entitlement tier strictly; empty or unknown fails closed to NONE.
+func AssistantTierFor(lolaTier string) AssistantTier {
 	switch strings.ToUpper(strings.TrimSpace(lolaTier)) {
 	case "PRO":
 		return AssistantPro
@@ -97,7 +110,7 @@ func AssistantTierFor(lolaTier, planCode string) AssistantTier {
 	case "ESSENTIALS":
 		return AssistantEssentials
 	default:
-		return AssistantTierOf(planCode)
+		return AssistantNone
 	}
 }
 
@@ -108,10 +121,10 @@ func AssistantUpgradeFrom(tier AssistantTier, plans []Plan) *AssistantUpgradeOff
 	rank := 0
 	for i := range plans {
 		p := plans[i]
-		if p.Entitlements == nil || p.Current {
+		if p.Entitlements == nil || p.Current || !p.Entitlements.Allows(CapLola) {
 			continue
 		}
-		r := assistantRank(AssistantTierFor(p.Entitlements.LolaTier, p.Code))
+		r := assistantRank(AssistantTierFor(p.Entitlements.LolaTier))
 		if r <= assistantRank(tier) {
 			continue
 		}
@@ -122,10 +135,13 @@ func AssistantUpgradeFrom(tier AssistantTier, plans []Plan) *AssistantUpgradeOff
 	if best == nil {
 		return nil
 	}
-	next := AssistantTierFor(best.Entitlements.LolaTier, best.Code)
-	l := AssistantLimitsOf(next)
+	next := AssistantTierFor(best.Entitlements.LolaTier)
+	l := AssistantLimitsFor(best.Entitlements)
 	gains := fmt.Sprintf("%d messages a day", l.DailyMessages)
-	if tier == AssistantEssentials && l.CanPropose {
+	if best.Entitlements.AIListingWriter && best.Entitlements.AIWriterDailyDrafts > 0 {
+		gains += fmt.Sprintf(", %d AI listing drafts a day", best.Entitlements.AIWriterDailyDrafts)
+	}
+	if tier != AssistantPro && tier != AssistantGrowth && l.CanPropose {
 		gains += ", fees and payouts, and changes she prepares for you to confirm"
 	} else if next == AssistantPro {
 		gains += " and sales summaries"
@@ -136,8 +152,10 @@ func AssistantUpgradeFrom(tier AssistantTier, plans []Plan) *AssistantUpgradeOff
 func assistantRank(t AssistantTier) int {
 	switch t {
 	case AssistantPro:
-		return 2
+		return 3
 	case AssistantGrowth:
+		return 2
+	case AssistantEssentials:
 		return 1
 	default:
 		return 0

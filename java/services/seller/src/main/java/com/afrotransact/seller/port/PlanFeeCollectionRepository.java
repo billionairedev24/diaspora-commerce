@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.afrotransact.seller.domain.AiTierLimits;
 import com.afrotransact.seller.domain.PlanFeeCollection;
 
 /** The platform default for new sellers and the audit of every organisation's plan fee collection choice (S298). */
@@ -13,6 +14,11 @@ public interface PlanFeeCollectionRepository {
     PlatformDefault platformDefault();
 
     void setPlatformDefault(PlanFeeCollection mode, String actor, Instant at);
+
+    /** Configured daily quotas for Lola chat & AI listing writer per tier. */
+    AiTierLimits aiTierLimits();
+
+    void setAiTierLimits(AiTierLimits limits, String actor, Instant at);
 
     void recordChange(Change change);
 

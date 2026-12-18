@@ -227,16 +227,26 @@ func (f *fakeSellerBilling) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	case p == "/v1/billing/settings":
 		def := "EARNINGS_FIRST"
-		if r.Method == http.MethodPut {
-			if body["planFeeCollectionDefault"] != "CARD" && body["planFeeCollectionDefault"] != "EARNINGS_FIRST" {
-				writeJ(w, 422, map[string]any{"status": 422, "code": "seller.invalid-plan-fee-collection", "detail": "Choose EARNINGS_FIRST or CARD",
-					"fieldErrors": map[string]string{"planFeeCollectionDefault": "EARNINGS_FIRST or CARD"}})
-				return
-			}
-			def = body["planFeeCollectionDefault"].(string)
+		aiLimits := map[string]any{
+			"essentials": map[string]any{"dailyMessages": 15, "dailyWritings": 0},
+			"growth":     map[string]any{"dailyMessages": 100, "dailyWritings": 20},
+			"pro":        map[string]any{"dailyMessages": 400, "dailyWritings": 100},
 		}
-		writeJ(w, 200, map[string]any{"earningsCollectionEnabled": true, "planFeeCollectionDefault": def, "updatedBy": "stf-finance",
-			"updatedAt": "2026-10-12T10:00:00Z"})
+		if r.Method == http.MethodPut {
+			if body["planFeeCollectionDefault"] != nil {
+				if body["planFeeCollectionDefault"] != "CARD" && body["planFeeCollectionDefault"] != "EARNINGS_FIRST" {
+					writeJ(w, 422, map[string]any{"status": 422, "code": "seller.invalid-plan-fee-collection", "detail": "Choose EARNINGS_FIRST or CARD",
+						"fieldErrors": map[string]string{"planFeeCollectionDefault": "EARNINGS_FIRST or CARD"}})
+					return
+				}
+				def = body["planFeeCollectionDefault"].(string)
+			}
+			if al, ok := body["aiLimits"].(map[string]any); ok {
+				aiLimits = al
+			}
+		}
+		writeJ(w, 200, map[string]any{"earningsCollectionEnabled": true, "planFeeCollectionDefault": def, "aiLimits": aiLimits,
+			"updatedBy": "stf-finance", "updatedAt": "2026-10-12T10:00:00Z"})
 	case p == "/v1/orgs/org_404/billing/panel":
 		problemJ(w, 404, "seller.org-not-found")
 	case key == "GET /v1/billing/disputes":

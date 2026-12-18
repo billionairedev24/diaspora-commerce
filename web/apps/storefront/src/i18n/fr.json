@@ -512,7 +512,7 @@
   "ord.track": "Suivre le colis",
   "ord.cancelItems": "Annuler des articles",
   "ord.cancelUntil": "Vous pouvez annuler jusqu'à {time}",
-  "ord.cancelUntilPacked": "Vous pouvez annuler jusqu'à ce que le colis soit emballé",
+  "ord.cancelUntilPacked": "Vous pouvez annuler jusqu'à ce que le colis soit expédié",
   "ord.cancelConfirmTitle": "Annuler cet envoi ?",
   "ord.cancelConfirmBody": "{items} sera annulé et vous serez remboursé intégralement. Cette action est irréversible.",
   "ord.cancelKeep": "Garder ma commande",

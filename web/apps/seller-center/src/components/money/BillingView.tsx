@@ -129,7 +129,8 @@ export function EntitlementsLine({ e, t }: { e: PlanEntitlements; t: T }) {
   const parts = [
     e.listingsUnlimited || e.listings === null ? t('sc.billing.ent.listingsUnlimited') : t('sc.billing.ent.listings', { count: e.listings.toLocaleString('en-US') }),
     e.aiListingWriter ? t('sc.billing.ent.aiWriter') : t('sc.billing.ent.noAiWriter'),
-    t(`sc.billing.ent.lola.${e.lolaTier}` as MessageKey)
+    t(`sc.billing.ent.lola.${e.lolaTier}` as MessageKey),
+    ...(e.absorbStripeFees ? [t('sc.billing.ent.absorbStripeFees')] : [])
   ];
   return <p className="m-0 text-sm text-muted" data-testid="entitlements">{parts.join(' · ')}</p>;
 }

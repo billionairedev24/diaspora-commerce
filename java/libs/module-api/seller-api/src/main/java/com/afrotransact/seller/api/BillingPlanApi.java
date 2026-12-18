@@ -1,5 +1,6 @@
 package com.afrotransact.seller.api;
 
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -12,7 +13,20 @@ public interface BillingPlanApi {
     /** @return the organisation's plan and subscription status, empty when it has no billing record (HTTP 404) */
     Optional<Plan> currentPlan(String orgId);
 
-    /** @param planCode the plan's code, null when none; @param status the subscription status name */
-    record Plan(String planCode, String status) {
+    /** Per-plan Stripe processing fee absorption flag (`planCode` lower-case -> true when platform absorbs Stripe fees). */
+    default Map<String, Boolean> planAbsorbsStripeFees() {
+        return Map.of();
+    }
+
+    /**
+     * @param planCode         the plan's code, null when none
+     * @param status           the subscription status name
+     * @param absorbStripeFees true when this plan includes Stripe card processing fees in platform commission
+     */
+    record Plan(String planCode, String status, boolean absorbStripeFees) {
+
+        public Plan(String planCode, String status) {
+            this(planCode, status, false);
+        }
     }
 }

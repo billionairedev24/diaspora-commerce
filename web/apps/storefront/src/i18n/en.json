@@ -506,7 +506,7 @@
   "ord.track": "Track package",
   "ord.cancelItems": "Cancel items",
   "ord.cancelUntil": "You can cancel until {time}",
-  "ord.cancelUntilPacked": "You can cancel until it is packed",
+  "ord.cancelUntilPacked": "You can cancel until it is shipped",
   "ord.cancelConfirmTitle": "Cancel this shipment?",
   "ord.cancelConfirmBody": "{items} will be cancelled and you will be refunded in full. This can't be undone.",
   "ord.cancelKeep": "Keep my order",

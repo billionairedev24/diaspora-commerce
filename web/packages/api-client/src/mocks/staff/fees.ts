@@ -99,7 +99,7 @@ export function feePlans(current: FeeScheduleView | null): { plans: FeePlan[]; w
     else if (configured.minBps !== advertised.minBps || configured.maxBps !== advertised.maxBps)
       warning = `${p.name} advertises ${rangeText(advertised)} but the fee schedule charges ${rangeText(configured)}.`;
     if (warning) warnings.push(warning);
-    return { code: p.code, kind: p.kind, name: p.name, status: 'ACTIVE', visibility: 'PUBLIC', featureText: p.feature, advertised, configured, warning };
+    return { code: p.code, kind: p.kind, name: p.name, status: 'ACTIVE', visibility: 'PUBLIC', featureText: p.feature, advertised, configured, warning, absorbStripeFees: false };
   });
   return { plans, warnings };
 }

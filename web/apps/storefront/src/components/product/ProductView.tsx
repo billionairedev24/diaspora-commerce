@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 
-import { ArrangedShipmentPanel } from '@/components/checkout/ArrangedShipmentPanel';
+import { ArrangedShipmentDialog } from '@/components/checkout/ArrangedShipmentPanel';
 import { PdpPreorderBanner, PdpPreorderBox, PdpStandardDelivery } from '@/components/preorder/PdpPreorder';
 import { ProductReviews } from '@/components/reviews/ProductReviews';
 import { LocationPicker } from '@/components/shell/LocationPicker';
@@ -77,7 +77,7 @@ export function ProductView({ atin }: { atin: string }) {
   const dimensions = pickerDimensions(p.variants);
   const images = p.images.length ? p.images : [{ url: null, alt: p.title }];
   const current = images[img] ?? images[0];
-  const activeVariantAtin = p.variants.find((v) => v.selected)?.atin ?? atin;
+  const activeVariantAtin = p.variants.find((v) => v.selected)?.atin ?? p.variantAtin ?? atin;
   const isUndeliverable = !!bb && bb.deliverable === false;
   const undeliverableMessage = isUndeliverable
     ? bb.deliveryIssue ||
@@ -130,22 +130,24 @@ export function ProductView({ atin }: { atin: string }) {
           <ImagePlaceholder src={current?.url} alt={current?.alt?.trim() || p.title} loading="eager" fetchPriority="high" />
         </div>
         <div className={styles.info}>
-          <h1 className={styles.title}>{p.title}</h1>
-          <span className={styles.store}>
+          <h1 className={`${styles.title} ${styles.mobileLead}`}>{p.title}</h1>
+          <span className={`${styles.store} ${styles.mobileLead}`}>
             <Link href={`/s?q=${encodeURIComponent(p.brand)}`}>{t('pdp.visitStore', { brand: p.brand })}</Link>
           </span>
           {p.reviewCount > 0 && (
-            <Stars rating={p.rating} showValue reviewCount={p.reviewCount} reviewsLabel={(c) => t('pdp.ratings', { count: c })} ratingLabel={(r) => t('card.rating', { rating: r })} locale={fmt.tag} />
+            <div className={styles.mobileLead}>
+              <Stars rating={p.rating} showValue reviewCount={p.reviewCount} reviewsLabel={(c) => t('pdp.ratings', { count: c })} ratingLabel={(r) => t('card.rating', { rating: r })} locale={fmt.tag} />
+            </div>
           )}
-          <hr className={styles.rule} />
+          <hr className={`${styles.rule} ${styles.mobileLead}`} />
           {bb && (
             <>
-              <div className={styles.priceRow}>
+              <div className={`${styles.priceRow} ${styles.mobileLead}`}>
                 <Price amountMinor={bb.priceMinor} listPriceMinor={bb.listPriceMinor} size="xl" showDeal locale={fmt.tag} listLabel={t('pdp.listLabel')} />
                 <span className={styles.unitPrice}>({data.unitPriceLabel})</span>
               </div>
               {bb.listPriceMinor && bb.listPriceMinor > bb.priceMinor && (
-                <span className={styles.listPrice}>
+                <span className={`${styles.listPrice} ${styles.mobileLead}`}>
                   {t('pdp.listPrice')} <s>{fmt.money(bb.listPriceMinor)}</s>
                 </span>
               )}
@@ -318,13 +320,14 @@ export function ProductView({ atin }: { atin: string }) {
                     type="button"
                     block
                     variant="secondary"
+                    aria-haspopup="dialog"
                     aria-expanded={arrangedOpen}
-                    onClick={() => setArrangedOpen((v) => !v)}
+                    onClick={() => setArrangedOpen(true)}
                     data-testid="pdp-request-arranged"
                   >
                     {t('pdp.requestArranged')}
                   </Button>
-                  {arrangedOpen && <ArrangedShipmentPanel lines={[{ variantAtin: activeVariantAtin, quantity: qty }]} />}
+                  <ArrangedShipmentDialog open={arrangedOpen} onOpenChange={setArrangedOpen} lines={[{ variantAtin: activeVariantAtin, quantity: qty }]} />
                 </div>
               )}
             </>

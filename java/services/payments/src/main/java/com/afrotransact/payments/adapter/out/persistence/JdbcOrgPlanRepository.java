@@ -2,6 +2,9 @@ package com.afrotransact.payments.adapter.out.persistence;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 import com.afrotransact.payments.domain.OrgPlan;
@@ -44,5 +47,36 @@ class JdbcOrgPlanRepository implements OrgPlanRepository {
                 .param("org", p.orgId()).param("plan", p.planCode()).param("status", p.status())
                 .param("source", p.source()).param("at", Sql.ts(p.occurredAt())).param("now", Sql.ts(Instant.now(clock)))
                 .update() == 1;
+    }
+
+    @Override
+    public Map<String, Boolean> absorptions() {
+        Map<String, Boolean> out = new LinkedHashMap<>();
+        jdbc.sql("select plan_code, absorb_card_fee from plan_fee_absorption")
+                .query(rs -> {
+                    out.put(rs.getString("plan_code").toLowerCase(Locale.ROOT), rs.getBoolean("absorb_card_fee"));
+                });
+        return out;
+    }
+
+    @Override
+    public void saveAbsorptions(Map<String, Boolean> map) {
+        if (map == null || map.isEmpty()) {
+            return;
+        }
+        Instant now = Instant.now(clock);
+        map.forEach((code, absorb) -> {
+            if (code == null || code.isBlank() || absorb == null) {
+                return;
+            }
+            jdbc.sql("""
+                    insert into plan_fee_absorption (plan_code, absorb_card_fee, updated_at)
+                    values (:code, :absorb, :now)
+                    on conflict (plan_code) do update set absorb_card_fee = excluded.absorb_card_fee,
+                        updated_at = excluded.updated_at
+                    """)
+                    .param("code", code.trim().toLowerCase(Locale.ROOT)).param("absorb", absorb)
+                    .param("now", Sql.ts(now)).update();
+        });
     }
 }

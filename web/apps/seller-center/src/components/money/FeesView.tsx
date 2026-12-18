@@ -115,7 +115,9 @@ function FeeTiles({ v }: { v: SellerFeeVersion }) {
       ]
     : null;
   const tiles: [string, string, string][] = [
-    ['Card fee estimate', `${formatBps(v.cardPctBps)} + ${money(v.cardFixedMinor)}`, 'Per charge, until Stripe reports the actual fee'],
+    v.absorbStripeFees
+      ? [t('sc.fees.cardTitle'), t('sc.fees.cardIncluded'), t('sc.fees.cardIncludedDetail')]
+      : [t('sc.fees.cardTitle'), `${formatBps(v.cardPctBps)} + ${money(v.cardFixedMinor)}`, t('sc.fees.cardEstimatedDetail')],
     ['FBA fee', `${money(v.fbaPerUnitMinor)} / unit`, 'Pick, pack and ship for fulfilled-by-AfroTransact orders'],
     ...(delivery ? [delivery] : []),
     ['Other categories', formatBps(v.defaultCommissionBps), 'Commission where no category rate applies'],

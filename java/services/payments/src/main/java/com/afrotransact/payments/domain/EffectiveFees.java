@@ -20,10 +20,21 @@ import java.util.UUID;
 public record EffectiveFees(UUID feeScheduleId, int version, Instant effectiveFrom, String currency, String category,
                             String orgId, int commissionBps, String commissionSource, int cardPctBps,
                             Money cardFixed, Money fbaPerUnit, boolean reverseCommissionOnRefund, boolean retail,
-                            FeeKind kind, String planCode, UUID negotiatedRateId, Instant negotiatedUntil) {
+                            FeeKind kind, String planCode, UUID negotiatedRateId, Instant negotiatedUntil,
+                            boolean absorbStripeFees) {
 
     public EffectiveFees {
         kind = kind == null ? FeeKind.PRODUCT : kind;
+    }
+
+    /** Fees without explicit Stripe-fee absorption (defaults false). */
+    public EffectiveFees(UUID feeScheduleId, int version, Instant effectiveFrom, String currency, String category,
+                         String orgId, int commissionBps, String commissionSource, int cardPctBps, Money cardFixed,
+                         Money fbaPerUnit, boolean reverseCommissionOnRefund, boolean retail, FeeKind kind,
+                         String planCode, UUID negotiatedRateId, Instant negotiatedUntil) {
+        this(feeScheduleId, version, effectiveFrom, currency, category, orgId, commissionBps, commissionSource,
+                cardPctBps, cardFixed, fbaPerUnit, reverseCommissionOnRefund, retail, kind, planCode, negotiatedRateId,
+                negotiatedUntil, false);
     }
 
     /** Product fees without plan or negotiated-rate details. */
@@ -32,12 +43,18 @@ public record EffectiveFees(UUID feeScheduleId, int version, Instant effectiveFr
                          Money fbaPerUnit, boolean reverseCommissionOnRefund, boolean retail) {
         this(feeScheduleId, version, effectiveFrom, currency, category, orgId, commissionBps, commissionSource,
                 cardPctBps, cardFixed, fbaPerUnit, reverseCommissionOnRefund, retail, FeeKind.PRODUCT, null, null,
-                null);
+                null, false);
+    }
+
+    public EffectiveFees withAbsorbStripeFees(boolean absorb) {
+        return new EffectiveFees(feeScheduleId, version, effectiveFrom, currency, category, orgId, commissionBps,
+                commissionSource, cardPctBps, cardFixed, fbaPerUnit, reverseCommissionOnRefund, retail, kind, planCode,
+                negotiatedRateId, negotiatedUntil, absorb);
     }
 
     /** Card-fee estimate of one charge (percentage + fixed), as payments estimates it before Stripe reports. */
     public Money cardFeeOf(Money charge) {
-        if (!charge.isPositive()) {
+        if (absorbStripeFees || !charge.isPositive()) {
             return Money.zero(charge.currency());
         }
         return charge.basisPoints(cardPctBps).plus(cardFixed);

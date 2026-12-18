@@ -42,7 +42,7 @@ class ShipmentTransitionPolicyTest {
         Map<ShipmentStatus, Set<ShipmentStatus>> m = new EnumMap<>(ShipmentStatus.class);
         boolean seller = type == FulfilmentType.SELLER_FULFILLED;
         switch (actor) {
-            case CUSTOMER -> m.put(CANCELLED, EnumSet.of(PLACED, CONFIRMED));
+            case CUSTOMER -> m.put(CANCELLED, EnumSet.of(PLACED, CONFIRMED, PACKED, READY));
             case SYSTEM -> {
                 m.put(PLACED, EnumSet.of(PENDING));
                 m.put(CANCELLED, EnumSet.of(PENDING));
@@ -213,18 +213,25 @@ class ShipmentTransitionPolicyTest {
     }
 
     @Test
-    void customersCancelUntilPacked() {
+    void customersCancelUntilShipped() {
         for (FulfilmentType type : FulfilmentType.values()) {
-            assertThat(POLICY.decide(Shipments.of(type, DeliveryMethod.CARRIER, PLACED), CANCELLED,
-                    ActorKind.CUSTOMER).kind()).isEqualTo(TransitionDecision.Kind.ALLOW);
-            assertThat(POLICY.decide(Shipments.of(type, DeliveryMethod.CARRIER, CONFIRMED), CANCELLED,
-                    ActorKind.CUSTOMER).kind()).isEqualTo(TransitionDecision.Kind.ALLOW);
-            for (ShipmentStatus late : List.of(PACKED, READY, PICKED_UP, IN_TRANSIT, DELIVERED)) {
+            for (ShipmentStatus open : List.of(PLACED, CONFIRMED, PACKED, READY)) {
+                assertThat(POLICY.decide(Shipments.of(type, DeliveryMethod.CARRIER, open), CANCELLED,
+                        ActorKind.CUSTOMER).kind()).isEqualTo(TransitionDecision.Kind.ALLOW);
+            }
+            for (ShipmentStatus late : List.of(PICKED_UP, IN_TRANSIT, DELIVERED)) {
                 assertThatThrownBy(() -> POLICY.decide(Shipments.of(type, DeliveryMethod.CARRIER, late), CANCELLED,
                         ActorKind.CUSTOMER)).isInstanceOf(TransitionRefused.class)
                         .satisfies(e -> assertThat(((TransitionRefused) e).code())
                                 .isEqualTo(TransitionRefused.CANCEL_WINDOW_CLOSED));
             }
+            // Pickup captures on READY, so pickup orders stop self-cancellation once READY.
+            assertThat(POLICY.decide(Shipments.of(type, DeliveryMethod.PICKUP, PACKED), CANCELLED,
+                    ActorKind.CUSTOMER).kind()).isEqualTo(TransitionDecision.Kind.ALLOW);
+            assertThatThrownBy(() -> POLICY.decide(Shipments.of(type, DeliveryMethod.PICKUP, READY), CANCELLED,
+                    ActorKind.CUSTOMER)).isInstanceOf(TransitionRefused.class)
+                    .satisfies(e -> assertThat(((TransitionRefused) e).code())
+                            .isEqualTo(TransitionRefused.CANCEL_WINDOW_CLOSED));
         }
     }
 

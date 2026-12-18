@@ -28,14 +28,9 @@ type planMemo struct {
 	}
 }
 
-// entitlements reads what the organisation's plan allows (nil when it has no plan yet).
-func (r *orgResolver) entitlements(ctx context.Context, c *domain.Caller, orgID string) (*domain.PlanEntitlementsView, error) {
-	r.memo.mu.Lock()
-	if m, ok := r.memo.by[orgID]; ok && time.Since(m.at) < capabilityMemo {
-		r.memo.mu.Unlock()
-		return m.e, nil
-	}
-	r.memo.mu.Unlock()
+// entitlementsFresh reads the organisation's current plan entitlements without serving a stale cache entry and
+// refreshes the short-lived memo (used by Lola & AI listing writer so plan downgrades take effect immediately).
+func (r *orgResolver) entitlementsFresh(ctx context.Context, c *domain.Caller, orgID string) (*domain.PlanEntitlementsView, error) {
 	b, err := r.d.Sellers.Billing(ctx, c.BearerToken, orgID)
 	if err != nil {
 		if p, ok := port.AsUpstreamProblem(err); ok && p.Status == http.StatusNotFound {
@@ -57,6 +52,17 @@ func (r *orgResolver) entitlements(ctx context.Context, c *domain.Caller, orgID 
 	}{e, time.Now()}
 	r.memo.mu.Unlock()
 	return e, nil
+}
+
+// entitlements reads what the organisation's plan allows (nil when it has no plan yet).
+func (r *orgResolver) entitlements(ctx context.Context, c *domain.Caller, orgID string) (*domain.PlanEntitlementsView, error) {
+	r.memo.mu.Lock()
+	if m, ok := r.memo.by[orgID]; ok && time.Since(m.at) < capabilityMemo {
+		r.memo.mu.Unlock()
+		return m.e, nil
+	}
+	r.memo.mu.Unlock()
+	return r.entitlementsFresh(ctx, c, orgID)
 }
 
 // requireCap is require for a seller plus: the organisation's plan must include the capability. A capability the plan

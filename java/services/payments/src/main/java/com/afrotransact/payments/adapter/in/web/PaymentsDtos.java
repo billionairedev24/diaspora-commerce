@@ -639,13 +639,15 @@ final class PaymentsDtos {
                                  @Schema(description = "The negotiated rate that applies (source OVERRIDE)")
                                  UUID negotiatedRateId,
                                  @Schema(description = "When that negotiated rate ends (null = open-ended)")
-                                 Instant negotiatedUntil) {
+                                 Instant negotiatedUntil,
+                                 @Schema(description = "True when AfroTransact absorbs Stripe fees for this plan")
+                                 boolean absorbStripeFees) {
 
         static EffectiveFeesResponse of(EffectiveFees f) {
             return new EffectiveFeesResponse(f.feeScheduleId(), f.version(), f.effectiveFrom(), f.currency(),
                     f.category(), f.orgId(), f.commissionBps(), f.commissionSource(), f.cardPctBps(),
                     f.cardFixed().minor(), f.fbaPerUnit().minor(), f.reverseCommissionOnRefund(), f.kind().name(),
-                    f.planCode(), f.negotiatedRateId(), f.negotiatedUntil());
+                    f.planCode(), f.negotiatedRateId(), f.negotiatedUntil(), f.absorbStripeFees());
         }
     }
 
@@ -670,14 +672,17 @@ final class PaymentsDtos {
                             @Schema(description = "Rate of any category not listed") AppliedRateResponse otherRate,
                             List<AppliedRateResponse> categories, List<NegotiatedRateResponse> negotiated,
                             int cardPctBps, long cardFixedMinor, long fbaPerUnitMinor,
-                            boolean reverseCommissionOnRefund, boolean retail) {
+                            boolean reverseCommissionOnRefund, boolean retail,
+                            @Schema(description = "True when AfroTransact absorbs Stripe fees for this plan")
+                            boolean absorbStripeFees) {
 
         static RateCardResponse of(RateCard c, Instant now) {
             return new RateCardResponse(c.orgId(), c.kind().name(), c.scheduleId(), c.version(), c.effectiveFrom(),
                     c.at(), c.currency(), c.planCode(), AppliedRateResponse.of(c.otherRate()),
                     c.categories().stream().map(AppliedRateResponse::of).toList(),
                     c.negotiated().stream().map(n -> NegotiatedRateResponse.of(n, n.status(now), List.of())).toList(),
-                    c.cardPctBps(), c.cardFixed().minor(), c.fbaPerUnit().minor(), c.reverseOnRefund(), c.retail());
+                    c.cardPctBps(), c.cardFixed().minor(), c.fbaPerUnit().minor(), c.reverseOnRefund(), c.retail(),
+                    c.absorbStripeFees());
         }
     }
 

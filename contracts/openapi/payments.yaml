@@ -5621,6 +5621,9 @@ components:
           type: boolean
         retail:
           type: boolean
+        absorbStripeFees:
+          type: boolean
+          description: True when AfroTransact absorbs Stripe fees for this plan
     LineSplitResponse:
       type: object
       description: 'One line: commissionBps / commissionMinor are the line''s take rate and amount: commission for PRODUCT
@@ -5927,6 +5930,9 @@ components:
           type: string
           format: date-time
           description: When that negotiated rate ends (null = open-ended)
+        absorbStripeFees:
+          type: boolean
+          description: True when AfroTransact absorbs Stripe fees for this plan
     CreditAdjustRequest:
       type: object
       properties:

@@ -249,7 +249,7 @@ export function feeRateHandlers(W: string, deps: PreorderHandlerDeps, activeSche
                 : r.source === 'RETAIL' ? 'No commission, no fees (merchant of record)' : `Default ${what} of the fee schedule`;
         return {
           orgId, orgName: orgName(orgId), kind: kind as FeeKind, category, categoryLabel: catLabel(category), bps: r.bps, source: r.source, planCode: r.plan, planName: pName,
-          negotiatedRateId: r.rate?.id ?? null, negotiatedUntil: until, version: schedule.version, exampleSaleMinor: 10_000, exampleFeeMinor: applyBps(10_000, r.bps), explanation
+          negotiatedRateId: r.rate?.id ?? null, negotiatedUntil: until, version: schedule.version, exampleSaleMinor: 10_000, exampleFeeMinor: applyBps(10_000, r.bps), absorbStripeFees: false, explanation
         };
       })
     ),

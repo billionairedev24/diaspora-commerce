@@ -103,13 +103,13 @@ class ShipmentRulesIT extends OrdersIntegrationTest {
     }
 
     @Test
-    void customersCancelOneShipmentUntilItIsPacked() {
+    void customersCancelOneShipmentUntilItIsShipped() {
         String customer = id("cust");
         String org = id("org");
         Order order = placedOrder(customer, UUID.randomUUID().toString(),
                 spec(org, FulfilmentType.SELLER_FULFILLED, DeliveryMethod.CARRIER),
-                spec(id("org-2"), FulfilmentType.SELLER_FULFILLED, DeliveryMethod.CARRIER));
-        // Even hours after ordering, an unpacked shipment stays cancellable with no arbitrary time cutoff.
+                spec(id("org-2"), FulfilmentType.FBA_AFROTRANSACT, DeliveryMethod.CARRIER));
+        // Even hours after ordering, an unshipped shipment stays cancellable with no arbitrary time cutoff.
         jdbc.sql("update customer_order set placed_at = now() - interval '6 hours' where id = :id")
                 .param("id", UUID.fromString(order.id())).update();
         String first = order.shipments().get(0).id();
@@ -130,9 +130,17 @@ class ShipmentRulesIT extends OrdersIntegrationTest {
         WIREMOCK.verify(0, WireMock.postRequestedFor(WireMock.urlPathEqualTo("/v1/payments/" + order.paymentId()
                 + "/cancel")));
 
-        TestSupport.as(TestSupport.seller(order.shipments().get(1).sellerOrgId()));
+        TestSupport.as(TestSupport.fulfilmentOps());
         transition(second, "confirmed", null, null);
         transition(second, "packed", null, null);
+        transition(second, "ready", null, null);
+        TestSupport.as(TestSupport.customer(customer));
+        JsonNode whileReady = ok(send("GET", "/v1/orders/" + order.number(), null));
+        assertThat(whileReady.path("shipments").get(1).path("cancellable").asBoolean())
+                .as("packing or preparing for handoff does not cut off cancellation before shipment").isTrue();
+
+        TestSupport.as(TestSupport.fulfilmentOps());
+        transition(second, "picked_up", null, null);
         TestSupport.as(TestSupport.customer(customer));
         problem(send("POST", "/v1/orders/" + order.number() + "/shipments/" + second + "/cancel", "{}"), 409,
                 "orders.cancel-window-closed");

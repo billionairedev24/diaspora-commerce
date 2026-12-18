@@ -62,46 +62,46 @@ const maxToolCallsPerRound = 4
 
 func (s *sellerAssistantImpl) counterKey(orgID string) string { return "assistant:" + orgID }
 
-// plan reads the organisation's plan: Lola's tier comes from the plan's entitlements (staff set it per plan) and the
-// upgrade offer is the cheapest plan above it. Anything unreadable is Essentials, so Lola still answers.
-func (s *sellerAssistantImpl) plan(ctx context.Context, c *domain.Caller, orgID string) (domain.AssistantTier, *domain.AssistantUpgradeOffer) {
-	b, err := s.r.d.Sellers.Billing(ctx, c.BearerToken, orgID)
+// plan reads the organisation's active plan entitlements and upgrade offer; fails closed to AssistantNone when
+// unreadable or missing so no free AI access is granted by accident.
+func (s *sellerAssistantImpl) resolveEntitlements(ctx context.Context, c *domain.Caller, orgID string) (*domain.PlanEntitlementsView, domain.AssistantTier, domain.AssistantLimits, *domain.AssistantUpgradeOffer, error) {
+	e, err := s.r.entitlementsFresh(ctx, c, orgID)
 	if err != nil {
-		return domain.AssistantEssentials, domain.AssistantUpgrade(domain.AssistantEssentials)
+		return nil, domain.AssistantNone, domain.AssistantLimitsOf(domain.AssistantNone), nil, err
 	}
-	lola := ""
-	if b.Entitlements != nil {
-		lola = b.Entitlements.LolaTier
+	if e == nil || !e.Allows(domain.CapLola) {
+		return e, domain.AssistantNone, domain.AssistantLimitsOf(domain.AssistantNone), nil,
+			domain.NewProblem(http.StatusForbidden, domain.CodePlanFeatureRequired, "Not part of your plan", "Lola isn't part of your plan.")
 	}
-	tier := domain.AssistantTierFor(lola, b.PlanCode)
-	plans, perr := s.r.d.Sellers.OrgPlans(ctx, c.BearerToken, orgID)
-	if perr != nil {
-		return tier, domain.AssistantUpgrade(tier)
+	tier := domain.AssistantTierFor(e.LolaTier)
+	if tier == domain.AssistantNone {
+		return e, domain.AssistantNone, domain.AssistantLimitsOf(domain.AssistantNone), nil,
+			domain.NewProblem(http.StatusForbidden, domain.CodePlanFeatureRequired, "Not part of your plan", "Lola isn't part of your plan.")
 	}
-	offered := make([]domain.Plan, 0, len(plans))
-	for _, p := range plans {
-		if p.Code != b.PlanCode && p.Visibility != "" && !strings.EqualFold(p.Visibility, "PUBLIC") {
-			continue // never upsell a hidden or invite-only plan
+	limits := domain.AssistantLimitsFor(e)
+	var up *domain.AssistantUpgradeOffer
+	if plans, perr := s.r.d.Sellers.OrgPlans(ctx, c.BearerToken, orgID); perr == nil {
+		offered := make([]domain.Plan, 0, len(plans))
+		for _, p := range plans {
+			if p.Visibility != "" && !strings.EqualFold(p.Visibility, "PUBLIC") {
+				continue
+			}
+			pe := entitlementsOf(p.Entitlements)
+			offered = append(offered, domain.Plan{
+				Code: p.Code, Name: p.Name, MonthlyMinor: p.MonthlyCents,
+				Current:      strings.EqualFold(pe.LolaTier, e.LolaTier) && e.LolaDailyMessages == pe.LolaDailyMessages,
+				Entitlements: pe,
+			})
 		}
-		offered = append(offered, domain.Plan{Code: p.Code, Name: p.Name, MonthlyMinor: p.MonthlyCents, Current: p.Code == b.PlanCode,
-			Entitlements: entitlementsOf(p.Entitlements)})
+		up = domain.AssistantUpgradeFrom(tier, offered)
+	} else {
+		up = domain.AssistantUpgrade(tier)
 	}
-	return tier, domain.AssistantUpgradeFrom(tier, offered)
+	return e, tier, limits, up, nil
 }
 
-// requireLola refuses the assistant for a plan that does not include it (Lola tier NONE). An unreadable plan keeps Lola
-// available, as plan() does.
-func (s *sellerAssistantImpl) requireLola(ctx context.Context, c *domain.Caller, orgID string) error {
-	e, err := s.r.entitlements(ctx, c, orgID)
-	if err != nil || e == nil || e.Allows(domain.CapLola) {
-		return nil //nolint:nilerr // an unreadable plan keeps Lola available, as plan() does
-	}
-	return domain.NewProblem(http.StatusForbidden, domain.CodePlanFeatureRequired, "Not part of your plan", "Lola isn't part of your plan.")
-}
-
-func (s *sellerAssistantImpl) status(tier domain.AssistantTier, used int, up *domain.AssistantUpgradeOffer) domain.AssistantStatus {
-	l := domain.AssistantLimitsOf(tier)
-	return domain.AssistantStatus{Tier: tier, Limits: l, Used: min(used, l.DailyMessages), Remaining: max(0, l.DailyMessages-used), Upgrade: up}
+func (s *sellerAssistantImpl) status(tier domain.AssistantTier, limits domain.AssistantLimits, used int, up *domain.AssistantUpgradeOffer) domain.AssistantStatus {
+	return domain.AssistantStatus{Tier: tier, Limits: limits, Used: min(used, limits.DailyMessages), Remaining: max(0, limits.DailyMessages-used), Upgrade: up}
 }
 
 func (s *sellerAssistantImpl) Status(ctx context.Context, c *domain.Caller) (domain.AssistantStatus, error) {
@@ -109,17 +109,18 @@ func (s *sellerAssistantImpl) Status(ctx context.Context, c *domain.Caller) (dom
 	if err != nil {
 		return domain.AssistantStatus{}, err
 	}
+	e, tier, limits, up, err := s.resolveEntitlements(ctx, c, sc.org.ID)
+	if err != nil {
+		return domain.AssistantStatus{}, err
+	}
+	limits.Tools = (&assistantRun{s: s, c: c, sc: sc, tier: tier, limits: limits, entitlements: e}).toolNames()
 	used := 0
 	if s.a.Counter != nil {
 		if used, err = s.a.Counter.Add(ctx, s.counterKey(sc.org.ID), 0); err != nil {
 			return domain.AssistantStatus{}, mapErr("valkey", err)
 		}
 	}
-	if err := s.requireLola(ctx, c, sc.org.ID); err != nil {
-		return domain.AssistantStatus{}, err
-	}
-	tier, up := s.plan(ctx, c, sc.org.ID)
-	return s.status(tier, used, up), nil
+	return s.status(tier, limits, used, up), nil
 }
 
 func (s *sellerAssistantImpl) Chat(ctx context.Context, c *domain.Caller, in domain.AssistantChatRequest) (domain.AssistantReply, error) {
@@ -134,14 +135,13 @@ func (s *sellerAssistantImpl) Chat(ctx context.Context, c *domain.Caller, in dom
 	if err != nil {
 		return domain.AssistantReply{}, err
 	}
-	if err := s.requireLola(ctx, c, sc.org.ID); err != nil {
+	e, tier, limits, upgrade, err := s.resolveEntitlements(ctx, c, sc.org.ID)
+	if err != nil {
 		return domain.AssistantReply{}, err
 	}
 	if s.a.Model == nil || s.a.Counter == nil {
 		return domain.AssistantReply{}, domain.UpstreamUnavailable("ai-gateway")
 	}
-	tier, upgrade := s.plan(ctx, c, sc.org.ID)
-	limits := domain.AssistantLimitsOf(tier)
 	key := s.counterKey(sc.org.ID)
 	used, err := s.a.Counter.Add(ctx, key, 1)
 	if err != nil {
@@ -157,8 +157,11 @@ func (s *sellerAssistantImpl) Chat(ctx context.Context, c *domain.Caller, in dom
 		}
 		return domain.AssistantReply{}, p
 	}
-	run := &assistantRun{s: s, c: c, sc: sc, tier: tier, limits: limits}
-	messages := []port.AssistantMessage{{Role: "system", Content: assistantPrompt(s.a.Now(), sc.org.Name, limits, upgrade, in.Language)}}
+	run := &assistantRun{s: s, c: c, sc: sc, tier: tier, limits: limits, entitlements: e}
+	effectiveTools := run.specs()
+	effectiveLimits := limits
+	effectiveLimits.Tools = run.toolNames()
+	messages := []port.AssistantMessage{{Role: "system", Content: assistantPrompt(s.a.Now(), sc.org.Name, effectiveLimits, upgrade, in.Language)}}
 	for _, t := range trimHistory(in.History, limits.History) {
 		messages = append(messages, port.AssistantMessage{Role: t.Role, Content: t.Content})
 	}
@@ -169,7 +172,7 @@ func (s *sellerAssistantImpl) Chat(ctx context.Context, c *domain.Caller, in dom
 		last := round >= limits.MaxToolRounds
 		var tools []port.AssistantTool
 		if !last {
-			tools = run.specs()
+			tools = effectiveTools
 		}
 		reply, err := s.a.Model.Complete(ctx, c.BearerToken, messages, tools, 0)
 		if err != nil {
@@ -198,7 +201,7 @@ func (s *sellerAssistantImpl) Chat(ctx context.Context, c *domain.Caller, in dom
 	if run.proposals == nil {
 		run.proposals = []domain.AssistantProposal{}
 	}
-	return domain.AssistantReply{Answer: answer, Steps: run.steps, Proposals: run.proposals, Status: s.status(tier, used, upgrade)}, nil
+	return domain.AssistantReply{Answer: answer, Steps: run.steps, Proposals: run.proposals, Status: s.status(tier, effectiveLimits, used, upgrade)}, nil
 }
 
 // trimHistory keeps the last n earlier messages the browser sent, as plain user and assistant text only: a browser cannot

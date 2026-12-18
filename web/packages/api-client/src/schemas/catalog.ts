@@ -157,6 +157,7 @@ export const ProductDetailSchema = z.object({
   sizeChart: ProductSizeChartSchema.nullable().default(null),
   product: z.object({
     atin: AtinSchema,
+    variantAtin: AtinSchema.optional(),
     title: z.string(),
     brand: z.string(),
     community: z.string(),

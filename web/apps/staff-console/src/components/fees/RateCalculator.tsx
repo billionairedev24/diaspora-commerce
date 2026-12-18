@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { Card } from '@/components/ui/Card';
+import { Notice } from '@/components/ui/Notice';
 import { ErrorState, Spinner } from '@/components/ui/States';
 import { useT } from '@/i18n/t';
 import { staffApi } from '@/lib/api';
@@ -51,6 +52,7 @@ export function RateCalculator() {
           <div><dt className="text-xs text-muted">{t('st.rates.version')}</dt><dd className="m-0">v{quote.data.version}</dd></div>
         </dl>
       ) : null}
+      {quote.data?.absorbStripeFees ? <Notice tone="info" title={t('st.rates.absorbNote')} /> : null}
     </Card>
   );
 }

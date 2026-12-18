@@ -3,6 +3,7 @@ package com.afrotransact.payments.application;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -10,6 +11,7 @@ import com.afrotransact.payments.domain.AppliedRate;
 import com.afrotransact.payments.domain.FeeSchedule;
 import com.afrotransact.payments.domain.NegotiatedRate;
 import com.afrotransact.payments.domain.OrderLine;
+import com.afrotransact.payments.domain.RateSource;
 import com.afrotransact.payments.port.NegotiatedRateRepository;
 import org.springframework.stereotype.Component;
 
@@ -41,13 +43,26 @@ class LineRates {
      * @param plans plan code per organisation (organisations without a plan are absent)
      */
     List<OrderLine> snapshot(FeeSchedule schedule, List<OrderLine> lines, Instant placedAt, Map<String, String> plans) {
+        return snapshot(schedule, lines, placedAt, plans, Map.of());
+    }
+
+    /**
+     * @param plans        plan code per organisation (organisations without a plan are absent)
+     * @param absorbByPlan per-plan Stripe card-fee absorption flag (`planCode` lower-case -> true when absorbed)
+     */
+    List<OrderLine> snapshot(FeeSchedule schedule, List<OrderLine> lines, Instant placedAt, Map<String, String> plans,
+                             Map<String, Boolean> absorbByPlan) {
         List<NegotiatedRate> rates = negotiated.forOrgs(orgsOf(lines));
         return lines.stream().map(l -> {
-            AppliedRate rate = schedule.rateFor(l.kind(), l.sellerOrg(), l.category(), plans.get(l.sellerOrg()), rates,
+            String plan = plans.get(l.sellerOrg());
+            AppliedRate rate = schedule.rateFor(l.kind(), l.sellerOrg(), l.category(), plan, rates,
                     placedAt, settings.retailOrgId());
             Long fba = FeeSchedule.negotiatedFba(l.sellerOrg(), rates, placedAt).map(NegotiatedRate::amountMinor)
                     .orElse(null);
-            return l.withRate(rate.withNegotiatedFba(fba));
+            boolean absorb = plan != null && !plan.isBlank()
+                    && Boolean.TRUE.equals(absorbByPlan.get(plan.trim().toLowerCase(Locale.ROOT)))
+                    && rate.source() != RateSource.RETAIL;
+            return l.withRate(rate.withNegotiatedFba(fba), absorb);
         }).toList();
     }
 }

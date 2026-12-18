@@ -53,6 +53,8 @@ type SellerDeps struct {
 	ScopeSeller  port.StaffUpstream
 	// Writer is ai-gateway's AI listing writer (nil: never offered).
 	Writer port.ListingWriterClient
+	// Counter enforces per-org daily AI quotas (AI listing writer, Lola). Optional; falls back to Unlimited if nil.
+	Counter port.DailyCounter
 	// Fees reads payments' fee schedules with the BFF's service token (nil: the Fees page answers 503).
 	Fees     port.FeesClient
 	Bookings port.BookingsClient

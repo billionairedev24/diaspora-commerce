@@ -104,6 +104,82 @@ describe('product and cart deliverability + arranged shipment opt-in', () => {
     expect(await screen.findByText(/We’ll email you when your quote is ready/)).toBeInTheDocument();
   });
 
+  it('uses product.variantAtin instead of product.atin for single-variant arranged shipment quotes', async () => {
+    await signInDemo();
+    mockServer.use(
+      http.get('*/v1/delivery-location', () =>
+        HttpResponse.json({
+          zip: '78626',
+          city: 'Georgetown',
+          state: 'TX',
+          label: 'Georgetown, TX',
+          serviceable: false,
+          source: 'chosen'
+        })
+      ),
+      http.get('*/v1/products/ATF5GTYYJ7', () =>
+        HttpResponse.json({
+          product: {
+            atin: 'ATF5GTYYJ7',
+            variantAtin: 'ATF5GTYYV1',
+            title: 'Dudu-Osun Black Soap',
+            brand: 'Tropical Naturals',
+            community: 'West African',
+            department: 'Beauty',
+            unit: '5 oz',
+            rating: 4.9,
+            reviewCount: 4,
+            images: [{ url: null, alt: 'Dudu-Osun' }],
+            variants: [],
+            bullets: ['Authentic black soap']
+          },
+          buyBox: {
+            offerId: 'offer-dudu',
+            seller: { id: 'org-at', name: 'AfroTransact', kind: 'PLATFORM', city: 'Austin' },
+            priceMinor: 899,
+            listPriceMinor: null,
+            currency: 'USD',
+            fulfilment: 'AFROTRANSACT',
+            availableQty: 15,
+            stockStatus: 'IN_STOCK',
+            delivery: {
+              prefix: 'AfroTransact Delivery',
+              feeMinor: 599,
+              free: false,
+              days: 0,
+              basis: 'NONE',
+              label: '',
+              reason: 'UNAVAILABLE',
+              cutoff: null
+            },
+            deliverable: false,
+            deliveryIssue: 'Too far for standard delivery to 78626.',
+            deliveryCoverageHint: 'within 50 miles of Austin, TX'
+          },
+          otherOffers: [],
+          shipsFrom: 'AfroTransact',
+          soldBy: 'AfroTransact',
+          returnsPolicy: 'Returnable within 30 days',
+          unitPriceLabel: '$8.99 / 5 oz',
+          sizeChart: null
+        })
+      )
+    );
+
+    const user = userEvent.setup();
+    renderWithProviders(<ProductView atin="ATF5GTYYJ7" />);
+
+    await user.click(await screen.findByTestId('pdp-request-arranged'));
+    expect(await screen.findByTestId('arranged-shipment-panel')).toBeInTheDocument();
+    await user.click(screen.getByTestId('ask-for-quote-send'));
+
+    await waitFor(async () => {
+      const req = sent.find((r) => r.method === 'POST' && r.url.includes('/v1/me/delivery-quotes'));
+      expect(req).toBeDefined();
+      expect(await req!.clone().json()).toMatchObject({ lines: [{ variantAtin: 'ATF5GTYYV1', quantity: 1 }] });
+    });
+  });
+
   it('shows cart undeliverable banner and disables checkout until undeliverable lines are unchecked or removed', async () => {
     await signInDemo();
     let line1Selected = true;
@@ -204,11 +280,13 @@ describe('product and cart deliverability + arranged shipment opt-in', () => {
     expect(screen.getByRole('button', { name: 'Proceed to checkout' })).toBeDisabled();
     expect(screen.getByTestId('cart-checkout-blocked')).toBeInTheDocument();
 
-    // Clicking the per-line arranged shipment action opens the quote request form right on that line.
+    // Clicking the per-line arranged shipment action opens the quote request dialog.
     await user.click(screen.getByTestId('cart-line-request-arranged'));
     expect(await screen.findByTestId('arranged-shipment-panel')).toBeInTheDocument();
 
-    // Unchecking the undeliverable item re-enables checkout for the remaining deliverable item.
+    // Close the modal dialog, then unchecking the undeliverable item re-enables checkout for the remaining deliverable item.
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('arranged-shipment-panel')).toBeNull());
     await user.click(screen.getByRole('checkbox', { name: /Include in checkout: Smoked Catfish/ }));
     expect(await screen.findByRole('link', { name: 'Proceed to checkout' })).toHaveAttribute('href', '/checkout');
   });

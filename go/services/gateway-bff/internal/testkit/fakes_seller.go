@@ -1710,10 +1710,12 @@ func (u *Upstreams) bookingsRoutes(mux *http.ServeMux) {
 func entitlementsOfPlan(plan string) map[string]any {
 	switch {
 	case strings.HasSuffix(plan, "_pro"):
-		return map[string]any{"listings": nil, "listingsUnlimited": true, "aiListingWriter": true, "lolaTier": "PRO", "bulkUpload": true, "imageLibrary": true, "coupons": true}
+		return map[string]any{"listings": nil, "listingsUnlimited": true, "aiListingWriter": true, "lolaTier": "PRO", "lolaDailyMessages": 400, "aiWriterDailyDrafts": 100, "bulkUpload": true, "imageLibrary": true, "coupons": true, "absorbStripeFees": false}
 	case strings.HasSuffix(plan, "_growth"):
-		return map[string]any{"listings": 1000, "listingsUnlimited": false, "aiListingWriter": true, "lolaTier": "GROWTH", "bulkUpload": true, "imageLibrary": true, "coupons": true}
+		return map[string]any{"listings": 1000, "listingsUnlimited": false, "aiListingWriter": true, "lolaTier": "GROWTH", "lolaDailyMessages": 100, "aiWriterDailyDrafts": 20, "bulkUpload": true, "imageLibrary": true, "coupons": true, "absorbStripeFees": false}
+	case strings.HasSuffix(plan, "_essentials"), strings.HasSuffix(plan, "_solo"):
+		return map[string]any{"listings": 50, "listingsUnlimited": false, "aiListingWriter": false, "lolaTier": "ESSENTIALS", "lolaDailyMessages": 15, "aiWriterDailyDrafts": 0, "bulkUpload": false, "imageLibrary": false, "coupons": false, "absorbStripeFees": false}
 	default:
-		return map[string]any{"listings": 50, "listingsUnlimited": false, "aiListingWriter": false, "lolaTier": "ESSENTIALS", "bulkUpload": false, "imageLibrary": false, "coupons": false}
+		return map[string]any{"listings": 50, "listingsUnlimited": false, "aiListingWriter": false, "lolaTier": "NONE", "lolaDailyMessages": 0, "aiWriterDailyDrafts": 0, "bulkUpload": false, "imageLibrary": false, "coupons": false, "absorbStripeFees": false}
 	}
 }

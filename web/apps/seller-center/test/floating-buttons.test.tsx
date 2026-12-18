@@ -1,4 +1,4 @@
-import { resetSellerDb } from '@afrotransact/api-client/mocks/seller';
+import { getSellerDb, resetSellerDb } from '@afrotransact/api-client/mocks/seller';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -49,6 +49,15 @@ describe('floating buttons keep clear of the page', () => {
     renderWithProviders(<PortalShell><p>page</p></PortalShell>);
     const main = await screen.findByRole('main');
     expect(main.className).toContain('pb-20');
+    expect(await screen.findByRole('button', { name: /Ask Lola/ })).toBeInTheDocument();
+  });
+
+  it('hides the Ask Lola button completely when the plan lolaTier is NONE', async () => {
+    const db = getSellerDb();
+    db.subscription.SELLER.entitlements = { ...db.subscription.SELLER.entitlements!, lolaTier: 'NONE', lolaDailyMessages: 0, aiListingWriter: false, aiWriterDailyDrafts: 0 };
+    renderWithProviders(<PortalShell><p>page</p></PortalShell>);
+    await screen.findByRole('main');
+    expect(screen.queryByRole('button', { name: /Ask Lola/ })).not.toBeInTheDocument();
   });
 
   it('puts Ask Lola above the form’s action bar, which publishes its height and sits flush at the end of the page', async () => {

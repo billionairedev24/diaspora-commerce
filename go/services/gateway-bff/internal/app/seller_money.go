@@ -271,9 +271,15 @@ func entitlementsOf(e *port.SellerEntitlements) *domain.PlanEntitlementsView {
 	if e == nil {
 		return nil
 	}
-	return &domain.PlanEntitlementsView{Listings: e.Listings, ListingsUnlimited: e.ListingsUnlimited || e.Listings == nil,
-		AIListingWriter: e.AIListingWriter, LolaTier: strings.ToUpper(firstNonEmpty(e.LolaTier, "ESSENTIALS")),
-		BulkUpload: e.BulkUpload, ImageLibrary: e.ImageLibrary, Coupons: e.Coupons}
+	tier := strings.ToUpper(firstNonEmpty(e.LolaTier, "NONE"))
+	aiMsgs := max(0, e.LolaDailyMessages)
+	aiDrafts := max(0, e.AIWriterDailyDrafts)
+	return &domain.PlanEntitlementsView{
+		Listings: e.Listings, ListingsUnlimited: e.ListingsUnlimited || e.Listings == nil,
+		AIListingWriter: tier != "NONE" && aiMsgs > 0 && e.AIListingWriter && aiDrafts > 0,
+		LolaTier:        tier, LolaDailyMessages: aiMsgs, AIWriterDailyDrafts: aiDrafts,
+		BulkUpload: e.BulkUpload, ImageLibrary: e.ImageLibrary, Coupons: e.Coupons, AbsorbStripeFees: e.AbsorbStripeFees,
+	}
 }
 
 func chargeGateOf(g *port.SellerChargeGate) *domain.ChargeGateView {

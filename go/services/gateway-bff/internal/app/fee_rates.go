@@ -45,7 +45,7 @@ func sellerRateCard(c port.RateCardResponse) *domain.SellerRateCard {
 		other = "Other services"
 	}
 	out := &domain.SellerRateCard{Kind: firstNonEmpty(c.Kind, domain.FeeKindProduct), Version: c.Version, EffectiveFrom: c.EffectiveFrom,
-		PlanCode: optStr(c.PlanCode), PlanName: planNameOf(c.PlanCode), Other: appliedRate(c.OtherRate, other),
+		PlanCode: optStr(c.PlanCode), PlanName: planNameOf(c.PlanCode), AbsorbStripeFees: c.AbsorbStripeFees, Other: appliedRate(c.OtherRate, other),
 		Categories: []domain.SellerAppliedRate{}, Negotiated: sellerNegotiated(c.Negotiated)}
 	for _, r := range c.Categories {
 		out.Categories = append(out.Categories, appliedRate(r, other))
@@ -96,7 +96,11 @@ func bookingTakeHomes(ctx context.Context, fees port.FeesClient, orgID string, n
 		if !r.ok {
 			continue
 		}
-		th := domain.TakeHomeOf(cards[i].PriceMinor, cards[i].DepositMinor, r.r.CommissionBps, r.r.CardPctBps, r.r.CardFixedMinor,
+		cardPct, cardFixed := r.r.CardPctBps, r.r.CardFixedMinor
+		if r.r.AbsorbStripeFees {
+			cardPct, cardFixed = 0, 0
+		}
+		th := domain.TakeHomeOf(cards[i].PriceMinor, cards[i].DepositMinor, r.r.CommissionBps, cardPct, cardFixed,
 			strings.ToUpper(firstNonEmpty(r.r.CommissionSource, domain.RateSourceDefault)), cards[i].Currency)
 		cards[i].TakeHome = &th
 	}

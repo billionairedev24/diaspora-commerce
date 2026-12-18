@@ -282,7 +282,11 @@ func TestProductDetail(t *testing.T) {
 		t.Fatalf("detail = %v", pd)
 	}
 	low := b.do("GET", "/v1/products/ATJOLLOF01", nil).json(t)
-	if low["buyBox"].(map[string]any)["stockStatus"] != "LOW_STOCK" || low["shipsFrom"] != "AfroTransact" || low["product"].(map[string]any)["bullets"].([]any)[1] != "No MSG" {
+	lowProd := low["product"].(map[string]any)
+	if lowProd["variantAtin"] != "ATJOLLOFV1" {
+		t.Fatalf("single-variant product must expose variantAtin: %v", lowProd)
+	}
+	if low["buyBox"].(map[string]any)["stockStatus"] != "LOW_STOCK" || low["shipsFrom"] != "AfroTransact" || lowProd["bullets"].([]any)[1] != "No MSG" {
 		t.Fatalf("low stock = %v", low)
 	}
 	if out := b.do("GET", "/v1/products/ATGARI0001", nil).json(t); out["buyBox"] != nil {

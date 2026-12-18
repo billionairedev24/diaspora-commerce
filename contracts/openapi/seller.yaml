@@ -4118,6 +4118,28 @@ components:
         version:
           type: integer
           format: int64
+    AiTierQuota:
+      type: object
+      required:
+      - dailyMessages
+      - dailyWritings
+      properties:
+        dailyMessages:
+          type: integer
+          format: int32
+        dailyWritings:
+          type: integer
+          format: int32
+    AiTierLimits:
+      type: object
+      description: Configurable daily AI limits by Lola tier
+      properties:
+        essentials:
+          $ref: '#/components/schemas/AiTierQuota'
+        growth:
+          $ref: '#/components/schemas/AiTierQuota'
+        pro:
+          $ref: '#/components/schemas/AiTierQuota'
     BillingSettingsRequest:
       type: object
       properties:
@@ -4126,6 +4148,8 @@ components:
           enum:
           - EARNINGS_FIRST
           - CARD
+        aiLimits:
+          $ref: '#/components/schemas/AiTierLimits'
     BillingSettings:
       type: object
       description: Platform billing settings (staff console › Plans & billing)
@@ -4139,6 +4163,8 @@ components:
           enum:
           - EARNINGS_FIRST
           - CARD
+        aiLimits:
+          $ref: '#/components/schemas/AiTierLimits'
         updatedBy:
           type: string
         updatedAt:

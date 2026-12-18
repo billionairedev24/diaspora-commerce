@@ -402,7 +402,8 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
   const dangerousRequired = statusOf(rules, 'dangerous_goods') === 'required';
   const descriptionRequired = statusOf(rules, 'description') === 'required' || statusOf(rules, 'description') === 'required_or_exemption';
   const labelStatus = rules?.fields.find((f) => f.id === 'label_photo')?.status;
-  const aiState = ctx.data?.aiListingWriter.available ? 'available' : ctx.data?.aiListingWriter.reason === 'PLAN' ? 'plan' : 'none';
+  const writerCtx = ctx.data?.aiListingWriter;
+  const aiState: 'available' | 'limit' | 'none' = writerCtx?.available ? 'available' : writerCtx?.reason === 'LIMIT' ? 'limit' : 'none';
   const section = (key: SectionKey) => ({ id: key, title: sectionTitle(key), status: status[key] });
   const perVariant = Boolean(s.hasVariants && type?.themes.length);
 
@@ -441,9 +442,28 @@ export function ProductForm({ productId, start }: { productId?: string; start?: 
                   onChange={(v) => update((prev) => ({ ...prev, attrs: { ...prev.attrs, brand: v.brand, brand_id: v.brand_id, brand_reason: v.brand_reason } }))} />
               </div>
             ) : null}
-            <DescriptionEditor required={descriptionRequired} value={s.description} onChange={(v) => patch({ description: v })} error={err(fieldId.description)} ai={aiState} canWrite={s.title.trim().length >= 3}
-              write={() => api.writeListing({ productType: s.productType ?? 'custom', title: s.title.trim(), attributes: { ...Object.fromEntries(Object.entries(s.attrs).filter(([k, v]) => v.trim() && !k.endsWith('_id') && k !== 'brand_reason')), ...(s.keywords.trim() ? { keywords: s.keywords.trim() } : {}) } })}
-              onFailure={(e) => toast.show(problemMessage(e), 'error')} />
+            <DescriptionEditor
+              required={descriptionRequired}
+              value={s.description}
+              onChange={(v) => patch({ description: v })}
+              error={err(fieldId.description)}
+              ai={aiState}
+              aiQuota={writerCtx ? { dailyLimit: writerCtx.dailyLimit, remaining: writerCtx.remaining } : undefined}
+              canWrite={s.title.trim().length >= 3}
+              write={async () => {
+                const res = await api.writeListing({
+                  productType: s.productType ?? 'custom',
+                  title: s.title.trim(),
+                  attributes: { ...Object.fromEntries(Object.entries(s.attrs).filter(([k, v]) => v.trim() && !k.endsWith('_id') && k !== 'brand_reason')), ...(s.keywords.trim() ? { keywords: s.keywords.trim() } : {}) }
+                });
+                void qc.invalidateQueries({ queryKey: sellerKeys.listingContext(orgId) });
+                return res;
+              }}
+              onFailure={(e) => {
+                void qc.invalidateQueries({ queryKey: sellerKeys.listingContext(orgId) });
+                toast.show(problemMessage(e), 'error');
+              }}
+            />
             <Disclosure title={t('sc.pf.moreBasics')} force={Boolean(s.keywords.trim() || err(fieldId.keywords))}>
               <TextField id={fieldId.keywords} label={t('sc.pf.field.keywords')} help={t('sc.pf.keywordsHelp')} value={s.keywords} error={err(fieldId.keywords)} onChange={(e) => patch({ keywords: e.target.value })} />
             </Disclosure>

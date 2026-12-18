@@ -494,13 +494,16 @@ type SellerChargeGate struct {
 // SellerEntitlements is seller's PlanEntitlements: what a plan lets an organisation do. A capability that is off is not
 // offered to the plan's members at all.
 type SellerEntitlements struct {
-	Listings          *int64 `json:"listings"`
-	ListingsUnlimited bool   `json:"listingsUnlimited"`
-	AIListingWriter   bool   `json:"aiListingWriter"`
-	LolaTier          string `json:"lolaTier"`
-	BulkUpload        bool   `json:"bulkUpload"`
-	ImageLibrary      bool   `json:"imageLibrary"`
-	Coupons           bool   `json:"coupons"`
+	Listings            *int64 `json:"listings"`
+	ListingsUnlimited   bool   `json:"listingsUnlimited"`
+	AIListingWriter     bool   `json:"aiListingWriter"`
+	LolaTier            string `json:"lolaTier"`
+	LolaDailyMessages   int    `json:"lolaDailyMessages"`
+	AIWriterDailyDrafts int    `json:"aiWriterDailyDrafts"`
+	BulkUpload          bool   `json:"bulkUpload"`
+	ImageLibrary        bool   `json:"imageLibrary"`
+	Coupons             bool   `json:"coupons"`
+	AbsorbStripeFees    bool   `json:"absorbStripeFees"`
 }
 
 // SellerInvoice is seller's Invoice: a plan invoice AfroTransact issued itself.
@@ -1354,6 +1357,7 @@ type EffectiveFeesResponse struct {
 	PlanCode         string     `json:"planCode"`
 	NegotiatedRateID string     `json:"negotiatedRateId"`
 	NegotiatedUntil  *time.Time `json:"negotiatedUntil"`
+	AbsorbStripeFees bool       `json:"absorbStripeFees"`
 }
 
 // AppliedRateResponse is payments' AppliedRate: one rate with where it comes from.
@@ -1364,6 +1368,7 @@ type AppliedRateResponse struct {
 	PlanCode         string     `json:"planCode"`
 	NegotiatedRateID string     `json:"negotiatedRateId"`
 	NegotiatedUntil  *time.Time `json:"negotiatedUntil"`
+	AbsorbStripeFees bool       `json:"absorbStripeFees"`
 }
 
 // NegotiatedRateResponse is payments' NegotiatedRate.
@@ -1396,18 +1401,19 @@ type NegotiatedRateResponse struct {
 
 // RateCardResponse is payments' RateCard: every rate of one organisation and kind.
 type RateCardResponse struct {
-	OrgID          string                   `json:"orgId"`
-	Kind           string                   `json:"kind"`
-	Version        int                      `json:"version"`
-	EffectiveFrom  time.Time                `json:"effectiveFrom"`
-	Currency       string                   `json:"currency"`
-	PlanCode       string                   `json:"planCode"`
-	OtherRate      AppliedRateResponse      `json:"otherRate"`
-	Categories     []AppliedRateResponse    `json:"categories"`
-	Negotiated     []NegotiatedRateResponse `json:"negotiated"`
-	CardPctBps     int                      `json:"cardPctBps"`
-	CardFixedMinor int64                    `json:"cardFixedMinor"`
-	Retail         bool                     `json:"retail"`
+	OrgID            string                   `json:"orgId"`
+	Kind             string                   `json:"kind"`
+	Version          int                      `json:"version"`
+	EffectiveFrom    time.Time                `json:"effectiveFrom"`
+	Currency         string                   `json:"currency"`
+	PlanCode         string                   `json:"planCode"`
+	OtherRate        AppliedRateResponse      `json:"otherRate"`
+	Categories       []AppliedRateResponse    `json:"categories"`
+	Negotiated       []NegotiatedRateResponse `json:"negotiated"`
+	CardPctBps       int                      `json:"cardPctBps"`
+	CardFixedMinor   int64                    `json:"cardFixedMinor"`
+	Retail           bool                     `json:"retail"`
+	AbsorbStripeFees bool                     `json:"absorbStripeFees"`
 }
 
 // FeesClient reads payments' fee schedules. payments lets only staff and services (payments:service) read them, so

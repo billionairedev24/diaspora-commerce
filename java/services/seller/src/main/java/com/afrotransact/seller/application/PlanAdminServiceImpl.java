@@ -10,6 +10,7 @@ import java.util.Map;
 import com.afrotransact.platform.events.DomainEventPublisher;
 import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.web.error.NotFoundException;
+import com.afrotransact.seller.domain.AiTierLimits;
 import com.afrotransact.seller.domain.Cadence;
 import com.afrotransact.seller.domain.Plan;
 import com.afrotransact.seller.domain.PlanCatalogRules;
@@ -24,6 +25,7 @@ import com.afrotransact.seller.domain.SellerStateConflict;
 import com.afrotransact.seller.domain.Subscription;
 import com.afrotransact.seller.port.GatewayException;
 import com.afrotransact.seller.port.OrganisationRepository;
+import com.afrotransact.seller.port.PlanFeeCollectionRepository;
 import com.afrotransact.seller.port.PlanRepository;
 import com.afrotransact.seller.port.SubscriptionRepository;
 import org.springframework.stereotype.Service;
@@ -35,16 +37,19 @@ class PlanAdminServiceImpl implements PlanAdminService {
     private final PlanRepository plans;
     private final SubscriptionRepository subs;
     private final OrganisationRepository orgs;
+    private final PlanFeeCollectionRepository feeSettings;
     private final AccessGuard access;
     private final DomainEventPublisher events;
     private final TransactionOperations tx;
     private final Clock clock;
 
     PlanAdminServiceImpl(PlanRepository plans, SubscriptionRepository subs, OrganisationRepository orgs,
-                         AccessGuard access, DomainEventPublisher events, TransactionOperations tx, Clock clock) {
+                         PlanFeeCollectionRepository feeSettings, AccessGuard access, DomainEventPublisher events,
+                         TransactionOperations tx, Clock clock) {
         this.plans = plans;
         this.subs = subs;
         this.orgs = orgs;
+        this.feeSettings = feeSettings;
         this.access = access;
         this.events = events;
         this.tx = tx;
@@ -59,9 +64,9 @@ class PlanAdminServiceImpl implements PlanAdminService {
     }
 
     /** A plan's feature list is what its capabilities allow (not typed text): only allowed features are listed. */
-    private static PlanInput withDerivedFeatures(PlanInput in) {
+    private static PlanInput withDerivedFeatures(PlanInput in, AiTierLimits aiLimits) {
         return new PlanInput(in.code(), in.kind(), in.name(), in.tagline(),
-                PlanEntitlements.of(in.limits()).featureList(), in.limits(), in.visibility(), in.sortOrder());
+                PlanEntitlements.of(in.limits()).featureList(aiLimits), in.limits(), in.visibility(), in.sortOrder());
     }
 
     @Override
@@ -73,7 +78,8 @@ class PlanAdminServiceImpl implements PlanAdminService {
     @Override
     public PlanAdminView create(PlanInput given, PlanPricesInput prices) {
         Actor actor = access.staff(SellerPermissions.PLANS_MANAGE);
-        PlanInput in = withDerivedFeatures(given);
+        AiTierLimits aiLimits = feeSettings.aiTierLimits();
+        PlanInput in = withDerivedFeatures(given, aiLimits);
         PlanCatalogRules.validate(in, true);
         PlanCatalogRules.validate(prices);
         Instant now = Instant.now(clock);
@@ -93,14 +99,15 @@ class PlanAdminServiceImpl implements PlanAdminService {
     @Override
     public PlanAdminView update(String code, PlanInput in, long expectedVersion) {
         Actor actor = access.staff(SellerPermissions.PLANS_MANAGE);
+        AiTierLimits aiLimits = feeSettings.aiTierLimits();
         PlanInput named = withDerivedFeatures(new PlanInput(code, null, in.name(), in.tagline(), in.features(),
-                in.limits(), in.visibility(), in.sortOrder()));
+                in.limits(), in.visibility(), in.sortOrder()), aiLimits);
         PlanCatalogRules.validate(named, false);
         tx.executeWithoutResult(s -> {
             Plan p = plans.lock(code).orElseThrow(() -> notFound(code));
             // Leaving the limits out keeps the plan's entitlements (an edit of the name must not wipe them).
             PlanInput effective = named.limits().isEmpty() ? withDerivedFeatures(new PlanInput(code, null, named.name(),
-                    named.tagline(), named.features(), p.limits(), named.visibility(), named.sortOrder())) : named;
+                    named.tagline(), named.features(), p.limits(), named.visibility(), named.sortOrder()), aiLimits) : named;
             plans.update(effective, p.status(), expectedVersion, actor.subject(), Instant.now(clock));
         });
         return plan(code);

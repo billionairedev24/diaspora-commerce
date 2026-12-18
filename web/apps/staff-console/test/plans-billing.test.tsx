@@ -77,7 +77,7 @@ describe('Plans & billing (S292–S297)', { timeout: 30_000 }, () => {
     expect(within(sheet).getByText(/replaces everything below, including the free months/)).toBeInTheDocument();
   });
 
-  it('edits what a plan includes: the listing cap, bulk upload, the AI writer and the Lola tier', async () => {
+  it('edits what a plan includes: the listing cap, bulk upload, and the Lola tier (AI writer derives from Lola tier)', async () => {
     const user = userEvent.setup();
     await renderScreen(<CataloguePanel />);
     const table = await screen.findByRole('table', { name: 'Plans' });
@@ -86,17 +86,41 @@ describe('Plans & billing (S292–S297)', { timeout: 30_000 }, () => {
     await user.click(within(essentials).getByRole('button', { name: 'Actions for Seller Essentials' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
     const dialog = await screen.findByRole('dialog', { name: /Edit Seller Essentials/ });
+    expect(within(dialog).queryByLabelText('AI listing writer')).not.toBeInTheDocument();
     const cap = within(dialog).getByLabelText('Live listings');
     await user.clear(cap);
     await user.type(cap, '120');
-    await user.click(within(dialog).getByLabelText('AI listing writer'));
     await user.click(within(dialog).getByLabelText('Bulk upload of listings'));
     await user.selectOptions(within(dialog).getByLabelText('Lola (seller assistant)'), 'GROWTH');
     expect(within(dialog).getByText('Up to 120 listings · Bulk upload · AI listing writer · Lola Growth assistant')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(getStaffDb().plans.plans.find((p) => p.code === 'seller_essentials')?.limits).toMatchObject({ listings: '120', aiListingWriter: 'true', lolaTier: 'GROWTH', bulkUpload: 'true', coupons: 'false' });
+    const savedLimits = getStaffDb().plans.plans.find((p) => p.code === 'seller_essentials')?.limits;
+    expect(savedLimits).toMatchObject({ listings: '120', lolaTier: 'GROWTH', bulkUpload: 'true', coupons: 'false' });
+    expect(savedLimits).not.toHaveProperty('aiListingWriter');
     expect(await within(table).findByText('Up to 120 listings · Bulk upload · AI listing writer · Lola Growth assistant')).toBeInTheDocument();
+  });
+
+  it('captures commission and Stripe fee absorption together with a breakeven preview and low-margin warning', async () => {
+    const user = userEvent.setup();
+    await renderScreen(<CataloguePanel />);
+    const table = await screen.findByRole('table', { name: 'Plans' });
+    const essentials = await within(table).findByRole('row', { name: /Seller Essentials/ });
+    await user.click(within(essentials).getByRole('button', { name: 'Actions for Seller Essentials' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: /Edit Seller Essentials/ });
+    const rateInput = await within(dialog).findByLabelText('Default commission (%)');
+    await user.clear(rateInput);
+    await user.type(rateInput, '5');
+    await user.click(within(dialog).getByLabelText('Absorb Stripe card processing fees out of commission'));
+    expect(within(dialog).getByText('Up to 50 listings · Lola Essentials assistant · Stripe processing fees included')).toBeInTheDocument();
+    expect(within(dialog).getByTestId('plan-margin-preview')).toHaveTextContent('$14.29');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/Thin margin at 5\.00% \(breaks even at \$14\.29\)/);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(getStaffDb().plans.plans.find((p) => p.code === 'seller_essentials')?.limits.absorbStripeFees).toBe('true');
+    const latestSchedule = getStaffDb().feeSchedules.at(-1);
+    expect(latestSchedule?.planBps.seller_essentials?.['*']).toBe(500);
   });
 
   it('shows which plans unlock each feature', async () => {
@@ -330,15 +354,19 @@ describe('Plans & billing (S292–S297)', { timeout: 30_000 }, () => {
     expect(getStaffDb().plans.orgs[0]).toMatchObject({ planFeeCollection: 'CARD', planFeeSource: 'STAFF' });
   });
 
-  it('sets the plan fee default for new sellers in Settings; the kill switch is read-only (S298)', async () => {
+  it('sets the plan fee default and daily AI limits per Lola tier in Settings; the kill switch is read-only (S298)', async () => {
     const user = userEvent.setup();
     await renderScreen(<SettingsPanel />);
     expect(await screen.findByTestId('kill-switch')).toHaveTextContent('On: sellers may pay their plan from their sales');
     const select = screen.getByLabelText('Default for new sellers');
     expect(select).toHaveValue('CARD');
     await user.selectOptions(select, 'EARNINGS_FIRST');
+    const growthMsgs = screen.getAllByLabelText('Lola messages / day')[1]!;
+    await user.clear(growthMsgs);
+    await user.type(growthMsgs, '150');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(getStaffDb().plans.settings.planFeeCollectionDefault).toBe('EARNINGS_FIRST'));
+    expect(getStaffDb().plans.settings.aiLimits.growth.dailyMessages).toBe(150);
     expect(await screen.findByText('Default saved')).toBeInTheDocument();
   });
 

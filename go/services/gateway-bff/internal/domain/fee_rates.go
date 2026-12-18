@@ -168,7 +168,8 @@ type FeePlan struct {
 	// Configured is the lowest–highest plan rate of the version in force (nil: the plan has no rates there).
 	Configured *FeeRange `json:"configured"`
 	// Warning says how the feature text and the configured rates differ (nil when they agree).
-	Warning *string `json:"warning"`
+	Warning          *string `json:"warning"`
+	AbsorbStripeFees bool    `json:"absorbStripeFees"`
 }
 
 var advertisedFee = regexp.MustCompile(`(?i)(\d+(?:\.\d+)?)\s*%?\s*(?:[–—-]\s*(\d+(?:\.\d+)?))?\s*%\s*(referral|booking|connection|commission)?\s*fee`)
@@ -490,6 +491,7 @@ type FeeRateQuote struct {
 	Version          int        `json:"version"`
 	ExampleSaleMinor int64      `json:"exampleSaleMinor"`
 	ExampleFeeMinor  int64      `json:"exampleFeeMinor"`
+	AbsorbStripeFees bool       `json:"absorbStripeFees"`
 	Explanation      string     `json:"explanation"`
 }
 
@@ -638,14 +640,15 @@ type SellerNegotiatedRate struct {
 
 // SellerRateCard is what the organisation pays on one kind of line now (commission or connection fee).
 type SellerRateCard struct {
-	Kind          string                 `json:"kind"`
-	Version       int                    `json:"version"`
-	EffectiveFrom time.Time              `json:"effectiveFrom"`
-	PlanCode      *string                `json:"planCode"`
-	PlanName      *string                `json:"planName"`
-	Other         SellerAppliedRate      `json:"other"`
-	Categories    []SellerAppliedRate    `json:"categories"`
-	Negotiated    []SellerNegotiatedRate `json:"negotiated"`
+	Kind             string                 `json:"kind"`
+	Version          int                    `json:"version"`
+	EffectiveFrom    time.Time              `json:"effectiveFrom"`
+	PlanCode         *string                `json:"planCode"`
+	PlanName         *string                `json:"planName"`
+	AbsorbStripeFees bool                   `json:"absorbStripeFees"`
+	Other            SellerAppliedRate      `json:"other"`
+	Categories       []SellerAppliedRate    `json:"categories"`
+	Negotiated       []SellerNegotiatedRate `json:"negotiated"`
 }
 
 // BookingTakeHome is what the provider keeps of a booking at its price: price − connection fee − card fees on the

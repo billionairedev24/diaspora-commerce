@@ -128,6 +128,7 @@ class PaymentServiceImpl implements PaymentService {
         String fingerprint = Fingerprint.of(cmd);
         // Plans are read before the money transaction: a first sight of an organisation may ask the seller service.
         Map<String, String> plans = orgPlans.plansOf(LineRates.orgsOf(cmd.lines()));
+        Map<String, Boolean> absorbByPlan = orgPlans.absorptionsFor(plans.values());
         return tx.serializable(() -> {
             Optional<StoredRef> prior = idempotency.claim("payment-create", idempotencyKey, fingerprint,
                     StoredRef.class);
@@ -146,7 +147,7 @@ class PaymentServiceImpl implements PaymentService {
             UUID paymentId = Fingerprint.id("payment", cmd.orderId());
             StripeCustomer saved = cmd.offSession() ? savedCustomer(cmd.shopperId()) : null;
             String stripeCustomer = saved != null ? saved.stripeCustomerId() : stripeCustomerFor(cmd);
-            List<OrderLine> priced = lineRates.snapshot(schedule, cmd.lines(), placedAt, plans);
+            List<OrderLine> priced = lineRates.snapshot(schedule, cmd.lines(), placedAt, plans, absorbByPlan);
             Payment payment = Payment.create(paymentId, cmd.orderId(), stripeCustomer, cmd.amount(), schedule.id(),
                     placedAt, cmd.metadata(), priced, now);
             if (cmd.shopperId() != null && !cmd.shopperId().isBlank()) {

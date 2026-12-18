@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.web.error.NotFoundException;
+import com.afrotransact.seller.domain.AiTierLimits;
 import com.afrotransact.seller.domain.PlanFeeCollection;
 import com.afrotransact.seller.domain.SellerRuleViolation;
 import com.afrotransact.seller.domain.SellerStateConflict;
@@ -109,13 +110,30 @@ class PlanFeeCollectionServiceImpl implements PlanFeeCollectionService {
     }
 
     @Override
-    public PlatformSettings setDefault(String mode) {
+    public PlatformSettings updateSettings(String mode, AiTierLimits aiLimits) {
         Actor actor = access.staff(SellerPermissions.PLANS_MANAGE);
-        PlanFeeCollection next = PlanFeeCollection.parse(mode, "planFeeCollectionDefault");
+        PlanFeeCollection nextMode = mode == null ? null : PlanFeeCollection.parse(mode, "planFeeCollectionDefault");
+        if (aiLimits != null) {
+            Map<String, String> errs = aiLimits.validate();
+            if (!errs.isEmpty()) {
+                throw new SellerRuleViolation("seller.invalid-ai-limits", "Check the daily AI limits", errs);
+            }
+        }
+        Instant now = Instant.now(clock);
         return tx.execute(s -> {
-            repo.setPlatformDefault(next, actor.subject(), Instant.now(clock));
+            if (nextMode != null) {
+                repo.setPlatformDefault(nextMode, actor.subject(), now);
+            }
+            if (aiLimits != null) {
+                repo.setAiTierLimits(aiLimits, actor.subject(), now);
+            }
             return platform();
         });
+    }
+
+    @Override
+    public AiTierLimits aiTierLimits() {
+        return tx.execute(s -> repo.aiTierLimits());
     }
 
     @Override
@@ -132,7 +150,7 @@ class PlanFeeCollectionServiceImpl implements PlanFeeCollectionService {
 
     private PlatformSettings platform() {
         PlanFeeCollectionRepository.PlatformDefault d = repo.platformDefault();
-        return new PlatformSettings(payments.enabled(), d.mode(), d.updatedBy(), d.updatedAt());
+        return new PlatformSettings(payments.enabled(), d.mode(), repo.aiTierLimits(), d.updatedBy(), d.updatedAt());
     }
 
     private PlanFeeCollectionView change(String orgId, PlanFeeCollection next, String source, String actor,

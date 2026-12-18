@@ -221,7 +221,7 @@ describe('honest wording per fulfilment mode (mock BFF)', () => {
 
   it('says customers can cancel until the order is packed when no fixed deadline applies', () => {
     renderWithProviders(<CancelShipment shipment={{ items: 'Shea butter', cancellable: true, cancellableUntil: null }} onCancel={() => {}} loading={false} />);
-    expect(screen.getByText('You can cancel until it is packed')).toBeInTheDocument();
+    expect(screen.getByText('You can cancel until it is shipped')).toBeInTheDocument();
     expect(screen.queryByText(/Cancel before/i)).not.toBeInTheDocument();
   });
 });

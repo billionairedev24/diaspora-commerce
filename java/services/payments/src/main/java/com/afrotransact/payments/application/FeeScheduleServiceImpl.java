@@ -82,8 +82,10 @@ class FeeScheduleServiceImpl implements FeeScheduleService {
         if (org == null) {
             return schedule.effectiveFor(k, null, category, null, List.of(), when, settings.retailOrgId());
         }
-        return schedule.effectiveFor(k, org, category, plans.planOf(org).orElse(null),
-                negotiated.forOrgs(List.of(org)), when, settings.retailOrgId());
+        String plan = plans.planOf(org).orElse(null);
+        boolean absorb = plans.absorbsCardFee(plan);
+        return schedule.effectiveFor(k, org, category, plan, negotiated.forOrgs(List.of(org)), when,
+                settings.retailOrgId()).withAbsorbStripeFees(absorb);
     }
 
     @Override
@@ -130,7 +132,8 @@ class FeeScheduleServiceImpl implements FeeScheduleService {
                 schedule.currency(), plan, other, rates, isRetail ? List.of() : current, schedule.cardPctBps(),
                 schedule.cardFixed(), isRetail || k == FeeKind.SERVICE ? Money.zero(schedule.currency())
                 : FeeSchedule.negotiatedFba(org, own, when).map(n -> Money.of(n.amountMinor(), schedule.currency()))
-                .orElse(schedule.fbaPerUnitFor(plan)), schedule.reverseCommissionOnRefund(), isRetail);
+                .orElse(schedule.fbaPerUnitFor(plan)), schedule.reverseCommissionOnRefund(), isRetail,
+                !isRetail && plans.absorbsCardFee(plan));
     }
 
     @Override

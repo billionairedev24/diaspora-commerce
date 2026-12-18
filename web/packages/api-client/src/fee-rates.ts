@@ -41,7 +41,8 @@ export const FeePlanSchema = z.object({
   featureText: nullableString,
   advertised: FeeRangeSchema.nullable(),
   configured: FeeRangeSchema.nullable(),
-  warning: nullableString
+  warning: nullableString,
+  absorbStripeFees: z.boolean().default(false)
 });
 export type FeePlan = z.infer<typeof FeePlanSchema>;
 
@@ -140,6 +141,7 @@ export const FeeRateQuoteSchema = z.object({
   version: z.number().int(),
   exampleSaleMinor: z.number().int(),
   exampleFeeMinor: z.number().int(),
+  absorbStripeFees: z.boolean().default(false),
   explanation: z.string()
 });
 export type FeeRateQuote = z.infer<typeof FeeRateQuoteSchema>;
@@ -200,6 +202,7 @@ export const SellerRateCardSchema = z.object({
   effectiveFrom: z.string(),
   planCode: nullableString,
   planName: nullableString,
+  absorbStripeFees: z.boolean().default(false),
   other: SellerAppliedRateSchema,
   categories: z.array(SellerAppliedRateSchema),
   negotiated: z.array(SellerNegotiatedRateSchema)

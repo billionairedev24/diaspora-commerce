@@ -6,16 +6,17 @@ import { http } from 'msw';
 import { z } from 'zod';
 
 import {
+  DEFAULT_AI_TIER_LIMITS,
   type GrantType,
   type PlanCadence,
   planFeatureList,
   type RewardMetric,
+  type StaffAiTierLimits,
+  StaffAiTierLimitsSchema,
   type StaffBillingGrant,
   type StaffBillingInvoice,
   type StaffBillingPanel,
   type StaffBillingSettings,
-  type StaffPlanFeeDispute,
-  type StaffPlanFeeRefund,
   type StaffChargeGate,
   type StaffEarningsCollection,
   type StaffPlan,
@@ -23,7 +24,9 @@ import {
   type StaffPlanEntitlements,
   type StaffPlanFeeCollection,
   type StaffPlanFeeCollectionChange,
+  type StaffPlanFeeDispute,
   type StaffPlanFeeMode,
+  type StaffPlanFeeRefund,
   type StaffRewardPreviewRow,
   type StaffRewardRule,
   type StaffTrialCampaign
@@ -99,24 +102,40 @@ const SEED_PLANS: [string, 'SELLER' | 'PROVIDER', string, string, number, number
 const off = { bulkUpload: 'false', imageLibrary: 'false', coupons: 'false' };
 const on = { bulkUpload: 'true', imageLibrary: 'true', coupons: 'true' };
 const LIMITS: Record<string, Record<string, string>> = {
-  seller_essentials: { listings: '50', aiListingWriter: 'false', lolaTier: 'ESSENTIALS', ...off },
-  seller_growth: { listings: '1000', aiListingWriter: 'true', lolaTier: 'GROWTH', ...on, chargeFreeMonths: '3', chargeThen: 'CHARGE' },
-  seller_pro: { listings: 'unlimited', aiListingWriter: 'true', lolaTier: 'PRO', ...on },
-  provider_solo: { listings: '20', aiListingWriter: 'false', lolaTier: 'ESSENTIALS', ...off },
-  provider_studio: { listings: '100', aiListingWriter: 'true', lolaTier: 'GROWTH', ...off },
-  provider_business: { listings: 'unlimited', aiListingWriter: 'true', lolaTier: 'PRO', ...off }
+  seller_essentials: { listings: '50', lolaTier: 'ESSENTIALS', ...off },
+  seller_growth: { listings: '1000', lolaTier: 'GROWTH', ...on, chargeFreeMonths: '3', chargeThen: 'CHARGE' },
+  seller_pro: { listings: 'unlimited', lolaTier: 'PRO', ...on },
+  provider_solo: { listings: '20', lolaTier: 'ESSENTIALS', ...off },
+  provider_studio: { listings: '100', lolaTier: 'GROWTH', ...off },
+  provider_business: { listings: 'unlimited', lolaTier: 'PRO', ...off }
 };
 
-/** Reads a plan's entitlements from its `limits`, as the seller service does. */
-export function entitlementsFrom(limits: Record<string, string>): StaffPlanEntitlements {
+function quotaFor(tier: StaffPlanEntitlements['lolaTier'], aiLimits: StaffAiTierLimits) {
+  if (tier === 'PRO') return aiLimits.pro;
+  if (tier === 'GROWTH') return aiLimits.growth;
+  if (tier === 'ESSENTIALS') return aiLimits.essentials;
+  return { dailyMessages: 0, dailyWritings: 0 };
+}
+
+/** Reads a plan's entitlements from its `limits` and active AI tier limits; omitted/unknown tier fails closed to NONE. */
+export function entitlementsFrom(limits: Record<string, string>, aiLimits: StaffAiTierLimits = DEFAULT_AI_TIER_LIMITS): StaffPlanEntitlements {
   const raw = (limits.listings ?? 'unlimited').toLowerCase();
   const n = Number(raw);
   const unlimited = raw === 'unlimited' || !Number.isFinite(n);
-  const tier = (limits.lolaTier ?? 'ESSENTIALS').toUpperCase();
+  const rawTier = (limits.lolaTier ?? '').trim().toUpperCase();
+  const lolaTier: StaffPlanEntitlements['lolaTier'] = rawTier === 'PRO' || rawTier === 'GROWTH' || rawTier === 'ESSENTIALS' ? rawTier : 'NONE';
+  const q = quotaFor(lolaTier, aiLimits);
   return {
-    listings: unlimited ? null : n, listingsUnlimited: unlimited, aiListingWriter: limits.aiListingWriter === 'true',
-    lolaTier: tier === 'PRO' || tier === 'GROWTH' || tier === 'NONE' ? tier : 'ESSENTIALS',
-    bulkUpload: limits.bulkUpload === 'true', imageLibrary: limits.imageLibrary === 'true', coupons: limits.coupons === 'true'
+    listings: unlimited ? null : n,
+    listingsUnlimited: unlimited,
+    aiListingWriter: lolaTier !== 'NONE' && q.dailyWritings > 0,
+    lolaTier,
+    lolaDailyMessages: lolaTier === 'NONE' ? 0 : q.dailyMessages,
+    aiWriterDailyDrafts: lolaTier === 'NONE' ? 0 : q.dailyWritings,
+    bulkUpload: limits.bulkUpload === 'true',
+    imageLibrary: limits.imageLibrary === 'true',
+    coupons: limits.coupons === 'true',
+    absorbStripeFees: limits.absorbStripeFees === 'true'
   };
 }
 
@@ -201,7 +220,7 @@ export function seedPlans(now: Date): MockPlansState {
       org('org-mama-put', 'Mama Put', 'SELLER', 'seller_growth', 'trialing', facts(32000, 6, 5, 0, 18), [])
     ],
     keys: {},
-    settings: { earningsCollectionEnabled: true, planFeeCollectionDefault: 'CARD', updatedBy: 'System', updatedAt: iso(-60) },
+    settings: { earningsCollectionEnabled: true, planFeeCollectionDefault: 'CARD', aiLimits: DEFAULT_AI_TIER_LIMITS, updatedBy: 'System', updatedAt: iso(-60) },
     seq: 1
   };
 }
@@ -677,10 +696,23 @@ export function planHandlers(W: string, deps: PreorderHandlerDeps) {
     http.get(`${B}/settings`, route((ctx) => { view(ctx); return st(ctx).settings; })),
     http.put(`${B}/settings`, route(async (ctx) => {
       need(ctx, 'plans:manage');
-      const b = await json(ctx.request.clone(), z.object({ planFeeCollectionDefault: z.enum(['EARNINGS_FIRST', 'CARD'], 'EARNINGS_FIRST or CARD') }));
-      Object.assign(st(ctx).settings, { planFeeCollectionDefault: b.planFeeCollectionDefault, updatedBy: ctx.action.actor, updatedAt: ctx.now.toISOString() });
-      audit(ctx, 'billing.settings', 'plan-fee-collection-default', `New sellers: plan fees ${b.planFeeCollectionDefault === 'CARD' ? 'charged to the card' : 'paid from sales first'}`);
-      return st(ctx).settings;
+      const b = await json(ctx.request.clone(), z.object({
+        planFeeCollectionDefault: z.enum(['EARNINGS_FIRST', 'CARD'], 'EARNINGS_FIRST or CARD').optional(),
+        aiLimits: StaffAiTierLimitsSchema.optional()
+      }));
+      const next = st(ctx).settings;
+      if (b.planFeeCollectionDefault) next.planFeeCollectionDefault = b.planFeeCollectionDefault;
+      if (b.aiLimits) {
+        next.aiLimits = b.aiLimits;
+        st(ctx).plans.forEach((p) => {
+          const ent = entitlementsFrom(p.limits ?? {}, b.aiLimits);
+          p.entitlements = ent;
+          p.features = planFeatureList(ent);
+        });
+      }
+      Object.assign(next, { updatedBy: ctx.action.actor, updatedAt: ctx.now.toISOString() });
+      audit(ctx, 'billing.settings', 'platform-settings', 'Platform billing & AI limits updated');
+      return next;
     }))
   ];
 }

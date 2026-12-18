@@ -142,6 +142,7 @@ type ProductImage struct {
 // ProductInfo is the product block of the product page.
 type ProductInfo struct {
 	ATIN        string          `json:"atin"`
+	VariantATIN string          `json:"variantAtin,omitempty"`
 	Title       string          `json:"title"`
 	Brand       string          `json:"brand"`
 	Community   string          `json:"community"`

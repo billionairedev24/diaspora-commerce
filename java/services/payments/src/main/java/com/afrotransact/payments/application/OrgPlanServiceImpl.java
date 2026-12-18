@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -71,9 +73,12 @@ class OrgPlanServiceImpl implements OrgPlanService {
         }
         SellerPlanDirectory.Plan p = fetched.get();
         // Stored with an old timestamp so any event, even one already on its way, replaces it.
-        plans.upsertIfNewer(new OrgPlan(orgId, OrgPlan.effectivePlan(p.planCode(), p.status()), p.status(),
-                OrgPlan.API, Instant.EPOCH));
-        return Optional.ofNullable(OrgPlan.effectivePlan(p.planCode(), p.status()));
+        String effective = OrgPlan.effectivePlan(p.planCode(), p.status());
+        plans.upsertIfNewer(new OrgPlan(orgId, effective, p.status(), OrgPlan.API, Instant.EPOCH));
+        if (effective != null) {
+            plans.saveAbsorptions(Map.of(effective.toLowerCase(Locale.ROOT), p.absorbStripeFees()));
+        }
+        return Optional.ofNullable(effective);
     }
 
     @Override
@@ -83,5 +88,35 @@ class OrgPlanServiceImpl implements OrgPlanService {
             planOf(org).ifPresent(code -> out.put(org, code));
         }
         return out;
+    }
+
+    @Override
+    public Map<String, Boolean> absorptionsFor(Collection<String> planCodes) {
+        if (planCodes == null || planCodes.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Boolean> merged = new LinkedHashMap<>(plans.absorptions());
+        Map<String, Boolean> live = directory.planAbsorbsStripeFees();
+        if (!live.isEmpty()) {
+            plans.saveAbsorptions(live);
+            live.forEach((k, v) -> merged.put(k.toLowerCase(Locale.ROOT), v));
+        }
+        Map<String, Boolean> out = new LinkedHashMap<>();
+        for (String code : planCodes) {
+            if (code != null && !code.isBlank()) {
+                String key = code.trim().toLowerCase(Locale.ROOT);
+                out.put(key, Boolean.TRUE.equals(merged.get(key)));
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public boolean absorbsCardFee(String planCode) {
+        if (planCode == null || planCode.isBlank()) {
+            return false;
+        }
+        String key = planCode.trim().toLowerCase(Locale.ROOT);
+        return Boolean.TRUE.equals(absorptionsFor(List.of(key)).get(key));
     }
 }

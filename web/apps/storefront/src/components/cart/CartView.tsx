@@ -7,7 +7,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import { ArrangedShipmentPanel } from '@/components/checkout/ArrangedShipmentPanel';
+import { ArrangedShipmentDialog } from '@/components/checkout/ArrangedShipmentPanel';
 import { TaxZipEstimate } from '@/components/checkout/TaxZipEstimate';
 import { CartMembershipUpsell } from '@/components/membership/MembershipUpsell';
 import { CartPreorderHeader, CartPreorderSummary, CartShipsNowHeader, FulfilmentChoice, RunNote } from '@/components/preorder/CartPreorder';
@@ -92,8 +92,9 @@ function Line({ line, pkg }: { line: CartLine; pkg: CartPackage }) {
               <button
                 type="button"
                 className="link-button"
+                aria-haspopup="dialog"
                 aria-expanded={arrangedOpen}
-                onClick={() => setArrangedOpen((v) => !v)}
+                onClick={() => setArrangedOpen(true)}
                 data-testid="cart-line-request-arranged"
               >
                 {t('pdp.requestArranged')}
@@ -101,10 +102,8 @@ function Line({ line, pkg }: { line: CartLine; pkg: CartPackage }) {
             </>
           )}
         </div>
-        {line.deliverable === false && deliveryQuotes && arrangedOpen && (
-          <div className={styles.lineArranged}>
-            <ArrangedShipmentPanel lines={[{ variantAtin: line.lineId, quantity: line.quantity }]} />
-          </div>
+        {line.deliverable === false && deliveryQuotes && (
+          <ArrangedShipmentDialog open={arrangedOpen} onOpenChange={setArrangedOpen} lines={[{ variantAtin: line.lineId, quantity: line.quantity }]} />
         )}
       </div>
       <div className={styles.linePrice}>
@@ -339,16 +338,21 @@ export function CartView() {
                         type="button"
                         size="sm"
                         variant="secondary"
+                        aria-haspopup="dialog"
                         aria-expanded={arrangedOpen}
-                        onClick={() => setArrangedOpen((v) => !v)}
+                        onClick={() => setArrangedOpen(true)}
                         data-testid="cart-request-arranged"
                       >
                         {t('pdp.requestArranged')}
                       </Button>
                     </div>
                   )}
-                  {arrangedOpen && launched.deliveryQuotes && (
-                    <ArrangedShipmentPanel lines={undeliverableLines.map((l) => ({ variantAtin: l.lineId, quantity: l.quantity }))} />
+                  {launched.deliveryQuotes && (
+                    <ArrangedShipmentDialog
+                      open={arrangedOpen}
+                      onOpenChange={setArrangedOpen}
+                      lines={undeliverableLines.map((l) => ({ variantAtin: l.lineId, quantity: l.quantity }))}
+                    />
                   )}
                 </div>
               )}

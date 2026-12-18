@@ -21,10 +21,18 @@ import com.afrotransact.payments.domain.NegotiatedRate;
 public record RateCard(String orgId, FeeKind kind, UUID scheduleId, int version, Instant effectiveFrom, Instant at,
                        String currency, String planCode, AppliedRate otherRate, List<AppliedRate> categories,
                        List<NegotiatedRate> negotiated, int cardPctBps, Money cardFixed, Money fbaPerUnit,
-                       boolean reverseOnRefund, boolean retail) {
+                       boolean reverseOnRefund, boolean retail, boolean absorbStripeFees) {
 
     public RateCard {
         categories = List.copyOf(categories);
         negotiated = List.copyOf(negotiated);
+    }
+
+    public RateCard(String orgId, FeeKind kind, UUID scheduleId, int version, Instant effectiveFrom, Instant at,
+                    String currency, String planCode, AppliedRate otherRate, List<AppliedRate> categories,
+                    List<NegotiatedRate> negotiated, int cardPctBps, Money cardFixed, Money fbaPerUnit,
+                    boolean reverseOnRefund, boolean retail) {
+        this(orgId, kind, scheduleId, version, effectiveFrom, at, currency, planCode, otherRate, categories,
+                negotiated, cardPctBps, cardFixed, fbaPerUnit, reverseOnRefund, retail, false);
     }
 }

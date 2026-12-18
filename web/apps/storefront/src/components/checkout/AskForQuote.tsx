@@ -18,6 +18,8 @@ export interface AskForQuoteProps {
   place: string;
   /** Part of the cart to quote (default: every line). */
   lines?: Array<{ variantAtin: string; quantity: number }>;
+  /** Omit the outer card border when rendered inside a dialog or sheet. */
+  embedded?: boolean;
   /** Called with the request's id once it is made (or found: the same cart and address returns the same request). */
   onRequested?: (id: string) => void;
 }
@@ -29,7 +31,7 @@ const CONTACTS: QuoteContact[] = ['EMAIL', 'PHONE', 'SMS'];
  * here, customer care prices the delivery, and the shopper is emailed a link back to checkout where the quote is applied.
  * Signed-out shoppers sign in first (the BFF answers 401). Asking twice for the same cart and address is one request.
  */
-export function AskForQuote({ addressId, place, lines, onRequested }: AskForQuoteProps) {
+export function AskForQuote({ addressId, place, lines, embedded, onRequested }: AskForQuoteProps) {
   const t = useT();
   const api = browserApi();
   const qc = useQueryClient();
@@ -54,7 +56,7 @@ export function AskForQuote({ addressId, place, lines, onRequested }: AskForQuot
   const tooMany = ask.isError && isApiError(ask.error) && ask.error.status === 429;
 
   return (
-    <section className={styles.box} aria-labelledby="dq-ask-title" data-testid="ask-for-quote">
+    <section className={embedded ? styles.embedded : styles.box} aria-labelledby="dq-ask-title" data-testid="ask-for-quote">
       <h3 id="dq-ask-title" className={styles.boxTitle}>
         {t('dq.ask.title')}
       </h3>

@@ -3939,6 +3939,7 @@ export interface components {
             sizeChart: components["schemas"]["ProductSizeChart"] | null;
             product: {
                 atin: components["schemas"]["Atin"];
+                variantAtin?: components["schemas"]["Atin"];
                 title: string;
                 brand: string;
                 community: string;

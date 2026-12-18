@@ -53,9 +53,10 @@ class PlanFeeCollectionController {
         return SettingsResponse.of(planFees.settings());
     }
 
-    @Operation(summary = "Set how new sellers pay their plan unless they choose (plans:manage)")
+    @Operation(summary = "Set default plan fee collection and daily AI limits per Lola tier (plans:manage)")
     @PutMapping("/v1/billing/settings")
     SettingsResponse updateBillingSettings(@RequestBody SettingsRequest body) {
-        return SettingsResponse.of(planFees.setDefault(body.planFeeCollectionDefault()));
+        return SettingsResponse.of(planFees.updateSettings(body.planFeeCollectionDefault(),
+                body.aiLimits() == null ? null : body.aiLimits().toDomain()));
     }
 }

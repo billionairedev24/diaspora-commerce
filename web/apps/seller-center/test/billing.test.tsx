@@ -3,6 +3,7 @@ import { configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { EntitlementsLine } from '@/components/money/BillingView';
 import { BillingView } from '@/components/money/BillingView';
 import { PayoutsView } from '@/components/money/PayoutsView';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingView';
@@ -32,6 +33,17 @@ describe('Plan & billing (S292–S297)', () => {
     const invoices = screen.getByRole('table', { name: 'Invoices' });
     expect(within(invoices).getAllByRole('button', { name: /^Actions for AT-/ })).toHaveLength(3);
     expect(screen.getByTestId('entitlements')).toHaveTextContent('Up to 1,000 live listings · AI listing writer included · Lola Growth');
+  });
+
+  it('shows NONE Lola tier and Stripe fee inclusion cleanly on EntitlementsLine', async () => {
+    const t = ((k: string) => (k === 'sc.billing.ent.listingsUnlimited' ? 'Unlimited live listings' : k === 'sc.billing.ent.noAiWriter' ? 'No AI listing writer' : k === 'sc.billing.ent.lola.NONE' ? 'Lola not included' : k === 'sc.billing.ent.absorbStripeFees' ? 'Stripe processing fees included' : k)) as never;
+    await renderScreen(
+      <EntitlementsLine
+        e={{ listings: null, listingsUnlimited: true, aiListingWriter: false, lolaTier: 'NONE', lolaDailyMessages: 0, aiWriterDailyDrafts: 0, bulkUpload: false, imageLibrary: false, coupons: false, absorbStripeFees: true }}
+        t={t}
+      />
+    );
+    expect(screen.getByTestId('entitlements')).toHaveTextContent('Unlimited live listings · No AI listing writer · Lola not included · Stripe processing fees included');
   });
 
   it('breaks an invoice down by what paid it: credit, then sales, then card', async () => {

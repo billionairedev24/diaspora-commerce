@@ -512,7 +512,7 @@
   "ord.track": "تتبّع الطرد",
   "ord.cancelItems": "إلغاء العناصر",
   "ord.cancelUntil": "يمكنك الإلغاء حتى {time}",
-  "ord.cancelUntilPacked": "يمكنك الإلغاء حتى يتم تغليف الطلب",
+  "ord.cancelUntilPacked": "يمكنك الإلغاء حتى يتم شحن الطلب",
   "ord.cancelConfirmTitle": "إلغاء هذه الشحنة؟",
   "ord.cancelConfirmBody": "سيتم إلغاء {items} وسيُعاد إليك المبلغ كاملاً. لا يمكن التراجع عن ذلك.",
   "ord.cancelKeep": "الاحتفاظ بطلبي",

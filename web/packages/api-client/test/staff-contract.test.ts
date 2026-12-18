@@ -482,12 +482,15 @@ describe('staff MSW mocks (every answer is parsed by the Zod client)', () => {
     expect(overridden).toMatchObject({ mode: 'CARD', source: 'STAFF' });
     expect(overridden.history[0]).toMatchObject({ previous: 'EARNINGS_FIRST', reasonCode: 'SELLER_REQUEST', note: 'Books plan fees on the card' });
     expect(await finance.billingSettings()).toMatchObject({ earningsCollectionEnabled: true, planFeeCollectionDefault: 'CARD' });
-    expect(await finance.updateBillingSettings('EARNINGS_FIRST')).toMatchObject({ planFeeCollectionDefault: 'EARNINGS_FIRST' });
+    expect(await finance.updateBillingSettings({
+      planFeeCollectionDefault: 'EARNINGS_FIRST',
+      aiLimits: { essentials: { dailyMessages: 20, dailyWritings: 0 }, growth: { dailyMessages: 120, dailyWritings: 25 }, pro: { dailyMessages: 450, dailyWritings: 120 } }
+    })).toMatchObject({ planFeeCollectionDefault: 'EARNINGS_FIRST', aiLimits: { growth: { dailyMessages: 120, dailyWritings: 25 } } });
 
     const auditor = client('platform.auditor').plans;
     await expect(auditor.panel(org)).resolves.toMatchObject({ orgId: org });
     await expect(auditor.billingSettings()).resolves.toMatchObject({ planFeeCollectionDefault: 'EARNINGS_FIRST' });
-    await expect(auditor.updateBillingSettings('CARD')).rejects.toSatisfy((e) => isApiError(e) && e.status === 403);
+    await expect(auditor.updateBillingSettings({ planFeeCollectionDefault: 'CARD' })).rejects.toSatisfy((e) => isApiError(e) && e.status === 403);
     await expect(auditor.overridePlanFeeCollection(org, 'EARNINGS_FIRST', { reasonCode: 'GOODWILL' })).rejects.toSatisfy((e) => isApiError(e) && e.status === 403);
     await expect(auditor.freeDays(org, 5, { reasonCode: 'GOODWILL' }, 'k-4')).rejects.toSatisfy((e) => isApiError(e) && e.status === 403);
     await expect(auditor.publish('seller_pro')).rejects.toSatisfy((e) => isApiError(e) && e.status === 403);

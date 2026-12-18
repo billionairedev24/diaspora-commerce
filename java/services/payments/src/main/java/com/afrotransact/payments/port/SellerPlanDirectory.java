@@ -1,5 +1,6 @@
 package com.afrotransact.payments.port;
 
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -16,7 +17,16 @@ public interface SellerPlanDirectory {
      */
     Optional<Plan> currentPlan(String orgId);
 
-    /** A plan code (null = none) and the subscription status. */
-    record Plan(String planCode, String status) {
+    /** Per-plan Stripe fee absorption map (`planCode` lower-case -> true when platform absorbs Stripe fees). */
+    default Map<String, Boolean> planAbsorbsStripeFees() {
+        return Map.of();
+    }
+
+    /** A plan code (null = none), the subscription status, and whether that plan absorbs Stripe card fees. */
+    record Plan(String planCode, String status, boolean absorbStripeFees) {
+
+        public Plan(String planCode, String status) {
+            this(planCode, status, false);
+        }
     }
 }

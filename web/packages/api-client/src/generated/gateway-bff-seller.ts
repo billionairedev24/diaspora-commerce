@@ -1394,7 +1394,8 @@ export interface paths {
         /**
          * Draft a title, description and bullets with the AI listing writer
          * @description ai-gateway `POST /v1/ai/listing-writer` with the member's token. A draft for the seller to edit: nothing is
-         *     saved or published. 403 `PLAN_FEATURE_REQUIRED` when the plan doesn't include the writer.
+         *     saved or published. 403 `PLAN_FEATURE_REQUIRED` when the plan doesn't include the writer; 429 `AI_WRITER_LIMIT`
+         *     when the organisation's daily writing limit is reached.
          */
         post: operations["writeListing"];
         delete?: never;
@@ -5871,10 +5872,16 @@ export interface components {
             aiListingWriter: {
                 available: boolean;
                 /**
-                 * @description Why not: the plan lacks it, or the member may not use AI tools
+                 * @description Why not: plan, role permission, or daily quota reached
                  * @enum {string|null}
                  */
-                reason: "PLAN" | "ROLE" | null;
+                reason: "PLAN" | "ROLE" | "LIMIT" | null;
+                /** @description Daily AI listing drafts included in the plan */
+                dailyLimit: number;
+                /** @description Drafts used today (UTC) by this organisation */
+                used: number;
+                /** @description Drafts remaining today (UTC) */
+                remaining: number;
             };
             /** @description New listings go to review before they are live ("Submit for review") */
             moderated: boolean;
@@ -6717,19 +6724,25 @@ export interface components {
              */
             listings: number | null;
             listingsUnlimited: boolean;
-            /** @description The AI listing writer is included */
+            /** @description Derived from lolaTier and configured daily writing quota (> 0) */
             aiListingWriter: boolean;
             /**
              * @description What Lola, the seller assistant, can do; NONE = not included
              * @enum {string}
              */
             lolaTier: "NONE" | "ESSENTIALS" | "GROWTH" | "PRO";
+            /** @description Daily Lola chat messages allowed for this tier */
+            lolaDailyMessages: number;
+            /** @description Daily AI listing writer drafts allowed for this tier */
+            aiWriterDailyDrafts: number;
             /** @description Listings can be uploaded in bulk */
             bulkUpload: boolean;
             /** @description The bulk image library is included */
             imageLibrary: boolean;
             /** @description Coupon codes for the seller's listings are included */
             coupons: boolean;
+            /** @description AfroTransact absorbs Stripe card processing fees out of commission */
+            absorbStripeFees: boolean;
         };
         BillingPaymentMethod: {
             id: string;
@@ -7235,6 +7248,8 @@ export interface components {
             effectiveFrom: string;
             planCode: string | null;
             planName: string | null;
+            /** @description AfroTransact absorbs Stripe card processing fees for this plan */
+            absorbStripeFees: boolean;
             other: components["schemas"]["SellerAppliedRate"];
             categories: components["schemas"]["SellerAppliedRate"][];
             negotiated: components["schemas"]["SellerNegotiatedRate"][];
@@ -7506,6 +7521,8 @@ export interface components {
             fbaPerUnitMinor: number;
             /** @description Refunds give back the commission on the refunded amount */
             reverseCommissionOnRefund: boolean;
+            /** @description AfroTransact absorbs Stripe card processing fees out of commission for this plan */
+            absorbStripeFees: boolean;
             /** @description The seller delivery fee of AfroTransact Delivery from your store (S255); null when the version has no delivery pricing */
             deliveryFee: components["schemas"]["SellerDeliveryFee"] | null;
         };
@@ -9776,6 +9793,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

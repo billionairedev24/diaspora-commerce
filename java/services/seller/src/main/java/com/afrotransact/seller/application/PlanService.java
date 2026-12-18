@@ -1,6 +1,7 @@
 package com.afrotransact.seller.application;
 
 import java.util.List;
+import java.util.Map;
 
 import com.afrotransact.seller.domain.OrgKind;
 
@@ -15,4 +16,9 @@ public interface PlanService {
      * to, and its current plan even when hidden or retired (owner / finance, staff with seller:billing).
      */
     List<PlanOffer> listFor(String orgId);
+
+    /** Live per-plan Stripe fee absorption flags (`planCode` lower-case -> true when absorbed). */
+    default Map<String, Boolean> planAbsorbsStripeFees() {
+        return Map.of();
+    }
 }

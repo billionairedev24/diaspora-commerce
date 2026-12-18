@@ -84,6 +84,7 @@ function Matrix({ overview, kind, t }: { overview: FeesOverview; kind: FeeKind; 
                 <th key={p.code} scope="col" className="px-3 py-2 text-right">
                   <span className="block">{p.name}</span>
                   <span className="block text-xs font-normal text-muted">{columnRange(matrix, p.code) ?? t('st.rates.noPlanRates')}</span>
+                  {p.absorbStripeFees ? <span className="block text-xs font-normal text-info">{t('st.rates.stripeAbsorbedTag')}</span> : null}
                 </th>
               ))}
             </tr>

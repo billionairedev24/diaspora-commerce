@@ -16,17 +16,21 @@ import (
 
 // assistantRun is the state of one question: who asks, what her tier allows, and what she looked up and prepared.
 type assistantRun struct {
-	s         *sellerAssistantImpl
-	c         *domain.Caller
-	sc        sellerCtx
-	tier      domain.AssistantTier
-	limits    domain.AssistantLimits
-	steps     []domain.AssistantStep
-	proposals []domain.AssistantProposal
+	s            *sellerAssistantImpl
+	c            *domain.Caller
+	sc           sellerCtx
+	tier         domain.AssistantTier
+	limits       domain.AssistantLimits
+	entitlements *domain.PlanEntitlementsView
+	steps        []domain.AssistantStep
+	proposals    []domain.AssistantProposal
 }
 
 type assistantToolDef struct {
 	name, description, schema string
+	// module and level enforce the signed-in team member's own Seller Center RBAC per tool.
+	module, level string
+	cap           string // optional plan capability required in addition to the Lola tier
 	// label says what she is doing, for the seller ("Checking your orders").
 	label func(args map[string]any) string
 	run   func(ctx context.Context, r *assistantRun, args map[string]any) (any, error)
@@ -44,94 +48,126 @@ var assistantTools = []assistantToolDef{
 	{
 		name: domain.ToolMyOrders, description: "The seller's recent orders (one row per shipment), newest first, with status, items, total and the next step. Optionally only one status.",
 		schema: `{"type":"object","properties":{"status":{"type":"string","enum":` + orderStatuses + `},"limit":{"type":"integer","minimum":1,"maximum":10}},"additionalProperties":false}`,
-		label:  func(a map[string]any) string { return withStatus("Checking your orders", argStr(a, "status")) },
-		run:    toolMyOrders,
+		module: "orders", level: domain.LevelView,
+		label: func(a map[string]any) string { return withStatus("Checking your orders", argStr(a, "status")) },
+		run:   toolMyOrders,
 	},
 	{
 		name: domain.ToolOrderDetail, description: "One order: its shipments, items, tracking and what can be done next. Needs the order number (like AT-2026-ABC123).",
 		schema: `{"type":"object","properties":{"orderNumber":{"type":"string"}},"required":["orderNumber"],"additionalProperties":false}`,
-		label:  func(a map[string]any) string { return "Opening order " + argStr(a, "orderNumber") },
-		run:    toolOrderDetail,
+		module: "orders", level: domain.LevelView,
+		label: func(a map[string]any) string { return "Opening order " + argStr(a, "orderNumber") },
+		run:   toolOrderDetail,
 	},
 	{
 		name: domain.ToolMyListings, description: "The seller's listings with price, stock and status. Optionally a search text or one status.",
 		schema: `{"type":"object","properties":{"query":{"type":"string"},"status":{"type":"string","enum":` + listingStatuse + `},"limit":{"type":"integer","minimum":1,"maximum":10}},"additionalProperties":false}`,
-		label:  func(a map[string]any) string { return "Checking your listings" },
-		run:    toolMyListings,
+		module: "listings", level: domain.LevelView,
+		label: func(a map[string]any) string { return "Checking your listings" },
+		run:   toolMyListings,
 	},
 	{
 		name: domain.ToolStockLevels, description: "Stock held by AfroTransact for the seller's SKUs (on hand, reserved, available, inbound). lowOnly shows only SKUs running low. Seller-shipped stock is in my_listings.",
 		schema: `{"type":"object","properties":{"lowOnly":{"type":"boolean"}},"additionalProperties":false}`,
-		label:  func(a map[string]any) string { return "Checking stock" },
-		run:    toolStockLevels,
+		module: "inventory", level: domain.LevelView,
+		label: func(a map[string]any) string { return "Checking stock" },
+		run:   toolStockLevels,
 	},
 	{
 		name: domain.ToolFeesAndPlan, description: "The seller's plan and the fees that apply: commission by category, card fees, fulfilment fee.",
-		schema: noArgsSchema,
-		label:  func(map[string]any) string { return "Reading your plan and fees" },
-		run:    toolFeesAndPlan,
+		schema: noArgsSchema, module: "fees", level: domain.LevelView,
+		label: func(map[string]any) string { return "Reading your plan and fees" },
+		run:   toolFeesAndPlan,
 	},
 	{
 		name: domain.ToolPayouts, description: "When the seller gets paid: the payout balance (available now, on hold, in transit, paid), every held order with the date its money is released, why payouts might be paused, fees owed and the latest payouts. Use it for any question about money, payouts or release dates.",
-		schema: noArgsSchema,
-		label:  func(map[string]any) string { return "Checking your payouts" },
-		run:    toolPayouts,
+		schema: noArgsSchema, module: "payouts", level: domain.LevelView,
+		label: func(map[string]any) string { return "Checking your payouts" },
+		run:   toolPayouts,
 	},
 	{
 		name: domain.ToolAccountHealth, description: "What Stripe and AfroTransact still need from the seller (verification items, deadlines), whether charges and payouts are on, and whether payouts or listings are paused. Use it when a payout is late or paused.",
-		schema: noArgsSchema,
-		label:  func(map[string]any) string { return "Checking your account health" },
-		run:    toolAccountHealth,
+		schema: noArgsSchema, module: "account-health", level: domain.LevelView,
+		label: func(map[string]any) string { return "Checking your account health" },
+		run:   toolAccountHealth,
 	},
 	{
 		name: domain.ToolMyReturns, description: "Returns customers started on the seller's orders: return number, order, items and reasons, where each stands (requested, label issued, in transit, received, refunded, rejected) and the refund. Optionally one status. Use it for 'any returns waiting' or 'did the return arrive'.",
 		schema: `{"type":"object","properties":{"status":{"type":"string","enum":["REQUESTED","APPROVED","LABEL_ISSUED","IN_TRANSIT","RECEIVED","INSPECTED","REFUNDED","REJECTED","CANCELLED"]}},"additionalProperties":false}`,
-		label:  func(a map[string]any) string { return withStatus("Checking your returns", argStr(a, "status")) },
-		run:    toolMyReturns,
+		module: "returns", level: domain.LevelView,
+		label: func(a map[string]any) string { return withStatus("Checking your returns", argStr(a, "status")) },
+		run:   toolMyReturns,
 	},
 	{
 		name: domain.ToolMyDisputes, description: "Disputes and A-to-z claims against the seller: reference, type, order, amount, status, the deadline to respond and whether it is at risk, and the outcome. Optionally one status. Use it for 'do I have disputes' or 'when must I respond'.",
 		schema: `{"type":"object","properties":{"status":{"type":"string","enum":["AWAITING_SELLER","UNDER_REVIEW","ESCALATED","RESOLVED_REFUND","RESOLVED_DENIED","WITHDRAWN"]}},"additionalProperties":false}`,
-		label:  func(a map[string]any) string { return withStatus("Checking your disputes", argStr(a, "status")) },
-		run:    toolMyDisputes,
+		module: "disputes", level: domain.LevelView,
+		label: func(a map[string]any) string { return withStatus("Checking your disputes", argStr(a, "status")) },
+		run:   toolMyDisputes,
 	},
 	{
 		name: domain.ToolPlanBilling, description: "The seller's plan subscription and invoices: plan, price, next charge and date, trial or free months, platform credit, any condition on charging, how the plan is paid (from sales first or card), unpaid or declined invoices with the reason, and rewards earned or in progress. Use it for 'why was I charged', 'what do I owe' or 'when is my next bill'.",
-		schema: noArgsSchema,
-		label:  func(map[string]any) string { return "Checking your plan and invoices" },
-		run:    toolPlanBilling,
+		schema: noArgsSchema, module: "billing", level: domain.LevelView,
+		label: func(map[string]any) string { return "Checking your plan and invoices" },
+		run:   toolPlanBilling,
 	},
 	{
 		name: domain.ToolMyCoupons, description: "The seller's own coupons: code, discount, minimum spend, scope and whether each is active or paused.",
-		schema: noArgsSchema,
-		label:  func(map[string]any) string { return "Checking your coupons" },
-		run:    toolMyCoupons,
+		schema: noArgsSchema, module: "coupons", level: domain.LevelView, cap: domain.CapCoupons,
+		label: func(map[string]any) string { return "Checking your coupons" },
+		run:   toolMyCoupons,
 	},
 	{
 		name: domain.ToolSalesSummary, description: "Sales summary for the last 7, 30 or 90 days: headline numbers and what needs attention.",
 		schema: `{"type":"object","properties":{"days":{"type":"integer","enum":[7,30,90]}},"additionalProperties":false}`,
-		label:  func(a map[string]any) string { return "Summarising your sales" },
-		run:    toolSalesSummary,
+		module: "home", level: domain.LevelView,
+		label: func(a map[string]any) string { return "Summarising your sales" },
+		run:   toolSalesSummary,
 	},
 	{
 		name: domain.ToolProposeStock, description: "Prepare setting the stock of a seller-shipped SKU to a quantity. The seller sees a button and must tap it; nothing changes until then.",
 		schema: `{"type":"object","properties":{"sku":{"type":"string"},"quantity":{"type":"integer","minimum":0,"maximum":100000}},"required":["sku","quantity"],"additionalProperties":false}`,
-		label:  func(a map[string]any) string { return "Preparing a stock change for " + argStr(a, "sku") },
-		run:    toolProposeStock,
+		module: "inventory", level: domain.LevelEdit,
+		label: func(a map[string]any) string { return "Preparing a stock change for " + argStr(a, "sku") },
+		run:   toolProposeStock,
 	},
 	{
 		name: domain.ToolProposeNext, description: "Prepare moving a shipment one step on: CONFIRMED, PACKED or READY. The seller sees a button and must tap it. Shipping and handing over need a label or a code and are done in the order page.",
 		schema: `{"type":"object","properties":{"orderNumber":{"type":"string"},"shipmentId":{"type":"string"},"step":{"type":"string","enum":["CONFIRMED","PACKED","READY"]}},"required":["orderNumber","shipmentId","step"],"additionalProperties":false}`,
-		label:  func(a map[string]any) string { return "Preparing the next step for " + argStr(a, "orderNumber") },
-		run:    toolProposeNext,
+		module: "orders", level: domain.LevelEdit,
+		label: func(a map[string]any) string { return "Preparing the next step for " + argStr(a, "orderNumber") },
+		run:   toolProposeNext,
 	},
+}
+
+func (r *assistantRun) toolAllowed(t assistantToolDef) bool {
+	if !slices.Contains(r.limits.Tools, t.name) {
+		return false
+	}
+	if t.cap != "" && !r.entitlements.Allows(t.cap) {
+		return false
+	}
+	if t.module != "" && !r.sc.access.Allows(t.module, t.level) {
+		return false
+	}
+	return true
 }
 
 func (r *assistantRun) specs() []port.AssistantTool {
 	out := []port.AssistantTool{}
 	for _, t := range assistantTools {
-		if slices.Contains(r.limits.Tools, t.name) {
+		if r.toolAllowed(t) {
 			out = append(out, port.AssistantTool{Name: t.name, Description: t.description, InputSchema: t.schema})
+		}
+	}
+	return out
+}
+
+func (r *assistantRun) toolNames() []string {
+	out := []string{}
+	for _, t := range assistantTools {
+		if r.toolAllowed(t) {
+			out = append(out, t.name)
 		}
 	}
 	return out
@@ -142,7 +178,7 @@ func (r *assistantRun) specs() []port.AssistantTool {
 func (r *assistantRun) execute(ctx context.Context, call port.AssistantToolCall) string {
 	var def *assistantToolDef
 	for i := range assistantTools {
-		if assistantTools[i].name == call.Name && slices.Contains(r.limits.Tools, call.Name) {
+		if assistantTools[i].name == call.Name && r.toolAllowed(assistantTools[i]) {
 			def = &assistantTools[i]
 		}
 	}

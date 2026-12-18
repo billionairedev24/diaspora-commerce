@@ -380,6 +380,32 @@ class DefaultPaymentSplitterTest {
         }
     }
 
+    @Test
+    void perPlanStripeFeeAbsorptionShiftsOnlyAbsorbingSellersWeightToPlatform() {
+        FeeSchedule schedule = Fixtures.schedule();
+        AppliedRate starterRate = new AppliedRate(FeeKind.PRODUCT, 1200, RateSource.PLAN, "fashion", "starter", null,
+                null);
+        OrderLine absorbed = Fixtures.line("A1", "org_a", "Fashion", Fulfilment.SELF, 1, 2000, 0, 0)
+                .withRate(starterRate, true);
+        OrderLine passthrough = Fixtures.line("B1", "org_b", "Fashion", Fulfilment.SELF, 1, 2000, 0, 0);
+        PaymentSplit split = splitter.split(List.of(absorbed, passthrough), schedule, Fixtures.usd(146));
+
+        RecipientShare platform = split.platform();
+        RecipientShare a = share(split, "org_a");
+        RecipientShare b = share(split, "org_b");
+        assertThat(a.stripeFee().minor()).as("absorbing seller pays zero Stripe fee share").isZero();
+        assertThat(a.net().minor()).isEqualTo(2000 - 240);
+        // 50/50 split of 146 -> 73 to platform (on org_a's behalf) and 73 to org_b.
+        assertThat(platform.stripeFee().minor()).isEqualTo(73);
+        assertThat(b.stripeFee().minor()).isEqualTo(73);
+        assertThat(b.net().minor()).isEqualTo(2000 - 240 - 73);
+        assertThat(platform.net().minor()).isEqualTo(480 - 73);
+
+        Journal journal = Postings.capture(UUID.randomUUID(), Instant.EPOCH, "absorb-test", "o-abs", "p-abs", "ch",
+                split);
+        assertThat(journal.lines()).isNotEmpty();
+    }
+
     private static RecipientShare share(PaymentSplit split, String id) {
         return split.recipients().stream().filter(r -> r.recipientId().equals(id)).findFirst().orElseThrow();
     }

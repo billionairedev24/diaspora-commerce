@@ -51,7 +51,7 @@ export function matrixFrom(view: FeeScheduleView | null, allPlans: FeePlan[], ki
   section.planRates.forEach((r) => {
     if (!codes.has(r.planCode)) {
       codes.add(r.planCode);
-      plans.push({ code: r.planCode, kind: kind === 'SERVICE' ? 'PROVIDER' : 'SELLER', name: r.planName, status: 'UNLISTED', visibility: 'HIDDEN', featureText: null, advertised: null, configured: null, warning: null });
+      plans.push({ code: r.planCode, kind: kind === 'SERVICE' ? 'PROVIDER' : 'SELLER', name: r.planName, status: 'UNLISTED', visibility: 'HIDDEN', featureText: null, advertised: null, configured: null, warning: null, absorbStripeFees: false });
     }
   });
   const keys = new Set(section.categories.map((c) => c.key));
@@ -69,6 +69,19 @@ export function matrixFrom(view: FeeScheduleView | null, allPlans: FeePlan[], ki
     kind,
     plans,
     rows: [row(OTHER, section.defaultBps), ...[...keys].sort().map((k) => row(k, section.categories.find((c) => c.key === k)?.bps))]
+  };
+}
+
+/** Ensures a plan column exists in `m` (e.g. right after creating a brand-new plan before fees refetches). */
+export function ensurePlanColumn(m: RateMatrix, plan: Pick<FeePlan, 'code' | 'name' | 'kind' | 'absorbStripeFees'>): RateMatrix {
+  if (m.plans.some((p) => p.code === plan.code)) {
+    return m;
+  }
+  const added: FeePlan = { code: plan.code, kind: plan.kind, name: plan.name, status: 'ACTIVE', visibility: 'PUBLIC', featureText: null, advertised: null, configured: null, warning: null, absorbStripeFees: plan.absorbStripeFees };
+  return {
+    ...m,
+    plans: [...m.plans, added],
+    rows: m.rows.map((r) => ({ ...r, plans: { ...r.plans, [plan.code]: '' } }))
   };
 }
 

@@ -4812,6 +4812,7 @@ components:
           required: [atin, title, brand, community, department, unit, bullets, rating, reviewCount, images, variants]
           properties:
             atin: {$ref: '#/components/schemas/Atin'}
+            variantAtin: {$ref: '#/components/schemas/Atin'}
             title: {type: string}
             brand: {type: string}
             community: {type: string}

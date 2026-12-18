@@ -183,7 +183,7 @@ class PlanCatalogIT extends SellerIntegrationTest {
         Response bad = post(PLANS, body);
         assertThat(bad.status()).isEqualTo(422);
         assertThat(bad.body().path("fieldErrors").has("limits.listings")).isTrue();
-        body.put("limits", Map.of("listings", "2", "aiListingWriter", "true", "lolaTier", "GROWTH",
+        body.put("limits", Map.of("listings", "2", "lolaTier", "GROWTH",
                 "bulkUpload", "true", "support", "Priority email"));
         Response created = post(PLANS, body);
         assertThat(created.status()).isEqualTo(201);
@@ -194,6 +194,8 @@ class PlanCatalogIT extends SellerIntegrationTest {
                 .doesNotContain("Coupons", "Up to 10 listings");
         assertThat(created.body().at("/entitlements/listings").asLong()).isEqualTo(2);
         assertThat(created.body().at("/entitlements/aiListingWriter").asBoolean()).isTrue();
+        assertThat(created.body().at("/entitlements/lolaDailyMessages").asInt()).isEqualTo(100);
+        assertThat(created.body().at("/entitlements/aiWriterDailyDrafts").asInt()).isEqualTo(20);
         assertThat(created.text("/entitlements/lolaTier")).isEqualTo("GROWTH");
         post(PLANS + "/" + code + "/publish", Map.of());
         assertThat(get("/v1/plans?kind=SELLER").body().valueStream().filter(p -> code.equals(p.path("code")
@@ -203,12 +205,15 @@ class PlanCatalogIT extends SellerIntegrationTest {
         long rowVersion = get(PLANS + "/" + code).body().path("rowVersion").asLong();
         Response renamed = put(PLANS + "/" + code, Map.of("name", "Renamed", "expectedVersion", rowVersion));
         assertThat(renamed.body().at("/entitlements/listings").asLong()).isEqualTo(2);
-        Response unlimited = put(PLANS + "/" + code, Map.of("name", "Renamed", "limits", Map.of("listings",
-                "unlimited", "lolaTier", "PRO"), "expectedVersion", renamed.body().path("rowVersion").asLong()));
-        assertThat(unlimited.body().at("/entitlements/listingsUnlimited").asBoolean()).isTrue();
-        assertThat(unlimited.text("/entitlements/lolaTier")).isEqualTo("PRO");
-        put(PLANS + "/" + code, Map.of("name", "Renamed", "limits", Map.of("listings", "2", "aiListingWriter",
-                "true", "lolaTier", "GROWTH"), "expectedVersion", unlimited.body().path("rowVersion").asLong()));
+        Response noneTier = put(PLANS + "/" + code, Map.of("name", "Renamed", "limits", Map.of("listings", "unlimited"),
+                "expectedVersion", renamed.body().path("rowVersion").asLong()));
+        assertThat(noneTier.body().at("/entitlements/listingsUnlimited").asBoolean()).isTrue();
+        assertThat(noneTier.text("/entitlements/lolaTier")).as("omitted tier fails closed to NONE").isEqualTo("NONE");
+        assertThat(noneTier.body().at("/entitlements/aiListingWriter").asBoolean()).isFalse();
+        assertThat(noneTier.body().at("/entitlements/lolaDailyMessages").asInt()).isZero();
+        assertThat(noneTier.body().at("/entitlements/aiWriterDailyDrafts").asInt()).isZero();
+        put(PLANS + "/" + code, Map.of("name", "Renamed", "limits", Map.of("listings", "2", "lolaTier", "GROWTH"),
+                "expectedVersion", noneTier.body().path("rowVersion").asLong()));
 
         String owner = unique("ent");
         String org = approvedSeller(owner, code, Cadence.MONTHLY);

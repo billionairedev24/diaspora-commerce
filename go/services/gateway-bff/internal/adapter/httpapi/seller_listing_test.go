@@ -148,14 +148,33 @@ func exerciseSellerListing(t *testing.T, bff *testkit.BFF, b *browser) {
 	mustStatus(t, b.do("DELETE", "/v1/seller/product-drafts/"+id, nil), 204)
 	mustStatus(t, b.do("GET", "/v1/seller/product-drafts/"+id, nil), 404)
 	mustStatus(t, b.do("DELETE", "/v1/seller/product-drafts/"+id, nil), 404)
-	// Context and the AI listing writer (Seller Growth includes it; the owner may use it).
+	// Context and the AI listing writer (Seller Growth includes 20 daily drafts; listings:EDIT members may use it).
 	if r := b.do("GET", "/v1/seller/catalog/listing-context", nil); r.status != 200 ||
-		r.json(t)["aiListingWriter"].(map[string]any)["available"] != true || num(r.json(t)["importLimits"].(map[string]any), "maxRows") != 5000 {
+		r.json(t)["aiListingWriter"].(map[string]any)["available"] != true ||
+		num(r.json(t)["aiListingWriter"].(map[string]any), "dailyLimit") != 20 ||
+		num(r.json(t)["aiListingWriter"].(map[string]any), "remaining") != 20 ||
+		num(r.json(t)["importLimits"].(map[string]any), "maxRows") != 5000 {
 		t.Fatalf("context = %d %s", r.status, r.body)
 	}
 	if r := b.do("POST", "/v1/seller/catalog/listing-writer", map[string]any{"productType": "grocery", "title": "Ofada rice",
 		"attributes": map[string]string{"brand": "Ade's"}, "tone": "warm"}); r.status != 200 || len(r.json(t)["bullets"].([]any)) != 2 {
 		t.Fatalf("writer = %d %s", r.status, r.body)
+	}
+	if r := b.do("GET", "/v1/seller/catalog/listing-context", nil); num(r.json(t)["aiListingWriter"].(map[string]any), "used") != 1 ||
+		num(r.json(t)["aiListingWriter"].(map[string]any), "remaining") != 19 {
+		t.Fatalf("context after 1 draft = %s", r.body)
+	}
+	// Daily quota is enforced org-wide: the 21st draft returns 429 AI_WRITER_LIMIT.
+	for i := 1; i < 20; i++ {
+		mustStatus(t, b.do("POST", "/v1/seller/catalog/listing-writer", map[string]any{"productType": "grocery", "title": "Ofada rice"}), 200)
+	}
+	over := b.do("POST", "/v1/seller/catalog/listing-writer", map[string]any{"productType": "grocery", "title": "Ofada rice"})
+	if over.status != 429 || over.json(t)["code"] != "AI_WRITER_LIMIT" {
+		t.Fatalf("writer over limit = %d %s", over.status, over.body)
+	}
+	if r := b.do("GET", "/v1/seller/catalog/listing-context", nil); r.json(t)["aiListingWriter"].(map[string]any)["available"] != false ||
+		r.json(t)["aiListingWriter"].(map[string]any)["reason"] != "LIMIT" {
+		t.Fatalf("context at limit = %s", r.body)
 	}
 	mustStatus(t, b.do("POST", "/v1/seller/catalog/listing-writer", map[string]any{"productType": "", "title": "x"}), 422)
 	bff.Upstreams.SetSellerPlan("seller_essentials")
@@ -165,6 +184,11 @@ func exerciseSellerListing(t *testing.T, bff *testkit.BFF, b *browser) {
 	}
 	if r := b.do("GET", "/v1/seller/catalog/listing-context", nil); r.json(t)["aiListingWriter"].(map[string]any)["reason"] != "PLAN" {
 		t.Fatalf("context without the plan = %s", r.body)
+	}
+	bff.Upstreams.SetSellerPlan("seller_none")
+	if r := b.do("POST", "/v1/seller/catalog/listing-writer", map[string]any{"productType": "grocery", "title": "Ofada rice"}); r.status != 403 ||
+		r.json(t)["code"] != "PLAN_FEATURE_REQUIRED" {
+		t.Fatalf("writer on NONE tier = %d %s", r.status, r.body)
 	}
 	bff.Upstreams.SetSellerPlan("seller_growth")
 

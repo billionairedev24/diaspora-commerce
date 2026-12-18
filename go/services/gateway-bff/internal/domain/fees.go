@@ -350,6 +350,7 @@ type SellerFeeVersion struct {
 	CardFixedMinor            int64               `json:"cardFixedMinor"`
 	FbaPerUnitMinor           int64               `json:"fbaPerUnitMinor"`
 	ReverseCommissionOnRefund bool                `json:"reverseCommissionOnRefund"`
+	AbsorbStripeFees          bool                `json:"absorbStripeFees"`
 	DeliveryFee               *SellerDeliveryFee  `json:"deliveryFee"`
 }
 

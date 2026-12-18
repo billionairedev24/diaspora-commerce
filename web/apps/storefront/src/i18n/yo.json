@@ -512,7 +512,7 @@
   "ord.track": "Tọpinpin ẹrù",
   "ord.cancelItems": "Fagilé àwọn ohun",
   "ord.cancelUntil": "O lè fagilé títí di {time}",
-  "ord.cancelUntilPacked": "O lè fagilé títí tí wọn yóò fi dì í",
+  "ord.cancelUntilPacked": "O lè fagilé títí tí wọn yóò fi fi ránṣẹ́",
   "ord.cancelConfirmTitle": "Fagilé gbigbe ọjà yìí?",
   "ord.cancelConfirmBody": "A ó fagilé {items} a ó sì dá owó rẹ padà ní kíkún. Kò ṣeé yí padà.",
   "ord.cancelKeep": "Pa àṣẹ mi mọ́",

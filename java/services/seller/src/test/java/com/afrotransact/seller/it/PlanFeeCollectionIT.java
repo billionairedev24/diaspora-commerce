@@ -223,8 +223,15 @@ class PlanFeeCollectionIT extends SellerIntegrationTest {
 
         TestActors.as(TestActors.staff(unique("plans"), SellerPermissions.PLANS_MANAGE));
         try {
-            Response changed = put("/v1/billing/settings", Map.of("planFeeCollectionDefault", "EARNINGS_FIRST"));
+            Response changed = put("/v1/billing/settings", Map.of(
+                    "planFeeCollectionDefault", "EARNINGS_FIRST",
+                    "aiLimits", Map.of(
+                            "essentials", Map.of("dailyMessages", 10, "dailyWritings", 0),
+                            "growth", Map.of("dailyMessages", 80, "dailyWritings", 15),
+                            "pro", Map.of("dailyMessages", 300, "dailyWritings", 75))));
             assertThat(changed.text("/planFeeCollectionDefault")).isEqualTo("EARNINGS_FIRST");
+            assertThat(changed.body().at("/aiLimits/growth/dailyMessages").asInt()).isEqualTo(80);
+            assertThat(changed.body().at("/aiLimits/pro/dailyWritings").asInt()).isEqualTo(75);
             String byDefault = approvedSeller(unique("pfd"), "seller_growth", Cadence.MONTHLY);
             String chosen = approvedSeller(unique("pfo"), "seller_growth", Cadence.MONTHLY, Offering.PRODUCTS, null,
                     PlanFeeCollection.CARD);
@@ -249,7 +256,12 @@ class PlanFeeCollectionIT extends SellerIntegrationTest {
             assertThat(overridden.text("/history/0/actorId")).startsWith("finance-");
         } finally {
             TestActors.as(TestActors.staff(unique("plans"), SellerPermissions.PLANS_MANAGE));
-            put("/v1/billing/settings", Map.of("planFeeCollectionDefault", "CARD"));
+            put("/v1/billing/settings", Map.of(
+                    "planFeeCollectionDefault", "CARD",
+                    "aiLimits", Map.of(
+                            "essentials", Map.of("dailyMessages", 15, "dailyWritings", 0),
+                            "growth", Map.of("dailyMessages", 100, "dailyWritings", 20),
+                            "pro", Map.of("dailyMessages", 400, "dailyWritings", 100))));
         }
     }
 

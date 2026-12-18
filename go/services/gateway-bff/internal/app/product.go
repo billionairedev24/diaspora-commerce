@@ -256,7 +256,7 @@ func (s *productServiceImpl) Detail(ctx context.Context, c *domain.Caller, atin 
 	productATIN := firstNonEmpty(p.ATIN, strings.ToUpper(strings.TrimSpace(atin)))
 	return domain.ProductDetail{
 		Product: domain.ProductInfo{
-			ATIN: productATIN, Title: p.Title, Brand: attr(p.Attributes, "brand"),
+			ATIN: productATIN, VariantATIN: sel.ATIN, Title: p.Title, Brand: attr(p.Attributes, "brand"),
 			Community: attr(p.Attributes, "community", "communities", "cuisine"), Department: department, Unit: unit,
 			Bullets: bulletsOf(p.Attributes), Rating: p.Rating.Average, ReviewCount: p.Rating.Count, Images: images, Variants: variants,
 		},

@@ -1,7 +1,7 @@
 'use client';
 
 import { accountQueries, type Address, shopperQueries } from '@afrotransact/api-client';
-import { Button, buttonClassName, Plus } from '@afrotransact/ui';
+import { Button, buttonClassName, Dialog, Plus, Select } from '@afrotransact/ui';
 import { useQuery } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -16,17 +16,37 @@ import styles from './DeliveryQuotes.module.css';
 
 export interface ArrangedShipmentPanelProps {
   lines: Array<{ variantAtin: string; quantity: number }>;
+  inDialog?: boolean;
+  onRequested?: (id: string) => void;
+}
+
+export interface ArrangedShipmentDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  lines: Array<{ variantAtin: string; quantity: number }>;
   onRequested?: (id: string) => void;
 }
 
 const addressLabel = (a: Address) => `${a.name} — ${a.line1}, ${a.city}, ${a.state} ${a.zip}`;
 
 /**
+ * Modal dialog wrapping `ArrangedShipmentPanel` so Product and Cart pages stay uncluttered on both desktop and mobile.
+ */
+export function ArrangedShipmentDialog({ open, onOpenChange, lines, onRequested }: ArrangedShipmentDialogProps) {
+  const t = useT();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title={t('dq.arranged.title')} width={520}>
+      {open ? <ArrangedShipmentPanel inDialog lines={lines} onRequested={onRequested} /> : null}
+    </Dialog>
+  );
+}
+
+/**
  * Opt-in arranged shipment request panel used on Product and Cart pages when standard delivery is unavailable to
  * the shopper's destination. Handles guest sign-in prompt, saved address selection, inline new address creation,
  * and submitting the quote request for those exact items without adding unshippable items to the cart.
  */
-export function ArrangedShipmentPanel({ lines, onRequested }: ArrangedShipmentPanelProps) {
+export function ArrangedShipmentPanel({ lines, inDialog = false, onRequested }: ArrangedShipmentPanelProps) {
   const t = useT();
   const api = browserApi();
   const pathname = usePathname() ?? '/';
@@ -49,8 +69,8 @@ export function ArrangedShipmentPanel({ lines, onRequested }: ArrangedShipmentPa
   if (!signedIn) {
     const loginHref = `${LOGIN_START_PATH}?${new URLSearchParams({ returnTo: pathname }).toString()}`;
     return (
-      <div className={styles.box} data-testid="arranged-shipment-signin">
-        <p className={styles.boxTitle}>{t('dq.arranged.title')}</p>
+      <div className={inDialog ? styles.embedded : styles.box} data-testid="arranged-shipment-signin">
+        {!inDialog && <p className={styles.boxTitle}>{t('dq.arranged.title')}</p>}
         <p className={styles.text}>{t('dq.arranged.signInHint')}</p>
         <div className={styles.actions}>
           <a href={loginHref} className={buttonClassName({ size: 'sm' })}>
@@ -63,8 +83,8 @@ export function ArrangedShipmentPanel({ lines, onRequested }: ArrangedShipmentPa
 
   if (!chosen) {
     return (
-      <div className={styles.box} data-testid="arranged-shipment-no-address">
-        <p className={styles.boxTitle}>{t('dq.arranged.title')}</p>
+      <div className={inDialog ? styles.embedded : styles.box} data-testid="arranged-shipment-no-address">
+        {!inDialog && <p className={styles.boxTitle}>{t('dq.arranged.title')}</p>}
         <p className={styles.text}>{t('dq.arranged.addAddressHint')}</p>
         <div className={styles.actions}>
           <Button type="button" size="sm" onClick={() => setAddrOpen(true)} data-testid="arranged-add-address">
@@ -77,22 +97,13 @@ export function ArrangedShipmentPanel({ lines, onRequested }: ArrangedShipmentPa
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--at-space-2)' }} data-testid="arranged-shipment-panel">
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 'var(--at-text-xs)' }}>
-        <span>{t('dq.arranged.deliverTo')}</span>
-        <select
-          className="at-select"
-          value={chosen.id}
-          onChange={(e) => setSelectedId(e.target.value)}
-          aria-label={t('dq.arranged.deliverTo')}
-        >
-          {addresses.map((a) => (
-            <option key={a.id} value={a.id}>
-              {addressLabel(a)}
-            </option>
-          ))}
-        </select>
-      </label>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--at-space-3)', minWidth: 0 }} data-testid="arranged-shipment-panel">
+      <Select
+        label={t('dq.arranged.deliverTo')}
+        value={chosen.id}
+        onChange={(e) => setSelectedId(e.target.value)}
+        options={addresses.map((a) => ({ value: a.id, label: addressLabel(a) }))}
+      />
       <div>
         <button type="button" className="link-button" style={{ fontSize: 'var(--at-text-xs)' }} onClick={() => setAddrOpen(true)}>
           <Plus aria-hidden /> {t('co.addAddress')}
@@ -102,6 +113,7 @@ export function ArrangedShipmentPanel({ lines, onRequested }: ArrangedShipmentPa
         addressId={chosen.id}
         place={`${chosen.city}, ${chosen.state} ${chosen.zip}`}
         lines={lines}
+        embedded={inDialog}
         onRequested={onRequested}
       />
       <AddressDialog open={addrOpen} onOpenChange={setAddrOpen} address={null} onSaved={(a) => setSelectedId(a.id)} />

@@ -3,6 +3,7 @@ package com.afrotransact.seller.application;
 import java.time.Instant;
 import java.util.List;
 
+import com.afrotransact.seller.domain.AiTierLimits;
 import com.afrotransact.seller.domain.PlanFeeCollection;
 import com.afrotransact.seller.port.PlanFeeCollectionRepository;
 
@@ -31,8 +32,11 @@ public interface PlanFeeCollectionService {
     /** Staff: the platform settings (any Plans & billing permission). */
     PlatformSettings settings();
 
-    /** Staff (plans:manage): the default for sellers who don't choose. */
-    PlatformSettings setDefault(String mode);
+    /** Staff (plans:manage): update the default plan fee mode and/or Lola/AI tier limits. */
+    PlatformSettings updateSettings(String mode, AiTierLimits aiLimits);
+
+    /** Current platform Lola & AI listing writer tier quotas. */
+    AiTierLimits aiTierLimits();
 
     /**
      * At activation (inside its transaction): the onboarding choice, or the platform default when there was none.
@@ -68,6 +72,6 @@ public interface PlanFeeCollectionService {
 
     /** Plans & billing › Settings. */
     record PlatformSettings(boolean earningsCollectionEnabled, PlanFeeCollection planFeeCollectionDefault,
-                            String updatedBy, Instant updatedAt) {
+                            AiTierLimits aiLimits, String updatedBy, Instant updatedAt) {
     }
 }

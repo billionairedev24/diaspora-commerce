@@ -41,7 +41,7 @@ public class TransitionRefused extends RuntimeException {
 
     public static TransitionRefused cancelWindowClosed(ShipmentStatus from) {
         return new TransitionRefused(CANCEL_WINDOW_CLOSED, "This shipment is already " + from.wire()
-                + "; it can only be cancelled before it is packed", false);
+                + "; it can only be cancelled before it is shipped", false);
     }
 
     public static TransitionRefused cancelWindowExpired(Instant placedAt) {

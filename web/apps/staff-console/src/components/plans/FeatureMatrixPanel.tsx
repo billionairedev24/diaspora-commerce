@@ -25,7 +25,8 @@ const FEATURES: FeatureRow[] = [
   { key: 'imageLibrary', label: 'Image library', cell: (e) => e.imageLibrary },
   { key: 'coupons', label: 'Coupons', cell: (e) => e.coupons },
   { key: 'aiListingWriter', label: 'AI listing writer', cell: (e) => e.aiListingWriter },
-  { key: 'lola', label: 'Lola assistant', cell: (e) => (e.lolaTier === 'NONE' ? false : cap(e.lolaTier)) }
+  { key: 'lola', label: 'Lola assistant', cell: (e) => (e.lolaTier === 'NONE' ? false : cap(e.lolaTier)) },
+  { key: 'absorbStripeFees', label: 'Stripe fees covered', cell: (e) => e.absorbStripeFees }
 ];
 
 /** Which plans unlock which feature: one row per capability, one column per live plan (read from each plan's limits). */

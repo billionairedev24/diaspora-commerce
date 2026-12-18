@@ -2,7 +2,6 @@ package domain
 
 import (
 	"encoding/json"
-	"slices"
 	"time"
 )
 
@@ -131,11 +130,13 @@ func (r SaveProductDraftRequest) Validate(update bool) map[string]string {
 	return errs
 }
 
-// AIListingWriter tells the form whether to offer the AI listing writer.
+// AIListingWriter tells the form whether to offer the AI listing writer and today's remaining quota.
 type AIListingWriter struct {
-	Available bool `json:"available"`
-	// Reason is PLAN (the plan doesn't include it) or ROLE (the member may not use AI tools); nil when available.
-	Reason *string `json:"reason"`
+	Available  bool    `json:"available"`
+	Reason     *string `json:"reason"`
+	DailyLimit int     `json:"dailyLimit"`
+	Used       int     `json:"used"`
+	Remaining  int     `json:"remaining"`
 }
 
 // ImportLimits are the bulk upload limits shown on the upload page.
@@ -176,23 +177,11 @@ type ListingContext struct {
 	ImportLimits    ImportLimits    `json:"importLimits"`
 }
 
-// AIListingWriterPlans are the plans assumed to include the AI listing writer when the seller service does not say
-// (it normally does: staff set aiListingWriter per plan).
-var AIListingWriterPlans = []string{"seller_growth", "seller_pro"}
-
-// PlanHasAIListingWriter is whether a plan includes the AI listing writer: the plan's entitlement when the seller
-// service sent one, else the built-in list.
-func PlanHasAIListingWriter(planCode string, entitled, known bool) bool {
-	if known {
-		return entitled
-	}
-	return slices.Contains(AIListingWriterPlans, planCode)
-}
-
 // Reasons the AI listing writer is not offered.
 const (
-	AIUnavailablePlan = "PLAN"
-	AIUnavailableRole = "ROLE"
+	AIUnavailablePlan  = "PLAN"
+	AIUnavailableRole  = "ROLE"
+	AIUnavailableLimit = "LIMIT"
 )
 
 // CodePlanFeatureRequired is the problem code of a feature the organisation's plan doesn't include.

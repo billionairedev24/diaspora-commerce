@@ -20,17 +20,26 @@ import java.util.Objects;
  * @param rate            the commission / connection-fee rate snapshotted when the payment was created (source, plan,
  *                        negotiated rate); null on lines created before rates were snapshotted, which keep the rate
  *                        of their fee-schedule version
+ * @param absorbCardFee   true when AfroTransact absorbs Stripe card processing fees for this line's seller plan
  */
 public record OrderLine(String lineId, String sellerOrg, String category, Fulfilment fulfilment, int quantity,
                         Money items, Money shipping, Money tax, String taxJurisdiction, Money shippingTax,
-                        Money deliveryFee, FeeKind kind, AppliedRate rate) {
+                        Money deliveryFee, FeeKind kind, AppliedRate rate, boolean absorbCardFee) {
+
+    /** A line with its rate snapshotted and without card-fee absorption. */
+    public OrderLine(String lineId, String sellerOrg, String category, Fulfilment fulfilment, int quantity,
+                     Money items, Money shipping, Money tax, String taxJurisdiction, Money shippingTax,
+                     Money deliveryFee, FeeKind kind, AppliedRate rate) {
+        this(lineId, sellerOrg, category, fulfilment, quantity, items, shipping, tax, taxJurisdiction, shippingTax,
+                deliveryFee, kind, rate, false);
+    }
 
     /** A product line without a snapshotted rate. */
     public OrderLine(String lineId, String sellerOrg, String category, Fulfilment fulfilment, int quantity,
                      Money items, Money shipping, Money tax, String taxJurisdiction, Money shippingTax,
                      Money deliveryFee) {
         this(lineId, sellerOrg, category, fulfilment, quantity, items, shipping, tax, taxJurisdiction, shippingTax,
-                deliveryFee, FeeKind.PRODUCT, null);
+                deliveryFee, FeeKind.PRODUCT, null, false);
     }
 
     /** A line without a seller delivery fee. */
@@ -88,13 +97,18 @@ public record OrderLine(String lineId, String sellerOrg, String category, Fulfil
 
     /** The line with its rate snapshotted. */
     public OrderLine withRate(AppliedRate applied) {
+        return withRate(applied, absorbCardFee);
+    }
+
+    /** The line with its rate and card-fee absorption snapshotted. */
+    public OrderLine withRate(AppliedRate applied, boolean absorb) {
         return new OrderLine(lineId, sellerOrg, category, fulfilment, quantity, items, shipping, tax, taxJurisdiction,
-                shippingTax, deliveryFee, kind, applied);
+                shippingTax, deliveryFee, kind, applied, absorb);
     }
 
     /** The line as the caller sent it (no snapshot), to compare a replayed request. */
     public OrderLine withoutRate() {
-        return rate == null ? this : withRate(null);
+        return rate == null && !absorbCardFee ? this : withRate(null, false);
     }
 
     /** A service booking: AfroTransact charges a connection fee instead of a commission. */

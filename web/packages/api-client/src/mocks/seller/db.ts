@@ -142,6 +142,7 @@ export interface MockSellerDb {
   /** Stock files (S395) and the counts they change, by `SKU|LOCATION`; created on first use. */
   stockImports?: MockStockImport[];
   stockHoldings?: Record<string, MockHolding>;
+  writerUsed?: number;
   seq: number;
 }
 
@@ -339,27 +340,32 @@ const PLAN_CATALOG: Record<OrgKind, { code: string; name: string; tagline: strin
 
 const usd = (minor: number) => `$${(minor / 100).toLocaleString('en-US', { minimumFractionDigits: minor % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
-const ENTITLEMENTS: Record<string, PlanEntitlements> = {
-  seller_essentials: { listings: 50, listingsUnlimited: false, aiListingWriter: false, lolaTier: 'ESSENTIALS', bulkUpload: false, imageLibrary: false, coupons: false },
-  seller_growth: { listings: 1000, listingsUnlimited: false, aiListingWriter: true, lolaTier: 'GROWTH', bulkUpload: true, imageLibrary: true, coupons: true },
-  seller_pro: { listings: null, listingsUnlimited: true, aiListingWriter: true, lolaTier: 'PRO', bulkUpload: true, imageLibrary: true, coupons: true },
-  provider_solo: { listings: 20, listingsUnlimited: false, aiListingWriter: false, lolaTier: 'ESSENTIALS', bulkUpload: false, imageLibrary: false, coupons: false },
-  provider_studio: { listings: 100, listingsUnlimited: false, aiListingWriter: true, lolaTier: 'GROWTH', bulkUpload: false, imageLibrary: false, coupons: false },
-  provider_business: { listings: null, listingsUnlimited: true, aiListingWriter: true, lolaTier: 'PRO', bulkUpload: false, imageLibrary: false, coupons: false }
+export const ENTITLEMENTS: Record<string, PlanEntitlements> = {
+  seller_essentials: { listings: 50, listingsUnlimited: false, aiListingWriter: false, lolaTier: 'ESSENTIALS', lolaDailyMessages: 15, aiWriterDailyDrafts: 0, bulkUpload: false, imageLibrary: false, coupons: false, absorbStripeFees: false },
+  seller_growth: { listings: 1000, listingsUnlimited: false, aiListingWriter: true, lolaTier: 'GROWTH', lolaDailyMessages: 100, aiWriterDailyDrafts: 20, bulkUpload: true, imageLibrary: true, coupons: true, absorbStripeFees: false },
+  seller_pro: { listings: null, listingsUnlimited: true, aiListingWriter: true, lolaTier: 'PRO', lolaDailyMessages: 400, aiWriterDailyDrafts: 100, bulkUpload: true, imageLibrary: true, coupons: true, absorbStripeFees: false },
+  provider_solo: { listings: 20, listingsUnlimited: false, aiListingWriter: false, lolaTier: 'ESSENTIALS', lolaDailyMessages: 15, aiWriterDailyDrafts: 0, bulkUpload: false, imageLibrary: false, coupons: false, absorbStripeFees: false },
+  provider_studio: { listings: 100, listingsUnlimited: false, aiListingWriter: true, lolaTier: 'GROWTH', lolaDailyMessages: 100, aiWriterDailyDrafts: 20, bulkUpload: false, imageLibrary: false, coupons: false, absorbStripeFees: false },
+  provider_business: { listings: null, listingsUnlimited: true, aiListingWriter: true, lolaTier: 'PRO', lolaDailyMessages: 400, aiWriterDailyDrafts: 100, bulkUpload: false, imageLibrary: false, coupons: false, absorbStripeFees: false }
 };
 export const entitlementsOf = (code: string): PlanEntitlements | null => ENTITLEMENTS[code] ?? null;
 
-/** The capabilities a plan includes, as the BFF lists them in the session. */
-export function capabilitiesOf(code: string): PlanCapability[] {
-  const e = entitlementsOf(code);
+export function capabilitiesOfEntitlements(e: PlanEntitlements | null | undefined): PlanCapability[] {
   if (!e) return [];
   const out: PlanCapability[] = [];
   if (e.bulkUpload) out.push('bulkUpload');
   if (e.imageLibrary) out.push('imageLibrary');
   if (e.coupons) out.push('coupons');
-  if (e.aiListingWriter) out.push('aiListingWriter');
-  if (e.lolaTier !== 'NONE') out.push('lola');
+  if (e.lolaTier !== 'NONE' && e.lolaDailyMessages > 0) {
+    out.push('lola');
+    if (e.aiListingWriter && e.aiWriterDailyDrafts > 0) out.push('aiListingWriter');
+  }
   return out;
+}
+
+/** The capabilities a plan includes, as the BFF lists them in the session. */
+export function capabilitiesOf(code: string): PlanCapability[] {
+  return capabilitiesOfEntitlements(entitlementsOf(code));
 }
 
 /** Plans with monthly, quarterly (5% off) and annual (2 months free) prices, as the seller service computes them. */

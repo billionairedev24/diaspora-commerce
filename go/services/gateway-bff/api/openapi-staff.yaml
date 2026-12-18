@@ -8895,15 +8895,18 @@ components:
     StaffPlanEntitlements:
       type: object
       description: What the plan lets an organisation do (read from `limits`). A capability that is off is not offered to the plan's members.
-      required: [listings, listingsUnlimited, aiListingWriter, lolaTier, bulkUpload, imageLibrary, coupons]
+      required: [listings, listingsUnlimited, aiListingWriter, lolaTier, lolaDailyMessages, aiWriterDailyDrafts, bulkUpload, imageLibrary, coupons, absorbStripeFees]
       properties:
         listings: {type: [integer, 'null'], format: int64, description: The most live listings; null = unlimited}
         listingsUnlimited: {type: boolean}
         aiListingWriter: {type: boolean}
-        lolaTier: {type: string, enum: [NONE, ESSENTIALS, GROWTH, PRO], description: 'NONE = Lola is not included'}
+        lolaTier: {type: string, enum: [NONE, ESSENTIALS, GROWTH, PRO], description: 'NONE = Lola and AI writer are disabled'}
+        lolaDailyMessages: {type: integer}
+        aiWriterDailyDrafts: {type: integer}
         bulkUpload: {type: boolean}
         imageLibrary: {type: boolean}
         coupons: {type: boolean}
+        absorbStripeFees: {type: boolean}
     StaffPlanVersionPrice:
       type: object
       required: [cadence, amountCents]
@@ -8937,8 +8940,8 @@ components:
           type: object
           additionalProperties: {type: string}
           description: >-
-            The plan's settings. `listings` (a number or `unlimited`), `bulkUpload`, `imageLibrary`, `coupons` and
-            `aiListingWriter` (`true`/`false`) and `lolaTier` (`NONE`, `ESSENTIALS`, `GROWTH`, `PRO`) are the
+            The plan's settings. `listings` (a number or `unlimited`), `bulkUpload`, `imageLibrary`, `coupons`,
+            `absorbStripeFees` (`true`/`false`), and `lolaTier` (`NONE`, `ESSENTIALS`, `GROWTH`, `PRO`) are the
             capabilities the platform enforces; any other key is shown as plan information. The plan's `features` list
             is derived from them (only what the plan allows is listed), whatever is sent. Charge terms are the keys
             `chargeFreeMonths` (months free first), `chargeThen` (`CHARGE`, `CHARGE_WHEN`: start charging once the condition
@@ -9391,19 +9394,33 @@ components:
         mode: {$ref: '#/components/schemas/StaffPlanFeeCollectionMode'}
         reasonCode: {type: string}
         note: {type: [string, 'null'], maxLength: 500}
+    StaffAiTierQuota:
+      type: object
+      required: [dailyMessages, dailyWritings]
+      properties:
+        dailyMessages: {type: integer, minimum: 0}
+        dailyWritings: {type: integer, minimum: 0}
+    StaffAiTierLimits:
+      type: object
+      required: [essentials, growth, pro]
+      properties:
+        essentials: {$ref: '#/components/schemas/StaffAiTierQuota'}
+        growth: {$ref: '#/components/schemas/StaffAiTierQuota'}
+        pro: {$ref: '#/components/schemas/StaffAiTierQuota'}
     StaffBillingSettings:
       type: object
-      required: [earningsCollectionEnabled, planFeeCollectionDefault]
+      required: [earningsCollectionEnabled, planFeeCollectionDefault, aiLimits]
       properties:
         earningsCollectionEnabled: {type: boolean, description: The kill switch COLLECT_PLAN_FEES_FROM_EARNINGS (deployment configuration)}
         planFeeCollectionDefault: {$ref: '#/components/schemas/StaffPlanFeeCollectionMode'}
+        aiLimits: {$ref: '#/components/schemas/StaffAiTierLimits'}
         updatedBy: {type: [string, 'null']}
         updatedAt: {type: [string, 'null'], format: date-time}
     StaffBillingSettingsRequest:
       type: object
-      required: [planFeeCollectionDefault]
       properties:
         planFeeCollectionDefault: {$ref: '#/components/schemas/StaffPlanFeeCollectionMode'}
+        aiLimits: {$ref: '#/components/schemas/StaffAiTierLimits'}
     StaffBillingPanel:
       type: object
       required: [orgId, orgName, kind, orgStatus, invoices, grants, collections, earningsCollectionEnabled]
@@ -10679,7 +10696,7 @@ components:
         maxBps: {type: integer}
     FeePlan:
       type: object
-      required: [code, kind, name, status, visibility, featureText, advertised, configured, warning]
+      required: [code, kind, name, status, visibility, featureText, advertised, configured, warning, absorbStripeFees]
       properties:
         code: {type: string}
         kind: {type: string, description: SELLER (product commission) or PROVIDER (connection fee)}
@@ -10690,6 +10707,7 @@ components:
         advertised: {oneOf: [{$ref: '#/components/schemas/FeeRange'}, {type: 'null'}]}
         configured: {oneOf: [{$ref: '#/components/schemas/FeeRange'}, {type: 'null'}], description: Lowest–highest plan rate of the version in force}
         warning: {type: [string, 'null'], description: How the feature text and the configured rates differ}
+        absorbStripeFees: {type: boolean, description: AfroTransact absorbs Stripe card processing fees out of commission for this plan}
     NegotiatedRateAuditEntry:
       type: object
       required: [action, actor, reason, at]
@@ -10756,7 +10774,7 @@ components:
     FeeRateQuote:
       type: object
       required: [orgId, orgName, kind, category, categoryLabel, bps, source, planCode, planName, negotiatedRateId, negotiatedUntil, version,
-        exampleSaleMinor, exampleFeeMinor, explanation]
+        exampleSaleMinor, exampleFeeMinor, absorbStripeFees, explanation]
       properties:
         orgId: {type: string}
         orgName: {type: [string, 'null']}
@@ -10772,6 +10790,7 @@ components:
         version: {type: integer, description: Fee-schedule version in force}
         exampleSaleMinor: {type: integer, format: int64}
         exampleFeeMinor: {type: integer, format: int64, description: The rate applied to exampleSaleMinor}
+        absorbStripeFees: {type: boolean, description: True when AfroTransact absorbs Stripe card fees for this plan}
         explanation: {type: string, examples: ['Negotiated commission until 31 Dec 2026', 'Plan rate: Seller Growth']}
     NegotiatedPlanDraft:
       type: object

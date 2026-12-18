@@ -15,7 +15,7 @@ import { renderScreen } from './render';
 const NOW = new Date('2026-10-10T15:00:00Z');
 
 const plan = (code: string, kind: 'SELLER' | 'PROVIDER', name: string): FeePlan => ({
-  code, kind, name, status: 'ACTIVE', visibility: 'PUBLIC', featureText: null, advertised: null, configured: null, warning: null
+  code, kind, name, status: 'ACTIVE', visibility: 'PUBLIC', featureText: null, advertised: null, configured: null, warning: null, absorbStripeFees: false
 });
 const plans = [plan('seller_growth', 'SELLER', 'Seller Growth'), plan('provider_solo', 'PROVIDER', 'Provider Solo')];
 

@@ -17,6 +17,8 @@ import com.afrotransact.seller.adapter.in.web.RewardDtos.WaiveBody;
 import com.afrotransact.seller.application.BillingAdjustmentService;
 import com.afrotransact.seller.application.BillingPanel;
 import com.afrotransact.seller.application.BillingService;
+import com.afrotransact.seller.application.PlanFeeCollectionService;
+import com.afrotransact.seller.domain.AiTierLimits;
 import com.afrotransact.seller.domain.SellerRuleViolation;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -39,10 +41,13 @@ class BillingAdminController {
 
     private final BillingService billing;
     private final BillingAdjustmentService adjustments;
+    private final PlanFeeCollectionService feeSettings;
 
-    BillingAdminController(BillingService billing, BillingAdjustmentService adjustments) {
+    BillingAdminController(BillingService billing, BillingAdjustmentService adjustments,
+                           PlanFeeCollectionService feeSettings) {
         this.billing = billing;
         this.adjustments = adjustments;
+        this.feeSettings = feeSettings;
     }
 
     @Schema(name = "BillingPanel", description = "Staff per-seller billing panel; billing is null before the "
@@ -55,9 +60,9 @@ class BillingAdminController {
                          @Schema(description = "Plans staff assigned to the organisation, newest first (S306)")
                          List<PlanAssignmentResponse> planAssignments) {
 
-        static PanelResponse of(BillingPanel p) {
+        static PanelResponse of(BillingPanel p, AiTierLimits aiLimits) {
             return new PanelResponse(p.orgId(), p.orgName(), p.kind().name(), p.orgStatus(),
-                    p.overview() == null ? null : BillingResponse.of(p.overview()),
+                    p.overview() == null ? null : BillingResponse.of(p.overview(), aiLimits),
                     p.invoices().stream().map(InvoiceResponse::of).toList(),
                     p.grants().stream().map(GrantView::of).toList(),
                     p.collections().stream().map(CollectionView::of).toList(), p.earningsCollectionEnabled(),
@@ -69,7 +74,7 @@ class BillingAdminController {
     @Operation(summary = "Per-seller billing panel (staff)")
     @GetMapping("/v1/orgs/{orgId}/billing/panel")
     PanelResponse billingPanel(@PathVariable String orgId) {
-        return PanelResponse.of(billing.panel(orgId));
+        return PanelResponse.of(billing.panel(orgId), feeSettings.aiTierLimits());
     }
 
     @Operation(summary = "Give platform credit the next invoices use first (billing:adjust)")

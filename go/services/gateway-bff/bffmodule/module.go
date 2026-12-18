@@ -146,7 +146,7 @@ func build(host Deps, closers *module.Closers) (Module, error) {
 
 		// S307/S308: product edits, form drafts and bulk uploads at catalog; the AI listing writer at ai-gateway.
 		Listing: upstreams.NewSellerListing(catalogClient), StockImports: upstreams.NewSellerStockImport(inventoryClient), SizeCharts: upstreams.NewSizeCharts(catalogClient), ProductTax: upstreams.NewSellerTax(catalogClient),
-		ScopeCatalog: upstreams.NewStaffUpstream(catalogClient), ScopeSeller: upstreams.NewStaffUpstream(client("seller", up.Seller)), Writer: upstreams.NewListingWriter(client("ai-gateway", up.AIGateway)),
+		ScopeCatalog: upstreams.NewStaffUpstream(catalogClient), ScopeSeller: upstreams.NewStaffUpstream(client("seller", up.Seller)), Writer: upstreams.NewListingWriter(client("ai-gateway", up.AIGateway)), Counter: store,
 		ListingCache: app.NewListingCache(time.Now),
 	}
 	verifier := upstreams.NewTokenVerifier(cfg.OIDC.Issuer, cfg.OIDC.Audience, cfg.OIDC.ClientID,

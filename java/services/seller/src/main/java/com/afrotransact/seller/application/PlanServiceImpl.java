@@ -5,7 +5,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import com.afrotransact.platform.web.error.NotFoundException;
@@ -13,6 +16,7 @@ import com.afrotransact.seller.domain.Cadence;
 import com.afrotransact.seller.domain.OrgKind;
 import com.afrotransact.seller.domain.Organisation;
 import com.afrotransact.seller.domain.Plan;
+import com.afrotransact.seller.domain.PlanEntitlements;
 import com.afrotransact.seller.domain.PlanPricing;
 import com.afrotransact.seller.domain.PlanVisibility;
 import com.afrotransact.seller.domain.Subscription;
@@ -68,6 +72,16 @@ class PlanServiceImpl implements PlanService {
         }
         if (current != null && out.stream().noneMatch(o -> o.plan().code().equals(current))) {
             plans.find(current).ifPresent(p -> out.add(offer(p, org.kind())));
+        }
+        return out;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String, Boolean> planAbsorbsStripeFees() {
+        Map<String, Boolean> out = new LinkedHashMap<>();
+        for (Plan p : plans.findAll()) {
+            out.put(p.code().toLowerCase(Locale.ROOT), PlanEntitlements.of(p.limits()).absorbStripeFees());
         }
         return out;
     }

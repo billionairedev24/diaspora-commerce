@@ -23,7 +23,12 @@ interface Message {
   error?: boolean;
 }
 
-const CHIPS = ['orders', 'stock', 'listings', 'payouts'] as const;
+const CHIPS = [
+  { key: 'orders', tool: 'my_orders' },
+  { key: 'stock', tool: 'stock_levels' },
+  { key: 'listings', tool: 'my_listings' },
+  { key: 'payouts', tool: 'payouts' }
+] as const;
 
 /** A change Lola prepared, as a button: nothing happens until the seller taps it, then the normal Seller Center call runs. */
 function Proposal({ p }: { p: AssistantProposal }) {
@@ -170,9 +175,9 @@ export function LolaSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
                 <span>{t('sc.lola.greeting')}</span>
               </p>
               <div className="flex flex-wrap gap-2">
-                {CHIPS.filter((c) => c !== 'payouts' || !s || s.limits.tools.includes('payouts')).map((c) => (
-                  <Button key={c} size="sm" variant="neutral" disabled={ask.isPending || spent} onClick={() => send(t(`sc.lola.chip.${c}`))}>
-                    {t(`sc.lola.chip.${c}`)}
+                {CHIPS.filter((c) => !s || s.limits.tools.includes(c.tool)).map((c) => (
+                  <Button key={c.key} size="sm" variant="neutral" disabled={ask.isPending || spent} onClick={() => send(t(`sc.lola.chip.${c.key}`))}>
+                    {t(`sc.lola.chip.${c.key}`)}
                   </Button>
                 ))}
               </div>

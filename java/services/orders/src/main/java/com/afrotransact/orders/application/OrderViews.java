@@ -147,11 +147,11 @@ class OrderViews {
     }
 
     /**
-     * The customer's Cancel: only before the parcel is packed (placed, or confirmed by the seller; pre-orders also
-     * require their window to still be open). Matches the state machine and staff guide.
+     * The customer's Cancel: allowed until the parcel is shipped (or before pickup is ready; pre-orders also require
+     * their window to still be open). Matches the state machine and staff guide.
      */
     private boolean customerMayCancel(Shipment s) {
-        if (s.status() != ShipmentStatus.PLACED && s.status() != ShipmentStatus.CONFIRMED) {
+        if (!policy.nextFor(s, ActorKind.CUSTOMER).contains(ShipmentStatus.CANCELLED)) {
             return false;
         }
         if (s.preorderShipment()) {
@@ -160,7 +160,7 @@ class OrderViews {
         return true;
     }
 
-    /** When that window ends: the pre-order's close, or null for regular shipments (cancellable until packed). */
+    /** When that window ends: the pre-order's close, or null for regular shipments (cancellable until shipped). */
     private Instant cancelWindowEnd(Shipment s) {
         return s.preorderShipment() ? s.preorder().closesAt() : null;
     }

@@ -8247,13 +8247,16 @@ export interface components {
             listingsUnlimited: boolean;
             aiListingWriter: boolean;
             /**
-             * @description NONE = Lola is not included
+             * @description NONE = Lola and AI writer are disabled
              * @enum {string}
              */
             lolaTier: "NONE" | "ESSENTIALS" | "GROWTH" | "PRO";
+            lolaDailyMessages: number;
+            aiWriterDailyDrafts: number;
             bulkUpload: boolean;
             imageLibrary: boolean;
             coupons: boolean;
+            absorbStripeFees: boolean;
         };
         StaffPlanVersionPrice: {
             /** @enum {string} */
@@ -8284,7 +8287,7 @@ export interface components {
             name: string;
             tagline?: string | null;
             features: string[];
-            /** @description The plan's settings. `listings` (a number or `unlimited`), `bulkUpload`, `imageLibrary`, `coupons` and `aiListingWriter` (`true`/`false`) and `lolaTier` (`NONE`, `ESSENTIALS`, `GROWTH`, `PRO`) are the capabilities the platform enforces; any other key is shown as plan information. The plan's `features` list is derived from them (only what the plan allows is listed), whatever is sent. Charge terms are the keys `chargeFreeMonths` (months free first), `chargeThen` (`CHARGE`, `CHARGE_WHEN`: start charging once the condition is met, `WAIVE_WHILE`: free while it holds), `chargeMatch` (`ALL`/`ANY`), `chargeClauses` (`METRIC:amount,…` with METRIC one of GROSS_SALES (cents), COMPLETED_ORDERS, COMPLETED_BOOKINGS, ACTIVE_LISTINGS) and `chargeWindowMonths` (sales and orders counted over the last N months). */
+            /** @description The plan's settings. `listings` (a number or `unlimited`), `bulkUpload`, `imageLibrary`, `coupons`, `absorbStripeFees` (`true`/`false`), and `lolaTier` (`NONE`, `ESSENTIALS`, `GROWTH`, `PRO`) are the capabilities the platform enforces; any other key is shown as plan information. The plan's `features` list is derived from them (only what the plan allows is listed), whatever is sent. Charge terms are the keys `chargeFreeMonths` (months free first), `chargeThen` (`CHARGE`, `CHARGE_WHEN`: start charging once the condition is met, `WAIVE_WHILE`: free while it holds), `chargeMatch` (`ALL`/`ANY`), `chargeClauses` (`METRIC:amount,…` with METRIC one of GROSS_SALES (cents), COMPLETED_ORDERS, COMPLETED_BOOKINGS, ACTIVE_LISTINGS) and `chargeWindowMonths` (sales and orders counted over the last N months). */
             limits?: {
                 [key: string]: string;
             };
@@ -8840,16 +8843,27 @@ export interface components {
             reasonCode: string;
             note?: string | null;
         };
+        StaffAiTierQuota: {
+            dailyMessages: number;
+            dailyWritings: number;
+        };
+        StaffAiTierLimits: {
+            essentials: components["schemas"]["StaffAiTierQuota"];
+            growth: components["schemas"]["StaffAiTierQuota"];
+            pro: components["schemas"]["StaffAiTierQuota"];
+        };
         StaffBillingSettings: {
             /** @description The kill switch COLLECT_PLAN_FEES_FROM_EARNINGS (deployment configuration) */
             earningsCollectionEnabled: boolean;
             planFeeCollectionDefault: components["schemas"]["StaffPlanFeeCollectionMode"];
+            aiLimits: components["schemas"]["StaffAiTierLimits"];
             updatedBy?: string | null;
             /** Format: date-time */
             updatedAt?: string | null;
         };
         StaffBillingSettingsRequest: {
-            planFeeCollectionDefault: components["schemas"]["StaffPlanFeeCollectionMode"];
+            planFeeCollectionDefault?: components["schemas"]["StaffPlanFeeCollectionMode"];
+            aiLimits?: components["schemas"]["StaffAiTierLimits"];
         };
         StaffBillingPanel: {
             orgId: string;
@@ -10117,6 +10131,8 @@ export interface components {
             configured: components["schemas"]["FeeRange"] | null;
             /** @description How the feature text and the configured rates differ */
             warning: string | null;
+            /** @description AfroTransact absorbs Stripe card processing fees out of commission for this plan */
+            absorbStripeFees: boolean;
         };
         NegotiatedRateAuditEntry: {
             /** @enum {string} */
@@ -10226,6 +10242,8 @@ export interface components {
              * @description The rate applied to exampleSaleMinor
              */
             exampleFeeMinor: number;
+            /** @description True when AfroTransact absorbs Stripe card fees for this plan */
+            absorbStripeFees: boolean;
             /**
              * @example Negotiated commission until 31 Dec 2026
              * @example Plan rate: Seller Growth

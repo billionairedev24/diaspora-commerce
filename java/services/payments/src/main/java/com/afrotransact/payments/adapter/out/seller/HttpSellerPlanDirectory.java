@@ -3,6 +3,9 @@ package com.afrotransact.payments.adapter.out.seller;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 import com.afrotransact.module.ModuleMode;
@@ -67,7 +70,8 @@ class HttpSellerPlanDirectory implements SellerPlanDirectory {
                 return Optional.empty();
             }
             String plan = n.path("planCode").asString("");
-            return Optional.of(new Plan(plan.isBlank() ? null : plan, n.path("status").asString(null)));
+            boolean absorb = n.path("entitlements").path("absorbStripeFees").asBoolean(false);
+            return Optional.of(new Plan(plan.isBlank() ? null : plan, n.path("status").asString(null), absorb));
         } catch (RestClientResponseException e) {
             if (e.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
                 return Optional.of(new Plan(null, null));
@@ -79,6 +83,31 @@ class HttpSellerPlanDirectory implements SellerPlanDirectory {
             LOG.warn("Seller service unavailable for the plan of {} ({}): rates fall back to category rates",
                     orgId, e.getMessage());
             return Optional.empty();
+        }
+    }
+
+    @Override
+    public Map<String, Boolean> planAbsorbsStripeFees() {
+        if (!enabled) {
+            return Map.of();
+        }
+        try {
+            JsonNode arr = client.get().uri("/v1/plans").retrieve().body(JsonNode.class);
+            if (arr == null || !arr.isArray()) {
+                return Map.of();
+            }
+            Map<String, Boolean> out = new LinkedHashMap<>();
+            for (JsonNode p : arr) {
+                String code = p.path("code").asString("");
+                if (!code.isBlank()) {
+                    out.put(code.trim().toLowerCase(Locale.ROOT),
+                            p.path("entitlements").path("absorbStripeFees").asBoolean(false));
+                }
+            }
+            return out;
+        } catch (RestClientException | IllegalStateException e) {
+            LOG.warn("Seller service unavailable for plan Stripe-fee settings ({})", e.getMessage());
+            return Map.of();
         }
     }
 }

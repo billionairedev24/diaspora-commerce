@@ -207,7 +207,7 @@ export function CustomerPanel({ customerId, caseId }: { customerId: string; case
           }}
         >
           <p className="m-0 text-sm">
-            {cancel?.shipment.label} of {cancel?.orderNumber} ({cancel ? money(cancel.shipment.totalMinor) : ''}). Shipments can be cancelled until they are packed.
+            {cancel?.shipment.label} of {cancel?.orderNumber} ({cancel ? money(cancel.shipment.totalMinor) : ''}). Shipments can be cancelled until they are shipped.
           </p>
           <ReasonField label="Reason" min={3} max={500} value={reason} onChange={setReason} />
           {cancelShipment.isError ? (

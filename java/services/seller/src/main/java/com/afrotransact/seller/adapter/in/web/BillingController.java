@@ -19,8 +19,10 @@ import com.afrotransact.seller.application.AddPaymentMethodCommand;
 import com.afrotransact.seller.application.BillingService;
 import com.afrotransact.seller.application.EntitlementsService;
 import com.afrotransact.seller.application.PlanChangeResult;
+import com.afrotransact.seller.application.PlanFeeCollectionService;
 import com.afrotransact.seller.application.PlanService;
 import com.afrotransact.seller.application.SetupIntentView;
+import com.afrotransact.seller.domain.AiTierLimits;
 import com.afrotransact.seller.domain.Invoice;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -45,11 +47,14 @@ class BillingController {
     private final PlanService plans;
     private final BillingService billing;
     private final EntitlementsService entitlements;
+    private final PlanFeeCollectionService feeSettings;
 
-    BillingController(PlanService plans, BillingService billing, EntitlementsService entitlements) {
+    BillingController(PlanService plans, BillingService billing, EntitlementsService entitlements,
+                      PlanFeeCollectionService feeSettings) {
         this.plans = plans;
         this.billing = billing;
         this.entitlements = entitlements;
+        this.feeSettings = feeSettings;
     }
 
     @Operation(summary = "What the organisation's plan allows: live-listing cap, AI listing writer, Lola tier",
@@ -58,25 +63,28 @@ class BillingController {
                     + "organisation without a plan (AfroTransact Retail) is not capped.")
     @GetMapping("/v1/orgs/{orgId}/entitlements")
     OrgEntitlementsResponse orgEntitlements(@PathVariable String orgId) {
-        return OrgEntitlementsResponse.of(entitlements.forOrg(orgId));
+        return OrgEntitlementsResponse.of(entitlements.forOrg(orgId), feeSettings.aiTierLimits());
     }
 
     @Operation(summary = "Plans with monthly, quarterly (5% off) and annual (2 months free) prices (public)")
     @GetMapping("/v1/plans")
     List<PlanResponse> listPlans(@RequestParam(required = false) String kind) {
-        return plans.list(kind == null ? null : Inputs.kind(kind)).stream().map(PlanResponse::of).toList();
+        AiTierLimits limits = feeSettings.aiTierLimits();
+        return plans.list(kind == null ? null : Inputs.kind(kind)).stream().map(p -> PlanResponse.of(p, limits))
+                .toList();
     }
 
     @Operation(summary = "Plans this organisation may choose (public, invited, and its current plan) (owner / finance)")
     @GetMapping("/v1/orgs/{orgId}/billing/plans")
     List<PlanResponse> listOrgPlans(@PathVariable String orgId) {
-        return plans.listFor(orgId).stream().map(PlanResponse::of).toList();
+        AiTierLimits limits = feeSettings.aiTierLimits();
+        return plans.listFor(orgId).stream().map(p -> PlanResponse.of(p, limits)).toList();
     }
 
     @Operation(summary = "Billing page: plan, next charge or trial end, pending change, payment methods")
     @GetMapping("/v1/orgs/{orgId}/billing")
     BillingResponse billingOverview(@PathVariable String orgId) {
-        return BillingResponse.of(billing.overview(orgId));
+        return BillingResponse.of(billing.overview(orgId), feeSettings.aiTierLimits());
     }
 
     @Operation(summary = "Change plan or cadence (owner)",
@@ -86,7 +94,7 @@ class BillingController {
     ChangePlanResponse changePlan(@PathVariable String orgId, @Valid @RequestBody ChangePlanRequest body) {
         PlanChangeResult r = billing.changePlan(orgId, body.planCode(),
                 body.cadence() == null ? null : Inputs.cadence(body.cadence()));
-        return new ChangePlanResponse(r.applied().name(), BillingResponse.of(r.billing()));
+        return new ChangePlanResponse(r.applied().name(), BillingResponse.of(r.billing(), feeSettings.aiTierLimits()));
     }
 
     @Operation(summary = "Staff assign a plan, including an invite-only (negotiated) one, with the reason (billing:adjust)",
@@ -96,7 +104,7 @@ class BillingController {
     ChangePlanResponse assignPlan(@PathVariable String orgId, @Valid @RequestBody AssignPlanRequest body) {
         PlanChangeResult r = billing.assignPlan(orgId, body.planCode(),
                 body.cadence() == null ? null : Inputs.cadence(body.cadence()), body.reason());
-        return new ChangePlanResponse(r.applied().name(), BillingResponse.of(r.billing()));
+        return new ChangePlanResponse(r.applied().name(), BillingResponse.of(r.billing(), feeSettings.aiTierLimits()));
     }
 
     @Operation(summary = "Plans staff assigned to the organisation, newest first (staff)")
@@ -108,13 +116,13 @@ class BillingController {
     @Operation(summary = "Cancel at period end (owner)")
     @PostMapping("/v1/orgs/{orgId}/billing/cancel")
     BillingResponse cancelSubscription(@PathVariable String orgId) {
-        return BillingResponse.of(billing.cancelAtPeriodEnd(orgId));
+        return BillingResponse.of(billing.cancelAtPeriodEnd(orgId), feeSettings.aiTierLimits());
     }
 
     @Operation(summary = "Resume a subscription set to cancel (owner)")
     @PostMapping("/v1/orgs/{orgId}/billing/resume")
     BillingResponse resumeSubscription(@PathVariable String orgId) {
-        return BillingResponse.of(billing.resume(orgId));
+        return BillingResponse.of(billing.resume(orgId), feeSettings.aiTierLimits());
     }
 
     @Operation(summary = "Payment methods")

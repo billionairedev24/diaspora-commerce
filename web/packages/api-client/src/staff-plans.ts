@@ -36,15 +36,35 @@ export const StaffPlanVersionPriceSchema = z.object({
 });
 export type StaffPlanVersionPrice = z.infer<typeof StaffPlanVersionPriceSchema>;
 
+export const StaffAiTierQuotaSchema = z.object({
+  dailyMessages: z.number().int().min(0).max(5000),
+  dailyWritings: z.number().int().min(0).max(1000)
+});
+export type StaffAiTierQuota = z.infer<typeof StaffAiTierQuotaSchema>;
+export const StaffAiTierLimitsSchema = z.object({
+  essentials: StaffAiTierQuotaSchema,
+  growth: StaffAiTierQuotaSchema,
+  pro: StaffAiTierQuotaSchema
+});
+export type StaffAiTierLimits = z.infer<typeof StaffAiTierLimitsSchema>;
+export const DEFAULT_AI_TIER_LIMITS: StaffAiTierLimits = {
+  essentials: { dailyMessages: 15, dailyWritings: 0 },
+  growth: { dailyMessages: 100, dailyWritings: 20 },
+  pro: { dailyMessages: 400, dailyWritings: 100 }
+};
+
 /** What a plan lets an organisation do (read from `limits`): the listing cap and the capabilities it includes. */
 export const StaffPlanEntitlementsSchema = z.object({
   listings: nullableInt,
   listingsUnlimited: z.boolean(),
   aiListingWriter: z.boolean(),
   lolaTier: z.enum(['NONE', 'ESSENTIALS', 'GROWTH', 'PRO']),
+  lolaDailyMessages: z.number().int().default(0),
+  aiWriterDailyDrafts: z.number().int().default(0),
   bulkUpload: z.boolean().default(false),
   imageLibrary: z.boolean().default(false),
-  coupons: z.boolean().default(false)
+  coupons: z.boolean().default(false),
+  absorbStripeFees: z.boolean().default(false)
 });
 export type StaffPlanEntitlements = z.infer<typeof StaffPlanEntitlementsSchema>;
 
@@ -59,6 +79,7 @@ export function planFeatureList(e: StaffPlanEntitlements): string[] {
   if (e.coupons) out.push('Coupons');
   if (e.aiListingWriter) out.push('AI listing writer');
   if (e.lolaTier !== 'NONE') out.push(`Lola ${e.lolaTier.charAt(0)}${e.lolaTier.slice(1).toLowerCase()} assistant`);
+  if (e.absorbStripeFees) out.push('Stripe processing fees included');
   return out;
 }
 
@@ -579,6 +600,7 @@ export const StaffBillingSettingsSchema = z.object({
   /** The kill switch COLLECT_PLAN_FEES_FROM_EARNINGS (deployment configuration, read-only here). */
   earningsCollectionEnabled: z.boolean(),
   planFeeCollectionDefault: StaffPlanFeeModeSchema,
+  aiLimits: StaffAiTierLimitsSchema.default(DEFAULT_AI_TIER_LIMITS),
   updatedBy: nullableString.default(null),
   updatedAt: nullableString.default(null)
 });
@@ -691,9 +713,9 @@ export function createStaffPlansApi(request: Requester) {
     overridePlanFeeCollection: (orgId: string, mode: StaffPlanFeeMode, adj: StaffAdjustment): Promise<StaffPlanFeeCollection> =>
       request(`${org(orgId)}/plan-fee-collection`, StaffPlanFeeCollectionSchema, { method: 'PUT', body: { mode, ...adj } }),
     billingSettings: (signal?: AbortSignal): Promise<StaffBillingSettings> => request(`${B}/settings`, StaffBillingSettingsSchema, { signal }),
-    /** The default for new sellers (plans:manage). */
-    updateBillingSettings: (planFeeCollectionDefault: StaffPlanFeeMode): Promise<StaffBillingSettings> =>
-      request(`${B}/settings`, StaffBillingSettingsSchema, { method: 'PUT', body: { planFeeCollectionDefault } })
+    /** Platform settings (plan-fee default + configurable daily AI quotas by tier; plans:manage). */
+    updateBillingSettings: (body: { planFeeCollectionDefault?: StaffPlanFeeMode; aiLimits?: StaffAiTierLimits }): Promise<StaffBillingSettings> =>
+      request(`${B}/settings`, StaffBillingSettingsSchema, { method: 'PUT', body })
   };
 }
 export type StaffPlansApi = ReturnType<typeof createStaffPlansApi>;

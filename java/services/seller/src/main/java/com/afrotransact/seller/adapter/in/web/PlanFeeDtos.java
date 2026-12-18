@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.afrotransact.seller.application.PlanFeeCollectionService;
+import com.afrotransact.seller.domain.AiTierLimits;
 import com.afrotransact.seller.domain.PlanFeeCollection;
 import com.afrotransact.seller.port.EarningsCollectionRepository;
 import com.afrotransact.seller.port.PlanFeeCollectionRepository;
@@ -81,21 +82,51 @@ final class PlanFeeDtos {
         }
     }
 
+    @Schema(name = "AiTierQuota", description = "Daily chat messages and AI listing writings for a Lola tier")
+    record TierQuotaView(int dailyMessages, int dailyWritings) {
+
+        static TierQuotaView of(AiTierLimits.TierQuota q) {
+            return new TierQuotaView(q.dailyMessages(), q.dailyWritings());
+        }
+
+        AiTierLimits.TierQuota toDomain() {
+            return new AiTierLimits.TierQuota(dailyMessages, dailyWritings);
+        }
+    }
+
+    @Schema(name = "AiTierLimits", description = "Configurable daily AI limits by Lola tier")
+    record AiTierLimitsView(TierQuotaView essentials, TierQuotaView growth, TierQuotaView pro) {
+
+        static AiTierLimitsView of(AiTierLimits l) {
+            return new AiTierLimitsView(TierQuotaView.of(l.essentials()), TierQuotaView.of(l.growth()),
+                    TierQuotaView.of(l.pro()));
+        }
+
+        AiTierLimits toDomain() {
+            return new AiTierLimits(
+                    essentials == null ? null : essentials.toDomain(),
+                    growth == null ? null : growth.toDomain(),
+                    pro == null ? null : pro.toDomain());
+        }
+    }
+
     @Schema(name = "BillingSettings", description = "Platform billing settings (staff console › Plans & billing)")
     record SettingsResponse(@Schema(description = "The kill switch COLLECT_PLAN_FEES_FROM_EARNINGS")
                             boolean earningsCollectionEnabled,
                             @Schema(allowableValues = {"EARNINGS_FIRST", "CARD"},
                                     description = "How new sellers pay their plan unless they choose")
-                            String planFeeCollectionDefault, String updatedBy, Instant updatedAt) {
+                            String planFeeCollectionDefault,
+                            AiTierLimitsView aiLimits, String updatedBy, Instant updatedAt) {
 
         static SettingsResponse of(PlanFeeCollectionService.PlatformSettings s) {
             return new SettingsResponse(s.earningsCollectionEnabled(), name(s.planFeeCollectionDefault()),
-                    s.updatedBy(), s.updatedAt());
+                    AiTierLimitsView.of(s.aiLimits()), s.updatedBy(), s.updatedAt());
         }
     }
 
     @Schema(name = "BillingSettingsRequest")
-    record SettingsRequest(@Schema(allowableValues = {"EARNINGS_FIRST", "CARD"}) String planFeeCollectionDefault) {
+    record SettingsRequest(@Schema(allowableValues = {"EARNINGS_FIRST", "CARD"}) String planFeeCollectionDefault,
+                           AiTierLimitsView aiLimits) {
     }
 
     @Schema(name = "EarningsCollection", description = "One plan invoice paid (or asked to be paid) from earnings")

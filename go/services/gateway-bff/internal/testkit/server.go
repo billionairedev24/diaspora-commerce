@@ -127,7 +127,7 @@ func NewBFF(u *Upstreams, cfg Config) *BFF {
 	sellerDeps := app.SellerDeps{Cases: sellerCases, Content: content, Orgs: upstreams.NewOrgAccess(identityClient), Sellers: upstreams.NewSellerService(client("seller", base)), Addresses: identity,
 		Catalog: upstreams.NewSellerCatalog(client("catalog", base), cache, 10*time.Minute), Stock: upstreams.NewStock(client("inventory", base)),
 		Listing: upstreams.NewSellerListing(client("catalog", base)), StockImports: upstreams.NewSellerStockImport(client("inventory", base)), SizeCharts: upstreams.NewSizeCharts(client("catalog", base)), ProductTax: upstreams.NewSellerTax(client("catalog", base)),
-		ScopeCatalog: upstreams.NewStaffUpstream(client("catalog", base)), ScopeSeller: upstreams.NewStaffUpstream(client("seller", base)), Writer: upstreams.NewListingWriter(client("ai-gateway", base)),
+		ScopeCatalog: upstreams.NewStaffUpstream(client("catalog", base)), ScopeSeller: upstreams.NewStaffUpstream(client("seller", base)), Writer: upstreams.NewListingWriter(client("ai-gateway", base)), Counter: store,
 		Offers: upstreams.NewOffers(offersClient), OfferListings: storefrontOffers, Media: media,
 		Orders: upstreams.NewSellerOrders(client("orders", pending)), Carrier: upstreams.NewCarrier(client("carrier-gateway", base)),
 		Payouts: upstreams.NewPayouts(client("payments", base)), TaxStatements: upstreams.NewTaxStatements(client("tax-returns", base)), Fees: upstreams.NewFees(client("payments", base), upstreams.NewServiceTokens(identityClient, clientCreds)),

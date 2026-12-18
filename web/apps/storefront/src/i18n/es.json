@@ -512,7 +512,7 @@
   "ord.track": "Rastrear paquete",
   "ord.cancelItems": "Cancelar artículos",
   "ord.cancelUntil": "Puedes cancelar hasta {time}",
-  "ord.cancelUntilPacked": "Puedes cancelar hasta que el pedido esté empacado",
+  "ord.cancelUntilPacked": "Puedes cancelar hasta que el pedido sea enviado",
   "ord.cancelConfirmTitle": "¿Cancelar este envío?",
   "ord.cancelConfirmBody": "Se cancelará {items} y te reembolsaremos el importe completo. No se puede deshacer.",
   "ord.cancelKeep": "Conservar mi pedido",

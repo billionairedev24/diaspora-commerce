@@ -11,6 +11,7 @@ import com.afrotransact.seller.domain.CampaignInput;
 import com.afrotransact.seller.domain.CampaignStatus;
 import com.afrotransact.seller.domain.CampaignTarget;
 import com.afrotransact.seller.domain.OrgKind;
+import com.afrotransact.seller.domain.AiTierLimits;
 import com.afrotransact.seller.domain.Plan;
 import com.afrotransact.seller.domain.PlanChargePolicy;
 import com.afrotransact.seller.domain.PlanEntitlements;
@@ -92,11 +93,12 @@ final class PlanAdminDtos {
                              int trialDays, long rowVersion, long subscribers,
                              List<String> invites, List<VersionView> versions) {
 
-        static PlanAdminResponse of(PlanAdminView v) {
+        static PlanAdminResponse of(PlanAdminView v, AiTierLimits aiLimits) {
             Plan p = v.plan();
+            PlanEntitlements ent = PlanEntitlements.of(p.limits());
             return new PlanAdminResponse(p.code(), p.kind().name(), p.name(), p.tagline(),
-                    PlanEntitlements.of(p.limits()).featureList(), p.limits(),
-                    BillingDtos.EntitlementsView.of(PlanEntitlements.of(p.limits())), PlanChargePolicy.termsOf(p),
+                    ent.featureList(aiLimits), p.limits(),
+                    BillingDtos.EntitlementsView.of(ent, aiLimits), PlanChargePolicy.termsOf(p),
                     p.visibility().name(), p.status().name(), p.sortOrder(), p.version(), p.monthlyCents(), p.quarterlyCents(),
                     p.annualCents(), p.trialDays(), v.rowVersion(),
                     v.subscribers(), v.invites(), v.versions().stream().map(VersionView::of).toList());

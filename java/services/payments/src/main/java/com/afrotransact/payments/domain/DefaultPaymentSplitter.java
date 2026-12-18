@@ -84,6 +84,14 @@ public class DefaultPaymentSplitter implements PaymentSplitter {
             } else {
                 acc.shipping = acc.shipping.plus(line.shipping());
             }
+            if (!retail && line.absorbCardFee()) {
+                // Seller's plan includes Stripe processing fees: shift this line's gross weight to PLATFORM so the
+                // seller's fee share is 0 and AfroTransact books the Stripe fee under 5000.
+                Money lineShippingForSeller = shippingToPlatform ? zero : line.shipping();
+                Money absorbedLineGross = line.items().plus(lineShippingForSeller).plus(line.tax());
+                platform.absorbedSellerGross = platform.absorbedSellerGross.plus(absorbedLineGross);
+                acc.absorbedSellerGross = acc.absorbedSellerGross.plus(absorbedLineGross);
+            }
             if (preorder) {
                 platform.preorder = platform.preorder.plus(line.shipping());
             }
@@ -96,9 +104,11 @@ public class DefaultPaymentSplitter implements PaymentSplitter {
         long[] weights = new long[ordered.size()];
         Money charge = zero;
         for (int i = 0; i < ordered.size(); i++) {
-            Money gross = ordered.get(i).gross();
-            weights[i] = gross.minor();
+            Acc a = ordered.get(i);
+            Money gross = a.gross();
             charge = charge.plus(gross);
+            weights[i] = a == platform ? gross.plus(a.absorbedSellerGross).minor()
+                    : gross.minus(a.absorbedSellerGross).minor();
         }
         long[] feeShares = Apportionment.largestRemainder(stripeFee.minor(), weights, 0);
 
@@ -146,6 +156,7 @@ public class DefaultPaymentSplitter implements PaymentSplitter {
         private Money fba;
         private Money delivery;
         private Money preorder;
+        private Money absorbedSellerGross;
 
         private Acc(String id, RecipientKind kind, Money zero) {
             this.id = id;
@@ -158,6 +169,7 @@ public class DefaultPaymentSplitter implements PaymentSplitter {
             this.fba = zero;
             this.delivery = zero;
             this.preorder = zero;
+            this.absorbedSellerGross = zero;
         }
 
         private Money gross() {

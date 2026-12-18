@@ -83,10 +83,10 @@ class JdbcPaymentRepository implements PaymentRepository {
                     insert into payment_line (payment_id, line_no, line_id, seller_org, category, fulfilment,
                         quantity, items_minor, shipping_minor, tax_minor, tax_jurisdiction, shipping_to_platform,
                         shipping_tax_minor, delivery_fee_minor, fee_kind, rate_bps, rate_source, rate_plan_code,
-                        negotiated_rate_id, negotiated_until, negotiated_fba_minor)
+                        negotiated_rate_id, negotiated_until, negotiated_fba_minor, absorb_card_fee)
                     values (:pid, :no, :lineId, :org, :category, :fulfilment, :qty, :items, :shipping, :tax,
                         :jurisdiction, :toPlatform, :shippingTax, :deliveryFee, :kind, :rateBps, :rateSource,
-                        :ratePlan, :negotiatedId, :negotiatedUntil, :negotiatedFba)
+                        :ratePlan, :negotiatedId, :negotiatedUntil, :negotiatedFba, :absorbCardFee)
                     """)
                     .param("pid", p.id()).param("no", ++lineNo).param("lineId", l.lineId())
                     .param("org", l.sellerOrg()).param("category", l.category())
@@ -103,6 +103,7 @@ class JdbcPaymentRepository implements PaymentRepository {
                     .param("negotiatedId", rate == null ? null : rate.negotiatedRateId())
                     .param("negotiatedUntil", rate == null || rate.negotiatedUntil() == null ? null
                             : Sql.ts(rate.negotiatedUntil()))
+                    .param("absorbCardFee", l.absorbCardFee())
                     .update();
         }
         return true;
@@ -207,7 +208,7 @@ class JdbcPaymentRepository implements PaymentRepository {
                             Money.of(rs.getLong("tax_minor"), currency), rs.getString("tax_jurisdiction"),
                             Money.of(rs.getLong("shipping_tax_minor"), currency),
                             Money.of(rs.getLong("delivery_fee_minor"), currency),
-                            FeeKind.valueOf(rs.getString("fee_kind")), rate(rs));
+                            FeeKind.valueOf(rs.getString("fee_kind")), rate(rs), rs.getBoolean("absorb_card_fee"));
                     return new PaymentLine(line, rs.getObject("capture_id", UUID.class),
                             Money.of(rs.getLong("commission_minor"), currency),
                             Money.of(rs.getLong("fba_fee_minor"), currency), rs.getBoolean("shipping_to_platform"),

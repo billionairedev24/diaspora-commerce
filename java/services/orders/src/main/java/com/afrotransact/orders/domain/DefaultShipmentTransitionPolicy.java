@@ -17,7 +17,8 @@ import java.util.Set;
  *       confirmed / ready).</li>
  *   <li><b>Fulfilled by AfroTransact / AfroTransact Retail</b>: admins and fulfilment ops own every step; carriers
  *       and couriers still report the transit steps.</li>
- *   <li><b>Customers</b> may cancel a shipment until it is packed.</li>
+ *   <li><b>Customers</b> may cancel a delivery shipment until it is shipped (before {@code PICKED_UP}), and a pickup
+ *       shipment before it is ready ({@code PLACED}, {@code CONFIRMED}, {@code PACKED}).</li>
  *   <li><b>Carriers and couriers</b> only move forward: an event for an earlier step than the current one is ignored,
  *       never applied (a failed delivery may be re-attempted).</li>
  *   <li><b>Pre-order pickup points</b> (S264): the run's AfroTransact driver moves a PREORDER pickup shipment through
@@ -176,8 +177,10 @@ public final class DefaultShipmentTransitionPolicy implements ShipmentTransition
     private static Map<ShipmentStatus, Set<ShipmentStatus>> rules(ActorKind actor, FulfilmentType type,
                                                                   DeliveryMethod method) {
         return switch (actor) {
-            case CUSTOMER -> Map.of(ShipmentStatus.CANCELLED, EnumSet.of(ShipmentStatus.PLACED,
-                    ShipmentStatus.CONFIRMED));
+            case CUSTOMER -> Map.of(ShipmentStatus.CANCELLED,
+                    method == DeliveryMethod.PICKUP
+                            ? EnumSet.of(ShipmentStatus.PLACED, ShipmentStatus.CONFIRMED, ShipmentStatus.PACKED)
+                            : EnumSet.copyOf(BEFORE_PICKUP));
             case SYSTEM -> Map.of(ShipmentStatus.PLACED, EnumSet.of(ShipmentStatus.PENDING_PAYMENT),
                     ShipmentStatus.CANCELLED, EnumSet.of(ShipmentStatus.PENDING_PAYMENT));
             case SELLER -> type == FulfilmentType.SELLER_FULFILLED ? sellerSteps(method) : Map.of();

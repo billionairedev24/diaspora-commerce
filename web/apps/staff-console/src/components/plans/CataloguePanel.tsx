@@ -1,6 +1,6 @@
 'use client';
 
-import { CHARGE_KEYS, CHARGE_METRICS, type ChargeMetric, type ChargePolicy, chargePolicyLimits, chargePolicyOf, chargeTermsOf, formatBps, planFeatureList, type PlanVisibility, type StaffPlan, type StaffPlanEntitlements, staffPlanKeys, staffPlanQueries, staffQueries } from '@afrotransact/api-client';
+import { CHARGE_KEYS, CHARGE_METRICS, type ChargeMetric, type ChargePolicy, chargePolicyLimits, chargePolicyOf, chargeTermsOf, DEFAULT_AI_TIER_LIMITS, formatBps, planFeatureList, type PlanVisibility, type StaffAiTierLimits, staffKeys, type StaffPlan, type StaffPlanEntitlements, staffPlanKeys, staffPlanQueries, staffQueries } from '@afrotransact/api-client';
 import { DataTable, rowActionsColumn, useTableState } from '@afrotransact/data-table';
 import { Button, ConfirmDelete, Dialog, Select, Sheet, TextField, useToast } from '@afrotransact/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,6 +18,7 @@ import { sellerName } from '@/lib/names';
 import { useFeatures } from '@/lib/runtime-config';
 
 import { centsOf, dollarsOf, errorsOf, intOf, plansApi, STATUS_TONE, type T, usePlanRights } from './kit';
+import { buildPlanFeeScheduleDraft, PlanFeeSection, seedRatesForPlan } from './PlanFeeSection';
 
 type Editing = { mode: 'create' } | { mode: 'view'; plan: StaffPlan } | { mode: 'edit'; plan: StaffPlan } | { mode: 'prices'; plan: StaffPlan } | { mode: 'migrate'; plan: StaffPlan } | null;
 
@@ -79,6 +80,13 @@ function ChargeOrder({ t }: { t: T }) {
   );
 }
 
+function tierQuotaFor(tier: StaffPlanEntitlements['lolaTier'], limits: StaffAiTierLimits) {
+  if (tier === 'PRO') return limits.pro;
+  if (tier === 'GROWTH') return limits.growth;
+  if (tier === 'ESSENTIALS') return limits.essentials;
+  return { dailyMessages: 0, dailyWritings: 0 };
+}
+
 /** Create a plan, or edit its name, tagline, features, visibility and order (prices and trial are versioned: see PricesDialog). */
 function PlanDialog({ editing, onClose, t }: { editing: Editing; onClose: () => void; t: T }) {
   const qc = useQueryClient();
@@ -86,40 +94,91 @@ function PlanDialog({ editing, onClose, t }: { editing: Editing; onClose: () => 
   const { services } = useFeatures();
   const plan = editing?.mode === 'edit' ? editing.plan : null;
   const open = editing?.mode === 'create' || editing?.mode === 'edit';
+  const fees = useQuery({ ...staffQueries.fees(staffApi()), enabled: open });
+  const settingsQ = useQuery({ ...staffPlanQueries.settings(plansApi()), enabled: open });
+  const aiLimits = settingsQ.data?.aiLimits ?? DEFAULT_AI_TIER_LIMITS;
+  const baseSchedule = fees.data?.base ?? fees.data?.current ?? null;
   const [f, setF] = useState(() => ({
     code: '', kind: plan?.kind ?? 'SELLER', name: plan?.name ?? '', tagline: plan?.tagline ?? '', visibility: plan?.visibility ?? 'PUBLIC',
     sortOrder: String(plan?.sortOrder ?? 100), monthly: '', quarterly: '', annual: '', trialDays: '30',
-    unlimited: plan?.entitlements?.listingsUnlimited ?? false, listings: String(plan?.entitlements?.listings ?? 50), aiWriter: plan?.entitlements?.aiListingWriter ?? false,
-    lola: plan?.entitlements?.lolaTier ?? 'ESSENTIALS', bulkUpload: plan?.entitlements?.bulkUpload ?? false, imageLibrary: plan?.entitlements?.imageLibrary ?? false,
-    coupons: plan?.entitlements?.coupons ?? false,
+    unlimited: plan?.entitlements?.listingsUnlimited ?? false, listings: String(plan?.entitlements?.listings ?? 50),
+    lola: plan?.entitlements?.lolaTier ?? 'NONE', bulkUpload: plan?.entitlements?.bulkUpload ?? false, imageLibrary: plan?.entitlements?.imageLibrary ?? false,
+    coupons: plan?.entitlements?.coupons ?? false, absorbStripeFees: plan?.entitlements?.absorbStripeFees ?? false,
+    defaultRateText: null as string | null,
+    categoryRates: null as Record<string, string> | null,
     ...chargeFormOf(plan)
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const planKind = f.kind === 'PROVIDER' ? 'PROVIDER' : 'SELLER';
+  const seed = useMemo(() => seedRatesForPlan(baseSchedule, plan?.code ?? null, planKind), [baseSchedule, plan?.code, planKind]);
+  const effectiveDefaultRate = f.defaultRateText ?? seed.defaultRate;
+  const effectiveCategoryRates = useMemo(() => ({ ...seed.categories, ...(f.categoryRates ?? {}) }), [seed.categories, f.categoryRates]);
+  const canEditRates = Boolean(fees.data?.canConfigure && baseSchedule);
+  const ratesEdited = canEditRates && (
+    (f.defaultRateText !== null && f.defaultRateText.trim() !== seed.defaultRate)
+    || f.categoryRates !== null
+  );
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const cap = intOf(f.listings);
       if (!f.unlimited && (cap == null || Number.isNaN(cap) || cap < 0)) throw new Error(t('st.plans.badListings'));
       // Entitlements live in `limits` (the seller service enforces them); other keys stay as plan information.
       const seller = f.kind === 'SELLER';
       const policy = chargePolicyFrom(f);
       if (!policy) throw new Error(f.chargeThen !== 'CHARGE' && f.conditions.length === 0 ? t('st.plans.charges.needCondition') : t('st.plans.charges.badFree'));
-      const kept = Object.fromEntries(Object.entries(plan?.limits ?? {}).filter(([k]) => !(CHARGE_KEYS as readonly string[]).includes(k)));
-      const limits = { ...kept, ...chargePolicyLimits(policy), listings: f.unlimited ? 'unlimited' : String(cap), aiListingWriter: String(f.aiWriter), lolaTier: f.lola,
-        bulkUpload: String(seller && f.bulkUpload), imageLibrary: String(seller && f.imageLibrary), coupons: String(seller && f.coupons) };
+      let feeDraft: ReturnType<typeof buildPlanFeeScheduleDraft>['draft'] = null;
+      if (ratesEdited && fees.data && baseSchedule) {
+        const targetCode = (plan?.code ?? f.code).trim().toLowerCase();
+        const checked = buildPlanFeeScheduleDraft({
+          overview: fees.data,
+          base: baseSchedule,
+          planCode: targetCode,
+          planName: f.name.trim() || targetCode,
+          kind: planKind,
+          absorbStripeFees: f.absorbStripeFees,
+          defaultRateText: effectiveDefaultRate,
+          categoryRates: effectiveCategoryRates,
+          note: plan ? `Updated commission rates for ${f.name.trim() || targetCode}` : `Commission rates for ${f.name.trim() || targetCode}`,
+          now: new Date()
+        });
+        if (!checked.draft) {
+          setErrors(checked.errors);
+          throw new Error(t('st.plans.fees.fixRates'));
+        }
+        feeDraft = checked.draft;
+      }
+      const kept = Object.fromEntries(Object.entries(plan?.limits ?? {}).filter(([k]) => k !== 'aiListingWriter' && !(CHARGE_KEYS as readonly string[]).includes(k)));
+      const limits = {
+        ...kept, ...chargePolicyLimits(policy),
+        listings: f.unlimited ? 'unlimited' : String(cap), lolaTier: f.lola,
+        bulkUpload: String(seller && f.bulkUpload), imageLibrary: String(seller && f.imageLibrary), coupons: String(seller && f.coupons),
+        absorbStripeFees: String(f.absorbStripeFees)
+      };
       // The plan's feature list is derived from what it includes (the server does it too): nothing is typed.
       const meta = { name: f.name.trim(), tagline: f.tagline.trim() || null, features: [] as string[],
         visibility: f.visibility as PlanVisibility, sortOrder: intOf(f.sortOrder) ?? 100, limits };
-      if (plan) return plansApi().updatePlan(plan.code, meta, plan.rowVersion);
-      const prices = { monthlyCents: centsOf(f.monthly) ?? 0, quarterlyCents: centsOf(f.quarterly) ?? 0, annualCents: centsOf(f.annual) ?? 0, trialDays: intOf(f.trialDays) ?? 0 };
-      if ([prices.monthlyCents, prices.quarterlyCents, prices.annualCents, prices.trialDays].some(Number.isNaN)) throw new Error(t('st.plans.badAmount'));
-      return plansApi().createPlan({ ...meta, code: f.code.trim(), kind: f.kind as 'SELLER' | 'PROVIDER', prices });
+      const prices = !plan ? { monthlyCents: centsOf(f.monthly) ?? 0, quarterlyCents: centsOf(f.quarterly) ?? 0, annualCents: centsOf(f.annual) ?? 0, trialDays: intOf(f.trialDays) ?? 0 } : null;
+      if (prices && [prices.monthlyCents, prices.quarterlyCents, prices.annualCents, prices.trialDays].some(Number.isNaN)) throw new Error(t('st.plans.badAmount'));
+      const saved = plan
+        ? await plansApi().updatePlan(plan.code, meta, plan.rowVersion)
+        : await plansApi().createPlan({ ...meta, code: f.code.trim(), kind: planKind, prices: prices! });
+      if (feeDraft) {
+        try {
+          await staffApi().createFeeSchedule(feeDraft);
+        } catch (err) {
+          void qc.invalidateQueries({ queryKey: staffPlanKeys.plans() });
+          throw new Error(t('st.plans.fees.partialSaveError', { name: saved.name, detail: problemMessage(err) }));
+        }
+      }
+      return saved;
     },
     onSuccess: (p) => {
       void qc.invalidateQueries({ queryKey: staffPlanKeys.plans() });
+      void qc.invalidateQueries({ queryKey: staffKeys.fees() });
       toast.show(plan ? t('st.plans.saved', { name: p.name }) : t('st.plans.created', { name: p.name }));
       onClose();
     },
-    onError: (e) => setErrors(e instanceof Error && !('status' in e) ? { _: e.message } : errorsOf(e))
+    onError: (e) => setErrors((prev) => (Object.keys(prev).length ? prev : e instanceof Error && !('status' in e) ? { _: e.message } : errorsOf(e)))
   });
   const set = (k: keyof typeof f) => (e: { currentTarget: { value: string } }) => {
     const v = e.currentTarget.value;
@@ -131,7 +190,7 @@ function PlanDialog({ editing, onClose, t }: { editing: Editing; onClose: () => 
     save.mutate();
   };
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()} title={plan ? t('st.plans.editTitle', { name: plan.name }) : t('st.plans.createTitle')} width={560} closeLabel={t('st.plans.close')}>
+    <Sheet open={open} onOpenChange={(o) => !o && onClose()} title={plan ? t('st.plans.editTitle', { name: plan.name }) : t('st.plans.createTitle')} width={600} closeLabel={t('st.plans.close')}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-2">
         {!plan ? (
           <div className="grid grid-cols-1 gap-x-3 md:grid-cols-2">
@@ -169,20 +228,55 @@ function PlanDialog({ editing, onClose, t }: { editing: Editing; onClose: () => 
                 <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={f.coupons} onChange={(e) => setF((x) => ({ ...x, coupons: e.target.checked }))} />{t('st.plans.cap.coupons')}</label>
               </>
             ) : null}
-            <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={f.aiWriter} onChange={(e) => setF((x) => ({ ...x, aiWriter: e.target.checked }))} />{t('st.plans.aiWriter')}</label>
           </div>
-          <Select id="plan-lola" label={t('st.plans.lolaTier')} value={f.lola} onChange={set('lola')}
-            options={(['NONE', 'ESSENTIALS', 'GROWTH', 'PRO'] as const).map((v) => ({ value: v, label: t(`st.plans.lola.${v}`) }))} />
-          <div className="rounded-sm bg-surface-muted p-2 text-sm" aria-live="polite">
-            <strong className="block text-xs uppercase text-muted">{t('st.plans.membersSee')}</strong>
-            {planFeatureList({ listings: f.unlimited ? null : intOf(f.listings) ?? 0, listingsUnlimited: f.unlimited, aiListingWriter: f.aiWriter, lolaTier: f.lola,
-              bulkUpload: f.kind === 'SELLER' && f.bulkUpload, imageLibrary: f.kind === 'SELLER' && f.imageLibrary, coupons: f.kind === 'SELLER' && f.coupons }).join(' · ')}
-          </div>
+          {(() => {
+            const q = tierQuotaFor(f.lola, aiLimits);
+            const hasWriter = f.lola !== 'NONE' && q.dailyWritings > 0;
+            return (
+              <>
+                <Select id="plan-lola" label={t('st.plans.lolaTier')} value={f.lola} onChange={set('lola')}
+                  help={f.lola === 'NONE' ? t('st.plans.lolaNone') : t('st.plans.lolaHelp', { messages: q.dailyMessages, writings: q.dailyWritings })}
+                  options={(['NONE', 'ESSENTIALS', 'GROWTH', 'PRO'] as const).map((v) => ({ value: v, label: t(`st.plans.lola.${v}`) }))} />
+                <div className="rounded-sm bg-surface-muted p-2 text-sm" aria-live="polite">
+                  <strong className="block text-xs uppercase text-muted">{t('st.plans.membersSee')}</strong>
+                  {planFeatureList({
+                    listings: f.unlimited ? null : intOf(f.listings) ?? 0,
+                    listingsUnlimited: f.unlimited,
+                    aiListingWriter: hasWriter,
+                    lolaTier: f.lola,
+                    lolaDailyMessages: f.lola === 'NONE' ? 0 : q.dailyMessages,
+                    aiWriterDailyDrafts: f.lola === 'NONE' ? 0 : q.dailyWritings,
+                    bulkUpload: f.kind === 'SELLER' && f.bulkUpload,
+                    imageLibrary: f.kind === 'SELLER' && f.imageLibrary,
+                    coupons: f.kind === 'SELLER' && f.coupons,
+                    absorbStripeFees: f.absorbStripeFees
+                  }).join(' · ')}
+                </div>
+              </>
+            );
+          })()}
+        </fieldset>
+        <fieldset className="m-0 flex flex-col gap-3 rounded-md border border-border p-3">
+          <legend className="px-1 text-sm font-semibold">{t('st.plans.fees.section')}</legend>
+          <PlanCommissionSummary code={plan?.code ?? null} t={t} />
+          <PlanFeeSection
+            kind={planKind}
+            canEditRates={canEditRates}
+            categories={planKind === 'PROVIDER' ? (fees.data?.serviceCategories ?? []) : (fees.data?.categories ?? [])}
+            seed={seed}
+            defaultRate={effectiveDefaultRate}
+            categoryRates={effectiveCategoryRates}
+            absorbStripeFees={f.absorbStripeFees}
+            errors={errors}
+            onDefaultRateChange={(v) => setF((x) => ({ ...x, defaultRateText: v }))}
+            onCategoryRateChange={(cat, v) => setF((x) => ({ ...x, categoryRates: { ...(x.categoryRates ?? seed.categories), [cat]: v } }))}
+            onAbsorbChange={(checked) => setF((x) => ({ ...x, absorbStripeFees: checked }))}
+            t={t}
+          />
         </fieldset>
         <fieldset className="m-0 flex flex-col gap-3 rounded-md border border-border p-3">
           <legend className="px-1 text-sm font-semibold">{t('st.plans.charges')}</legend>
           <p className="m-0 text-xs text-muted">{t('st.plans.charges.help')}</p>
-          <PlanCommissionSummary code={plan?.code ?? null} t={t} />
           <ChargeOrder t={t} />
           <div className="grid grid-cols-1 gap-x-3 md:grid-cols-2">
             <TextField id="plan-free-months" label={t('st.plans.charges.free')} inputMode="numeric" value={f.freeMonths} error={errors['chargePolicy.freeMonths']} onChange={set('freeMonths')} />
@@ -345,6 +439,7 @@ function PlanViewSheet({ plan, onClose, onEdit, canEdit, t }: { plan: StaffPlan 
             {row(t('st.plans.annual'), money(plan.annualCents))}
             {row(t('st.plans.trialDays'), String(plan.trialDays))}
             {row(t('st.plans.allows'), allowsOf(plan.entitlements, t))}
+            {row(t('st.plans.fees.stripeCol'), plan.entitlements?.absorbStripeFees ? t('st.plans.fees.absorbedYes') : t('st.plans.fees.absorbedNo'))}
             {row(t('st.plans.charges.preview'), chargeTermsOf(plan.limits, plan.monthlyCents))}
             <PlanCommissionSummary code={plan.code} t={t} />
             {row(t('st.plans.col.subscribers'), String(plan.subscribers))}

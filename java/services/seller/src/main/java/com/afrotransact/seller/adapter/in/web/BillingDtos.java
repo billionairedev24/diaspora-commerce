@@ -12,6 +12,7 @@ import com.afrotransact.seller.application.PlanChangePreview;
 import com.afrotransact.seller.application.PlanFeePaymentService;
 import com.afrotransact.seller.application.PlanOffer;
 import com.afrotransact.seller.domain.PlanAssignment;
+import com.afrotransact.seller.domain.AiTierLimits;
 import com.afrotransact.seller.domain.ChargeGate;
 import com.afrotransact.seller.domain.FirstCharge;
 import com.afrotransact.seller.domain.Invoice;
@@ -51,26 +52,37 @@ final class BillingDtos {
     @Schema(name = "PlanEntitlements", description = "What a plan lets an organisation do; staff set them per plan. "
             + "A capability that is off is not offered to the plan's members at all")
     record EntitlementsView(@Schema(description = "The most live listings; null = unlimited") Long listings,
-                            boolean listingsUnlimited, boolean aiListingWriter,
+                            boolean listingsUnlimited,
+                            @Schema(description = "Derived strictly from lolaTier and platform AI limits")
+                            boolean aiListingWriter,
                             @Schema(allowableValues = {"NONE", "ESSENTIALS", "GROWTH", "PRO"},
                                     description = "What Lola, the seller assistant, can do; NONE = not included")
                             String lolaTier,
+                            @Schema(description = "Daily Lola assistant messages per seller account")
+                            int lolaDailyMessages,
+                            @Schema(description = "Daily AI listing writer drafts per seller account")
+                            int aiWriterDailyDrafts,
                             @Schema(description = "Listings can be uploaded in bulk") boolean bulkUpload,
                             @Schema(description = "The bulk image library is included") boolean imageLibrary,
                             @Schema(description = "Coupon codes for the seller's listings are included")
-                            boolean coupons) {
+                            boolean coupons,
+                            @Schema(description = "AfroTransact absorbs Stripe card processing fees out of commission")
+                            boolean absorbStripeFees) {
 
-        static EntitlementsView of(PlanEntitlements e) {
-            return new EntitlementsView(e.listings(), e.listings() == null, e.aiListingWriter(), e.lolaTier().name(),
-                    e.bulkUpload(), e.imageLibrary(), e.coupons());
+        static EntitlementsView of(PlanEntitlements e, AiTierLimits limits) {
+            AiTierLimits active = limits == null ? AiTierLimits.DEFAULT : limits;
+            return new EntitlementsView(e.listings(), e.listings() == null, e.aiListingWriter(active),
+                    e.lolaTier().name(), e.lolaDailyMessages(active), e.aiWriterDailyDrafts(active),
+                    e.bulkUpload(), e.imageLibrary(), e.coupons(), e.absorbStripeFees());
         }
     }
 
     @Schema(name = "OrganisationEntitlements", description = "The entitlements of an organisation's plan")
     record OrgEntitlementsResponse(String orgId, String planCode, String planName, EntitlementsView entitlements) {
 
-        static OrgEntitlementsResponse of(EntitlementsService.Entitlements e) {
-            return new OrgEntitlementsResponse(e.orgId(), e.planCode(), e.planName(), EntitlementsView.of(e.plan()));
+        static OrgEntitlementsResponse of(EntitlementsService.Entitlements e, AiTierLimits limits) {
+            return new OrgEntitlementsResponse(e.orgId(), e.planCode(), e.planName(),
+                    EntitlementsView.of(e.plan(), limits));
         }
     }
 
@@ -84,15 +96,16 @@ final class BillingDtos {
                         @Schema(description = "What the plan charges, in words (free months, conditions)")
                         String chargeTerms) {
 
-        static PlanResponse of(PlanOffer o) {
+        static PlanResponse of(PlanOffer o, AiTierLimits aiLimits) {
             var p = o.plan();
             List<PriceView> prices = new ArrayList<>();
             for (int i = 0; i < o.quotes().size(); i++) {
                 prices.add(PriceView.of(o.quotes().get(i), o.firstCharges().get(i), p.isFree()));
             }
+            PlanEntitlements ent = PlanEntitlements.of(p.limits());
             return new PlanResponse(p.code(), p.kind().name(), p.name(), p.tagline(), p.monthlyCents(), o.trialDays(),
-                    PlanEntitlements.of(p.limits()).featureList(), prices, p.version(), p.visibility().name(),
-                    p.limits(), EntitlementsView.of(PlanEntitlements.of(p.limits())), PlanChargePolicy.termsOf(p));
+                    ent.featureList(aiLimits), prices, p.version(), p.visibility().name(),
+                    p.limits(), EntitlementsView.of(ent, aiLimits), PlanChargePolicy.termsOf(p));
         }
     }
 
@@ -131,7 +144,7 @@ final class BillingDtos {
                            @Schema(description = "What the plan allows (listing cap, AI writer, Lola tier)")
                            EntitlementsView entitlements) {
 
-        static BillingResponse of(BillingOverview b) {
+        static BillingResponse of(BillingOverview b, AiTierLimits aiLimits) {
             Subscription s = b.subscription();
             PendingChange pending = s.pendingPlanCode() == null ? null : new PendingChange(s.pendingPlanCode(),
                     b.pendingPlan() == null ? null : b.pendingPlan().name(),
@@ -144,7 +157,7 @@ final class BillingDtos {
                     b.terms().creditBalanceCents(), b.terms().trialSource() == null ? null
                             : b.terms().trialSource().name(), b.terms().trialDaysOverride(),
                     b.terms().planFeeCollection().name(), ChargeGateView.of(b),
-                    EntitlementsView.of(PlanEntitlements.of(b.plan().limits())));
+                    EntitlementsView.of(PlanEntitlements.of(b.plan().limits()), aiLimits));
         }
     }
 

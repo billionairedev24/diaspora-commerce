@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { chargePolicyLimits, chargePolicyOf, chargeTermsOf } from '../src/staff-plans';
+import { entitlementsFrom } from '../src/mocks/staff/plans';
+import { chargePolicyLimits, chargePolicyOf, chargeTermsOf, planFeatureList } from '../src/staff-plans';
 
 describe('plan charge terms', () => {
   it('reads and writes the charge keys of a plan', () => {
@@ -19,5 +20,23 @@ describe('plan charge terms', () => {
     expect(chargeTermsOf({ chargeFreeMonths: '1', chargeThen: 'WAIVE_WHILE', chargeMatch: 'ALL', chargeClauses: 'ACTIVE_LISTINGS:20,GROSS_SALES:50000' }, 3900))
       .toBe('First month free, then $39/mo, free while you have 20 active listings and reach $500 in sales');
     expect(chargeTermsOf({ chargeFreeMonths: '3' }, 0)).toBe('No monthly fee — commission only');
+  });
+
+  it('lists Stripe processing fees included when absorbStripeFees is enabled and derives AI tightly from lolaTier', () => {
+    const e = entitlementsFrom({ listings: '50', lolaTier: 'ESSENTIALS', absorbStripeFees: 'true' });
+    expect(e.absorbStripeFees).toBe(true);
+    expect(e.aiListingWriter).toBe(false);
+    expect(planFeatureList(e)).toContain('Stripe processing fees included');
+    const plain = entitlementsFrom({ listings: '50' });
+    expect(plain.lolaTier).toBe('NONE');
+    expect(plain.aiListingWriter).toBe(false);
+    expect(plain.lolaDailyMessages).toBe(0);
+    expect(plain.aiWriterDailyDrafts).toBe(0);
+    expect(plain.absorbStripeFees).toBe(false);
+    expect(planFeatureList(plain)).not.toContain('Stripe processing fees included');
+    const growth = entitlementsFrom({ listings: '1000', lolaTier: 'GROWTH' });
+    expect(growth.aiListingWriter).toBe(true);
+    expect(growth.lolaDailyMessages).toBe(100);
+    expect(growth.aiWriterDailyDrafts).toBe(20);
   });
 });

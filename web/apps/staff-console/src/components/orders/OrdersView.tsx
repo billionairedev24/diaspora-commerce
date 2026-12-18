@@ -25,7 +25,7 @@ const STEPS: { title: string; who: string; what: string; screen: [string, string
 ];
 
 const LIFECYCLES: { label: string; states: [string, string][]; note: string }[] = [
-  { label: 'Shipment (package)', states: [['Placed', 'PLACED'], ['Confirmed', 'CONFIRMED'], ['Packed', 'PACKED'], ['Ready', 'READY'], ['Picked up', 'PICKED_UP'], ['In transit', 'IN_TRANSIT'], ['Out for delivery', 'OUT_FOR_DELIVERY'], ['Delivered', 'DELIVERED']], note: 'Customers cancel until it is packed. Delivery failed and returned are the other outcomes.' },
+  { label: 'Shipment (package)', states: [['Placed', 'PLACED'], ['Confirmed', 'CONFIRMED'], ['Packed', 'PACKED'], ['Ready', 'READY'], ['Picked up', 'PICKED_UP'], ['In transit', 'IN_TRANSIT'], ['Out for delivery', 'OUT_FOR_DELIVERY'], ['Delivered', 'DELIVERED']], note: 'Customers cancel until it is shipped. Delivery failed and returned are the other outcomes.' },
   { label: 'Order', states: [['Placed', 'PLACED'], ['In progress', 'IN_PROGRESS'], ['Completed', 'COMPLETED']], note: 'Worked out from its shipments. Cancelled when every shipment is cancelled.' },
   { label: 'Return', states: [['Requested', 'REQUESTED'], ['Approved', 'APPROVED'], ['In transit', 'IN_TRANSIT'], ['Received', 'RECEIVED'], ['Inspected', 'INSPECTED'], ['Refunded', 'REFUNDED']], note: 'Drop-off with a carrier label, or collected by a driver on a returns route.' }
 ];

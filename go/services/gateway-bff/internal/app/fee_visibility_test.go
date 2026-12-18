@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/port"
 )
 
@@ -33,5 +34,22 @@ func TestRefusedRateCardAndPlanFeesHideGracefully(t *testing.T) {
 	}
 	if string(raw) != "[]" {
 		t.Fatalf("plan fee deductions must serialise as [], got %s", raw)
+	}
+}
+
+type absorbingFees struct{ port.FeesClient }
+
+func (absorbingFees) EffectiveKind(context.Context, string, string, string, time.Time) (port.EffectiveFeesResponse, error) {
+	return port.EffectiveFeesResponse{
+		CommissionBps: 1000, CommissionSource: "PLAN", CardPctBps: 290, CardFixedMinor: 30, AbsorbStripeFees: true,
+	}, nil
+}
+
+func TestBookingTakeHomesZeroCardFeesWhenPlanAbsorbsStripeFees(t *testing.T) {
+	cards := []domain.BookingCard{{PriceMinor: 10_000, DepositMinor: 2_500, Currency: "USD"}}
+	bookingTakeHomes(context.Background(), absorbingFees{}, "org-1", time.Now(), cards)
+	th := cards[0].TakeHome
+	if th == nil || th.ConnectionFeeMinor != 1_000 || th.CardFeesMinor != 0 || th.KeepMinor != 9_000 {
+		t.Fatalf("absorbed take-home = %+v, want fee=1000 card=0 keep=9000", th)
 	}
 }

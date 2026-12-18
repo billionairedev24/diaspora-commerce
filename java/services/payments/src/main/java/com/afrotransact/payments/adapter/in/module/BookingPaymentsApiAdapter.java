@@ -114,7 +114,9 @@ class BookingPaymentsApiAdapter implements BookingPaymentsApi {
     public ConnectionFees connectionFees(String category, String orgId) {
         return entry.run(() -> {
             EffectiveFees f = fees.effective(FeeKind.SERVICE, category, orgId, null);
-            return new ConnectionFees(f.commissionBps(), f.commissionSource(), f.cardPctBps(), f.cardFixed().minor(),
+            int cardPct = f.absorbStripeFees() ? 0 : f.cardPctBps();
+            long cardFixed = f.absorbStripeFees() ? 0 : f.cardFixed().minor();
+            return new ConnectionFees(f.commissionBps(), f.commissionSource(), cardPct, cardFixed,
                     f.version(), f.currency(), f.kind().name());
         }, PaymentsFailures::map);
     }

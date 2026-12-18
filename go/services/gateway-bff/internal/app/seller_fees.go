@@ -161,7 +161,7 @@ func (s *sellerFeesImpl) version(ctx context.Context, orgID string, cats []strin
 	base := res[len(res)-1]
 	v := domain.SellerFeeVersion{Version: base.Version, EffectiveFrom: base.EffectiveFrom, DefaultCommissionBps: base.CommissionBps,
 		Categories: []domain.SellerFeeCategory{}, CardPctBps: base.CardPctBps, CardFixedMinor: base.CardFixedMinor, FbaPerUnitMinor: base.FbaPerUnitMinor,
-		ReverseCommissionOnRefund: base.ReverseCommissionOnRefund}
+		ReverseCommissionOnRefund: base.ReverseCommissionOnRefund, AbsorbStripeFees: base.AbsorbStripeFees}
 	for i, k := range cats {
 		r := res[i]
 		v.Categories = append(v.Categories, domain.SellerFeeCategory{Category: k, Label: domain.FeeCategoryLabel(k), CommissionBps: r.CommissionBps,

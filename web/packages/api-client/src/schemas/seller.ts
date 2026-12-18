@@ -1612,7 +1612,13 @@ export interface SaveProductDraftRequest {
 }
 
 export const ListingContextSchema = z.object({
-  aiListingWriter: z.object({ available: z.boolean(), reason: z.enum(['PLAN', 'ROLE']).nullable() }),
+  aiListingWriter: z.object({
+    available: z.boolean(),
+    reason: z.enum(['PLAN', 'ROLE', 'LIMIT']).nullable(),
+    dailyLimit: z.number().int().default(0),
+    used: z.number().int().default(0),
+    remaining: z.number().int().default(0)
+  }),
   moderated: z.boolean(),
   importLimits: z.object({
     maxFileBytes: z.number().int(),
@@ -2025,6 +2031,7 @@ export const SellerFeeVersionSchema = z.object({
   cardFixedMinor: z.number().int(),
   fbaPerUnitMinor: z.number().int(),
   reverseCommissionOnRefund: z.boolean(),
+  absorbStripeFees: z.boolean().default(false),
   /** The seller delivery fee of AfroTransact Delivery from your store (S255); null when the version has no delivery pricing. */
   deliveryFee: z
     .object({
@@ -2083,9 +2090,12 @@ export const PlanEntitlementsSchema = z.object({
   listingsUnlimited: z.boolean(),
   aiListingWriter: z.boolean(),
   lolaTier: z.enum(['NONE', 'ESSENTIALS', 'GROWTH', 'PRO']),
+  lolaDailyMessages: z.number().int().default(0),
+  aiWriterDailyDrafts: z.number().int().default(0),
   bulkUpload: z.boolean().default(false),
   imageLibrary: z.boolean().default(false),
-  coupons: z.boolean().default(false)
+  coupons: z.boolean().default(false),
+  absorbStripeFees: z.boolean().default(false)
 });
 export type PlanEntitlements = z.infer<typeof PlanEntitlementsSchema>;
 export const PlanSchema = z.object({

@@ -1508,7 +1508,8 @@ paths:
       summary: Draft a title, description and bullets with the AI listing writer
       description: |
         ai-gateway `POST /v1/ai/listing-writer` with the member's token. A draft for the seller to edit: nothing is
-        saved or published. 403 `PLAN_FEATURE_REQUIRED` when the plan doesn't include the writer.
+        saved or published. 403 `PLAN_FEATURE_REQUIRED` when the plan doesn't include the writer; 429 `AI_WRITER_LIMIT`
+        when the organisation's daily writing limit is reached.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/ListingWriterRequest'}}}
@@ -1517,6 +1518,7 @@ paths:
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/ValidationProblem'}
+        '429': {$ref: '#/components/responses/Problem'}
         '502': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
   /v1/seller/imports/template:
@@ -6022,10 +6024,13 @@ components:
       properties:
         aiListingWriter:
           type: object
-          required: [available, reason]
+          required: [available, reason, dailyLimit, used, remaining]
           properties:
             available: {type: boolean}
-            reason: {type: [string, 'null'], enum: [PLAN, ROLE, null], description: 'Why not: the plan lacks it, or the member may not use AI tools'}
+            reason: {type: [string, 'null'], enum: [PLAN, ROLE, LIMIT, null], description: 'Why not: plan, role permission, or daily quota reached'}
+            dailyLimit: {type: integer, description: Daily AI listing drafts included in the plan}
+            used: {type: integer, description: Drafts used today (UTC) by this organisation}
+            remaining: {type: integer, description: Drafts remaining today (UTC)}
         moderated: {type: boolean, description: New listings go to review before they are live ("Submit for review")}
         importLimits:
           type: object
@@ -6799,15 +6804,18 @@ components:
       description: >-
         What a plan lets an organisation do; staff set it per plan. A capability that is off is not offered to the plan's
         members at all. Null when the seller service did not say.
-      required: [listings, listingsUnlimited, aiListingWriter, lolaTier, bulkUpload, imageLibrary, coupons]
+      required: [listings, listingsUnlimited, aiListingWriter, lolaTier, lolaDailyMessages, aiWriterDailyDrafts, bulkUpload, imageLibrary, coupons, absorbStripeFees]
       properties:
         listings: {type: [integer, 'null'], format: int64, description: The most live listings; null = unlimited}
         listingsUnlimited: {type: boolean}
-        aiListingWriter: {type: boolean, description: The AI listing writer is included}
+        aiListingWriter: {type: boolean, description: Derived from lolaTier and configured daily writing quota (> 0)}
         lolaTier: {type: string, enum: [NONE, ESSENTIALS, GROWTH, PRO], description: 'What Lola, the seller assistant, can do; NONE = not included'}
+        lolaDailyMessages: {type: integer, description: Daily Lola chat messages allowed for this tier}
+        aiWriterDailyDrafts: {type: integer, description: Daily AI listing writer drafts allowed for this tier}
         bulkUpload: {type: boolean, description: Listings can be uploaded in bulk}
         imageLibrary: {type: boolean, description: The bulk image library is included}
         coupons: {type: boolean, description: Coupon codes for the seller's listings are included}
+        absorbStripeFees: {type: boolean, description: AfroTransact absorbs Stripe card processing fees out of commission}
     BillingPaymentMethod:
       type: object
       required: [id, kind, brand, last4, expMonth, expYear, bankName, accountType, verified, receivesPayouts, isDefault, label]
@@ -7192,7 +7200,7 @@ components:
         status: {type: string, enum: [SCHEDULED, ACTIVE, ENDED, EXPIRED]}
     SellerRateCard:
       type: object
-      required: [kind, version, effectiveFrom, planCode, planName, other, categories, negotiated]
+      required: [kind, version, effectiveFrom, planCode, planName, absorbStripeFees, other, categories, negotiated]
       description: What the organisation pays on one kind of line now (PRODUCT commission, SERVICE connection fee), with sources
       properties:
         kind: {type: string, enum: [PRODUCT, SERVICE]}
@@ -7200,6 +7208,7 @@ components:
         effectiveFrom: {type: string, format: date-time}
         planCode: {type: [string, 'null']}
         planName: {type: [string, 'null']}
+        absorbStripeFees: {type: boolean, description: AfroTransact absorbs Stripe card processing fees for this plan}
         other: {$ref: '#/components/schemas/SellerAppliedRate'}
         categories: {type: array, items: {$ref: '#/components/schemas/SellerAppliedRate'}}
         negotiated: {type: array, items: {$ref: '#/components/schemas/SellerNegotiatedRate'}}
@@ -7483,7 +7492,7 @@ components:
         negotiatedUntil: {type: [string, 'null'], format: date-time, description: 'Source OVERRIDE: when the negotiated rate ends'}
     SellerFeeVersion:
       type: object
-      required: [version, effectiveFrom, defaultCommissionBps, categories, cardPctBps, cardFixedMinor, fbaPerUnitMinor, reverseCommissionOnRefund, deliveryFee]
+      required: [version, effectiveFrom, defaultCommissionBps, categories, cardPctBps, cardFixedMinor, fbaPerUnitMinor, reverseCommissionOnRefund, absorbStripeFees, deliveryFee]
       properties:
         version: {type: integer}
         effectiveFrom: {type: string, format: date-time}
@@ -7493,6 +7502,7 @@ components:
         cardFixedMinor: {type: integer, format: int64, description: 'Card fee estimate per charge, fixed part'}
         fbaPerUnitMinor: {type: integer, format: int64, description: 'FBA pick, pack and ship fee per unit'}
         reverseCommissionOnRefund: {type: boolean, description: Refunds give back the commission on the refunded amount}
+        absorbStripeFees: {type: boolean, description: AfroTransact absorbs Stripe card processing fees out of commission for this plan}
         deliveryFee:
           oneOf: [{$ref: '#/components/schemas/SellerDeliveryFee'}, {type: 'null'}]
           description: The seller delivery fee of AfroTransact Delivery from your store (S255); null when the version has no delivery pricing

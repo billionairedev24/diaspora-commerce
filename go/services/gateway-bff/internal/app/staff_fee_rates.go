@@ -56,7 +56,8 @@ func planChecks(plans []jobj, current *domain.FeeScheduleView) ([]domain.FeePlan
 		}
 		kind := strings.ToUpper(firstNonEmpty(jstr(p, "kind"), "SELLER"))
 		fp := domain.FeePlan{Code: code, Kind: kind, Name: firstNonEmpty(jstr(p, "name"), domain.PlanName(code)),
-			Status: strings.ToUpper(jstr(p, "status")), Visibility: strings.ToUpper(jstr(p, "visibility"))}
+			Status: strings.ToUpper(jstr(p, "status")), Visibility: strings.ToUpper(jstr(p, "visibility")),
+			AbsorbStripeFees: boolean(p, "entitlements.absorbStripeFees") || strings.EqualFold(jstr(p, "limits.absorbStripeFees"), "true")}
 		text, adv := domain.AdvertisedFee(features)
 		fp.FeatureText, fp.Advertised = strPtr(text), adv
 		if current != nil {
@@ -300,7 +301,7 @@ func (s *staffFeesImpl) Calculate(ctx context.Context, c *domain.Caller, orgID, 
 	out := domain.FeeRateQuote{OrgID: orgID, Kind: kind, Category: category, CategoryLabel: domain.FeeCategoryLabel(category), Bps: e.CommissionBps,
 		Source: strings.ToUpper(firstNonEmpty(e.CommissionSource, domain.RateSourceDefault)), PlanCode: strPtr(e.PlanCode), PlanName: planNameOf(e.PlanCode),
 		NegotiatedRateID: strPtr(e.NegotiatedRateID), NegotiatedUntil: e.NegotiatedUntil, Version: e.Version, ExampleSaleMinor: feeExampleSaleMinor,
-		ExampleFeeMinor: domain.PercentOf(feeExampleSaleMinor, e.CommissionBps)}
+		ExampleFeeMinor: domain.PercentOf(feeExampleSaleMinor, e.CommissionBps), AbsorbStripeFees: e.AbsorbStripeFees}
 	if name, ok := s.namesOf(ctx, sc, []string{orgID})[orgID]; ok {
 		out.OrgName = &name
 	}

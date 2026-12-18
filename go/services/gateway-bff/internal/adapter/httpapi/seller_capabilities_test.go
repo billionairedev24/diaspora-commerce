@@ -45,4 +45,12 @@ func TestPlanCapabilitiesDecideWhatASellerCanUse(t *testing.T) {
 	if r := b2.do("GET", "/v1/seller/coupons", nil); r.status == 403 {
 		t.Fatalf("a plan with coupons must reach them: %d %s", r.status, r.body)
 	}
+
+	// A plan with lolaTier NONE exposes no AI capabilities at all (bot and writer both hidden and refused).
+	bff3, b3 := sellerSetup(t, testkit.Options{})
+	bff3.Upstreams.SetSellerPlan("seller_none")
+	noneSess := b3.do("GET", "/v1/seller/session", nil).json(t)
+	if len(toStrings(noneSess["capabilities"])) != 0 {
+		t.Fatalf("NONE plan capabilities = %v, want empty", noneSess["capabilities"])
+	}
 }

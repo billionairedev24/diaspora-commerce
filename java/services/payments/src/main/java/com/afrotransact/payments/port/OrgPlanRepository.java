@@ -1,5 +1,6 @@
 package com.afrotransact.payments.port;
 
+import java.util.Map;
 import java.util.Optional;
 
 import com.afrotransact.payments.domain.OrgPlan;
@@ -14,4 +15,13 @@ public interface OrgPlanRepository {
      * the same moment. Returns whether it was stored.
      */
     boolean upsertIfNewer(OrgPlan plan);
+
+    /** Cached per-plan Stripe fee absorption flags (`planCode` lower-case -> boolean). */
+    default Map<String, Boolean> absorptions() {
+        return Map.of();
+    }
+
+    /** Upserts the latest per-plan Stripe fee absorption flags for offline fallback. */
+    default void saveAbsorptions(Map<String, Boolean> map) {
+    }
 }
