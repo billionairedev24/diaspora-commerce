@@ -173,8 +173,6 @@
   "pdp.shipsFrom": "Se envía desde",
   "pdp.soldBy": "Vendido por",
   "pdp.returns": "Devoluciones",
-  "pdp.payment": "Pago",
-  "pdp.secure": "Transacción segura",
   "pdp.image": "Imagen {n} de {total}",
   "pdp.variants": "Opciones",
   "pdp.notFound": "No encontramos ese producto.",

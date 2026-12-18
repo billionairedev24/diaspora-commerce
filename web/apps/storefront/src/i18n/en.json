@@ -166,8 +166,6 @@
   "pdp.shipsFrom": "Ships from",
   "pdp.soldBy": "Sold by",
   "pdp.returns": "Returns",
-  "pdp.payment": "Payment",
-  "pdp.secure": "Secure transaction",
   "pdp.image": "Image {n} of {total}",
   "pdp.variants": "Options",
   "pdp.notFound": "We couldn’t find that product.",

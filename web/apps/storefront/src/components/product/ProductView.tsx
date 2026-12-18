@@ -347,8 +347,6 @@ export function ProductView({ atin }: { atin: string }) {
             <dd className={styles.sellerName}>{data.soldBy}</dd>
             <dt>{t('pdp.returns')}</dt>
             <dd>{data.returnsPolicy}</dd>
-            <dt>{t('pdp.payment')}</dt>
-            <dd>{t('pdp.secure')}</dd>
           </dl>
         </aside>
       </div>

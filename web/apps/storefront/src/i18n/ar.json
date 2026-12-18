@@ -173,8 +173,6 @@
   "pdp.shipsFrom": "يُشحن من",
   "pdp.soldBy": "يبيعه",
   "pdp.returns": "المرتجعات",
-  "pdp.payment": "الدفع",
-  "pdp.secure": "معاملة آمنة",
   "pdp.image": "الصورة {n} من {total}",
   "pdp.variants": "الخيارات",
   "pdp.notFound": "لم نتمكن من العثور على هذا المنتج.",
