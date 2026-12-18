@@ -291,10 +291,10 @@ func StaffNavigation(a StaffAccess, badges map[string]int) []StaffNavGroup {
 }
 
 // dormantWithoutDrivers are the modules that belong to drivers and runs: with no driver app (DRIVER_APP_ENABLED off) staff
-// deliver from the Delivery module, so these stay reachable (pickup points, quotes already asked for) but are labelled.
+// deliver from the Delivery module, so these stay reachable (pickup points) but are labelled. Delivery quotes are not here: shoppers
+// ask for them whether or not a driver app is in use, so the queue is always in use.
 var dormantWithoutDrivers = map[string]string{
-	"dispatch":           "Driver routes are not used for now: AfroTransact admins deliver from Delivery. Pickup points are still managed here.",
-	DeliveryQuotesModule: "Not used for now. Quotes already asked for can still be answered here.",
+	"dispatch": "Driver routes are not used for now: AfroTransact admins deliver from Delivery. Pickup points are still managed here.",
 }
 
 // MarkDormant labels the driver and run modules when no driver app is in use.

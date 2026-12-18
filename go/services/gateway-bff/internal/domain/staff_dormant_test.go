@@ -15,12 +15,12 @@ func TestDriverModulesAreLabelledDormantAndNothingIsHidden(t *testing.T) {
 			got[m.Key] = m
 		}
 	}
-	for _, key := range []string{"dispatch", DeliveryQuotesModule} {
+	for _, key := range []string{"dispatch"} {
 		if m, ok := got[key]; !ok || !m.Dormant || m.Description == "" {
 			t.Fatalf("%s stays reachable and is labelled dormant: %+v", key, m)
 		}
 	}
-	for _, key := range []string{DeliveryModule, "orders"} {
+	for _, key := range []string{DeliveryModule, DeliveryQuotesModule, "orders"} {
 		if m, ok := got[key]; !ok || m.Dormant {
 			t.Fatalf("%s is in use: %+v", key, m)
 		}
