@@ -82,6 +82,19 @@ func TestDeliverabilityOutsideMarketAndWithinStateReach(t *testing.T) {
 		t.Fatalf("expected dynamic Austin 50mi copy with ZIP, got %q", v.Issue)
 	}
 
+	// STATE-level reach (e.g. TX 50mi) must use full state name and never format "within 50 miles of TX".
+	eval.d.GeoReach = fakeReachClient{areas: []port.GeoReachArea{{Kind: "STATE", Name: "TX", RadiusMiles: 50, State: "TX", Country: "US"}}}
+	_, stateHint, verdicts := eval.evaluate(context.Background(), &domain.Caller{}, []deliveryTarget{
+		{Key: "offer-state", Fulfilment: domain.FulfilledByAfroTransact},
+	})
+	if stateHint != "in Texas (within 50 miles of participating stores)" {
+		t.Fatalf("stateHint = %q", stateHint)
+	}
+	if strings.Contains(verdicts["offer-state"].Issue, "miles of TX") {
+		t.Fatalf("unexpected TX phrasing: %q", verdicts["offer-state"].Issue)
+	}
+	eval.d.GeoReach = fakeReachClient{areas: []port.GeoReachArea{{Kind: "CITY", Name: "Austin, TX", RadiusMiles: 50, State: "TX", Country: "US"}}}
+
 	// Inside TX but beyond 50-mile local seller radius (Dallas vs Austin = ~182 miles).
 	eval.d.Location = stubDeliverabilityLocation{loc: domain.DeliveryLocation{ZIP: "75201", City: "Dallas", State: "TX", Serviceable: true}}
 	eval.d.GeoZip = func(context.Context, string) (port.GeoAddress, error) {

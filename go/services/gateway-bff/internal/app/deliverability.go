@@ -160,10 +160,10 @@ func (e *deliverabilityEvaluator) coverageHint(ctx context.Context, country stri
 	}
 	cityAreas := make([]string, 0, len(areas))
 	for _, a := range areas {
-		if strings.EqualFold(a.Kind, "CITY") || len(areas) == 1 {
-			if a.RadiusMiles > 0 && a.Name != "" {
+		if strings.EqualFold(a.Kind, "CITY") && a.Name != "" {
+			if a.RadiusMiles > 0 {
 				cityAreas = append(cityAreas, fmt.Sprintf("within %.0f miles of %s", a.RadiusMiles, a.Name))
-			} else if a.Name != "" {
+			} else {
 				cityAreas = append(cityAreas, "in the "+a.Name+" area")
 			}
 		}
@@ -174,7 +174,36 @@ func (e *deliverabilityEvaluator) coverageHint(ctx context.Context, country stri
 	if len(cityAreas) > 1 {
 		return strings.Join(cityAreas, ", ")
 	}
+	regionNames := make(map[string]string)
 	if hasMC && strings.EqualFold(mc.Status, "LIVE") {
+		for _, r := range mc.Regions {
+			if strings.EqualFold(r.Status, "LIVE") && r.Code != "" && r.Name != "" {
+				regionNames[strings.ToUpper(strings.TrimSpace(r.Code))] = r.Name
+			}
+		}
+	}
+	stateLabels := make([]string, 0, len(areas))
+	for _, a := range areas {
+		if !strings.EqualFold(a.Kind, "STATE") {
+			continue
+		}
+		stCode := strings.ToUpper(strings.TrimSpace(firstNonEmpty(a.State, a.Name)))
+		name := firstNonEmpty(regionNames[stCode], a.Name, stCode)
+		if name == "" {
+			continue
+		}
+		if a.RadiusMiles > 0 && len(areas) == 1 {
+			return fmt.Sprintf("in %s (within %.0f miles of participating stores)", name, a.RadiusMiles)
+		}
+		stateLabels = append(stateLabels, name)
+	}
+	if len(stateLabels) == 1 {
+		return "in " + stateLabels[0]
+	}
+	if len(stateLabels) > 1 {
+		return "in " + strings.Join(stateLabels, ", ")
+	}
+	if len(regionNames) > 0 {
 		var liveStates []string
 		for _, r := range mc.Regions {
 			if strings.EqualFold(r.Status, "LIVE") && r.Name != "" {
@@ -303,7 +332,11 @@ func (e *deliverabilityEvaluator) evaluate(ctx context.Context, c *domain.Caller
 					// Confirm key exists (0 charge is still free self-shipping if key is present).
 					if _, offered := selfShipOrgs[t.SellerOrgID]; !selfShipEnabled || !offered {
 						no := false
-						out[t.Key] = deliverabilityVerdict{Deliverable: &no, Issue: notDeliverableMsg(""), CoverageHint: hint}
+						out[t.Key] = deliverabilityVerdict{
+							Deliverable:  &no,
+							Issue:        fmt.Sprintf("Not available for standard shipping to %s.", where),
+							CoverageHint: hint,
+						}
 						continue
 					}
 				}

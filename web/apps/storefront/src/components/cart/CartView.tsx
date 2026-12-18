@@ -28,6 +28,8 @@ function Line({ line, pkg }: { line: CartLine; pkg: CartPackage }) {
   const fmt = useFormatters();
   const t = useT();
   const m = useCartMutation();
+  const { deliveryQuotes } = useFeatures();
+  const [arrangedOpen, setArrangedOpen] = useState(false);
   const low = line.stockStatus === 'LOW_STOCK';
   const out = line.stockStatus === 'OUT_OF_STOCK';
   return (
@@ -82,7 +84,28 @@ function Line({ line, pkg }: { line: CartLine; pkg: CartPackage }) {
             |
           </span>
           <Link href={searchHref({ department: line.department })}>{t('cart.compare')}</Link>
+          {line.deliverable === false && deliveryQuotes && (
+            <>
+              <span className="sep" aria-hidden>
+                |
+              </span>
+              <button
+                type="button"
+                className="link-button"
+                aria-expanded={arrangedOpen}
+                onClick={() => setArrangedOpen((v) => !v)}
+                data-testid="cart-line-request-arranged"
+              >
+                {t('pdp.requestArranged')}
+              </button>
+            </>
+          )}
         </div>
+        {line.deliverable === false && deliveryQuotes && arrangedOpen && (
+          <div className={styles.lineArranged}>
+            <ArrangedShipmentPanel lines={[{ variantAtin: line.lineId, quantity: line.quantity }]} />
+          </div>
+        )}
       </div>
       <div className={styles.linePrice}>
         <strong className={styles.linePriceMain}>{fmt.money(line.lineTotalMinor)}</strong>
@@ -117,14 +140,15 @@ function PreorderPackage({ pkg }: { pkg: CartPackage & { preorder: NonNullable<C
 function Package({ pkg, n, total }: { pkg: CartPackage; n: number; total: number }) {
   const fmt = useFormatters();
   const t = useT();
+  const hasDeliverable = pkg.lines.some((l) => l.deliverable !== false);
   return (
     <section className={styles.package} aria-labelledby={`pkg-${pkg.packageId}`} data-testid="cart-package">
       <div className={styles.packageHead}>
         {/* A date only from a real window (seller handling, ship-from, the shopper's place); otherwise the method alone. */}
         <h2 id={`pkg-${pkg.packageId}`} className={styles.packageTitle} data-testid="cart-package-title">
-          {hasDeliveryWindow(pkg.delivery) ? t('cart.arrives', { eta: pkg.delivery.label }) : t('cart.deliveryTitle')}
+          {hasDeliverable && hasDeliveryWindow(pkg.delivery) ? t('cart.arrives', { eta: pkg.delivery.label }) : t('cart.deliveryTitle')}
         </h2>
-        {deliveryWindowNeedsPlace(pkg.delivery) && (
+        {hasDeliverable && deliveryWindowNeedsPlace(pkg.delivery) && (
           <span className={styles.packageMeta} data-testid="cart-package-date-note">
             {t('cart.deliveryDateAtCheckout')}
           </span>
@@ -133,21 +157,23 @@ function Package({ pkg, n, total }: { pkg: CartPackage; n: number; total: number
           {total > 1 ? `${pkg.heading} · ${t('cart.package', { n, total })}` : pkg.heading}
         </span>
       </div>
-      <ul className={styles.options} aria-label={t('cart.deliveryOptions')}>
-        <li className={styles.optionsLabel}>{t('cart.deliveryOptions')}:</li>
-        {pkg.deliveryOptions.map((o) => (
-          <li key={o.key}>
-            {o.eta ? `${o.label} — ${o.eta}` : o.label}
-          </li>
-        ))}
-        <li>({t('cart.chooseAtCheckout')})</li>
-      </ul>
-      {pkg.fulfilment === 'AFROTRANSACT_DELIVERY' && (
+      {hasDeliverable && (
+        <ul className={styles.options} aria-label={t('cart.deliveryOptions')}>
+          <li className={styles.optionsLabel}>{t('cart.deliveryOptions')}:</li>
+          {pkg.deliveryOptions.map((o) => (
+            <li key={o.key}>
+              {o.eta ? `${o.label} — ${o.eta}` : o.label}
+            </li>
+          ))}
+          <li>({t('cart.chooseAtCheckout')})</li>
+        </ul>
+      )}
+      {hasDeliverable && pkg.fulfilment === 'AFROTRANSACT_DELIVERY' && (
         <p className={styles.nudge} data-testid="local-delivery-note">
           {t('ld.cartNote', { city: pkg.seller.city || pkg.shipsFrom })}
         </p>
       )}
-      {pkg.freeShippingNudge && (
+      {hasDeliverable && pkg.freeShippingNudge && (
         <p className={styles.nudge}>
           <CheckCircle weight="fill" aria-hidden /> {t('cart.nudge', { amount: fmt.money(pkg.freeShippingNudge.remainingMinor), seller: pkg.seller.name })}
         </p>
@@ -303,7 +329,9 @@ export function CartView() {
               {undeliverableLines.length > 0 && (
                 <div className={styles.undeliverableBanner} role="alert" data-testid="cart-undeliverable-banner">
                   <p className={styles.undeliverableBannerText}>
-                    {t('cart.undeliverableBanner', { count: undeliverableLines.length, where })}
+                    {launched.deliveryQuotes
+                      ? t('cart.undeliverableBanner', { count: undeliverableLines.length, where })
+                      : t('cart.undeliverableBannerNoQuotes', { count: undeliverableLines.length, where })}
                   </p>
                   {launched.deliveryQuotes && (
                     <div className={styles.undeliverableBannerActions}>

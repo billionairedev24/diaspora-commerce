@@ -198,9 +198,15 @@ describe('product and cart deliverability + arranged shipment opt-in', () => {
     expect(await screen.findByTestId('cart-undeliverable-banner')).toHaveTextContent(
       /1 item can’t be delivered to your address \(Beverly Hills, CA\)/
     );
+    expect(screen.getByTestId('cart-request-arranged')).toBeInTheDocument();
+    expect(screen.getByTestId('cart-line-request-arranged')).toBeInTheDocument();
     expect(screen.getByTestId('cart-line-undeliverable')).toHaveTextContent('Not available for delivery to 90210.');
     expect(screen.getByRole('button', { name: 'Proceed to checkout' })).toBeDisabled();
     expect(screen.getByTestId('cart-checkout-blocked')).toBeInTheDocument();
+
+    // Clicking the per-line arranged shipment action opens the quote request form right on that line.
+    await user.click(screen.getByTestId('cart-line-request-arranged'));
+    expect(await screen.findByTestId('arranged-shipment-panel')).toBeInTheDocument();
 
     // Unchecking the undeliverable item re-enables checkout for the remaining deliverable item.
     await user.click(screen.getByRole('checkbox', { name: /Include in checkout: Smoked Catfish/ }));
