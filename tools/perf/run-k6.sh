@@ -7,6 +7,7 @@
 #   tools/perf/run-k6.sh search
 #   K6_VUS=50 K6_DURATION=2m tools/perf/run-k6.sh search
 #   PERF_BEARER_TOKEN=… tools/perf/run-k6.sh gateway-readonly
+#   K6_PROFILE=spike K6_VUS=300 tools/perf/run-k6.sh journey      (load, stress, spike, soak, breakpoint, smoke)
 #
 # Requires: k6 (https://grafana.com/docs/k6/latest/set-up/install-k6/)
 set -euo pipefail
@@ -29,10 +30,10 @@ if [[ ! -f "$SCRIPT" ]]; then
   exit 2
 fi
 
-export GATEWAY_BFF_URL SEARCH_URL PERF_MARKET PERF_ZIP PERF_SEARCH_Q PERF_BEARER_TOKEN
+export GATEWAY_BFF_URL SEARCH_URL PERF_MARKET PERF_ZIP PERF_SEARCH_Q PERF_BEARER_TOKEN K6_PROFILE K6_HOLD K6_RATE_MAX
 export K6_VUS="${K6_VUS:-$PERF_VUS}"
 export K6_DURATION="${K6_DURATION:-$PERF_DURATION}"
 
-echo "==> k6 scenario=$SCENARIO vus=$K6_VUS duration=$K6_DURATION"
+echo "==> k6 scenario=$SCENARIO profile=${K6_PROFILE:-n/a} vus=$K6_VUS duration=$K6_DURATION"
 echo "    gateway=$GATEWAY_BFF_URL search=$SEARCH_URL"
 exec k6 run "$SCRIPT" "${@:2}"

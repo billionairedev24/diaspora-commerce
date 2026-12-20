@@ -45,6 +45,7 @@ One page per alert (below), plus operational procedures. Every alert's `runbook_
 | [AI spend and MCP access](ai-spend-and-mcp-access.md) | the daily AI ceiling, the private MCP server |
 | [Settings in the staff console](settings.md) | where every platform setting lives, who calculates sales tax (our rules or Stripe Tax), finding a transfer in Stripe |
 | [Tax provider cutover](tax-provider-cutover.md) | moving from our rules to Stripe Tax or Avalara later |
+| [Load testing](load-testing.md) | choosing and running smoke, load, stress, spike, soak, breakpoint, race and other performance tests with k6, JMeter, ab, hey and wrk; how to read the results |
 | [Delivery quotes](delivery-quotes.md) | an address is too far for standard delivery: how the shopper asks, how customer care agrees an amount, how the order carries it, SLA and escalation |
 | [Maintenance mode](maintenance-mode.md) | turn on the maintenance page before planned work, what it pauses, how to clear it without the console |
 | [Selling approvals](selling-approvals.md), [Application review workflow](application-review-workflow.md) | seller and category approvals, queues, SLAs |

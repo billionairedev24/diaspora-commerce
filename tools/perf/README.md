@@ -34,6 +34,8 @@ PERF_AB_CONCURRENCY=40
 
 Run `make seed` before search/home scenarios if the index and catalog are empty.
 
+> The full guide (which test to run for which question, commands, pass criteria) is [docs/runbooks/load-testing.md](../../docs/runbooks/load-testing.md).
+
 ## k6
 
 ```bash
@@ -42,11 +44,25 @@ tools/perf/run-k6.sh gateway-readonly   # /healthz + GET /v1/home
 tools/perf/run-k6.sh search             # GET /v1/search
 
 K6_VUS=30 K6_DURATION=2m tools/perf/run-k6.sh search
+
+# the shopper journey under a load profile: smoke, load, stress, spike, soak, breakpoint
+K6_PROFILE=load K6_VUS=100 tools/perf/run-k6.sh journey
 ```
 
 Scenarios are under [`k6/scenarios/`](k6/scenarios/). Add a new file `my-scenario.js` and pass `run-k6.sh my-scenario`.
 
 Makefile shortcuts: `make perf-k6 SCENARIO=search`, `make perf-k6-smoke`.
+
+## Apache JMeter
+
+```bash
+brew install jmeter                                   # needs Java 17+
+JM_THREADS=100 JM_RAMP=120 JM_DURATION=900 tools/perf/run-jmeter.sh
+make perf-jmeter
+```
+
+The plan is [`jmeter/shopper-journey.jmx`](jmeter/shopper-journey.jmx) (home, search, product); every setting is a `-J` property, so the plan is never edited to
+change the load. The HTML dashboard is written to `tools/perf/results/jmeter-<time>/report/`.
 
 ## Apache Bench
 

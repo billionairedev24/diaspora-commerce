@@ -23,7 +23,7 @@ CONFTEST     ?= $(shell command -v conftest 2>/dev/null || echo $(HOME)/go/bin/c
 .PHONY: supply-chain-check help db-reset upup-infra down logs ps reset apps-up apps-down mobile docs-up secrets-check stripe-setup \
         java-verify go-verify verify tools dev-up dev-down dev-status dev-logs dev-restart web dev-links repair-orgs reindex-search \
         taxonomy-check category-tax-verify helm-lint gitops-render rules dashboards observability-check \
-        env-check render tf-check security coverage smoke-carriers perf-k6 perf-k6-smoke perf-ab perf-hey perf-wrk \
+        env-check render tf-check security coverage smoke-carriers perf-k6 perf-k6-smoke perf-k6-profile perf-jmeter perf-ab perf-hey perf-wrk \
         web-dev web-build backlog tax-gate-sweep seed seed-test seed-check smoke smoke-test mobile-lan lan-env mobile-adb-reverse mobile-android-device \
         mobile-ios-device mobile-apk mobile-brand mobile-hero db-release-1 release-1-check go-monolith go-monolith-run go-monolith-image \
         status restart preflight core-db core-build core-run local-test
@@ -262,6 +262,12 @@ perf-k6: ## k6 load test (SCENARIO=smoke|gateway-readonly|search; K6_VUS, K6_DUR
 
 perf-k6-smoke: ## k6 quick health smoke (~15s, 5 VUs)
 	tools/perf/run-k6.sh smoke
+
+perf-k6-profile: ## k6 shopper journey under a load profile (PROFILE=smoke|load|stress|spike|soak|breakpoint; K6_VUS = peak users)
+	K6_PROFILE=$(PROFILE) tools/perf/run-k6.sh journey
+
+perf-jmeter: ## Apache JMeter shopper journey (JM_THREADS, JM_RAMP, JM_DURATION; report in tools/perf/results)
+	tools/perf/run-jmeter.sh
 
 perf-ab: ## Apache Bench on gateway home + search (PERF_AB_REQUESTS, PERF_AB_CONCURRENCY)
 	tools/perf/run-ab.sh

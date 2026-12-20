@@ -72,3 +72,6 @@ docs/backlog/jira-preview.md
 
 # Local agent worktrees and settings
 .claude/
+
+# Load test results (tools/perf)
+tools/perf/results/

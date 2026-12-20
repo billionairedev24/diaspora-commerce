@@ -1,6 +1,6 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { gateway, authHeaders, readLoadOptions, standardThresholds } from '../lib/env.js';
+import { gateway, market, zip, authHeaders, readLoadOptions, standardThresholds } from '../lib/env.js';
 
 const load = readLoadOptions(10, '30s');
 
