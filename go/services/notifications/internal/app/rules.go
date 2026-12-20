@@ -225,12 +225,20 @@ var DefaultEventRules = map[string][]EventRule{
 			IDField: "customerId", When: hasPreorder, Enrich: enrichPreorderConfirmed},
 	},
 	// Delivery quotes (listing rules D20): the shopper is told when customer care agreed an amount (with the pay link back
-	// to checkout) or declined. orders.delivery-quote.requested / assigned / escalated / expired send nothing here: staff
-	// find their cases in the Delivery quotes queue.
+	// to checkout) or declined. orders.delivery-quote.requested / expired send nothing to the shopper; the staff events
+	// (new-request, assigned, escalated) go to the people the orders service names, below.
 	"orders.delivery-quote.ready": {{Topic: TopicOrders, Template: "delivery_quote.ready", Channels: chEmail,
 		Recipient: RecipientUser, IDField: "customerId", Enrich: enrichDeliveryQuoteReady}},
 	"orders.delivery-quote.declined": {{Topic: TopicOrders, Template: "delivery_quote.declined", Channels: chEmail,
 		Recipient: RecipientUser, IDField: "customerId", Enrich: enrichDeliveryQuoteDeclined}},
+	// Staff (the people named in recipientUserIds, set up in the delivery quote settings): a shopper asked for a quote, a request was
+	// assigned to them, or it was escalated. English only, like the other staff emails.
+	"orders.delivery-quote.new-request": {{Topic: TopicOrders, Template: "staff.delivery_quote.new", Channels: chEmail,
+		Recipient: RecipientUsers, IDField: "recipientUserIds", Enrich: enrichStaffQuote}},
+	"orders.delivery-quote.assigned": {{Topic: TopicOrders, Template: "staff.delivery_quote.assigned", Channels: chEmail,
+		Recipient: RecipientUsers, IDField: "recipientUserIds", Enrich: enrichStaffQuote}},
+	"orders.delivery-quote.escalated": {{Topic: TopicOrders, Template: "staff.delivery_quote.escalated", Channels: chEmail,
+		Recipient: RecipientUsers, IDField: "recipientUserIds", Enrich: enrichStaffQuote}},
 	// Pre-orders (S270–S275): missed delivery date → refund or new date.
 	"orders.preorder.delivery_missed": {{Topic: TopicOrders, Template: "preorder.delivery_missed", Channels: chEmail,
 		Recipient: RecipientUser, IDField: "customerId", Enrich: enrichPreorderMissed}},
@@ -611,6 +619,17 @@ func enrichStaffApplication(d map[string]any, l Links) {
 	}[str(d, "reason")]
 	setDefault(d, "headline", "needs your review")
 	d["applicationUrl"] = join(l.StaffConsole, "/applications?open="+url.QueryEscape(str(d, "applicationId")))
+}
+
+// enrichStaffQuote fills the staff delivery quote emails: the reference, the place, who it is with and a link to the case.
+func enrichStaffQuote(d map[string]any, l Links) {
+	setDefault(d, "reference", str(d, "quoteId"))
+	setDefault(d, "place", "an address outside the delivery area")
+	d["note"] = str(d, "note")
+	if lvl, ok := integer(d, "escalationLevel"); ok {
+		d["level"] = lvl
+	}
+	d["quoteUrl"] = join(l.StaffConsole, "/delivery-quotes?open="+url.QueryEscape(str(d, "quoteId")))
 }
 
 func deadline(d map[string]any) string {

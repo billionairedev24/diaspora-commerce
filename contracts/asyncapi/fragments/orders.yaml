@@ -28,6 +28,7 @@ channels:
       ordersDeliveryQuoteExpired: {$ref: '#/components/messages/ordersDeliveryQuoteExpired'}
       ordersDeliveryQuoteAssigned: {$ref: '#/components/messages/ordersDeliveryQuoteAssigned'}
       ordersDeliveryQuoteEscalated: {$ref: '#/components/messages/ordersDeliveryQuoteEscalated'}
+      ordersDeliveryQuoteNewRequest: {$ref: '#/components/messages/ordersDeliveryQuoteNewRequest'}
 operations:
   publishOrdersOrderEvents:
     action: send
@@ -169,6 +170,11 @@ components:
     ordersDeliveryQuoteAssigned:
       name: orders.delivery-quote.assigned
       title: 'Staff: a quote request was assigned to you (claimed for you, taken over or auto-assigned); recipientUserIds says who'
+      headers: {$ref: '#/components/schemas/EventHeaders'}
+      payload: {$ref: '#/components/schemas/OrdersDeliveryQuoteAssignment'}
+    ordersDeliveryQuoteNewRequest:
+      name: orders.delivery-quote.new-request
+      title: 'Staff: a shopper asked for a delivery quote; recipientUserIds are the people set up to hear about new requests (else everyone who may agree quotes)'
       headers: {$ref: '#/components/schemas/EventHeaders'}
       payload: {$ref: '#/components/schemas/OrdersDeliveryQuoteAssignment'}
     ordersDeliveryQuoteEscalated:

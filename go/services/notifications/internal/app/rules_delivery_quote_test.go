@@ -44,7 +44,7 @@ func TestDeliveryQuoteEventsEmailTheShopper(t *testing.T) {
 
 	// Redelivery of staff events sends nothing.
 	n.reqs = nil
-	for _, typ := range []string{"orders.delivery-quote.requested", "orders.delivery-quote.assigned", "orders.delivery-quote.escalated", "orders.delivery-quote.expired"} {
+	for _, typ := range []string{"orders.delivery-quote.requested", "orders.delivery-quote.expired"} {
 		handle(t, ing, typ, map[string]any{"quoteId": "q", "reference": "DQ-1", "customerId": "cust-1"})
 	}
 	if len(n.reqs) != 0 {

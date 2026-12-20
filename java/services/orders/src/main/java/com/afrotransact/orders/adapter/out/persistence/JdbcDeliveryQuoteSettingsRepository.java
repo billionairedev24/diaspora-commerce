@@ -23,7 +23,7 @@ class JdbcDeliveryQuoteSettingsRepository implements DeliveryQuoteSettingsReposi
             select sla_business_days, due_soon_percent, unassigned_after_hours, level2_after_hours, auto_assign,
                 round_robin_cursor, level1_role, level1_user_ids, level2_role, level2_user_ids, min_amount_minor,
                 max_amount_minor, validity_hours, requests_per_hour, duplicate_window_minutes, updated_by_name,
-                updated_at
+                updated_at, notify_new_role, notify_new_user_ids
             from delivery_quote_settings where id = 1""";
 
     private final JdbcClient jdbc;
@@ -51,7 +51,8 @@ class JdbcDeliveryQuoteSettingsRepository implements DeliveryQuoteSettingsReposi
                 update delivery_quote_settings set sla_business_days = :sla, due_soon_percent = :soon,
                     unassigned_after_hours = :untaken, level2_after_hours = :l2, auto_assign = :auto,
                     level1_role = :r1, level1_user_ids = cast(:u1 as text[]), level2_role = :r2,
-                    level2_user_ids = cast(:u2 as text[]), min_amount_minor = :min, max_amount_minor = :max,
+                    level2_user_ids = cast(:u2 as text[]), notify_new_role = :rn,
+                    notify_new_user_ids = cast(:un as text[]), min_amount_minor = :min, max_amount_minor = :max,
                     validity_hours = :validity, requests_per_hour = :rate, duplicate_window_minutes = :dup,
                     updated_by_id = :actor, updated_by_name = :name, updated_at = :at
                 where id = 1
@@ -60,7 +61,8 @@ class JdbcDeliveryQuoteSettingsRepository implements DeliveryQuoteSettingsReposi
                 .param("untaken", s.unassignedAfterHours()).param("l2", s.level2AfterHours())
                 .param("auto", s.autoAssign().name()).param("r1", s.level1().roleKey())
                 .param("u1", s.level1().userIds().toArray(String[]::new)).param("r2", s.level2().roleKey())
-                .param("u2", s.level2().userIds().toArray(String[]::new)).param("min", s.minAmountMinor())
+                .param("u2", s.level2().userIds().toArray(String[]::new)).param("rn", s.notifyNew().roleKey())
+                .param("un", s.notifyNew().userIds().toArray(String[]::new)).param("min", s.minAmountMinor())
                 .param("max", s.maxAmountMinor()).param("validity", s.validityHours())
                 .param("rate", s.requestsPerHour()).param("dup", s.duplicateWindowMinutes())
                 .param("actor", actorId).param("name", actorName).param("at", Sql.ts(at)).update();
@@ -95,7 +97,8 @@ class JdbcDeliveryQuoteSettingsRepository implements DeliveryQuoteSettingsReposi
                 new QuoteTarget(rs.getString("level1_role"), array(rs, "level1_user_ids")),
                 new QuoteTarget(rs.getString("level2_role"), array(rs, "level2_user_ids")), rs.getLong("min_amount_minor"),
                 rs.getLong("max_amount_minor"), rs.getInt("validity_hours"), rs.getInt("requests_per_hour"),
-                rs.getInt("duplicate_window_minutes"), rs.getString("updated_by_name"), Sql.instant(rs, "updated_at"));
+                rs.getInt("duplicate_window_minutes"), rs.getString("updated_by_name"), Sql.instant(rs, "updated_at"),
+                new QuoteTarget(rs.getString("notify_new_role"), array(rs, "notify_new_user_ids")));
     }
 
     private static List<String> array(ResultSet rs, String column) throws SQLException {

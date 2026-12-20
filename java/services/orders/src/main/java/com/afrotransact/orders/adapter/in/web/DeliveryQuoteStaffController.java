@@ -107,7 +107,7 @@ class DeliveryQuoteStaffController {
         QuoteSettings next = new QuoteSettings(body.slaBusinessDays(), body.dueSoonPercent(),
                 body.unassignedAfterHours(), body.level2AfterHours(), body.autoAssign(), null, body.level1(),
                 body.level2(), body.minAmountMinor(), body.maxAmountMinor(), body.validityHours(),
-                body.requestsPerHour(), body.duplicateWindowMinutes(), null, null);
+                body.requestsPerHour(), body.duplicateWindowMinutes(), null, null, body.notifyNew());
         return SettingsResponse.of(settings.update(next, body.reason(), body.actorName()));
     }
 
@@ -136,13 +136,15 @@ class DeliveryQuoteStaffController {
     record SettingsRequest(int slaBusinessDays, int dueSoonPercent, int unassignedAfterHours, int level2AfterHours,
                            AutoAssign autoAssign, QuoteTarget level1, QuoteTarget level2, long minAmountMinor,
                            long maxAmountMinor, int validityHours, int requestsPerHour, int duplicateWindowMinutes,
+                           QuoteTarget notifyNew,
                            @NotBlank @Size(max = 500) String reason, @Size(max = 200) String actorName) {
     }
 
     @Schema(name = "DeliveryQuoteSettings")
     record SettingsResponse(int slaBusinessDays, int dueSoonPercent, int unassignedAfterHours, int level2AfterHours,
                             AutoAssign autoAssign, QuoteTarget level1, QuoteTarget level2, List<String> level1People,
-                            List<String> level2People, long minAmountMinor, long maxAmountMinor, int validityHours,
+                            List<String> level2People, QuoteTarget notifyNew, List<String> notifyNewPeople,
+                            long minAmountMinor, long maxAmountMinor, int validityHours,
                             int requestsPerHour, int duplicateWindowMinutes, String updatedByName, Instant updatedAt,
                             List<Change> changes) {
 
@@ -150,7 +152,7 @@ class DeliveryQuoteStaffController {
             QuoteSettings s = c.settings();
             return new SettingsResponse(s.slaBusinessDays(), s.dueSoonPercent(), s.unassignedAfterHours(),
                     s.level2AfterHours(), s.autoAssign(), s.level1(), s.level2(), c.level1People(),
-                    c.level2People(), s.minAmountMinor(), s.maxAmountMinor(), s.validityHours(), s.requestsPerHour(),
+                    c.level2People(), s.notifyNew(), c.notifyNewPeople(), s.minAmountMinor(), s.maxAmountMinor(), s.validityHours(), s.requestsPerHour(),
                     s.duplicateWindowMinutes(), s.updatedByName(), s.updatedAt(), c.changes().stream()
                     .map(x -> new Change(x.actorName(), x.reason(), x.changedAt())).toList());
         }

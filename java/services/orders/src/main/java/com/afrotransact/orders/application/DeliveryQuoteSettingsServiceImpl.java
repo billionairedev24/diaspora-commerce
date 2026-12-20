@@ -53,6 +53,7 @@ class DeliveryQuoteSettingsServiceImpl implements DeliveryQuoteSettingsService {
         }
         checkTarget("level1", next.level1(), problems);
         checkTarget("level2", next.level2(), problems);
+        checkTarget("notifyNew", next.notifyNew(), problems);
         if (!problems.isEmpty()) {
             throw new OrdersRuleViolation("orders.invalid-quote-settings", "Fix the highlighted settings: "
                     + String.join("; ", problems.values()));
@@ -63,7 +64,7 @@ class DeliveryQuoteSettingsServiceImpl implements DeliveryQuoteSettingsService {
         QuoteSettings stored = new QuoteSettings(next.slaBusinessDays(), next.dueSoonPercent(),
                 next.unassignedAfterHours(), next.level2AfterHours(), next.autoAssign(), before.roundRobinCursor(),
                 next.level1(), next.level2(), next.minAmountMinor(), next.maxAmountMinor(), next.validityHours(),
-                next.requestsPerHour(), next.duplicateWindowMinutes(), by, Instant.now(clock));
+                next.requestsPerHour(), next.duplicateWindowMinutes(), by, Instant.now(clock), next.notifyNew());
         repo.save(stored, actor.subject(), by, reason.trim(), before, Instant.now(clock));
         return describe(repo.load());
     }
@@ -81,7 +82,7 @@ class DeliveryQuoteSettingsServiceImpl implements DeliveryQuoteSettingsService {
     }
 
     private Current describe(QuoteSettings s) {
-        return new Current(s, people(s.level1()), people(s.level2()), repo.changes(AUDIT_ROWS));
+        return new Current(s, people(s.level1()), people(s.level2()), people(s.notifyNew()), repo.changes(AUDIT_ROWS));
     }
 
     private List<String> people(QuoteTarget t) {

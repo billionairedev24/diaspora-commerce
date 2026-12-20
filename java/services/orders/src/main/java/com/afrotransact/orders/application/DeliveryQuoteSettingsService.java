@@ -17,8 +17,9 @@ public interface DeliveryQuoteSettingsService {
     /**
      * @param level1People names of the people (and role holders) level 1 goes to
      * @param level2People the same for level 2
+     * @param notifyNewPeople the same for who is emailed when a request arrives
      */
     record Current(QuoteSettings settings, List<String> level1People, List<String> level2People,
-                   List<Change> changes) {
+                   List<String> notifyNewPeople, List<Change> changes) {
     }
 }

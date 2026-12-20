@@ -2514,6 +2514,12 @@ components:
           type: array
           items:
             type: string
+        notifyNew:
+          $ref: '#/components/schemas/QuoteTarget'
+        notifyNewPeople:
+          type: array
+          items:
+            type: string
         minAmountMinor:
           type: integer
           format: int64
@@ -2572,6 +2578,8 @@ components:
         level1:
           $ref: '#/components/schemas/QuoteTarget'
         level2:
+          $ref: '#/components/schemas/QuoteTarget'
+        notifyNew:
           $ref: '#/components/schemas/QuoteTarget'
         minAmountMinor:
           type: integer

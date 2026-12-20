@@ -325,7 +325,8 @@ func deliveryQuoteSettingsResource() *staffResource {
 					fieldOf("Level 2 after the service level plus", displayValue(num(o, "level2AfterHours"))+" hours", "text")}},
 				{Title: "Escalation", Fields: []domain.DetailField{
 					fieldOf("Level 1", target(o, "level1", "level1People"), "text"), fieldOf("Level 2", target(o, "level2", "level2People"), "text")}},
-				{Title: "Handing out requests", Fields: []domain.DetailField{fieldOf("Auto-assignment", mode[jstr(o, "autoAssign")], "text")}},
+				{Title: "Handing out requests", Fields: []domain.DetailField{fieldOf("Auto-assignment", mode[jstr(o, "autoAssign")], "text"),
+					fieldOf("Emailed when a shopper asks for a quote", strings.Replace(target(o, "notifyNew", "notifyNewPeople"), "Nobody set", "Everyone who may agree quotes", 1), "text")}},
 				{Title: "Amounts and validity", Fields: []domain.DetailField{
 					fieldOf("Smallest amount", domain.Money(int64(num(o, "minAmountMinor"))), "text"), fieldOf("Largest amount", domain.Money(int64(num(o, "maxAmountMinor"))), "text"),
 					fieldOf("A quote can be used for", displayValue(num(o, "validityHours"))+" hours", "text")}},
@@ -369,20 +370,27 @@ func quoteSettingsForm(o jobj) domain.Form {
 		f.Value = num2(at(o, key+"Minor")) / 100
 		return numberField(f, 0, 10000)
 	}
+	// Who is emailed when a shopper asks for a quote: a role and/or a person, like the escalation levels. Empty: everyone who may agree quotes.
+	newPerson := withLookup(ff("notifyNewPerson", "Told of new requests: person", "text", false), lookupStaff)
+	if ids, ok := at(o, "notifyNew.userIds").([]any); ok && len(ids) > 0 {
+		newPerson = withValue(newPerson, ids[0])
+	}
+	newRole := withValue(ff("notifyNewRole", "Told of new requests: role (everyone holding it)", "text", false), at(o, "notifyNew.roleKey"))
+	newRole.Help = "A role key such as platform.customer_support. Leave both empty and everyone who may agree quotes is emailed."
 	fields := []domain.FormField{
 		num("slaBusinessDays", "A request is answered within, business days", "Monday to Friday, 1 to 10.", 10),
 		withValue(numberField(ff("dueSoonPercent", "Due soon after this percent of the time", "number", true), 1, 99), at(o, "dueSoonPercent")),
 		num("unassignedAfterHours", "Escalate a request nobody has taken after, hours", "Counted from when it was asked.", 720),
 		num("level2AfterHours", "Level 2 this many hours after the service level ends", "", 720),
 		withValue(withOptions(ff("autoAssign", "Auto-assignment", "select", true), []domain.FieldOption{{Value: "NONE", Label: "Off: cases wait in the pool"}, {Value: "ROUND_ROBIN", Label: "Round robin"}, {Value: "LEAST_LOADED", Label: "Least loaded"}}), at(o, "autoAssign")),
-		role(1), person(1), role(2), person(2),
+		role(1), person(1), role(2), person(2), newRole, newPerson,
 		dollars("minAmount", "Smallest amount an admin may agree (US dollars)"), dollars("maxAmount", "Largest amount an admin may agree (US dollars)"),
 		num("validityHours", "A quote can be used for, hours", "The shopper's pay link stops working after this.", 720),
 		num("requestsPerHour", "Requests per shopper per hour", "Stops one person flooding the queue.", 100),
 		num("duplicateWindowMinutes", "A repeat of the same cart and address returns the same request for, minutes", "", 1440),
 		reasonField(),
 	}
-	keys := []string{"slaBusinessDays", "dueSoonPercent", "unassignedAfterHours", "level2AfterHours", "autoAssign", "level1Role", "level1Person", "level2Role", "level2Person",
+	keys := []string{"slaBusinessDays", "dueSoonPercent", "unassignedAfterHours", "level2AfterHours", "autoAssign", "level1Role", "level1Person", "level2Role", "level2Person", "notifyNewRole", "notifyNewPerson",
 		"minAmount", "maxAmount", "validityHours", "requestsPerHour", "duplicateWindowMinutes"}
 	return domain.Form{Title: "Delivery quotes: SLA, escalation and amounts", SubmitLabel: "Save",
 		Intro:  "Level 1 comes before level 2. Every role and person must exist and be active. The change is recorded with your reason and what it was before.",
@@ -405,8 +413,15 @@ func saveQuoteSettings(ctx context.Context, sc staffCtx, _ jobj, v jobj, _ strin
 		}
 		return t
 	}
+	notifyNew := jobj{"userIds": []string{}}
+	if role := strings.TrimSpace(vs(v, "notifyNewRole")); role != "" {
+		notifyNew["roleKey"] = role
+	}
+	if p := strings.TrimSpace(vs(v, "notifyNewPerson")); p != "" {
+		notifyNew["userIds"] = []string{p}
+	}
 	body := jobj{"slaBusinessDays": int64(vn(v, "slaBusinessDays")), "dueSoonPercent": int64(vn(v, "dueSoonPercent")), "unassignedAfterHours": int64(vn(v, "unassignedAfterHours")),
-		"level2AfterHours": int64(vn(v, "level2AfterHours")), "autoAssign": vs(v, "autoAssign"), "level1": target(1), "level2": target(2),
+		"level2AfterHours": int64(vn(v, "level2AfterHours")), "autoAssign": vs(v, "autoAssign"), "level1": target(1), "level2": target(2), "notifyNew": notifyNew,
 		"minAmountMinor": int64(math.Round(vn(v, "minAmount") * 100)), "maxAmountMinor": int64(math.Round(vn(v, "maxAmount") * 100)),
 		"validityHours": int64(vn(v, "validityHours")), "requestsPerHour": int64(vn(v, "requestsPerHour")), "duplicateWindowMinutes": int64(vn(v, "duplicateWindowMinutes")),
 		"reason": vs(v, "reason"), "actorName": firstNonEmpty(strings.TrimSpace(sc.me.FirstName+" "+sc.me.LastName), sc.me.Email)}

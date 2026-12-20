@@ -278,6 +278,9 @@ class DeliveryQuoteDeskServiceImpl implements DeliveryQuoteDeskService {
     public void handOut(String id) {
         DeliveryQuote q = quotes.lockById(id).orElse(null);
         QuoteSettings s = settingsRepo.load();
+        if (q != null) {
+            announceNew(q, s);
+        }
         if (q == null || q.assigned() || s.autoAssign() == AutoAssign.NONE) {
             return;
         }
@@ -301,6 +304,22 @@ class DeliveryQuoteDeskServiceImpl implements DeliveryQuoteDeskService {
                 "Assigned to " + pick.name() + " (auto-assignment: " + s.autoAssign().name().toLowerCase(Locale.ROOT)
                 .replace('_', ' ') + ")");
         notifyAssigned(next, "AUTO_ASSIGNED", "Auto-assignment", null);
+    }
+
+    /**
+     * Tells staff a shopper is waiting: the people set up for new requests, else everyone who may agree quotes. An unreachable
+     * directory sends nothing; the request is in the queue either way.
+     */
+    private void announceNew(DeliveryQuote q, QuoteSettings s) {
+        List<StaffPerson> who = s.notifyNew().empty()
+                ? safe(() -> directory.withPermission(OrdersPermissions.QUOTES_AGREE)).orElse(List.of())
+                : resolveTargets(s.notifyNew());
+        if (who.isEmpty()) {
+            return;
+        }
+        events.publish(QuoteEvents.NEW_REQUEST, OrdersEvents.AGGREGATE, q.id(), new QuoteEvents.Assignment(q.id(),
+                q.reference(), q.snapshot().place().summary(), "A shopper asked for a delivery quote", null, "Shopper",
+                who.stream().map(StaffPerson::id).toList(), 0, null, Instant.now(clock)));
     }
 
     @Override

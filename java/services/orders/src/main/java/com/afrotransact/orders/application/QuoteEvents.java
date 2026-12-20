@@ -16,6 +16,8 @@ public final class QuoteEvents {
     public static final String EXPIRED = "orders.delivery-quote.expired";
     /** Staff: a request was assigned to you (or taken over, or auto-assigned). */
     public static final String ASSIGNED = "orders.delivery-quote.assigned";
+    /** Staff: a shopper asked for a quote (to the people set up to hear about new requests). */
+    public static final String NEW_REQUEST = "orders.delivery-quote.new-request";
     /** Staff: a request was escalated to you. */
     public static final String ESCALATED = "orders.delivery-quote.escalated";
 

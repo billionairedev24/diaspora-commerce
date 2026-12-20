@@ -19,17 +19,20 @@ import java.util.Map;
  * @param maxAmountMinor       largest amount staff may agree
  * @param validityHours        how long an agreed quote can be used (default 48)
  * @param requestsPerHour      how many requests one shopper may start per hour (rate limit)
+ * @param notifyNew            who is emailed when a request arrives (nobody set: everyone who may agree quotes)
  * @param duplicateWindowMinutes a repeat of the same cart and address inside this window returns the same request
  */
 public record QuoteSettings(int slaBusinessDays, int dueSoonPercent, int unassignedAfterHours, int level2AfterHours,
                             AutoAssign autoAssign, String roundRobinCursor, QuoteTarget level1, QuoteTarget level2,
                             long minAmountMinor, long maxAmountMinor, int validityHours, int requestsPerHour,
-                            int duplicateWindowMinutes, String updatedByName, Instant updatedAt) {
+                            int duplicateWindowMinutes, String updatedByName, Instant updatedAt,
+                            QuoteTarget notifyNew) {
 
     public QuoteSettings {
         autoAssign = autoAssign == null ? AutoAssign.NONE : autoAssign;
         level1 = level1 == null ? QuoteTarget.NOBODY : level1;
         level2 = level2 == null ? QuoteTarget.NOBODY : level2;
+        notifyNew = notifyNew == null ? QuoteTarget.NOBODY : notifyNew;
     }
 
     /** How a new request is handed out. */
@@ -93,6 +96,6 @@ public record QuoteSettings(int slaBusinessDays, int dueSoonPercent, int unassig
     public QuoteSettings withCursor(String cursor) {
         return new QuoteSettings(slaBusinessDays, dueSoonPercent, unassignedAfterHours, level2AfterHours, autoAssign,
                 cursor, level1, level2, minAmountMinor, maxAmountMinor, validityHours, requestsPerHour,
-                duplicateWindowMinutes, updatedByName, updatedAt);
+                duplicateWindowMinutes, updatedByName, updatedAt, notifyNew);
     }
 }
