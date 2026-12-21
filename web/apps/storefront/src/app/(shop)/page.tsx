@@ -1,5 +1,6 @@
 import { type Metadata } from 'next';
 
+import { CommunityTable } from '@/components/home/CommunityTable';
 import { DepartmentShelf } from '@/components/home/DepartmentShelf';
 import { Hero } from '@/components/home/Hero';
 import { HomeBlocks } from '@/components/home/HomeBlocks';
@@ -33,6 +34,8 @@ export default async function HomePage() {
   const policy = await getIndexingPolicy();
   const dynamic = home.version === 2;
   const preorderPlaced = home.blocks.some((b) => b.type === 'preorders');
+  const communities = dynamic ? home.blocks.find((b) => b.type === 'community-tiles') : undefined;
+  const body = communities ? home.blocks.filter((b) => b !== communities) : home.blocks;
   const heroPhoto = home.hero.some((s) => isRealPhoto(s.imageUrl));
   return (
     <>
@@ -42,8 +45,9 @@ export default async function HomePage() {
       <Hero slides={home.hero} flat={dynamic} />
       {nav ? <DepartmentShelf departments={launchedNavigation(nav, features()).all} /> : null}
       {dynamic ? null : <Tiles tiles={home.tiles} />}
+      {communities ? <CommunityTable block={communities} /> : null}
       {/* No Suspense fallback: everything is already fetched, and a skeleton that is swapped for the real modules is a layout shift. */}
-      <HomeBlocks blocks={home.blocks} lcpTiles={dynamic && !heroPhoto} />
+      <HomeBlocks blocks={body} lcpTiles={dynamic && !heroPhoto} />
       {home.visit ? <HomeVisitMemory window={home.visit.window} seen={home.visit.seen} deterministic={home.visit.deterministic ?? false} /> : null}
     </>
   );

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { ChipGroup } from '../form/ChipGroup';
-
 import { type Period } from './PeriodSelect';
 
 /** A report range: the last 7 / 30 / 90 days, or any start and end day (YYYY-MM-DD, inclusive). */

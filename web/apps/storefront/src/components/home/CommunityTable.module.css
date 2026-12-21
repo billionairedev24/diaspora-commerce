@@ -1,0 +1,11 @@
+.table { display: flex; flex-direction: column; gap: var(--at-space-3, 12px); max-width: var(--at-page-max, 1400px); margin-inline: auto; padding: var(--at-space-5, 20px) var(--at-space-4, 16px) 0; }
+.title { margin: 0; font-size: 1.375rem; font-weight: 700; text-wrap: balance; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 40px; padding: 0 16px; border: 1px solid var(--at-color-border); border-radius: 999px; background: var(--at-color-surface); color: var(--at-color-text); font: inherit; font-size: 0.9375rem; cursor: pointer; }
+.chip:hover { border-color: var(--at-color-text); }
+.chip[aria-pressed='true'] { background: var(--at-color-text); border-color: var(--at-color-text); color: var(--at-color-surface); font-weight: 600; }
+.chip:focus-visible { outline: 3px solid var(--at-color-focus, currentColor); outline-offset: 2px; }
+.banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 20px 24px; border-radius: 12px; background: var(--at-color-surface-alt, var(--at-color-surface)); border: 1px solid var(--at-color-border); }
+.bannerTitle { margin: 0; font-size: 1.25rem; }
+.bannerText { margin: 4px 0 0; color: var(--at-color-text-muted, inherit); }
+.cta { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; background: var(--at-color-text); color: var(--at-color-surface); font-weight: 600; text-decoration: none; }

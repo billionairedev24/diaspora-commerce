@@ -34,7 +34,7 @@ describe('Home (module summaries)', () => {
     await screen.findByRole('region', { name: 'Sales' });
     await userEvent.click(screen.getByRole('button', { name: '7 days' }));
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Sales' })).getByText('Last 7 days')).toBeInTheDocument());
-    expect(window.localStorage.getItem('at.sc.home.period')).toBe('7');
+    expect(window.localStorage.getItem('at.sc.home.period')).toBe(JSON.stringify({ kind: 'preset', days: '7' }));
   });
 
   it('shows only the modules the role may open', async () => {

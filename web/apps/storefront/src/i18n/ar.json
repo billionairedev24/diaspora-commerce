@@ -2213,5 +2213,11 @@
   "legal.doc.paymentsTermsSellersOnly": "شروط الدفع للبائعين",
   "home.brandHero.subSellers": "يعرض البائعون المستقلون ما لديهم هنا.",
   "home.sellBand.bodySellers": "افتح حساب بائع لعرض منتجاتك على المتسوقين في مجتمعك.",
-  "ship.carrierFallback": "شركات الشحن الوطنية المزوّدة بالتتبع"
+  "ship.carrierFallback": "شركات الشحن الوطنية المزوّدة بالتتبع",
+  "home.community.title": "ماذا على مائدتك هذا الأسبوع؟",
+  "home.community.all": "الكل",
+  "home.community.banner": "مؤونة {community} جاهزة للطبخ",
+  "home.community.bannerText": "تسوّق منتجات {community} وأكثر من بائعين يعرفون هذا الطعام.",
+  "home.community.shop": "تسوّق {community}",
+  "home.community.rail": "اطبخه الليلة"
 }

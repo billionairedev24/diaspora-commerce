@@ -2206,5 +2206,11 @@
   "legal.doc.paymentsTermsSellersOnly": "Payment Terms for Sellers",
   "home.brandHero.subSellers": "Independent sellers list what they offer here.",
   "home.sellBand.bodySellers": "Open a seller account to list your products for shoppers in your community.",
-  "ship.carrierFallback": "tracked national parcel carriers"
+  "ship.carrierFallback": "tracked national parcel carriers",
+  "home.community.title": "What’s on your table this week?",
+  "home.community.all": "All",
+  "home.community.banner": "{community} pantry, ready to cook",
+  "home.community.bannerText": "Shop {community} groceries and more from sellers who know the food.",
+  "home.community.shop": "Shop {community}",
+  "home.community.rail": "Cook it tonight"
 }

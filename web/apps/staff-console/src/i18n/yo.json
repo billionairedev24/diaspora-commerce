@@ -3617,5 +3617,13 @@
   "st.tour.payouts.page.bodySellers": "Owó tí ń lọ sí ọ̀dọ̀ àwọn olùtajà ni a ń tọ́jú níbí. Dídúró tàbí yíyọ owó nílò ìpele Fọwọ́sí.",
   "st.tour.payouts.requests.bodySellers": "Ìsanwó kọ̀ọ̀kan tí olùtajà béèrè fún wà níbí pẹ̀lú iye rẹ̀ àti ipò rẹ̀.",
   "st.tour.feesPlans.commission.bodySellers": "Wo ìdá owó tí ẹ̀ka àti ètò kọ̀ọ̀kan ń gba.",
-  "st.tour.feesPlans.plans.bodySellers": "Àwọn ètò olùtajà wà níbí, pẹ̀lú ìdánwò, ẹ̀bùn àti àtúnṣe ìsanwó ní àwọn taabu míì."
+  "st.tour.feesPlans.plans.bodySellers": "Àwọn ètò olùtajà wà níbí, pẹ̀lú ìdánwò, ẹ̀bùn àti àtúnṣe ìsanwó ní àwọn taabu míì.",
+  "st.dashboardView.rangeCustom": "Àṣàyàn tìrẹ",
+  "st.dashboardView.rangeFrom": "Láti",
+  "st.dashboardView.rangeTo": "Sí",
+  "st.dashboardView.rangeApply": "Fi hàn",
+  "st.dashboardView.rangeIncomplete": "Yan ọjọ́ ìbẹ̀rẹ̀ àti ọjọ́ ìparí.",
+  "st.dashboardView.rangeOrder": "Ọjọ́ ìbẹ̀rẹ̀ kò gbọdọ̀ jẹ́ lẹ́yìn ọjọ́ ìparí.",
+  "st.dashboardView.rangeFuture": "Ọjọ́ ìparí kò lè jẹ́ ọjọ́ iwájú.",
+  "st.dashboardView.rangeLong": "Yan àkókò tí kò ju ọdún kan lọ."
 }

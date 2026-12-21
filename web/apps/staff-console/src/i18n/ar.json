@@ -3617,5 +3617,13 @@
   "st.tour.payouts.page.bodySellers": "تُدار هنا الأموال المخصّصة للبائعين. ويتطلب حجز الأموال أو الإفراج عنها مستوى الموافقة.",
   "st.tour.payouts.requests.bodySellers": "تُدرج هنا كل دفعة طلبها بائع مع قيمتها وحالتها. صفِّ حسب الحالة للعثور على ما ينتظر إجراءك.",
   "st.tour.feesPlans.commission.bodySellers": "اطّلع على العمولة التي تفرضها كل فئة وخطة.",
-  "st.tour.feesPlans.plans.bodySellers": "توجد هنا خطط البائعين مع التجارب والمكافآت وتعديلات الفوترة في علامات التبويب الأخرى."
+  "st.tour.feesPlans.plans.bodySellers": "توجد هنا خطط البائعين مع التجارب والمكافآت وتعديلات الفوترة في علامات التبويب الأخرى.",
+  "st.dashboardView.rangeCustom": "مخصص",
+  "st.dashboardView.rangeFrom": "من",
+  "st.dashboardView.rangeTo": "إلى",
+  "st.dashboardView.rangeApply": "عرض",
+  "st.dashboardView.rangeIncomplete": "اختر يوم البداية ويوم النهاية.",
+  "st.dashboardView.rangeOrder": "يجب ألا يكون يوم البداية بعد يوم النهاية.",
+  "st.dashboardView.rangeFuture": "لا يمكن أن يكون يوم النهاية في المستقبل.",
+  "st.dashboardView.rangeLong": "اختر نطاقًا لا يزيد عن سنة."
 }

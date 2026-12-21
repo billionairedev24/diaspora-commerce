@@ -86,10 +86,6 @@ export { PageStack, type PageStackProps } from './layout/PageStack';
 export { SheetTableScroll, type SheetTableScrollProps } from './layout/SheetTableScroll';
 export { type StatItem, StatStrip, type StatStripProps, type StatTone } from './layout/StatStrip';
 export { controlRowClassName, Toolbar, type ToolbarProps } from './layout/Toolbar';
-export { ChatComposer, type ChatComposerProps } from './voice/ChatComposer';
-export { MicButton, type MicButtonProps } from './voice/MicButton';
-export { type Dictation, type DictationReason, type DictationStatus, useDictation, type UseDictationOptions } from './voice/useDictation';
-export { DICTATION_FALLBACK_LANG, dictationLang, speechRecognitionCtor } from './voice/speech';
 export { ChatPanel, type ChatPanelProps } from './overlay/ChatPanel';
 export { Dialog, DialogActions, type DialogProps, Sheet, type SheetProps } from './overlay/Dialog';
 export { Drawer, type DrawerProps } from './overlay/Drawer';
@@ -123,3 +119,7 @@ export { BackofficeFrame, type BackofficeFrameProps } from './shell/BackofficeFr
 export { createNavGuard, destinationKey, LOADING_STALE_MS, NAV_LOOP_LIMIT, NAV_LOOP_WINDOW_MS, type NavGuard, type NavGuardOptions, type NavLoop, useNavLoop } from './shell/nav-guard';
 export { UserMenu, type UserMenuLink, type UserMenuProps } from './shell/UserMenu';
 export * from './storefront';
+export { ChatComposer, type ChatComposerProps } from './voice/ChatComposer';
+export { MicButton, type MicButtonProps } from './voice/MicButton';
+export { DICTATION_FALLBACK_LANG, dictationLang, speechRecognitionCtor } from './voice/speech';
+export { type Dictation, type DictationReason, type DictationStatus, useDictation, type UseDictationOptions } from './voice/useDictation';

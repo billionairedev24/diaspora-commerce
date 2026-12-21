@@ -2213,5 +2213,11 @@
   "legal.doc.paymentsTermsSellersOnly": "Términos de pago para vendedores",
   "home.brandHero.subSellers": "Vendedores independientes publican aquí lo que ofrecen.",
   "home.sellBand.bodySellers": "Abra una cuenta de vendedor para publicar sus productos para los compradores de su comunidad.",
-  "ship.carrierFallback": "transportistas nacionales con seguimiento"
+  "ship.carrierFallback": "transportistas nacionales con seguimiento",
+  "home.community.title": "¿Qué hay en tu mesa esta semana?",
+  "home.community.all": "Todo",
+  "home.community.banner": "Despensa {community}, lista para cocinar",
+  "home.community.bannerText": "Compra productos {community} y más de vendedores que conocen la comida.",
+  "home.community.shop": "Comprar {community}",
+  "home.community.rail": "Para cocinar esta noche"
 }

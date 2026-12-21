@@ -2213,5 +2213,11 @@
   "legal.doc.paymentsTermsSellersOnly": "Conditions de paiement pour les vendeurs",
   "home.brandHero.subSellers": "Des vendeurs indépendants présentent ici leurs offres.",
   "home.sellBand.bodySellers": "Ouvrez un compte vendeur pour présenter vos produits aux acheteurs de votre communauté.",
-  "ship.carrierFallback": "transporteurs nationaux avec suivi"
+  "ship.carrierFallback": "transporteurs nationaux avec suivi",
+  "home.community.title": "Qu’y a-t-il sur votre table cette semaine ?",
+  "home.community.all": "Tout",
+  "home.community.banner": "Épicerie {community}, prête à cuisiner",
+  "home.community.bannerText": "Des produits {community} et plus, de vendeurs qui connaissent la cuisine.",
+  "home.community.shop": "Acheter {community}",
+  "home.community.rail": "À cuisiner ce soir"
 }

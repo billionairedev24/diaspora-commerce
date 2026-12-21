@@ -2368,5 +2368,13 @@
   "sc.match.cand.unitLabel": "Unidad",
   "sc.lola.minimise": "Minimizar chat",
   "sc.meta.descriptionSellers": "Seller Center para vendedores de AfroTransact.",
-  "sc.portalShell.youDonTBelongToSellers": "Todavía no pertenece a ninguna organización de vendedores. Solicítelo en pocos pasos — puede guardar y terminar más tarde."
+  "sc.portalShell.youDonTBelongToSellers": "Todavía no pertenece a ninguna organización de vendedores. Solicítelo en pocos pasos — puede guardar y terminar más tarde.",
+  "sc.dashboardView.rangeCustom": "Personalizado",
+  "sc.dashboardView.rangeFrom": "Desde",
+  "sc.dashboardView.rangeTo": "Hasta",
+  "sc.dashboardView.rangeApply": "Mostrar",
+  "sc.dashboardView.rangeIncomplete": "Elija un día de inicio y uno de fin.",
+  "sc.dashboardView.rangeOrder": "El día de inicio no puede ser posterior al de fin.",
+  "sc.dashboardView.rangeFuture": "El día de fin no puede estar en el futuro.",
+  "sc.dashboardView.rangeLong": "Elija un rango de un año o menos."
 }

@@ -3617,5 +3617,13 @@
   "st.tour.payouts.page.bodySellers": "Aquí se gestiona el dinero que va a los vendedores. Retener o liberar dinero requiere el nivel Aprobar.",
   "st.tour.payouts.requests.bodySellers": "Cada pago solicitado por un vendedor aparece con su importe y estado. Filtre por estado para encontrar los pendientes.",
   "st.tour.feesPlans.commission.bodySellers": "Consulte la comisión que cobra cada categoría y plan.",
-  "st.tour.feesPlans.plans.bodySellers": "Los planes para vendedores están aquí, con pruebas, recompensas y ajustes de facturación en las demás pestañas."
+  "st.tour.feesPlans.plans.bodySellers": "Los planes para vendedores están aquí, con pruebas, recompensas y ajustes de facturación en las demás pestañas.",
+  "st.dashboardView.rangeCustom": "Personalizado",
+  "st.dashboardView.rangeFrom": "Desde",
+  "st.dashboardView.rangeTo": "Hasta",
+  "st.dashboardView.rangeApply": "Mostrar",
+  "st.dashboardView.rangeIncomplete": "Elija un día de inicio y uno de fin.",
+  "st.dashboardView.rangeOrder": "El día de inicio no puede ser posterior al de fin.",
+  "st.dashboardView.rangeFuture": "El día de fin no puede estar en el futuro.",
+  "st.dashboardView.rangeLong": "Elija un rango de un año o menos."
 }

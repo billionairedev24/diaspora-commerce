@@ -5,8 +5,8 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useM
 
 import { cx } from '../cx';
 import { MagnifyingGlass, MapPin, SealCheck, ShoppingCart, User, X } from '../icons';
-import styles from './Storefront.module.css';
 import { BookSection, ScheduleSection, ServicesSection, TeamSection } from './ProviderSections';
+import styles from './Storefront.module.css';
 import { ProductMeta, StoreProductTile } from './StoreProductTile';
 import {
   defaultStorefrontLabels,
