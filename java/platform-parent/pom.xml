@@ -8,7 +8,7 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
         <!-- Target is 4.1.4; pinned to the latest GA on Maven Central until 4.1.4 ships. -->
-        <version>4.1.2</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -29,7 +29,7 @@
              sets 1980-02-01; this value replaces it for every module. -->
         <project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>
 
-        <spring-ai.version>2.0.2</spring-ai.version>
+        <spring-ai.version>2.1.1</spring-ai.version>
         <springdoc.version>3.2.0</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
         <stripe.version>34.1.0</stripe.version>
