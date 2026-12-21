@@ -432,6 +432,8 @@ export type ModuleSummary = z.infer<typeof ModuleSummarySchema>;
 export const DashboardSchema = z.object({
   portal: PortalSchema,
   rangeDays: z.number().int(),
+  from: z.string().nullish(),
+  to: z.string().nullish(),
   kpis: z.array(KpiSchema),
   charts: z.array(ChartSpecSchema),
   todo: z.array(TodoItemSchema),

@@ -1,7 +1,7 @@
 'use client';
 
 import { sellerQueries } from '@afrotransact/api-client';
-import { HelpStrip, type LinkLike, ModuleSummaries, PeriodSelect, usePeriod } from '@afrotransact/ui';
+import { DateRangeSelect, HelpStrip, type LinkLike, ModuleSummaries, rangeQuery, useDateRange } from '@afrotransact/ui';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 
@@ -32,8 +32,8 @@ export function DashboardView() {
   const t = useT();
   const { orgId, isProvider, session } = useSeller();
   const storefront = useStorefrontUrl();
-  const [range, setRange] = usePeriod('at.sc.home.period');
-  const q = useQuery(sellerQueries.dashboard(sellerApi(), orgId, Number(range)));
+  const [range, setRange] = useDateRange('at.sc.home.period');
+  const q = useQuery(sellerQueries.dashboard(sellerApi(), orgId, rangeQuery(range)));
   const copy = moduleCopy('home', { provider: isProvider, orgName: session.activeOrg?.name ?? '' }, t);
   return (
     <>
@@ -41,7 +41,7 @@ export function DashboardView() {
         tour="page-home"
         title={copy.title}
         description={copy.description}
-        actions={<PeriodSelect label={t('sc.dashboardView.period')} value={range} onChange={setRange} labels={{ '7': t('sc.dashboardView.days7'), '30': t('sc.dashboardView.days30'), '90': t('sc.dashboardView.days90') }} />}
+        actions={<DateRangeSelect value={range} onChange={setRange} labels={{ group: t('sc.dashboardView.period'), custom: t('sc.dashboardView.rangeCustom'), from: t('sc.dashboardView.rangeFrom'), to: t('sc.dashboardView.rangeTo'), apply: t('sc.dashboardView.rangeApply'), days: { '7': t('sc.dashboardView.days7'), '30': t('sc.dashboardView.days30'), '90': t('sc.dashboardView.days90') }, problems: { incomplete: t('sc.dashboardView.rangeIncomplete'), order: t('sc.dashboardView.rangeOrder'), future: t('sc.dashboardView.rangeFuture'), long: t('sc.dashboardView.rangeLong') } }} />}
       />
       {isProvider ? null : <PickupPromptCard />}
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : null}

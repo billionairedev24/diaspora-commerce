@@ -198,6 +198,11 @@ func (h *handlersImpl) staffSession(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlersImpl) staffDashboard(w http.ResponseWriter, r *http.Request) {
+	if from, to := r.URL.Query().Get("from"), r.URL.Query().Get("to"); from != "" || to != "" {
+		v, err := h.s.Staff.Dashboard.DashboardBetween(r.Context(), callerFrom(r.Context()), from, to)
+		h.reply(w, r, http.StatusOK, v, err)
+		return
+	}
 	days := 30
 	if s := r.URL.Query().Get("rangeDays"); s != "" {
 		n, err := strconv.Atoi(s)

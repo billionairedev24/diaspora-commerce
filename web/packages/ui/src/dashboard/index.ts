@@ -4,3 +4,4 @@ export { HelpStrip, type HelpStripProps } from './HelpStrip';
 export { type ModuleAction, ModuleGrid, type ModuleGridProps, ModuleSection, type ModuleSectionProps, type ModuleTone } from './ModuleSection';
 export { actionIcon, ModuleSummaries,type ModuleSummariesProps, type ModuleSummaryData } from './ModuleSummaries';
 export { type Period, PeriodSelect, type PeriodSelectProps, usePeriod } from './PeriodSelect';
+export { type DateRange, DateRangeSelect, type DateRangeSelectLabels, type DateRangeSelectProps, MAX_RANGE_DAYS, rangeProblem, rangeQuery, useDateRange } from './DateRangeSelect';

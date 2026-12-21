@@ -345,8 +345,8 @@ export function createSellerApiClient(options: ApiClientOptions) {
     /** Account Session for Account health (owner / finance): Stripe's components answer what Stripe needs. */
     createSellerStripeSession: (): Promise<OnboardingStripeSession> =>
       request('/v1/seller/stripe/session', OnboardingStripeSessionSchema, { method: 'POST' }),
-    getDashboard: (rangeDays: number, signal?: AbortSignal): Promise<Dashboard> =>
-      request('/v1/seller/dashboard', DashboardSchema, { query: { rangeDays: String(rangeDays) }, signal }),
+    getDashboard: (range: number | { from: string; to: string }, signal?: AbortSignal): Promise<Dashboard> =>
+      request('/v1/seller/dashboard', DashboardSchema, { query: typeof range === 'number' ? { rangeDays: String(range) } : { from: range.from, to: range.to }, signal }),
 
     /* Exports (every table: CSV, Excel with a Summary sheet of native charts, PDF with a summary page) */
     createExport: (body: SellerExportRequest): Promise<ExportJob> => request('/v1/seller/exports', ExportJobSchema, { method: 'POST', body }),

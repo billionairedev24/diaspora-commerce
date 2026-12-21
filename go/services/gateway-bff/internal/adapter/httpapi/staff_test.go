@@ -1157,6 +1157,16 @@ func TestStaffContractConformance(t *testing.T) {
 		t.Fatalf("charts = %v", dash["charts"])
 	}
 	do("admin", "GET", "/v1/staff/dashboard?rangeDays=5", nil, 422)
+	// Custom range: any start and end inside a year, never in the future.
+	day := func(back int) string { return time.Now().UTC().AddDate(0, 0, -back).Format("2006-01-02") }
+	custom := do("admin", "GET", "/v1/staff/dashboard?from="+day(20)+"&to="+day(3), nil, 200)
+	if custom["from"] != day(20) || custom["to"] != day(3) {
+		t.Fatalf("custom range echoed %v..%v", custom["from"], custom["to"])
+	}
+	do("admin", "GET", "/v1/staff/dashboard?from="+day(3)+"&to="+day(20), nil, 422)
+	do("admin", "GET", "/v1/staff/dashboard?from="+day(400)+"&to="+day(1), nil, 422)
+	do("admin", "GET", "/v1/staff/dashboard?from="+day(2)+"&to="+time.Now().UTC().AddDate(0, 0, 5).Format("2006-01-02"), nil, 422)
+	do("admin", "GET", "/v1/staff/dashboard?from=not-a-date&to="+day(1), nil, 422)
 	// Module summaries follow the staff member's permissions; every one is contract-valid (checked above) and an empty one
 	// shows a prompt, never zeros.
 	adminMods := modulesOf(t, dash)

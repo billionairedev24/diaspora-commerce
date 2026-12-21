@@ -54,12 +54,15 @@ type TodoItem struct {
 
 // Dashboard is GET /v1/seller/dashboard.
 type Dashboard struct {
-	Portal    string          `json:"portal"`
-	RangeDays int             `json:"rangeDays"`
-	Kpis      []Kpi           `json:"kpis"`
-	Charts    []ChartSpec     `json:"charts"`
-	Todo      []TodoItem      `json:"todo"`
-	Modules   []ModuleSummary `json:"modules"`
+	Portal    string `json:"portal"`
+	RangeDays int    `json:"rangeDays"`
+	// From and To are the first and last day (YYYY-MM-DD) of a custom range; empty for the 7, 30 and 90 day presets.
+	From    string          `json:"from,omitempty"`
+	To      string          `json:"to,omitempty"`
+	Kpis    []Kpi           `json:"kpis"`
+	Charts  []ChartSpec     `json:"charts"`
+	Todo    []TodoItem      `json:"todo"`
+	Modules []ModuleSummary `json:"modules"`
 }
 
 // Module states of a home module: Ready shows figures, Empty shows the prompt instead of zeros, Unavailable offers a retry.

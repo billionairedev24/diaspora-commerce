@@ -202,6 +202,18 @@ const problemResponse = (p: SellerProblem) =>
   );
 
 const invalid = (errors: Record<string, string>) => new SellerProblem(422, 'VALIDATION_FAILED', 'Validation failed', 'One or more fields are invalid.', errors);
+
+/** Days covered by a custom dashboard range; mirrors the server's rules (end not in the future, start not after end, at most 366 days). */
+function customSpan(from: string | null, to: string | null, now: Date): number {
+  const ok = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+  if (!ok(from) || !ok(to)) throw invalid({ from: 'Choose a start and an end day.' });
+  if (from > to) throw invalid({ from: 'The start day must not be after the end day.' });
+  if (to > now.toISOString().slice(0, 10)) throw invalid({ to: 'The end day can’t be in the future.' });
+  const span = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+  if (span > 366) throw invalid({ from: 'Choose a range of one year or less.' });
+  return span;
+}
+
 const forbidden = (detail: string) => new SellerProblem(403, 'FORBIDDEN', 'Forbidden', detail);
 const notFound = (detail = 'We couldn’t find that.') => new SellerProblem(404, 'NOT_FOUND', 'Not found', detail);
 const conflict = (detail: string) => new SellerProblem(409, 'CONFLICT', 'Conflict', detail);
@@ -1408,9 +1420,13 @@ export const sellerHandlers = [
   http.get(
     `${W}/dashboard`,
     route((ctx) => {
-      const days = Number(query(ctx).get('rangeDays') ?? '30');
-      if (![7, 30, 90].includes(days)) throw invalid({ rangeDays: 'Choose 7, 30 or 90 days' });
+      const q = query(ctx);
+      const from = q.get('from');
+      const to = q.get('to');
       require(ctx, 'home', 'VIEW');
+      if (from || to) return { ...dashboard(ctx, customSpan(from, to, ctx.now)), from, to };
+      const days = Number(q.get('rangeDays') ?? '30');
+      if (![7, 30, 90].includes(days)) throw invalid({ rangeDays: 'Choose 7, 30 or 90 days' });
       return dashboard(ctx, days);
     })
   ),

@@ -1011,7 +1011,10 @@ type SupportActionResult struct {
 
 // StaffDashboard is GET /v1/staff/dashboard.
 type StaffDashboard struct {
-	RangeDays   int             `json:"rangeDays"`
+	RangeDays int `json:"rangeDays"`
+	// From and To are the first and last day (YYYY-MM-DD) of a custom range; empty for the 7, 30 and 90 day presets.
+	From        string          `json:"from,omitempty"`
+	To          string          `json:"to,omitempty"`
 	GeneratedAt time.Time       `json:"generatedAt"`
 	Kpis        []Kpi           `json:"kpis"`
 	Charts      []ChartSpec     `json:"charts"`

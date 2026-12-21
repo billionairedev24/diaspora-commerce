@@ -17,6 +17,8 @@ import (
 // returned with available=false and the rest of the page still renders.
 type SellerDashboardService interface {
 	Dashboard(ctx context.Context, c *domain.Caller, rangeDays int) (domain.Dashboard, error)
+	// DashboardBetween is the same page for a custom range: the first and last day (YYYY-MM-DD), both included, up to a year.
+	DashboardBetween(ctx context.Context, c *domain.Caller, from, to string) (domain.Dashboard, error)
 }
 
 type sellerDashboardImpl struct {
@@ -83,6 +85,27 @@ func (s *sellerDashboardImpl) Dashboard(ctx context.Context, c *domain.Caller, r
 		}
 		return s.seller(ctx, c, sc, from, to, rangeDays)
 	}), nil
+}
+
+func (s *sellerDashboardImpl) DashboardBetween(ctx context.Context, c *domain.Caller, fromDay, toDay string) (domain.Dashboard, error) {
+	now := s.r.d.Clock.now().In(s.r.d.Location)
+	from, to, days, err := dashboardDays(fromDay, toDay, now, s.r.d.Location)
+	if err != nil {
+		return domain.Dashboard{}, err
+	}
+	sc, err := s.r.require(ctx, c, "", "home", domain.LevelView)
+	if err != nil {
+		return domain.Dashboard{}, err
+	}
+	key := fmt.Sprintf("%s|%s|%s|%s|%s", sc.org.ID, sc.member.ID, sc.access.Role, fromDay, toDay)
+	d := s.cache.do(key, s.r.d.Clock.now(), func() domain.Dashboard {
+		if sc.kind() == domain.OrgKindProvider {
+			return s.provider(ctx, c, sc, from, to, days)
+		}
+		return s.seller(ctx, c, sc, from, to, days)
+	})
+	d.From, d.To = from.Format(time.DateOnly), to.Format(time.DateOnly)
+	return d, nil
 }
 
 type dashSources struct {

@@ -102,6 +102,18 @@ const problemResponse = (p: StaffProblem) =>
     { status: p.status, headers: { 'Content-Type': 'application/problem+json' } }
   );
 const invalid = (errors: Record<string, string>) => new StaffProblem(422, 'VALIDATION_FAILED', 'Validation failed', 'One or more fields are invalid.', errors);
+
+/** Days covered by a custom dashboard range; mirrors the server's rules (end not in the future, start not after end, at most 366 days). */
+function customSpan(from: string | null, to: string | null, now: Date): number {
+  const ok = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+  if (!ok(from) || !ok(to)) throw invalid({ from: 'Choose a start and an end day.' });
+  if (from > to) throw invalid({ from: 'The start day must not be after the end day.' });
+  if (to > now.toISOString().slice(0, 10)) throw invalid({ to: 'The end day can’t be in the future.' });
+  const span = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+  if (span > 366) throw invalid({ from: 'Choose a range of one year or less.' });
+  return span;
+}
+
 const forbidden = (detail: string) => new StaffProblem(403, 'FORBIDDEN', 'Forbidden', detail);
 const notFound = (detail = 'We couldn’t find that.') => new StaffProblem(404, 'NOT_FOUND', 'Not found', detail);
 const conflict = (detail: string) => new StaffProblem(409, 'CONFLICT', 'Conflict', detail);
@@ -737,7 +749,14 @@ export const staffHandlers = [
     `${W}/dashboard`,
     route((ctx) => {
       if (!allows(ctx.roles, 'dash')) throw forbidden('Your roles can’t open the dashboard.');
-      const range = Number(query(ctx).get('rangeDays') ?? 30);
+      const q = query(ctx);
+      const from = q.get('from');
+      const to = q.get('to');
+      if (from || to) {
+        const span = customSpan(from, to, ctx.now);
+        return { ...dashboard(ctx, span), from, to };
+      }
+      const range = Number(q.get('rangeDays') ?? 30);
       if (![7, 30, 90].includes(range)) throw invalid({ rangeDays: 'Choose 7, 30 or 90 days' });
       return dashboard(ctx, range);
     })

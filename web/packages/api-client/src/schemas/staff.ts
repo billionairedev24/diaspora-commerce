@@ -76,6 +76,8 @@ export interface StaffAssistantChatRequest {
 
 export const StaffDashboardSchema = z.object({
   rangeDays: z.number().int(),
+  from: z.string().nullish(),
+  to: z.string().nullish(),
   generatedAt: z.string(),
   kpis: z.array(KpiSchema),
   charts: z.array(ChartSpecSchema),

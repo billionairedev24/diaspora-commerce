@@ -13,7 +13,7 @@ import { pollingOf,type PollRule } from './polling';
 export const staffKeys = {
   all: ['staff'] as const,
   session: () => [...staffKeys.all, 'session'] as const,
-  dashboard: (rangeDays: number) => [...staffKeys.all, 'dashboard', rangeDays] as const,
+  dashboard: (range: number | { from: string; to: string }) => [...staffKeys.all, 'dashboard', range] as const,
   resource: (resource: ResourceKey) => [...staffKeys.all, 'resource', resource] as const,
   page: (resource: ResourceKey, q: ResourceQuery) => [...staffKeys.resource(resource), 'page', q] as const,
   record: (resource: ResourceKey, id: string) => [...staffKeys.resource(resource), 'record', id] as const,
@@ -49,8 +49,8 @@ const MINUTE = 60_000;
 /** queryOptions for every staff screen (same keys, fetchers and stale times on server and client). */
 export const staffQueries = {
   session: (api: StaffApiClient) => queryOptions({ queryKey: staffKeys.session(), queryFn: ({ signal }) => api.getSession(signal), staleTime: MINUTE }),
-  dashboard: (api: StaffApiClient, rangeDays: number) =>
-    queryOptions({ queryKey: staffKeys.dashboard(rangeDays), queryFn: ({ signal }) => api.getDashboard(rangeDays, signal), staleTime: MINUTE }),
+  dashboard: (api: StaffApiClient, range: number | { from: string; to: string }) =>
+    queryOptions({ queryKey: staffKeys.dashboard(range), queryFn: ({ signal }) => api.getDashboard(range, signal), staleTime: MINUTE }),
   page: (api: StaffApiClient, resource: ResourceKey, q: ResourceQuery) =>
     queryOptions({
       queryKey: staffKeys.page(resource, q),

@@ -132,8 +132,8 @@ export function createStaffApiClient(options: ApiClientOptions) {
       request(`/v1/geo/address-suggestions/${encodeURIComponent(id)}`, PostalAddressSchema, { query: { sessionToken }, signal }),
     /* Shell & dashboard */
     getSession: (signal?: AbortSignal): Promise<StaffSession> => request('/v1/staff/session', StaffSessionSchema, { signal }),
-    getDashboard: (rangeDays: number, signal?: AbortSignal): Promise<StaffDashboard> =>
-      request('/v1/staff/dashboard', StaffDashboardSchema, { query: { rangeDays: String(rangeDays) }, signal }),
+    getDashboard: (range: number | { from: string; to: string }, signal?: AbortSignal): Promise<StaffDashboard> =>
+      request('/v1/staff/dashboard', StaffDashboardSchema, { query: typeof range === 'number' ? { rangeDays: String(range) } : { from: range.from, to: range.to }, signal }),
 
     /* Lola (read-only) */
     getAssistantStatus: (signal?: AbortSignal): Promise<StaffAssistantStatus> => request('/v1/staff/assistant', StaffAssistantStatusSchema, { signal }),

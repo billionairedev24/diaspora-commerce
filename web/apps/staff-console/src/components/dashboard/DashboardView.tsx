@@ -1,7 +1,7 @@
 'use client';
 
 import { staffQueries } from '@afrotransact/api-client';
-import { HelpStrip, type LinkLike, ModuleSummaries, PeriodSelect, usePeriod } from '@afrotransact/ui';
+import { DateRangeSelect, HelpStrip, type LinkLike, ModuleSummaries, rangeQuery, useDateRange } from '@afrotransact/ui';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 
@@ -27,12 +27,12 @@ const AppLink: LinkLike = ({ href, children, ...rest }) => (
  */
 export function DashboardView() {
   const t = useT();
-  const [range, setRange] = usePeriod('at.st.home.period');
-  const q = useQuery(staffQueries.dashboard(staffApi(), Number(range)));
+  const [range, setRange] = useDateRange('at.st.home.period');
+  const q = useQuery(staffQueries.dashboard(staffApi(), rangeQuery(range)));
   return (
     <ModulePage
       module="dash"
-      actions={<PeriodSelect label={t('st.dashboardView.period')} value={range} onChange={setRange} labels={{ '7': t('st.dashboardView.days7'), '30': t('st.dashboardView.days30'), '90': t('st.dashboardView.days90') }} />}
+      actions={<DateRangeSelect value={range} onChange={setRange} labels={{ group: t('st.dashboardView.period'), custom: t('st.dashboardView.rangeCustom'), from: t('st.dashboardView.rangeFrom'), to: t('st.dashboardView.rangeTo'), apply: t('st.dashboardView.rangeApply'), days: { '7': t('st.dashboardView.days7'), '30': t('st.dashboardView.days30'), '90': t('st.dashboardView.days90') }, problems: { incomplete: t('st.dashboardView.rangeIncomplete'), order: t('st.dashboardView.rangeOrder'), future: t('st.dashboardView.rangeFuture'), long: t('st.dashboardView.rangeLong') } }} />}
     >
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : null}
       {!q.isError ? (

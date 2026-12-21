@@ -16,6 +16,8 @@ import (
 // StaffDashboardService serves GET /v1/staff/dashboard: one feed for every KPI and chart of the platform dashboard.
 type StaffDashboardService interface {
 	Dashboard(ctx context.Context, c *domain.Caller, rangeDays int) (domain.StaffDashboard, error)
+	// DashboardBetween is the same feed for a custom range: the first and last day (YYYY-MM-DD), both included, up to a year.
+	DashboardBetween(ctx context.Context, c *domain.Caller, from, to string) (domain.StaffDashboard, error)
 }
 
 type staffDashboardImpl struct {
@@ -60,14 +62,32 @@ func (s *staffDashboardImpl) Dashboard(ctx context.Context, c *domain.Caller, ra
 	}
 	// One feed per staff member and range for a minute: the upstream answers depend on what they may read (S195).
 	f := s.cache.do(fmt.Sprintf("%s|%d", sc.me.ID, rangeDays), sc.now, func() staffFeed {
-		return staffFeed{d: s.build(ctx, sc, rangeDays)}
+		to := sc.now.UTC()
+		return staffFeed{d: s.build(ctx, sc, to.AddDate(0, 0, -rangeDays), to, rangeDays, "", "")}
 	})
 	return f.d, nil
 }
 
-func (s *staffDashboardImpl) build(ctx context.Context, sc staffCtx, rangeDays int) domain.StaffDashboard {
-	to := sc.now.UTC()
-	from := to.AddDate(0, 0, -rangeDays)
+func (s *staffDashboardImpl) DashboardBetween(ctx context.Context, c *domain.Caller, fromDay, toDay string) (domain.StaffDashboard, error) {
+	first, last, days, err := dashboardDays(fromDay, toDay, time.Now().UTC(), time.UTC)
+	if err != nil {
+		return domain.StaffDashboard{}, err
+	}
+	sc, err := s.r.require(ctx, c, "dash", domain.LevelView)
+	if err != nil {
+		return domain.StaffDashboard{}, err
+	}
+	// The range is "after from" like the presets: a hair before the first day, so the first day's own loop step lands on it. It ends with the
+	// last day, even when that is today (nothing later exists yet).
+	from := first.Add(-time.Nanosecond)
+	to := last.AddDate(0, 0, 1).Add(-time.Nanosecond)
+	f := s.cache.do(fmt.Sprintf("%s|%s|%s", sc.me.ID, fromDay, toDay), sc.now, func() staffFeed {
+		return staffFeed{d: s.build(ctx, sc, from, to, days, first.Format(time.DateOnly), last.Format(time.DateOnly))}
+	})
+	return f.d, nil
+}
+
+func (s *staffDashboardImpl) build(ctx context.Context, sc staffCtx, from, to time.Time, rangeDays int, fromDay, toDay string) domain.StaffDashboard {
 	var (
 		wg                   sync.WaitGroup
 		orders               orderStats
@@ -84,11 +104,11 @@ func (s *staffDashboardImpl) build(ctx context.Context, sc staffCtx, rangeDays i
 	go func() { defer wg.Done(); q = s.queues(ctx, sc) }()
 	go func() { defer wg.Done(); orders = s.orders(ctx, sc, from, to) }()
 	go func() { defer wg.Done(); apps, appsOK = s.applications(ctx, sc) }()
-	go func() { defer wg.Done(); payouts, queued, queuedN, payoutsOK = s.payouts(ctx, sc, from) }()
-	go func() { defer wg.Done(); refunds, openClaims, refundsOK = s.refunds(ctx, sc, from) }()
+	go func() { defer wg.Done(); payouts, queued, queuedN, payoutsOK = s.payouts(ctx, sc, from, to) }()
+	go func() { defer wg.Done(); refunds, openClaims, refundsOK = s.refunds(ctx, sc, from, to) }()
 	wg.Wait()
 
-	d := domain.StaffDashboard{RangeDays: rangeDays, GeneratedAt: sc.now, Kpis: []domain.Kpi{}, Charts: []domain.ChartSpec{}, Modules: []domain.ModuleSummary{}}
+	d := domain.StaffDashboard{RangeDays: rangeDays, From: fromDay, To: toDay, GeneratedAt: sc.now, Kpis: []domain.Kpi{}, Charts: []domain.ChartSpec{}, Modules: []domain.ModuleSummary{}}
 	salesSeries := []domain.ChartSeries{{Key: "sales", Label: "Gross sales", Tone: "ink"}, {Key: "net", Label: "Net sales", Tone: "gold"}}
 	deptSeries := []domain.ChartSeries{{Key: "orders", Label: "Orders", Tone: "gold"}}
 	if orders.ok {
@@ -253,7 +273,7 @@ func (s *staffDashboardImpl) applications(ctx context.Context, sc staffCtx) (map
 }
 
 // payouts sums payments `GET /v1/payouts/requests` by week and the requests waiting for approval.
-func (s *staffDashboardImpl) payouts(ctx context.Context, sc staffCtx, from time.Time) (map[string]int64, int64, int, bool) {
+func (s *staffDashboardImpl) payouts(ctx context.Context, sc staffCtx, from, to time.Time) (map[string]int64, int64, int, bool) {
 	byWeek := map[string]int64{}
 	if !sc.access.CanAny("payouts:read", "payouts:approve") {
 		return byWeek, 0, 0, false
@@ -271,7 +291,7 @@ func (s *staffDashboardImpl) payouts(ctx context.Context, sc staffCtx, from time
 			n++
 		}
 		at := timeOf(p, "requestedAt")
-		if at.Before(from) || jstr(p, "status") == "FAILED" {
+		if at.Before(from) || at.After(to) || jstr(p, "status") == "FAILED" {
 			continue
 		}
 		byWeek[weekStart(at).Format(time.DateOnly)] += amt
@@ -280,7 +300,7 @@ func (s *staffDashboardImpl) payouts(ctx context.Context, sc staffCtx, from time
 }
 
 // refunds sums trust-ops claims resolved with a refund by week, and counts open claims.
-func (s *staffDashboardImpl) refunds(ctx context.Context, sc staffCtx, from time.Time) (map[string]int64, int64, bool) {
+func (s *staffDashboardImpl) refunds(ctx context.Context, sc staffCtx, from, to time.Time) (map[string]int64, int64, bool) {
 	byWeek := map[string]int64{}
 	if !sc.access.Can("disputes:manage") {
 		return byWeek, 0, false
@@ -294,7 +314,7 @@ func (s *staffDashboardImpl) refunds(ctx context.Context, sc staffCtx, from time
 	}
 	for _, c := range resolved.Items {
 		at := timeOf(c, "decidedAt")
-		if at.Before(from) {
+		if at.Before(from) || at.After(to) {
 			continue
 		}
 		byWeek[weekStart(at).Format(time.DateOnly)] += int64(num(c, "refundMinor"))
