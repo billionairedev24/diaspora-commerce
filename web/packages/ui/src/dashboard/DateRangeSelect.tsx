@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { ChipGroup } from '../form/ChipGroup';
-import { type Period } from './PeriodSelect';
+import { CaretDown } from '../icons';
+import { Popover } from '../overlay/Popover';
+import styles from './DateRangeSelect.module.css';
 
-/** A report range: the last 7 / 30 / 90 days, or any start and end day (YYYY-MM-DD, inclusive). */
-export type DateRange = { kind: 'preset'; days: Period } | { kind: 'custom'; from: string; to: string };
+/** The two quick picks; anything else is chosen with a start and end day. */
+export type QuickRange = '7' | '30';
+
+/** A report range: the last 7 / 30 days, or any start and end day (YYYY-MM-DD, inclusive). */
+export type DateRange = { kind: 'preset'; days: QuickRange } | { kind: 'custom'; from: string; to: string };
 
 export const MAX_RANGE_DAYS = 366;
 
 const DAY_MS = 86_400_000;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const PRESETS: readonly Period[] = ['7', '30', '90'];
+const PRESETS: readonly QuickRange[] = ['7', '30'];
 
 const toDay = (d: Date) => d.toISOString().slice(0, 10);
 const parse = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -37,7 +41,7 @@ const isRange = (v: unknown): v is DateRange => {
 };
 
 /** The remembered range per viewer (localStorage, every access guarded). The first render uses the default so markup matches. */
-export function useDateRange(storageKey: string, fallback: Period = '30'): [DateRange, (r: DateRange) => void] {
+export function useDateRange(storageKey: string, fallback: QuickRange = '30'): [DateRange, (r: DateRange) => void] {
   const [range, setRange] = useState<DateRange>({ kind: 'preset', days: fallback });
   useEffect(() => {
     try {
@@ -74,7 +78,8 @@ export interface DateRangeSelectLabels {
   from: string;
   to: string;
   apply: string;
-  days: Record<Period, string>;
+  close: string;
+  days: Record<QuickRange, string>;
   problems: Record<'incomplete' | 'order' | 'future' | 'long', string>;
 }
 
@@ -84,61 +89,72 @@ export interface DateRangeSelectProps {
   labels: DateRangeSelectLabels;
 }
 
-/** 7 / 30 / 90 days, or "Custom" with a start and end day. */
+/** "1 Dec 2026 – 20 Dec 2026" in the page's language. */
+function span(from: string, to: string): string {
+  const lang = (typeof document !== 'undefined' && document.documentElement.lang) || undefined;
+  const f = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return `${f.format(parse(from))} – ${f.format(parse(to))}`;
+}
+
+/** One button that says which range is shown; it opens two quick picks and a start and end day. */
 export function DateRangeSelect({ value, onChange, labels }: DateRangeSelectProps) {
-  const [editing, setEditing] = useState(value.kind === 'custom');
-  const [from, setFrom] = useState(value.kind === 'custom' ? value.from : toDay(new Date(Date.now() - 29 * DAY_MS)));
-  const [to, setTo] = useState(value.kind === 'custom' ? value.to : today());
-  useEffect(() => {
-    if (value.kind === 'custom') {
-      setEditing(true);
-      setFrom(value.from);
-      setTo(value.to);
-    }
-  }, [value]);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const shown = value.kind === 'preset' ? labels.days[value.days] : span(value.from, value.to);
   const problem = rangeProblem(from, to);
-  const chip = editing ? 'custom' : value.kind === 'preset' ? value.days : 'custom';
+  const show = () => {
+    // The fields start on the range that is on screen.
+    setFrom(value.kind === 'custom' ? value.from : toDay(new Date(Date.now() - (Number(value.days) - 1) * DAY_MS)));
+    setTo(value.kind === 'custom' ? value.to : today());
+    setOpen(true);
+  };
+  const pick = (r: DateRange) => {
+    onChange(r);
+    setOpen(false);
+  };
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
-      <ChipGroup
-        label={labels.group}
-        value={chip}
-        onChange={(v) => {
-          if (v === 'custom') {
-            setEditing(true);
-            return;
-          }
-          setEditing(false);
-          onChange({ kind: 'preset', days: v as Period });
-        }}
-        options={[...PRESETS.map((p) => ({ value: p as string, label: labels.days[p] })), { value: 'custom', label: labels.custom }]}
-      />
-      {editing ? (
+    <>
+      <button ref={anchor} type="button" className={styles.trigger} aria-haspopup="dialog" aria-expanded={open} aria-label={`${labels.group}: ${shown}`} onClick={show}>
+        {shown}
+        <CaretDown size={14} aria-hidden />
+      </button>
+      <Popover open={open} onOpenChange={setOpen} anchorRef={anchor} title={labels.group} width={340} closeLabel={labels.close}>
+        <div className={styles.quick}>
+          {PRESETS.map((p) => (
+            <button key={p} type="button" className={styles.pick} aria-pressed={value.kind === 'preset' && value.days === p} onClick={() => pick({ kind: 'preset', days: p })}>
+              {labels.days[p]}
+            </button>
+          ))}
+        </div>
         <form
-          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
+          className={styles.custom}
+          aria-label={labels.custom}
           onSubmit={(e) => {
             e.preventDefault();
-            if (!problem) onChange({ kind: 'custom', from, to });
+            if (!problem) pick({ kind: 'custom', from, to });
           }}
         >
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13 }}>
+          <p className={styles.heading}>{labels.custom}</p>
+          <label className={styles.field}>
             {labels.from}
             <input type="date" value={from} max={to || today()} onChange={(e) => setFrom(e.target.value)} />
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13 }}>
+          <label className={styles.field}>
             {labels.to}
             <input type="date" value={to} min={from} max={today()} onChange={(e) => setTo(e.target.value)} />
           </label>
-          <button type="submit" disabled={problem !== null} style={{ fontSize: 13, padding: '4px 12px' }}>
+          {problem && from && to ? (
+            <p role="alert" className={styles.problem}>
+              {labels.problems[problem]}
+            </p>
+          ) : null}
+          <button type="submit" className={styles.apply} disabled={problem !== null}>
             {labels.apply}
           </button>
-          {problem && from && to ? (
-            <span role="alert" style={{ fontSize: 12, flexBasis: '100%', textAlign: 'right' }}>
-              {labels.problems[problem]}
-            </span>
-          ) : null}
         </form>
-      ) : null}
-    </div>
+      </Popover>
+    </>
   );
 }

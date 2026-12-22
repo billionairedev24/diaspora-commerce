@@ -1,0 +1,11 @@
+.trigger { display: inline-flex; align-items: center; gap: var(--at-space-2); min-height: var(--at-size-touch); padding: 0 var(--at-space-4); border: 1px solid var(--at-color-border); border-radius: 999px; background: var(--at-color-surface); color: var(--at-color-text); font: inherit; font-weight: var(--at-weight-bold); cursor: pointer; }
+.quick { display: grid; grid-template-columns: 1fr 1fr; gap: var(--at-space-2); }
+.pick { min-height: var(--at-size-touch); border: 1px solid var(--at-color-border); border-radius: var(--at-radius-md); background: var(--at-color-surface); color: var(--at-color-text); font: inherit; cursor: pointer; }
+.pick[aria-pressed='true'] { border-color: var(--at-color-text); background: var(--at-color-text); color: var(--at-color-surface); }
+.custom { display: grid; grid-template-columns: 1fr 1fr; gap: var(--at-space-2); border-top: 1px solid var(--at-color-border); padding-top: var(--at-space-3); }
+.heading, .problem { grid-column: 1 / -1; margin: 0; font-size: var(--at-text-base); }
+.heading { font-weight: var(--at-weight-bold); }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field input { min-height: var(--at-size-touch); width: 100%; min-width: 0; padding: 0 var(--at-space-2); border: 1px solid var(--at-color-border); border-radius: var(--at-radius-md); background: var(--at-color-surface); color: var(--at-color-text); font: inherit; }
+.apply { grid-column: 1 / -1; min-height: var(--at-size-touch); border: 0; border-radius: 999px; background: var(--at-color-text); color: var(--at-color-surface); font: inherit; font-weight: var(--at-weight-bold); cursor: pointer; }
+.apply:disabled { opacity: 0.45; cursor: default; }

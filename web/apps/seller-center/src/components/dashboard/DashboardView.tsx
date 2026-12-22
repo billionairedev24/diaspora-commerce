@@ -41,7 +41,7 @@ export function DashboardView() {
         tour="page-home"
         title={copy.title}
         description={copy.description}
-        actions={<DateRangeSelect value={range} onChange={setRange} labels={{ group: t('sc.dashboardView.period'), custom: t('sc.dashboardView.rangeCustom'), from: t('sc.dashboardView.rangeFrom'), to: t('sc.dashboardView.rangeTo'), apply: t('sc.dashboardView.rangeApply'), days: { '7': t('sc.dashboardView.days7'), '30': t('sc.dashboardView.days30'), '90': t('sc.dashboardView.days90') }, problems: { incomplete: t('sc.dashboardView.rangeIncomplete'), order: t('sc.dashboardView.rangeOrder'), future: t('sc.dashboardView.rangeFuture'), long: t('sc.dashboardView.rangeLong') } }} />}
+        actions={<DateRangeSelect value={range} onChange={setRange} labels={{ group: t('sc.dashboardView.period'), custom: t('sc.dashboardView.rangeCustom'), from: t('sc.dashboardView.rangeFrom'), to: t('sc.dashboardView.rangeTo'), apply: t('sc.dashboardView.rangeApply'), days: { '7': t('sc.dashboardView.days7'), '30': t('sc.dashboardView.days30') }, close: t('sc.dashboardView.rangeClose'), problems: { incomplete: t('sc.dashboardView.rangeIncomplete'), order: t('sc.dashboardView.rangeOrder'), future: t('sc.dashboardView.rangeFuture'), long: t('sc.dashboardView.rangeLong') } }} />}
       />
       {isProvider ? null : <PickupPromptCard />}
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : null}

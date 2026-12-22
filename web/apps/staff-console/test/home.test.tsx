@@ -34,9 +34,11 @@ describe('Staff home (module summaries)', () => {
     const user = userEvent.setup();
     await renderScreen(<DashboardView />);
     await screen.findByRole('region', { name: 'Orders & shipments' });
-    await user.click(screen.getByRole('button', { name: '90 days' }));
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Orders & shipments' })).getByText('Last 90 days')).toBeInTheDocument());
-    expect(window.localStorage.getItem('at.st.home.period')).toBe(JSON.stringify({ kind: 'preset', days: '90' }));
+    await user.click(screen.getByRole('button', { name: 'Period: Last 30 days' }));
+    await user.click(screen.getByRole('button', { name: 'Last 7 days' }));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Orders & shipments' })).queryByText('Last 30 days')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Period: Last 7 days' })).toBeInTheDocument();
+    expect(window.localStorage.getItem('at.st.home.period')).toBe(JSON.stringify({ kind: 'preset', days: '7' }));
   });
 
   it('leaves out the modules the roles cannot open and names people, not ids', async () => {

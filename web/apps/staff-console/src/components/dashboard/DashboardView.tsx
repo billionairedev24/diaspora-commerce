@@ -32,7 +32,7 @@ export function DashboardView() {
   return (
     <ModulePage
       module="dash"
-      actions={<DateRangeSelect value={range} onChange={setRange} labels={{ group: t('st.dashboardView.period'), custom: t('st.dashboardView.rangeCustom'), from: t('st.dashboardView.rangeFrom'), to: t('st.dashboardView.rangeTo'), apply: t('st.dashboardView.rangeApply'), days: { '7': t('st.dashboardView.days7'), '30': t('st.dashboardView.days30'), '90': t('st.dashboardView.days90') }, problems: { incomplete: t('st.dashboardView.rangeIncomplete'), order: t('st.dashboardView.rangeOrder'), future: t('st.dashboardView.rangeFuture'), long: t('st.dashboardView.rangeLong') } }} />}
+      actions={<DateRangeSelect value={range} onChange={setRange} labels={{ group: t('st.dashboardView.period'), custom: t('st.dashboardView.rangeCustom'), from: t('st.dashboardView.rangeFrom'), to: t('st.dashboardView.rangeTo'), apply: t('st.dashboardView.rangeApply'), days: { '7': t('st.dashboardView.days7'), '30': t('st.dashboardView.days30') }, close: t('st.dashboardView.rangeClose'), problems: { incomplete: t('st.dashboardView.rangeIncomplete'), order: t('st.dashboardView.rangeOrder'), future: t('st.dashboardView.rangeFuture'), long: t('st.dashboardView.rangeLong') } }} />}
     >
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : null}
       {!q.isError ? (

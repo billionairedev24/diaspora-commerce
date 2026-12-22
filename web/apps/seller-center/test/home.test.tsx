@@ -32,7 +32,8 @@ describe('Home (module summaries)', () => {
   it('remembers the period per viewer and refetches the figures for it', async () => {
     await renderScreen(<DashboardView />);
     await screen.findByRole('region', { name: 'Sales' });
-    await userEvent.click(screen.getByRole('button', { name: '7 days' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Period: Last 30 days' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Last 7 days' }));
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Sales' })).getByText('Last 7 days')).toBeInTheDocument());
     expect(window.localStorage.getItem('at.sc.home.period')).toBe(JSON.stringify({ kind: 'preset', days: '7' }));
   });
