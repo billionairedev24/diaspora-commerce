@@ -29,23 +29,25 @@ interface ChartBase {
 /** The accessible twin of a chart: the same numbers as a visually hidden table, read by screen readers. */
 function DataTable({ label, points, format = defaultFormat, head = 'Value' }: Pick<ChartBase, 'label' | 'points' | 'format'> & { head?: string }) {
   return (
-    <table className="at-visually-hidden">
-      <caption>{label}</caption>
-      <thead>
-        <tr>
-          <th scope="col">Item</th>
-          <th scope="col">{head}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {points.map((p, i) => (
-          <tr key={`${p.label}-${i}`}>
-            <th scope="row">{p.label}</th>
-            <td>{format(p.value)}</td>
+    <div className="at-visually-hidden">
+      <table>
+        <caption>{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Item</th>
+            <th scope="col">{head}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {points.map((p, i) => (
+            <tr key={`${p.label}-${i}`}>
+              <th scope="row">{p.label}</th>
+              <td>{format(p.value)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

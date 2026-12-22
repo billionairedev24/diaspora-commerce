@@ -38,17 +38,20 @@ function Columns({ title, points, signed, text }: { title: string; points: Point
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <table className="at-visually-hidden">
-        <caption>{title}</caption>
-        <tbody>
-          {points.map((p) => (
-            <tr key={p.k}>
-              <th scope="row">{p.k}</th>
-              <td>{text(p.n)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* The wrapper is hidden, not the table: a table ignores the 1px height and would stretch the page. */}
+      <div className="at-visually-hidden">
+        <table>
+          <caption>{title}</caption>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.k}>
+                <th scope="row">{p.k}</th>
+                <td>{text(p.n)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

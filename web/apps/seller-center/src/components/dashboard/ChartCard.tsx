@@ -138,27 +138,30 @@ export function ChartCard({ spec }: { spec: ChartSpec }) {
       ) : (
         <div className="grid h-60 place-items-center rounded-md bg-surface-muted px-6 text-center text-sm text-muted">{tr('sc.chartCard.thisChartAppearsOnceIts')}</div>
       )}
-      <table className="at-visually-hidden">
-        <caption>{spec.title}</caption>
-        <thead>
-          <tr>
-            {t.headers.map((h) => (
-              <th key={h} scope="col">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {t.rows.map((r) => (
-            <tr key={String(r[0])}>
-              {r.map((v, i) => (
-                <td key={t.headers[i]}>{typeof v === 'number' && spec.valueFormat === 'money' && i > 0 ? dollars(v) : v}</td>
+      {/* The wrapper is hidden, not the table: a table ignores the 1px height and would stretch the page. */}
+      <div className="at-visually-hidden">
+        <table>
+          <caption>{spec.title}</caption>
+          <thead>
+            <tr>
+              {t.headers.map((h) => (
+                <th key={h} scope="col">
+                  {h}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {t.rows.map((r) => (
+              <tr key={String(r[0])}>
+                {r.map((v, i) => (
+                  <td key={t.headers[i]}>{typeof v === 'number' && spec.valueFormat === 'money' && i > 0 ? dollars(v) : v}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
