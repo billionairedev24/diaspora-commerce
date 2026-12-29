@@ -18,7 +18,7 @@
 import { check, sleep } from 'k6';
 import exec from 'k6/execution';
 import http from 'k6/http';
-import { Counter, Trend } from 'k6/metrics';
+import { Counter, Rate, Trend } from 'k6/metrics';
 
 import { gateway, market, searchQ } from '../lib/env.js';
 
@@ -34,20 +34,41 @@ const stripeApi = (LOCAL && __ENV.STRIPE_API_URL) || 'https://api.stripe.com';
 const loadUsers = Number(__ENV.LOAD_USERS || 0);
 const domain = __ENV.LOAD_DOMAIN || 'loadtest.afrotransact.test';
 const password = __ENV.LOAD_PASSWORD || '';
-const perUser = Number(__ENV.CHECKOUT_PER_USER || 10);
+// Breaking-point mode: CHECKOUT_STEPS=10,20,30 ramps to each number of shoppers in turn (CHECKOUT_STEP_TIME held, 2m by
+// default) and stops the run once orders fail or placing one gets very slow.
+const steps = (__ENV.CHECKOUT_STEPS || '').split(',').map((v) => Number(v.trim())).filter((v) => v > 0);
+const stepTime = __ENV.CHECKOUT_STEP_TIME || '2m';
+// Each new shopper signs in once; the gateway allows about 10 sign-ins a minute from one address.
+if (steps.some((v, i) => v - (steps[i - 1] || 0) > 10)) throw new Error('CHECKOUT_STEPS may rise by at most 10 shoppers at a time (sign-in rate limit).');
+if (steps.length && !loadUsers) throw new Error('CHECKOUT_STEPS needs the load accounts (LOAD_USERS).');
+// In that mode a shopper keeps one account, so sign-ins do not pile up.
+const perUser = Number(__ENV.CHECKOUT_PER_USER || (steps.length ? 1000000 : 10));
 if (loadUsers && !password) throw new Error('Set LOAD_PASSWORD to the template account’s password.');
 const accounts = loadUsers ? [] : JSON.parse(open(__ENV.CHECKOUT_ACCOUNTS || '../../../../.local/checkout-accounts.json'));
 const total = Number(__ENV.CHECKOUT_ORDERS || 5);
-const vus = Math.min(Number(__ENV.LOAD_VUS || 1), loadUsers || accounts.length, total);
+const vus = steps.length
+  ? Math.min(Math.max(...steps), loadUsers)
+  : Math.min(Number(__ENV.LOAD_VUS || 1), loadUsers || accounts.length, total);
 const fulfilment = (__ENV.CHECKOUT_FULFILMENT || 'afrotransact_delivery,seller_ships,pickup').split(',');
 
 const placed = new Counter('orders_placed');
 const failed = new Counter('orders_failed');
 const orderTime = new Trend('order_time', true);
+const failureRate = new Rate('order_failure_rate');
+
+const ramp = {
+  executor: 'ramping-vus',
+  startVUs: 0,
+  stages: steps.flatMap((target) => [{ duration: '1m', target }, { duration: stepTime, target }]),
+};
+const stop = (threshold) => [{ threshold, abortOnFail: true, delayAbortEval: '2m' }];
 
 export const options = {
-  scenarios: { checkout: { executor: 'shared-iterations', vus, iterations: total, maxDuration: '12h' } },
-  thresholds: {
+  scenarios: { checkout: steps.length ? ramp : { executor: 'shared-iterations', vus, iterations: total, maxDuration: '12h' } },
+  thresholds: steps.length ? {
+    order_failure_rate: stop('rate<0.05'),
+    'http_req_duration{step:place}': stop('p(95)<15000'),
+  } : {
     orders_placed: ['count>0'],
     orders_failed: [`count<=${Math.floor(total * 0.05)}`],
     'http_req_duration{step:place}': ['p(95)<5000'],
@@ -126,7 +147,9 @@ function shopper() {
 }
 
 export function setup() {
-  console.log(`checkout: ${total} orders, ${vus} concurrent shopper(s), ${loadUsers || accounts.length} account(s)`);
+  console.log(steps.length
+    ? `checkout: ramping through ${steps.join(', ')} shoppers, ${loadUsers} account(s)`
+    : `checkout: ${total} orders, ${vus} concurrent shopper(s), ${loadUsers || accounts.length} account(s)`);
   for (const a of accounts) {
     const me = call('GET', a, '/v1/me', 'me');
     if (me.status !== 200 || !(json(me) || {}).authenticated) {
@@ -153,6 +176,7 @@ export function setup() {
 
 function fail(account, what) {
   failed.add(1);
+  failureRate.add(true);
   console.warn(`[${account.name}] ${what}`);
   sleep(2);
 }
@@ -226,6 +250,7 @@ export default function order(data) {
   }
   if (!check(conf, { 'order placed': (c) => c.status === 'placed' })) return fail(account, `order ${conf.orderNumber} ended as ${conf.status}`);
   placed.add(1);
+  failureRate.add(false);
   orderTime.add(Date.now() - started);
   console.log(`[${account.name}] placed ${conf.orderNumber}`);
   sleep(1);

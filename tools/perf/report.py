@@ -25,7 +25,8 @@ def pct(values, q):
 
 def read(path):
     data = {"placed": [], "failed": 0, "order": [], "steps": defaultdict(list), "errors": 0, "requests": [], "users": 0,
-            "first": None, "last": None}
+            "first": None, "last": None,
+            "vus": [], "place": [], "failures": []}
     with open(path, encoding="utf-8") as fh:
         for line in fh:
             row = json.loads(line)
@@ -41,13 +42,17 @@ def read(path):
                 data["placed"].append(at)
             elif metric == "orders_failed":
                 data["failed"] += int(value)
+                data["failures"].append(at)
             elif metric == "order_time":
                 data["order"].append((at, value / 1000))
             elif metric == "vus":
                 data["users"] = max(data["users"], int(value))
+                data["vus"].append((at, int(value)))
             elif metric == "http_req_duration" and tags.get("step"):
                 data["steps"][tags["step"]].append(value / 1000)
                 data["requests"].append((at, value / 1000))
+                if tags["step"] == "place":
+                    data["place"].append((at, value / 1000))
                 status = tags.get("status", "200")
                 if status == "0" or status >= "400":
                     data["errors"] += 1
@@ -89,6 +94,26 @@ def buckets(samples, start, size, combine):
     for at, value in samples:
         grouped[int((at - start).total_seconds() // size)].append(value)
     return [(i * size, combine(grouped.get(i, []))) for i in range(max(grouped) + 1)] if grouped else []
+
+
+def levels(data):
+    """For a stepped run: the figures at each number of shoppers that was held for a while (ramps are left out)."""
+    held = defaultdict(set)
+    for at, users in data["vus"]:
+        held[users].add(at)
+    held = {users: seconds for users, seconds in held.items() if users and len(seconds) >= 30}
+    if len(held) < 2:
+        return ""
+    rows = ""
+    for users, seconds in sorted(held.items()):
+        placed = sum(1 for at in data["placed"] if at in seconds)
+        failed = sum(1 for at in data["failures"] if at in seconds)
+        times = [v for at, v in data["place"] if at in seconds]
+        rows += (f"<tr><th>{users}</th><td>{placed * 60 / len(seconds):,.0f}</td><td>{pct(times, 0.5):.1f} s</td>"
+                 f"<td>{pct(times, 0.95):.1f} s</td><td>{failed:,}</td></tr>")
+    return ('<section><h2>By number of shoppers</h2><p class="note">The system is at its limit where orders per minute stop rising, '
+            'the time to place one climbs steeply, or orders start to fail.</p><table><tr><th>Shoppers</th><td>Orders per minute</td>'
+            f'<td>Place order, typical</td><td>Slowest 5%</td><td>Failed</td></tr>{rows}</table></section>')
 
 
 def build(data):
@@ -145,6 +170,7 @@ table{{border-collapse:collapse;width:100%;font-size:14px}} th,td{{text-align:le
 <h1>{'Checkout' if orders else 'Browsing'} load test</h1>
 <p class="note">{start:%d %B %Y, %H:%M} · lasted {int(seconds // 60)} min {int(seconds % 60)} s · test environment (UAT), test payments · {failures}</p>
 <div class="tiles">{cards}</div>
+{levels(data)}
 {charts}
 <section><h2>Speed of each step</h2><p class="note">"Slowest 5%" is the time 95 of 100 requests beat. Targets are the team's starting targets.</p>
 <table><tr><th>Step</th><td>Typical</td><td>Slowest 5%</td><td>Target</td><td></td><td></td></tr>{rows}</table></section>

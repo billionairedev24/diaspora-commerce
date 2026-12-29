@@ -230,6 +230,20 @@ The script waits and retries. For a large run, raise `RATE_LIMIT_AUTH_PER_MINUTE
 Without the generated accounts, you can instead list signed-in browser sessions in `.local/checkout-accounts.json`
 (`[{"name":"a","cookie":"at_session=..."}]`); concurrency is then at most the number of accounts, because an account has one cart.
 
+### Finding the breaking point
+
+```bash
+LOAD_USERS=10000 CHECKOUT_STEPS=10,20,30,40,50,60 CHECKOUT_STEP_TIME=2m tools/perf/run-k6.sh checkout
+```
+
+Each step ramps for 1 minute and holds for `CHECKOUT_STEP_TIME` (about 18 minutes for the line above). The run stops by itself when more than
+5% of orders fail or placing one takes over 15 s for 95 in 100. The report gets a "By number of shoppers" table: the limit is where orders per
+minute stop rising. A step may add at most 10 shoppers, because of the sign-in rate limit.
+
+Before it: give the products plenty of stock (thousands of orders are placed) and name several in `CHECKOUT_PRODUCTS`. During it, watch
+`kubectl -n afrotransact-uat top pod` and `get pods` (a restart means the pod ran out of memory or failed). Stripe test mode allows 25 requests
+a second and Stripe advises against load testing it, so errors with HTTP 429 from Stripe are its limit, not ours.
+
 ## Known gaps
 
 - Quote and seller flows are not scripted. The checkout script has been run against a stand-in server only, not yet against UAT.
