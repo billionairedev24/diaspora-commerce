@@ -16,6 +16,8 @@ extraEnv:
   # calls to them, answers their storefront reads empty and the rest 404 MODULE_DISABLED (a 503 stays for real outages).
   DELIVERY_RUNS_DISABLED: "true"
   RETAIL_DISABLED: "true"
+  # No promise service in this environment: the BFF does not call it and shows no promised delivery dates.
+  PROMISE_DISABLED: "true"
   # Identity issues each token for the client that asked (aud = client id): a shopper's token is for gateway-bff, orders'
   # service token for orders-service. Every Go module accepts its own name and these first-party clients (never mcp-client);
   # permissions and scopes still decide what each may do (go/pkg/auth NewModuleVerifier).
