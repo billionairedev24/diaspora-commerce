@@ -223,6 +223,7 @@ class CheckoutServiceImpl implements CheckoutService {
         }
         workflows.signalPayment(open.workflowId(), false, SUPERSEDED);
         long deadline = System.nanoTime() + settings.checkoutResponseTimeout().toNanos() / 2;
+        CompletableFuture<Void> change = requests.nextChange(open.orderId());
         while (requests.findOpen(open.customerId()).filter(r -> r.orderId().equals(open.orderId())).isPresent()) {
             if (System.nanoTime() >= deadline) {
                 if (!workflows.exists(open.workflowId())) {
@@ -232,7 +233,8 @@ class CheckoutServiceImpl implements CheckoutService {
                 }
                 throw inProgress(open);
             }
-            pause();
+            pause(change, deadline);
+            change = requests.nextChange(open.orderId());
         }
     }
 
