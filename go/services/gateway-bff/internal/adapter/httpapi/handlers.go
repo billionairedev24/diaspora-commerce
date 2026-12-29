@@ -202,7 +202,8 @@ func (h *handlersImpl) Register(mux *http.ServeMux) {
 		route("POST /v1/auth/native/mfa/enrol/email/confirm", auth(h.nativeEnrolEmailConfirm))
 	}
 	route("POST /v1/auth/sign-out", h.signOut)
-	route("GET /v1/auth/signed-out/{app}", auth(h.signedOut))
+	// The return from identity's sign-out only redirects: it takes no credential, so it does not spend the sign-in budget.
+	route("GET /v1/auth/signed-out/{app}", lookup(h.signedOut))
 	// Account
 	route("GET /v1/account/addresses", h.listAddresses)
 	route("POST /v1/account/addresses", h.createAddress)
