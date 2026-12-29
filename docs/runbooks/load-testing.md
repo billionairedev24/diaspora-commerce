@@ -214,6 +214,9 @@ LOAD_USERS=10000 K6_VUS=1  CHECKOUT_ORDERS=3   tools/perf/run-k6.sh checkout    
 LOAD_USERS=10000 K6_VUS=50 CHECKOUT_ORDERS=5000 tools/perf/run-k6.sh checkout
 ```
 
+Name what to buy with `CHECKOUT_PRODUCTS` (product page links or codes, comma separated): a searched product may not be deliverable to the
+template's address. Example: `CHECKOUT_PRODUCTS=https://uat.afrotransact.com/p/<code>`.
+
 `K6_VUS` is how many check out at the same moment; `CHECKOUT_ORDERS` is the total; each shopper moves to the next account every
 `CHECKOUT_PER_USER` (10) orders. The summary shows `orders_placed`, `orders_failed` (each failure is logged with its reason) and the time per step.
 

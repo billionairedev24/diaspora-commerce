@@ -9,7 +9,8 @@
 //                        CHECKOUT_PER_USER  orders before moving to the next account (default 10)
 //   CHECKOUT_ACCOUNTS    or a JSON file of already signed-in shoppers (default .local/checkout-accounts.json):
 //                        [{"name":"load1","cookie":"at_session=..."}, ...]   Each needs a saved address. Keep it out of git.
-//   PERF_SEARCH_Q        what to buy; separate several searches with commas
+//   CHECKOUT_PRODUCTS    exactly what to buy: product codes or product page links, comma separated (recommended)
+//   PERF_SEARCH_Q        otherwise, what to search for; separate several searches with commas
 //   CHECKOUT_FULFILMENT  preference order (default "afrotransact_delivery,seller_ships,pickup")
 //
 // It WRITES: every order is real (stock, emails, staff queues), and each account's cart is emptied first.
@@ -133,7 +134,16 @@ export function setup() {
     }
   }
   const offers = [];
-  for (const q of searchQ.split(',')) {
+  const wanted = (__ENV.CHECKOUT_PRODUCTS || '').split(',').map((v) => v.trim()).filter(Boolean);
+  for (const value of wanted) {
+    // A product code, or the address of its page (…/p/<code>?…).
+    const code = value.split('?')[0].split('#')[0].replace(/\/+$/, '').split('/').pop();
+    const r = call('GET', accounts[0] || { cookie: '' }, `/v1/products/${encodeURIComponent(code)}?market=${market}`, 'product');
+    const offerId = (((json(r) || {}).buyBox) || {}).offerId;
+    if (!offerId) exec.test.abort(`Product "${code}" cannot be bought (${why(r)}). Check it is live and in stock.`);
+    offers.push(offerId);
+  }
+  for (const q of wanted.length ? [] : searchQ.split(',')) {
     const r = http.get(`${gateway}/v1/search?q=${encodeURIComponent(q.trim())}&market=${market}&limit=24`, { tags: { step: 'search' } });
     for (const hit of (json(r) || {}).hits || []) if (hit.offerId) offers.push(hit.offerId);
   }
@@ -182,7 +192,7 @@ export default function order(data) {
 
   const offerId = data.offers[Math.floor(Math.random() * data.offers.length)];
   const added = call('POST', account, '/v1/cart/items', 'cart', { offerId, quantity: 1 });
-  if (added.status >= 300) return fail(account, `add to cart: ${why(added)}`);
+  if (added.status >= 300) return fail(account, `add to cart: ${why(added)} ${String((json(added) || {}).detail || '').slice(0, 160)}`);
 
   const got = call('GET', account, '/v1/checkout/summary', 'summary');
   const summary = json(got);
