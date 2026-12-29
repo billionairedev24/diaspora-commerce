@@ -11,7 +11,7 @@ import { check, sleep } from 'k6';
 import { gateway, search, market, zip, searchQ, authHeaders } from '../lib/env.js';
 
 const profile = (__ENV.K6_PROFILE || 'load').toLowerCase();
-const peak = Number(__ENV.K6_VUS || 50);
+const peak = Number(__ENV.LOAD_VUS || 50);
 const hold = __ENV.K6_HOLD || (profile === 'soak' ? '1h' : '10m');
 const rateMax = Number(__ENV.K6_RATE_MAX || 300);
 
@@ -46,11 +46,21 @@ if (!profiles[profile]) {
   throw new Error(`Unknown K6_PROFILE "${profile}". Use: ${Object.keys(profiles).join(', ')}`);
 }
 
+// A threshold on a tag makes k6 print that step on its own line in the summary. count>0 fails a run that skipped a step
+// (for example no product page because search found nothing).
+const perStep = {};
+for (const name of ['home', 'search', 'product']) {
+  perStep[`http_req_duration{step:${name}}`] = ['p(95)<1200'];
+  perStep[`http_req_failed{step:${name}}`] = ['rate<0.05'];
+  perStep[`http_reqs{step:${name}}`] = ['count>0'];
+}
+
 export const options = {
   scenarios: { journey: profiles[profile] },
   thresholds: {
     http_req_failed: profile === 'breakpoint' ? [{ threshold: 'rate<0.05', abortOnFail: true, delayAbortEval: '1m' }] : ['rate<0.05'],
     http_req_duration: profile === 'breakpoint' ? [{ threshold: 'p(95)<2000', abortOnFail: true, delayAbortEval: '1m' }] : ['p(95)<1200'],
+    ...perStep,
   },
 };
 

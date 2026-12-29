@@ -51,6 +51,8 @@ K6_PROFILE=load K6_VUS=100 tools/perf/run-k6.sh journey
 
 Scenarios are under [`k6/scenarios/`](k6/scenarios/). Add a new file `my-scenario.js` and pass `run-k6.sh my-scenario`.
 
+Real orders (UAT or local only, Stripe test mode): `load-users.sh` then `run-k6.sh checkout`; see "Placing real orders" in the runbook.
+
 Makefile shortcuts: `make perf-k6 SCENARIO=search`, `make perf-k6-smoke`.
 
 ## Apache JMeter

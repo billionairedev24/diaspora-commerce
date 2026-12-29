@@ -35,11 +35,9 @@ PERF_SEARCH_Q=garri
 ```
 
 Confirm the two paths first with `curl -s -o /dev/null -w "%{http_code}\n" "$GATEWAY_BFF_URL/v1/home?market=US&zip=78626"` (expect `200`).
-The default shopper journey calls: home, search, and one product page taken from the search result. If the search answer has no `hits[].atin`
-(the shopper API may name the list differently), the product step is skipped and the run still passes: check the summary shows `step:product` requests, and
-adjust the field name in `tools/perf/k6/scenarios/journey.js` (and the JSON path in the JMeter plan) if it does not. For JMeter on UAT use
-`JM_HOST=uat.afrotransact.com JM_PORT=443 JM_PROTOCOL=https JM_SEARCH_HOST=uat.afrotransact.com JM_SEARCH_PORT=443`; the plan's base path is `/`, so
-for the `/api/bff` prefix add it to the paths in the plan or put the BFF on its own host. I have not run either tool against UAT from this environment.
+The shopper journey calls home, search and one product page taken from the search result, and only reads. k6 prints each of the three on its own
+line in the summary and fails the run if one of them was never requested (usually an empty search: change `PERF_SEARCH_Q`). JMeter reads the same
+`GATEWAY_BFF_URL` and `SEARCH_URL`, so the settings above work for both (`JM_*` variables override them).
 
 ## Which test answers which question
 
@@ -80,6 +78,7 @@ The **expected busy-hour** number of users. Ask the business for the number (pea
 K6_PROFILE=load K6_VUS=100 K6_HOLD=10m tools/perf/run-k6.sh journey
 JM_THREADS=100 JM_RAMP=120 JM_DURATION=900 tools/perf/run-jmeter.sh
 make perf-k6-profile PROFILE=load K6_VUS=100
+# Use run-k6.sh or make, not `k6 run` with K6_VUS set: k6 would then ignore the profile and run for a flat 30 seconds.
 ```
 
 The profile ramps up over 2 minutes, holds for `K6_HOLD`, then ramps down.
@@ -141,7 +140,7 @@ back, and note that Argo may reset a scale it did not make). Throughput that doe
 
 ## 8. Concurrency and race tests (correctness, by hand)
 
-These need **a real shopper token** and test data, so there is no ready script yet. The shape is always: many users do the *same* thing
+These need **a real shopper token** and test data, so there is no ready script for these (the checkout script below places ordinary orders, it does not race them). The shape is always: many users do the *same* thing
 at the *same* moment, then you check the books. Create a few test sellers/products first.
 
 | Case | What to do | Pass |
@@ -172,8 +171,8 @@ slow a dependency. Pass: errors stay brief (under a minute), the system recovers
 
 ## Reading the result
 
-- **k6** prints a summary at the end: `http_req_duration` (use p95, not the average), `http_req_failed`, `checks`, and per-step numbers (the journey tags each
-  request `home`, `search`, `product`). A red threshold line means the test **failed**. Save it: `k6 run --out json=tools/perf/results/run.json ...` (the `results` folder is git-ignored).
+- **k6** prints a summary at the end: `http_req_duration` (use p95, not the average), `http_req_failed`, `checks`, and per-step numbers (the journey prints
+  `home`, `search` and `product` separately). A red threshold line means the test **failed**. Save it: `k6 run --out json=tools/perf/results/run.json ...` (the `results` folder is git-ignored).
 - **JMeter** writes `tools/perf/results/jmeter-<time>/report/index.html`: open it for response-time-over-time, throughput, and errors by type.
 - Always compare **the same test, same data, same environment** before and after a change.
 
@@ -189,8 +188,43 @@ CPU / memory / DB connections at the peak:
 Pass or fail against the targets, and the next step:
 ```
 
+## Placing real orders (checkout load)
+
+`tools/perf/k6/scenarios/checkout.js` fills a cart, places the order and pays with Stripe's **test** Visa. It writes real UAT data (stock, orders,
+seller queues). It refuses any host that is not UAT or your machine, and stops before ordering if the Stripe key is not a test key.
+
+Before a big run: buy only from **test sellers** (`PERF_SEARCH_Q`), give those products plenty of stock (real sellers would get an alert per order).
+
+**1. Accounts.** Create one customer in the UAT storefront, verify its email, add a default delivery address the test products can reach, and leave
+two-step verification off. Then copy it (same password, same address) into many accounts, straight into the UAT database, with no sign-up email.
+Notification mail to the copies is blocked first.
+
+```bash
+export UAT_PG='host=<uat pg host> port=<port> user=<admin> sslmode=require'   # no dbname
+read -rs PGPASSWORD && export PGPASSWORD
+TEMPLATE_EMAIL=<that customer's email> CONFIRM=UAT tools/perf/load-users.sh create      # COUNT=10000 by default
+CONFIRM=UAT tools/perf/load-users.sh disable                                            # afterwards: switches them off, deletes nothing
+```
+
+**2. Orders.**
+
+```bash
+read -rs LOAD_PASSWORD && export LOAD_PASSWORD
+LOAD_USERS=10000 K6_VUS=1  CHECKOUT_ORDERS=3   tools/perf/run-k6.sh checkout    # try it first
+LOAD_USERS=10000 K6_VUS=50 CHECKOUT_ORDERS=5000 tools/perf/run-k6.sh checkout
+```
+
+`K6_VUS` is how many check out at the same moment; `CHECKOUT_ORDERS` is the total; each shopper moves to the next account every
+`CHECKOUT_PER_USER` (10) orders. The summary shows `orders_placed`, `orders_failed` (each failure is logged with its reason) and the time per step.
+
+**Sign-in limit.** UAT allows 20 sign-in requests a minute from one address and a sign-in uses two, so about 10 shoppers can sign in per minute.
+The script waits and retries. For a large run, raise `RATE_LIMIT_AUTH_PER_MINUTE` on the gateway in UAT for the test window and put it back.
+
+Without the generated accounts, you can instead list signed-in browser sessions in `.local/checkout-accounts.json`
+(`[{"name":"a","cookie":"at_session=..."}]`); concurrency is then at most the number of accounts, because an account has one cart.
+
 ## Known gaps
 
-- The scripted journey is **read-only** (home, search, product). Cart, checkout, quote and seller flows are not scripted yet; they need test tokens and test data.
+- Quote and seller flows are not scripted. The checkout script has been run against a stand-in server only, not yet against UAT.
 - There is no ready dashboard here; read CPU, memory, connections and lag from the cluster and the database while a test runs.
 - The thresholds in the scripts are starting points; agree real targets with the business and put them in `tools/perf/k6/lib/env.js`.

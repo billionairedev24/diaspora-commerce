@@ -1,0 +1,213 @@
+// Real checkouts: fill the cart, place the order and pay with Stripe's TEST Visa, so UAT has orders to work with.
+//
+//   K6_VUS=5 CHECKOUT_ORDERS=200 tools/perf/run-k6.sh checkout
+//
+//   K6_VUS               concurrent shoppers (default 1). Never more than the number of accounts: an account has ONE cart.
+//   CHECKOUT_ORDERS      orders to place in total (default 5)
+//   Accounts, one of:
+//   LOAD_USERS=10000 LOAD_PASSWORD=...   the accounts made by tools/perf/load-users.sh; each shopper signs in like a person
+//                        CHECKOUT_PER_USER  orders before moving to the next account (default 10)
+//   CHECKOUT_ACCOUNTS    or a JSON file of already signed-in shoppers (default .local/checkout-accounts.json):
+//                        [{"name":"load1","cookie":"at_session=..."}, ...]   Each needs a saved address. Keep it out of git.
+//   PERF_SEARCH_Q        what to buy; separate several searches with commas
+//   CHECKOUT_FULFILMENT  preference order (default "afrotransact_delivery,seller_ships,pickup")
+//
+// It WRITES: every order is real (stock, emails, staff queues), and each account's cart is emptied first.
+// It refuses any target that is not UAT or your own machine, and any Stripe key that is not a test key.
+import { check, sleep } from 'k6';
+import exec from 'k6/execution';
+import http from 'k6/http';
+import { Counter, Trend } from 'k6/metrics';
+
+import { gateway, market, searchQ } from '../lib/env.js';
+
+const hostOf = (url) => url.replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
+const LOCAL = ['localhost', '127.0.0.1'].includes(hostOf(gateway));
+if (!LOCAL && !/^(uat|[a-z-]+-uat)\./.test(hostOf(gateway))) {
+  throw new Error(`Refusing to place orders on ${hostOf(gateway)}: only UAT or your own machine.`);
+}
+const origin = gateway.match(/^https?:\/\/[^/]+/)[0];
+// A stand-in for Stripe is only allowed when everything runs on this machine (testing the script itself).
+const stripeApi = (LOCAL && __ENV.STRIPE_API_URL) || 'https://api.stripe.com';
+
+const loadUsers = Number(__ENV.LOAD_USERS || 0);
+const domain = __ENV.LOAD_DOMAIN || 'loadtest.afrotransact.test';
+const password = __ENV.LOAD_PASSWORD || '';
+const perUser = Number(__ENV.CHECKOUT_PER_USER || 10);
+if (loadUsers && !password) throw new Error('Set LOAD_PASSWORD to the template account’s password.');
+const accounts = loadUsers ? [] : JSON.parse(open(__ENV.CHECKOUT_ACCOUNTS || '../../../../.local/checkout-accounts.json'));
+const total = Number(__ENV.CHECKOUT_ORDERS || 5);
+const vus = Math.min(Number(__ENV.LOAD_VUS || 1), loadUsers || accounts.length, total);
+const fulfilment = (__ENV.CHECKOUT_FULFILMENT || 'afrotransact_delivery,seller_ships,pickup').split(',');
+
+const placed = new Counter('orders_placed');
+const failed = new Counter('orders_failed');
+const orderTime = new Trend('order_time', true);
+
+export const options = {
+  scenarios: { checkout: { executor: 'shared-iterations', vus, iterations: total, maxDuration: '12h' } },
+  thresholds: {
+    orders_placed: ['count>0'],
+    orders_failed: [`count<=${Math.floor(total * 0.05)}`],
+    'http_req_duration{step:place}': ['p(95)<5000'],
+    'http_req_duration{step:summary}': ['p(95)<3000'],
+    'http_req_duration{step:cart}': ['p(95)<1500'],
+  },
+};
+
+function call(method, account, path, step, body, extra) {
+  const headers = { Accept: 'application/json', Cookie: account.cookie, Origin: origin, ...extra };
+  if (body) headers['Content-Type'] = 'application/json';
+  return http.request(method, `${gateway}${path}`, body ? JSON.stringify(body) : null, { headers, tags: { step, name: step } });
+}
+
+const json = (r) => {
+  try {
+    return r.json();
+  } catch (e) {
+    return null;
+  }
+};
+// Status and problem code only: never cookies, secrets or personal data.
+const why = (r) => `HTTP ${r.status} ${(json(r) || {}).code || ''}`.trim();
+
+const retryAfter = (r) => Math.min(Number(r.headers['Retry-After']) || 15, 120);
+
+/** Signs in through the storefront and identity's own sign-in page, as a browser does; null when it can't. */
+function signIn(email) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    http.cookieJar().clear(origin);
+    const page = http.get(`${gateway}/v1/auth/login?returnTo=${encodeURIComponent(`${origin}/`)}`, { tags: { step: 'signin', name: 'signin-page' } });
+    if (page.status === 429) {
+      sleep(retryAfter(page));
+      continue;
+    }
+    if (page.status !== 200) return null;
+    const done = page.submitForm({ formSelector: 'form[action$="/login"]', fields: { username: email, password }, params: { tags: { step: 'signin', name: 'signin' } } });
+    if (done.status === 429) {
+      sleep(retryAfter(done));
+      continue;
+    }
+    const session = (http.cookieJar().cookiesForURL(`${origin}/`).at_session || [])[0];
+    return session ? { name: email.split('@')[0], cookie: `at_session=${session}` } : null;
+  }
+  return null;
+}
+
+// Per shopper (each has its own copy): who is signed in, and how many orders that account has tried.
+let current = null;
+let used = 0;
+let turn = 0;
+
+function shopper() {
+  if (!loadUsers) return accounts[(exec.vu.idInTest - 1) % accounts.length];
+  if (current && used < perUser) {
+    used += 1;
+    return current;
+  }
+  // No two shoppers share an account at the same time: each walks its own slice of the list.
+  const index = ((exec.vu.idInTest - 1 + turn * vus) % loadUsers) + 1;
+  turn += 1;
+  const email = `load${String(index).padStart(5, '0')}@${domain}`;
+  current = signIn(email);
+  used = 1;
+  if (!current) fail({ name: email.split('@')[0] }, 'could not sign in (password, two-step verification, or the sign-in rate limit)');
+  return current;
+}
+
+export function setup() {
+  console.log(`checkout: ${total} orders, ${vus} concurrent shopper(s), ${loadUsers || accounts.length} account(s)`);
+  for (const a of accounts) {
+    const me = call('GET', a, '/v1/me', 'me');
+    if (me.status !== 200 || !(json(me) || {}).authenticated) {
+      exec.test.abort(`Account "${a.name}" is not signed in (${why(me)}). Sign in again and update its cookie.`);
+    }
+  }
+  const offers = [];
+  for (const q of searchQ.split(',')) {
+    const r = http.get(`${gateway}/v1/search?q=${encodeURIComponent(q.trim())}&market=${market}&limit=24`, { tags: { step: 'search' } });
+    for (const hit of (json(r) || {}).hits || []) if (hit.offerId) offers.push(hit.offerId);
+  }
+  if (offers.length === 0) exec.test.abort(`Nothing to buy: search for "${searchQ}" returned no offers.`);
+  return { offers };
+}
+
+function fail(account, what) {
+  failed.add(1);
+  console.warn(`[${account.name}] ${what}`);
+  sleep(2);
+}
+
+function emptyCart(account) {
+  const cart = json(call('GET', account, '/v1/cart', 'cart')) || {};
+  for (const p of cart.packages || []) {
+    for (const line of p.lines) call('DELETE', account, `/v1/cart/items/${encodeURIComponent(line.lineId)}`, 'cart');
+  }
+}
+
+/** One delivery choice per package, or null when a package can't be fulfilled any preferred way. */
+function choose(packages) {
+  const out = [];
+  for (const p of packages) {
+    const option = fulfilment.find((key) => p.deliveryOptions.some((o) => o.key === key && !o.feeUnknown) && (key !== 'pickup' || (p.pickupPoints || []).length > 0));
+    if (!option) return null;
+    out.push(option === 'pickup' ? { packageId: p.packageId, option, pickupPointId: p.pickupPoints[0].id } : { packageId: p.packageId, option });
+  }
+  return out;
+}
+
+function pay(conf, publishableKey) {
+  const intent = conf.paymentClientSecret.split('_secret_')[0];
+  return http.post(
+    `${stripeApi}/v1/payment_intents/${intent}/confirm`,
+    { client_secret: conf.paymentClientSecret, payment_method: 'pm_card_visa', return_url: `${origin}/checkout/complete?order=${conf.orderNumber}` },
+    { headers: { Authorization: `Bearer ${publishableKey}` }, tags: { step: 'pay', name: 'pay' } },
+  );
+}
+
+export default function order(data) {
+  const account = shopper();
+  if (!account) return;
+  const started = Date.now();
+  emptyCart(account);
+
+  const offerId = data.offers[Math.floor(Math.random() * data.offers.length)];
+  const added = call('POST', account, '/v1/cart/items', 'cart', { offerId, quantity: 1 });
+  if (added.status >= 300) return fail(account, `add to cart: ${why(added)}`);
+
+  const got = call('GET', account, '/v1/checkout/summary', 'summary');
+  const summary = json(got);
+  if (got.status !== 200 || !summary) return fail(account, `checkout summary: ${why(got)}`);
+  // Checked before anything is ordered: a live key stops the whole run.
+  if (!String(summary.publishableKey || '').startsWith('pk_test_')) exec.test.abort('Stripe is not in TEST mode here. Nothing was ordered.');
+  const address = summary.addresses.find((a) => a.isDefault) || summary.addresses[0];
+  if (!address) return fail(account, 'no saved address: add one in the storefront');
+  if (summary.taxEstimateStatus !== 'ESTIMATED') return fail(account, `no tax estimate (${summary.taxUnavailableReason || summary.taxEstimateStatus})`);
+  const deliverySelections = choose(summary.packages);
+  if (!deliverySelections) return fail(account, 'this product cannot be delivered or picked up for this address');
+
+  const res = call(
+    'POST', account, '/v1/checkout/orders', 'place',
+    { addressId: address.id, deliverySelections, newPaymentMethod: true, taxQuoteId: summary.taxQuoteId },
+    { 'Idempotency-Key': `load-${exec.vu.idInTest}-${exec.scenario.iterationInTest}-${started}` },
+  );
+  let conf = json(res);
+  if ((res.status !== 201 && res.status !== 202) || !conf) return fail(account, `place order: ${why(res)}`);
+
+  if (conf.paymentClientSecret) {
+    const paid = pay(conf, summary.publishableKey);
+    if (paid.status !== 200) return fail(account, `payment for ${conf.orderNumber}: HTTP ${paid.status} ${((json(paid) || {}).error || {}).code || ''}`);
+  }
+  if (conf.status !== 'placed') {
+    conf = json(call('POST', account, `/v1/checkout/orders/${encodeURIComponent(conf.orderNumber)}/confirm`, 'confirm')) || conf;
+    for (let i = 0; conf.status === 'processing' && i < 15; i += 1) {
+      sleep(1);
+      conf = json(call('GET', account, `/v1/checkout/orders/${encodeURIComponent(conf.orderNumber)}`, 'confirm')) || conf;
+    }
+  }
+  if (!check(conf, { 'order placed': (c) => c.status === 'placed' })) return fail(account, `order ${conf.orderNumber} ended as ${conf.status}`);
+  placed.add(1);
+  orderTime.add(Date.now() - started);
+  console.log(`[${account.name}] placed ${conf.orderNumber}`);
+  sleep(1);
+}

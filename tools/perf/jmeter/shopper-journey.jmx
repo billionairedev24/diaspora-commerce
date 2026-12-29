@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- AfroTransact shopper journey for Apache JMeter 5.6+: health check, home, search, product page.
+<!-- AfroTransact shopper journey for Apache JMeter 5.6+: home, search, product page.
      Every knob is a property (-Jname=value), so the plan is not edited to change the load:
        threads (users, default 20), rampup (seconds, default 60), duration (seconds, default 300), think (ms, default 1500),
-       protocol, host, port (the gateway), search_host, search_port, market, zip, q.
+       protocol, host, port, base (the gateway; base is a path prefix such as /api/bff),
+       search_protocol, search_host, search_port, search_base, market, zip, q.
      Run it with tools/perf/run-jmeter.sh; see docs/runbooks/load-testing.md. -->
 <jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
   <hashTree>
@@ -50,7 +51,7 @@
         </HeaderManager>
         <hashTree/>
         <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Home" enabled="true">
-          <stringProp name="HTTPSampler.path">/v1/home?market=${__P(market,US)}&amp;zip=${__P(zip,77042)}</stringProp>
+          <stringProp name="HTTPSampler.path">${__P(base,)}/v1/home?market=${__P(market,US)}&amp;zip=${__P(zip,77042)}</stringProp>
           <stringProp name="HTTPSampler.method">GET</stringProp>
           <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
           <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
@@ -75,7 +76,8 @@
         <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Search" enabled="true">
           <stringProp name="HTTPSampler.domain">${__P(search_host,127.0.0.1)}</stringProp>
           <stringProp name="HTTPSampler.port">${__P(search_port,8201)}</stringProp>
-          <stringProp name="HTTPSampler.path">/v1/search?q=${__urlencode(${__P(q,jollof rice)})}&amp;market=${__P(market,US)}&amp;limit=24</stringProp>
+          <stringProp name="HTTPSampler.protocol">${__P(search_protocol,http)}</stringProp>
+          <stringProp name="HTTPSampler.path">${__P(search_base,)}/v1/search?q=${__urlencode(${__P(q,jollof rice)})}&amp;market=${__P(market,US)}&amp;limit=24</stringProp>
           <stringProp name="HTTPSampler.method">GET</stringProp>
           <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
           <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
@@ -100,10 +102,6 @@
           </JSONPostProcessor>
           <hashTree/>
         </hashTree>
-        <ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="Think time" enabled="true">
-          <stringProp name="ConstantTimer.delay">${__P(think,1500)}</stringProp>
-        </ConstantTimer>
-        <hashTree/>
         <IfController guiclass="IfControllerPanel" testclass="IfController" testname="Only when search found a product" enabled="true">
           <stringProp name="IfController.condition">${__groovy(vars.get("atin") != null &amp;&amp; vars.get("atin") != "NOT_FOUND")}</stringProp>
           <boolProp name="IfController.evaluateAll">false</boolProp>
@@ -111,7 +109,7 @@
         </IfController>
         <hashTree>
           <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Product page" enabled="true">
-            <stringProp name="HTTPSampler.path">/v1/products/${atin}?market=${__P(market,US)}&amp;zip=${__P(zip,77042)}</stringProp>
+            <stringProp name="HTTPSampler.path">${__P(base,)}/v1/products/${atin}?market=${__P(market,US)}&amp;zip=${__P(zip,77042)}</stringProp>
             <stringProp name="HTTPSampler.method">GET</stringProp>
             <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
             <boolProp name="HTTPSampler.use_keepalive">true</boolProp>

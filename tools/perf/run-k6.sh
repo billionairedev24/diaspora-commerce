@@ -30,10 +30,21 @@ if [[ ! -f "$SCRIPT" ]]; then
   exit 2
 fi
 
-export GATEWAY_BFF_URL SEARCH_URL PERF_MARKET PERF_ZIP PERF_SEARCH_Q PERF_BEARER_TOKEN K6_PROFILE K6_HOLD K6_RATE_MAX
+export GATEWAY_BFF_URL SEARCH_URL PERF_MARKET PERF_ZIP PERF_SEARCH_Q PERF_BEARER_TOKEN K6_PROFILE K6_HOLD K6_RATE_MAX CHECKOUT_ORDERS CHECKOUT_ACCOUNTS CHECKOUT_FULFILMENT CHECKOUT_PER_USER LOAD_USERS LOAD_PASSWORD LOAD_DOMAIN
+# k6 reads K6_VUS / K6_DURATION as its own options (from the environment and from -e), which silently REPLACES the
+# profiles of the journey and checkout scripts. For those two they are removed, and the user count is handed over as LOAD_VUS.
+if [[ "$SCENARIO" == journey || "$SCENARIO" == checkout ]]; then
+  default_vus="$PERF_VUS"
+  [[ "$SCENARIO" == checkout ]] && default_vus=1
+  vus="${K6_VUS:-$default_vus}"
+  unset K6_VUS K6_DURATION
+  echo "==> k6 scenario=$SCENARIO profile=${K6_PROFILE:-load} users=$vus"
+  echo "    gateway=$GATEWAY_BFF_URL search=$SEARCH_URL"
+  exec k6 run -e LOAD_VUS="$vus" "${@:2}" "$SCRIPT"
+fi
+
 export K6_VUS="${K6_VUS:-$PERF_VUS}"
 export K6_DURATION="${K6_DURATION:-$PERF_DURATION}"
-
-echo "==> k6 scenario=$SCENARIO profile=${K6_PROFILE:-n/a} vus=$K6_VUS duration=$K6_DURATION"
+echo "==> k6 scenario=$SCENARIO vus=$K6_VUS duration=$K6_DURATION"
 echo "    gateway=$GATEWAY_BFF_URL search=$SEARCH_URL"
 exec k6 run "$SCRIPT" "${@:2}"
