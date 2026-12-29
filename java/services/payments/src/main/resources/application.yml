@@ -94,8 +94,9 @@ at:
       api-token: ${FGA_API_TOKEN:}
       timeout: ${FGA_TIMEOUT:500ms}
       cache-ttl: ${FGA_CACHE_TTL:5s}
-    # Stripe calls the webhook without a JWT; the Stripe-Signature header is verified instead.
-    public-paths:
+    # Stripe calls the webhook without a JWT; the Stripe-Signature header is verified instead. It is a POST: public-paths
+    # would open it for GET only and Stripe would get 401.
+    public-post-paths:
       - /v1/webhooks/stripe
   events:
     relay-enabled: true

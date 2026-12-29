@@ -79,6 +79,9 @@ at:
     public-paths:
       - /v1/public/**
       - /v1/services/search
+    # The "tell me when a provider joins" alert works without an account.
+    public-post-paths:
+      - /v1/public/services/alerts
   events:
     relay-enabled: true
   bookings:

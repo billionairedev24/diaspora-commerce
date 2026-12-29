@@ -52,6 +52,8 @@ class CoreBootTest {
             assertThat(status(client, "GET", port, "/v1/public/storefronts")).isEqualTo(200);
             assertThat(status(client, "GET", port, "/v1/offers")).isEqualTo(401);
             assertThat(status(client, "POST", port, "/v1/webhooks/stripe-connect")).isNotEqualTo(401);
+            assertThat(status(client, "POST", port, "/v1/webhooks/stripe")).isNotEqualTo(401);
+            assertThat(status(client, "POST", port, "/v1/public/services/alerts")).isNotEqualTo(401);
         }
     }
 
