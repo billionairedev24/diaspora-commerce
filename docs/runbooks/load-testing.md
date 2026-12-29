@@ -230,6 +230,12 @@ The script waits and retries. For a large run, raise `RATE_LIMIT_AUTH_PER_MINUTE
 Without the generated accounts, you can instead list signed-in browser sessions in `.local/checkout-accounts.json`
 (`[{"name":"a","cookie":"at_session=..."}]`); concurrency is then at most the number of accounts, because an account has one cart.
 
+### Which products, and how many
+
+Name products that can be delivered to the test address in `CHECKOUT_PRODUCTS` (codes or page links, comma separated); without it the script
+takes search results, some of which cannot be delivered there. `CHECKOUT_ITEMS=4 CHECKOUT_QTY=3` makes each order 1 to 4 different products,
+1 to 3 of each. Compare runs only when these settings are the same.
+
 ### Finding the breaking point
 
 ```bash

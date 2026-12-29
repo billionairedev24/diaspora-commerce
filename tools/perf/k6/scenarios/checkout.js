@@ -4,6 +4,8 @@
 //
 //   K6_VUS               concurrent shoppers (default 1). Never more than the number of accounts: an account has ONE cart.
 //   CHECKOUT_ORDERS      orders to place in total (default 5)
+//   CHECKOUT_ITEMS       most different products in one order (default 1): each order takes 1 to that many
+//   CHECKOUT_QTY         most units of each product (default 1): each line takes 1 to that many
 //   Accounts, one of:
 //   LOAD_USERS=10000 LOAD_PASSWORD=...   the accounts made by tools/perf/load-users.sh; each shopper signs in like a person
 //                        CHECKOUT_PER_USER  orders before moving to the next account (default 10)
@@ -46,6 +48,9 @@ const perUser = Number(__ENV.CHECKOUT_PER_USER || (steps.length ? 1000000 : 10))
 if (loadUsers && !password) throw new Error('Set LOAD_PASSWORD to the template account’s password.');
 const accounts = loadUsers ? [] : JSON.parse(open(__ENV.CHECKOUT_ACCOUNTS || '../../../../.local/checkout-accounts.json'));
 const total = Number(__ENV.CHECKOUT_ORDERS || 5);
+const maxItems = Math.max(1, Number(__ENV.CHECKOUT_ITEMS || 1));
+const maxQty = Math.max(1, Number(__ENV.CHECKOUT_QTY || 1));
+const upTo = (n) => 1 + Math.floor(Math.random() * n);
 const vus = steps.length
   ? Math.min(Math.max(...steps), loadUsers)
   : Math.min(Number(__ENV.LOAD_VUS || 1), loadUsers || accounts.length, total);
@@ -219,9 +224,13 @@ export default function order(data) {
   const started = Date.now();
   emptyCart(account);
 
-  const offerId = data.offers[Math.floor(Math.random() * data.offers.length)];
-  const added = call('POST', account, '/v1/cart/items', 'cart', { offerId, quantity: 1 });
-  if (added.status >= 300) return fail(account, `add to cart: ${why(added)} ${String((json(added) || {}).detail || '').slice(0, 160)}`);
+  // Different products, picked at random; never more than were named.
+  const pool = data.offers.slice();
+  for (let n = Math.min(upTo(maxItems), pool.length); n > 0; n -= 1) {
+    const offerId = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    const added = call('POST', account, '/v1/cart/items', 'cart', { offerId, quantity: upTo(maxQty) });
+    if (added.status >= 300) return fail(account, `add to cart: ${why(added)} ${String((json(added) || {}).detail || '').slice(0, 160)}`);
+  }
 
   const got = call('GET', account, '/v1/checkout/summary', 'summary');
   const summary = json(got);
