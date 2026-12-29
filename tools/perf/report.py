@@ -26,7 +26,7 @@ def pct(values, q):
 def read(path):
     data = {"placed": [], "failed": 0, "order": [], "steps": defaultdict(list), "errors": 0, "requests": [], "users": 0,
             "first": None, "last": None,
-            "vus": [], "place": [], "failures": []}
+            "vus": [], "place": [], "failures": [], "reasons": defaultdict(int)}
     with open(path, encoding="utf-8") as fh:
         for line in fh:
             row = json.loads(line)
@@ -43,6 +43,7 @@ def read(path):
             elif metric == "orders_failed":
                 data["failed"] += int(value)
                 data["failures"].append(at)
+                data["reasons"][tags.get("reason", "not recorded")] += int(value)
             elif metric == "order_time":
                 data["order"].append((at, value / 1000))
             elif metric == "vus":
@@ -116,6 +117,12 @@ def levels(data):
             f'<td>Place order, typical</td><td>Slowest 5%</td><td>Failed</td></tr>{rows}</table></section>')
 
 
+def reasons(data):
+    rows = "".join(f"<tr><td>{html.escape(reason)}</td><td>{count:,}</td></tr>"
+                   for reason, count in sorted(data["reasons"].items(), key=lambda kv: -kv[1]) if reason != "not recorded")
+    return f"<section><h2>Why attempts failed</h2><table><tr><td>Reason</td><td>Times</td></tr>{rows}</table></section>" if rows else ""
+
+
 def build(data):
     start = data["first"]
     seconds = max(1.0, (data["last"] - start).total_seconds())
@@ -171,6 +178,7 @@ table{{border-collapse:collapse;width:100%;font-size:14px}} th,td{{text-align:le
 <p class="note">{start:%d %B %Y, %H:%M} · lasted {int(seconds // 60)} min {int(seconds % 60)} s · test environment (UAT), test payments · {failures}</p>
 <div class="tiles">{cards}</div>
 {levels(data)}
+{reasons(data)}
 {charts}
 <section><h2>Speed of each step</h2><p class="note">"Slowest 5%" is the time 95 of 100 requests beat. Targets are the team's starting targets.</p>
 <table><tr><th>Step</th><td>Typical</td><td>Slowest 5%</td><td>Target</td><td></td><td></td></tr>{rows}</table></section>

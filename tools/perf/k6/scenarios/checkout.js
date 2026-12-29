@@ -98,7 +98,11 @@ const retryAfter = (r) => Math.min(Number(r.headers['Retry-After']) || 15, 120);
 // Identity only shows its sign-in page to a request that asks for HTML, as a browser does (otherwise 401).
 const AS_BROWSER = { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
 // Where a sign-in stopped: status and path only (no query: it can hold one-time codes).
-const stopped = (step, r) => `${step}: HTTP ${r.status} at ${String(r.url).split('?')[0]}`;
+// The gateway's short reason (/signin?error=exchange_failed) is kept: it is a fixed word, never a secret.
+const stopped = (step, r) => {
+  const reason = (String(r.url).match(/[?&]error=([a-z_]+)/) || [])[1];
+  return `${step}: HTTP ${r.status} at ${String(r.url).split('?')[0]}${reason ? ` (${reason})` : ''}`;
+};
 
 /** Signs in through the storefront and identity's own sign-in page, as a browser does. */
 function signIn(email) {
@@ -118,7 +122,7 @@ function signIn(email) {
     }
     const session = (http.cookieJar().cookiesForURL(`${origin}/`).at_session || [])[0];
     if (session) return { account: { name: email.split('@')[0], cookie: `at_session=${session}` } };
-    problem = stopped(String(done.url).includes('/mfa') ? 'two-step verification is asked for' : 'password refused or sign-in not completed', done);
+    problem = stopped(String(done.url).includes('/mfa') ? 'two-step verification is asked for' : 'sign-in not completed', done);
     break;
   }
   return { problem };
@@ -175,7 +179,8 @@ export function setup() {
 }
 
 function fail(account, what) {
-  failed.add(1);
+  // Order numbers are removed so that the report can group the reasons.
+  failed.add(1, { reason: what.replace(/\b(order|for) [A-Z0-9][A-Z0-9-]{3,}/g, '$1 …').slice(0, 140) });
   failureRate.add(true);
   console.warn(`[${account.name}] ${what}`);
   sleep(2);
