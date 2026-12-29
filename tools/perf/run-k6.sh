@@ -40,7 +40,16 @@ if [[ "$SCENARIO" == journey || "$SCENARIO" == checkout ]]; then
   unset K6_VUS K6_DURATION
   echo "==> k6 scenario=$SCENARIO profile=${K6_PROFILE:-load} users=$vus"
   echo "    gateway=$GATEWAY_BFF_URL search=$SEARCH_URL"
-  exec k6 run -e LOAD_VUS="$vus" "${@:2}" "$SCRIPT"
+  # Every run is saved and turned into a shareable page with graphs (tools/perf/report.py).
+  mkdir -p "$ROOT/results"
+  out="$ROOT/results/$SCENARIO-$(date +%Y%m%d-%H%M%S)"
+  status=0
+  trap : INT # Ctrl+C stops k6 (which finishes up), and the report is still written.
+  k6 run -e LOAD_VUS="$vus" --out "json=$out.json" "${@:2}" "$SCRIPT" || status=$?
+  if command -v python3 >/dev/null 2>&1; then
+    python3 "$ROOT/report.py" "$out.json" "$out.html" || echo "Report not built; the raw results are in $out.json" >&2
+  fi
+  exit "$status"
 fi
 
 export K6_VUS="${K6_VUS:-$PERF_VUS}"

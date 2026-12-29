@@ -171,6 +171,10 @@ slow a dependency. Pass: errors stay brief (under a minute), the system recovers
 
 ## Reading the result
 
+**Report for the business.** Every `journey` and `checkout` run through `run-k6.sh` saves `tools/perf/results/<test>-<time>.json` and builds
+`<test>-<time>.html` next to it: headline numbers, graphs and each step against its target, in one file that needs no internet. Open it, then
+print to PDF to share. To rebuild one: `python3 tools/perf/report.py <file>.json`.
+
 - **k6** prints a summary at the end: `http_req_duration` (use p95, not the average), `http_req_failed`, `checks`, and per-step numbers (the journey prints
   `home`, `search` and `product` separately). A red threshold line means the test **failed**. Save it: `k6 run --out json=tools/perf/results/run.json ...` (the `results` folder is git-ignored).
 - **JMeter** writes `tools/perf/results/jmeter-<time>/report/index.html`: open it for response-time-over-time, throughput, and errors by type.
