@@ -7,8 +7,8 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <!-- Target is 4.1.4; pinned to the latest GA on Maven Central until 4.1.4 ships. -->
-        <version>4.1.2</version>
+        <!-- Target is 4.1.4; pinned to a GA on Maven Central until 4.1.4 ships. -->
+        <version>4.1.3</version>
         <relativePath/>
     </parent>
 
@@ -49,8 +49,8 @@
         <snappy-java.version>1.1.10.12</snappy-java.version>
         <!-- S268: json-smart (via spring-boot-starter-oauth2-resource-server / nimbus) must be >= 2.5.2 (CVE-2024-57699). -->
         <json-smart.version>2.6.1</json-smart.version>
-        <!-- Security: Tomcat 11.0.24 (Boot 4.1.1 BOM) has CRITICAL CVE-2026-65182/65905/68525. -->
-        <tomcat.version>11.0.25</tomcat.version>
+        <!-- Security: keep at or above the Trivy-fixed release (11.0.29 fixes the advisory 11.0.25 has). -->
+        <tomcat.version>11.0.29</tomcat.version>
 
         <checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
         <checkstyle.version>14.5.0</checkstyle.version>
