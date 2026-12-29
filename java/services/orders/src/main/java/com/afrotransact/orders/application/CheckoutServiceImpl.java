@@ -1,6 +1,7 @@
 package com.afrotransact.orders.application;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -10,6 +11,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import com.afrotransact.orders.domain.Order;
 import com.afrotransact.orders.domain.OrderLine;
@@ -30,6 +35,7 @@ import com.afrotransact.orders.port.UpstreamFailure;
 import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.web.error.ConflictException;
 import com.afrotransact.platform.web.error.NotFoundException;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -52,6 +58,8 @@ import org.springframework.stereotype.Service;
  */
 @Service
 class CheckoutServiceImpl implements CheckoutService {
+
+    private static final Duration RECHECK = Duration.ofMillis(500);
 
     private static final int MAX_KEY = 160;
     private static final Set<String> AUTHORIZED = Set.of("AUTHORIZED", "PARTIALLY_CAPTURED", "CAPTURED");
@@ -324,9 +332,11 @@ class CheckoutServiceImpl implements CheckoutService {
     /** Waits until the saga reached awaiting-payment, placed or failed (or the response timeout passed). */
     private CheckoutView await(String orderId) {
         long deadline = System.nanoTime() + settings.checkoutResponseTimeout().toNanos();
+        CompletableFuture<Void> change = requests.nextChange(orderId);
         CheckoutRequest current = requests.findByOrderId(orderId).orElseThrow();
         while (!settled(current) && System.nanoTime() < deadline) {
-            pause();
+            pause(change, deadline);
+            change = requests.nextChange(orderId);
             current = requests.findByOrderId(orderId).orElseThrow();
         }
         return view(current);
@@ -336,8 +346,12 @@ class CheckoutServiceImpl implements CheckoutService {
     private CheckoutView awaitChange(CheckoutRequest request) {
         long deadline = System.nanoTime() + settings.checkoutResponseTimeout().toNanos();
         CheckoutRequest current = request;
+        CompletableFuture<Void> change = requests.nextChange(request.orderId());
+        // The request was read before we asked to be told: read once more, so a change in between is not waited for.
+        current = requests.findByOrderId(request.orderId()).orElseThrow();
         while (OrderPlacementServiceImpl.STATUS_AWAITING.equals(current.status()) && System.nanoTime() < deadline) {
-            pause();
+            pause(change, deadline);
+            change = requests.nextChange(request.orderId());
             current = requests.findByOrderId(request.orderId()).orElseThrow();
         }
         return view(current);
@@ -347,9 +361,15 @@ class CheckoutServiceImpl implements CheckoutService {
         return !"STARTED".equals(r.status());
     }
 
-    private static void pause() {
+    /** Waits for the change, or {@link #RECHECK} at most (the change may be made by another instance). */
+    private static void pause(CompletableFuture<Void> change, long deadline) {
+        long wait = Math.max(1, Math.min(RECHECK.toNanos(), deadline - System.nanoTime()));
         try {
-            Thread.sleep(100);
+            change.get(wait, TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            // Nothing signalled: the caller reads again.
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("Waiting for checkout failed", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while waiting for checkout", e);

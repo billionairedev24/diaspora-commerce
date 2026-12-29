@@ -2,6 +2,7 @@ package com.afrotransact.orders.port;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 /** Idempotency of {@code POST /v1/checkout}: one row per (customer, Idempotency-Key). */
 public interface CheckoutRequestRepository {
@@ -65,5 +66,14 @@ public interface CheckoutRequestRepository {
         public Claim(boolean claimed, CheckoutRequest existing) {
             this(claimed, existing, null);
         }
+    }
+
+    /**
+     * Completes when this order's checkout request next changes, so a waiting shopper need not re-read it in a tight loop.
+     * Ask for it <em>before</em> reading the request. A change made by another instance is not signalled: callers still
+     * re-read after a short wait. The default never signals.
+     */
+    default CompletableFuture<Void> nextChange(String orderId) {
+        return new CompletableFuture<>();
     }
 }

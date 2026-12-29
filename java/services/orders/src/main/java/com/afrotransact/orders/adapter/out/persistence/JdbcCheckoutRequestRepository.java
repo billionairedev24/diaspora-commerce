@@ -3,11 +3,18 @@ package com.afrotransact.orders.adapter.out.persistence;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 import com.afrotransact.orders.port.CheckoutRequestRepository;
+
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * {@code INSERT … ON CONFLICT DO NOTHING}: the first request claims (customer, key); a concurrent duplicate waits on
@@ -100,6 +107,40 @@ class JdbcCheckoutRequestRepository implements CheckoutRequestRepository {
                 .param("c", customerId).param("k", idempotencyKey).query((rs, n) -> map(rs)).optional();
     }
 
+    /** Waiting checkouts, by order id. */
+    private final Map<String, CompletableFuture<Void>> waiting = new ConcurrentHashMap<>();
+
+    @Override
+    public CompletableFuture<Void> nextChange(String orderId) {
+        return waiting.computeIfAbsent(orderId, id -> {
+            // Dropped after a minute at the latest, so asking about a finished order leaves nothing behind.
+            CompletableFuture<Void> future = new CompletableFuture<Void>().completeOnTimeout(null, 1, TimeUnit.MINUTES);
+            future.whenComplete((done, failed) -> waiting.remove(id, future));
+            return future;
+        });
+    }
+
+    /** Wakes the waiter once the change is visible to other connections. */
+    private void changed(String orderId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            wake(orderId);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                wake(orderId);
+            }
+        });
+    }
+
+    private void wake(String orderId) {
+        CompletableFuture<Void> future = waiting.remove(orderId);
+        if (future != null) {
+            future.complete(null);
+        }
+    }
+
     @Override
     public Optional<CheckoutRequest> findByOrderId(String orderId) {
         return jdbc.sql("select " + COLUMNS + " from checkout_request where order_id = :o")
@@ -121,6 +162,7 @@ class JdbcCheckoutRequestRepository implements CheckoutRequestRepository {
                 """)
                 .param("payment", paymentId).param("secret", clientSecret).param("o", Sql.uuid(orderId))
                 .update();
+        changed(orderId);
     }
 
     @Override
@@ -133,6 +175,7 @@ class JdbcCheckoutRequestRepository implements CheckoutRequestRepository {
                 .param("status", status).param("code", failureCode).param("message", failureMessage)
                 .param("o", Sql.uuid(orderId))
                 .update();
+        changed(orderId);
     }
 
     @Override
