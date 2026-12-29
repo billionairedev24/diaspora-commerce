@@ -73,25 +73,33 @@ const why = (r) => `HTTP ${r.status} ${(json(r) || {}).code || ''}`.trim();
 
 const retryAfter = (r) => Math.min(Number(r.headers['Retry-After']) || 15, 120);
 
-/** Signs in through the storefront and identity's own sign-in page, as a browser does; null when it can't. */
+// Identity only shows its sign-in page to a request that asks for HTML, as a browser does (otherwise 401).
+const AS_BROWSER = { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
+// Where a sign-in stopped: status and path only (no query: it can hold one-time codes).
+const stopped = (step, r) => `${step}: HTTP ${r.status} at ${String(r.url).split('?')[0]}`;
+
+/** Signs in through the storefront and identity's own sign-in page, as a browser does. */
 function signIn(email) {
+  let problem = 'the sign-in rate limit did not clear';
   for (let attempt = 0; attempt < 20; attempt += 1) {
     http.cookieJar().clear(origin);
-    const page = http.get(`${gateway}/v1/auth/login?returnTo=${encodeURIComponent(`${origin}/`)}`, { tags: { step: 'signin', name: 'signin-page' } });
+    const page = http.get(`${gateway}/v1/auth/login?returnTo=${encodeURIComponent(`${origin}/`)}`, { headers: AS_BROWSER, tags: { step: 'signin', name: 'signin-page' } });
     if (page.status === 429) {
       sleep(retryAfter(page));
       continue;
     }
-    if (page.status !== 200) return null;
-    const done = page.submitForm({ formSelector: 'form[action$="/login"]', fields: { username: email, password }, params: { tags: { step: 'signin', name: 'signin' } } });
+    if (page.status !== 200 || !page.body || !page.body.includes('name="password"')) return { problem: stopped('sign-in page did not load', page) };
+    const done = page.submitForm({ formSelector: 'form[action$="/login"]', fields: { username: email, password }, params: { headers: AS_BROWSER, tags: { step: 'signin', name: 'signin' } } });
     if (done.status === 429) {
       sleep(retryAfter(done));
       continue;
     }
     const session = (http.cookieJar().cookiesForURL(`${origin}/`).at_session || [])[0];
-    return session ? { name: email.split('@')[0], cookie: `at_session=${session}` } : null;
+    if (session) return { account: { name: email.split('@')[0], cookie: `at_session=${session}` } };
+    problem = stopped(String(done.url).includes('/mfa') ? 'two-step verification is asked for' : 'password refused or sign-in not completed', done);
+    break;
   }
-  return null;
+  return { problem };
 }
 
 // Per shopper (each has its own copy): who is signed in, and how many orders that account has tried.
@@ -109,9 +117,10 @@ function shopper() {
   const index = ((exec.vu.idInTest - 1 + turn * vus) % loadUsers) + 1;
   turn += 1;
   const email = `load${String(index).padStart(5, '0')}@${domain}`;
-  current = signIn(email);
+  const { account, problem } = signIn(email);
+  current = account || null;
   used = 1;
-  if (!current) fail({ name: email.split('@')[0] }, 'could not sign in (password, two-step verification, or the sign-in rate limit)');
+  if (!current) fail({ name: email.split('@')[0] }, `could not sign in. ${problem}`);
   return current;
 }
 
