@@ -171,6 +171,7 @@ func (s *checkoutPaymentServiceImpl) summary(ctx context.Context, c *domain.Call
 
 func (s *checkoutPaymentServiceImpl) summaryWithQuote(ctx context.Context, c *domain.Caller, addressID string,
 	packageDelivery map[string]string, couponCode, quoteID string) (domain.CheckoutSummary, error) {
+	ctx = withAddressMemo(ctx)
 	sum, err := s.d.Checkout.Summary(ctx, c, addressID)
 	if err != nil {
 		return sum, fmt.Errorf("checkout summary: %w", err)
@@ -197,7 +198,7 @@ func (s *checkoutPaymentServiceImpl) summaryWithQuote(ctx context.Context, c *do
 		return sum, nil
 	}
 	var addr *port.IdentityAddress
-	if addrs, err := s.d.Identity.Addresses(ctx, c.BearerToken); err == nil {
+	if addrs, err := addressesOf(ctx, s.d.Identity, c.BearerToken); err == nil {
 		for i := range addrs {
 			a := &addrs[i]
 			if (addressID != "" && a.ID == addressID) || (addressID == "" && a.IsDefault) || (addr == nil && addressID == "") {

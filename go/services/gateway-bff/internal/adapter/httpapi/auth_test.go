@@ -419,7 +419,12 @@ func TestAccountAddresses(t *testing.T) {
 	}
 	// Checkout summary composes cart + addresses + payment methods.
 	mustStatus(t, b.do("POST", "/v1/cart/items", map[string]any{"offerId": "ATSHEAV001", "quantity": 2}), 200)
+	// One address book read for the whole summary (it is used twice inside: the list and the pricing).
+	before := bff.Upstreams.CallCount("GET /v1/me/addresses")
 	sum := b.do("GET", "/v1/checkout/summary", nil).json(t)
+	if got := bff.Upstreams.CallCount("GET /v1/me/addresses") - before; got != 1 {
+		t.Fatalf("address book reads for one summary = %d", got)
+	}
 	if num(sum, "subtotalMinor") != 2500 || num(sum, "shippingMinor") != 599 || num(sum, "totalMinor") != 3099 || len(sum["addresses"].([]any)) != 2 {
 		t.Fatalf("summary = %v", sum)
 	}

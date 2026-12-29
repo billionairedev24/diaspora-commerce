@@ -622,6 +622,7 @@ func selections(raw []domain.PlaceOrderRequestSelection) ([]port.UpDeliverySelec
 }
 
 func (s *checkoutPaymentServiceImpl) Place(ctx context.Context, c *domain.Caller, key string, req domain.PlaceOrderRequest) (port.PlaceOrderResult, error) {
+	ctx = withAddressMemo(ctx)
 	if err := requireCustomer(c); err != nil {
 		return port.PlaceOrderResult{}, err
 	}

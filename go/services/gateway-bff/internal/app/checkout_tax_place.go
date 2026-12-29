@@ -62,7 +62,7 @@ func (s *checkoutPaymentServiceImpl) issueTaxQuote(c *domain.Caller, sum *domain
 // placeAddress is the address the order goes to, from the shopper's address book (nil when it can't be read or the id is
 // unknown: orders then says so itself).
 func (s *checkoutPaymentServiceImpl) placeAddress(ctx context.Context, c *domain.Caller, id string) *port.IdentityAddress {
-	addrs, err := s.d.Identity.Addresses(ctx, c.BearerToken)
+	addrs, err := addressesOf(ctx, s.d.Identity, c.BearerToken)
 	if err != nil {
 		s.d.log().WarnContext(ctx, "address book unavailable at place order; the tax lock is checked without the address", "error", err)
 		return nil

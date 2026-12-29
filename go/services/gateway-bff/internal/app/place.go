@@ -72,7 +72,7 @@ func (r *placeResolverImpl) SavedAddress(ctx context.Context, c *domain.Caller) 
 	if c == nil || c.BearerToken == "" || r.d.Identity == nil {
 		return nil, ""
 	}
-	addrs, err := r.d.Identity.Addresses(ctx, c.BearerToken)
+	addrs, err := addressesOf(ctx, r.d.Identity, c.BearerToken)
 	if err != nil {
 		r.d.log().WarnContext(ctx, "address book unavailable for the cart tax estimate", "error", err)
 		return nil, domain.TaxReasonServiceUnavailable

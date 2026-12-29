@@ -74,7 +74,7 @@ func (s *checkoutServiceImpl) Summary(ctx context.Context, c *domain.Caller, _ s
 	if err != nil {
 		return domain.CheckoutSummary{}, err
 	}
-	addrs, err := s.identity.Addresses(ctx, c.BearerToken)
+	addrs, err := addressesOf(ctx, s.identity, c.BearerToken)
 	if err != nil {
 		return domain.CheckoutSummary{}, mapErr("identity", err)
 	}
