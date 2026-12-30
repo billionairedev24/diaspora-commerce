@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -40,6 +41,10 @@ func (c *ownerCarts) MergeGuest(_ context.Context, user domain.Owner, guestID st
 	c.items[user.Key()] += c.items[g.Key()]
 	delete(c.items, g.Key())
 	return c.view(user), nil
+}
+
+func (c *ownerCarts) RemoveOrder(ctx context.Context, o domain.Owner, _ string, _ time.Time, _ []domain.OrderedLine) error {
+	return c.RemoveOrdered(ctx, o, nil)
 }
 
 func (c *ownerCarts) RemoveOrdered(_ context.Context, o domain.Owner, _ []string) error {

@@ -1,5 +1,6 @@
 package com.afrotransact.orders.port;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -11,6 +12,17 @@ public interface CartClient {
 
     /** {@code POST /v1/carts/{customerId}/ordered}: removes the checked-out lines. Idempotent. */
     void clearOrdered(String customerId, List<String> variantAtins);
+
+    /**
+     * Takes what an order bought out of the cart, once per order. It runs shortly after the order is placed, so only the
+     * ordered quantity of lines that were there before {@code orderedAt} may go: the shopper may be buying again.
+     */
+    default void clearOrder(String customerId, String orderId, Instant orderedAt, List<OrderedLine> lines) {
+        clearOrdered(customerId, lines.stream().map(OrderedLine::variantAtin).toList());
+    }
+
+    record OrderedLine(String variantAtin, int quantity) {
+    }
 
     /**
      * Cart view at checkout time.

@@ -1,5 +1,8 @@
 package com.afrotransact.orders.application;
 
+import com.afrotransact.orders.port.CartClient;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -62,6 +65,9 @@ class CheckoutWorkflowImpl implements CheckoutWorkflow {
 
     /** Change id of the delivery-run slot step (S261): histories recorded before it replay without it. */
     static final String RUN_SLOTS_CHANGE = "run-slots-v1";
+
+    /** Change id of clearing the cart by ordered quantity: histories recorded before it clear whole lines. */
+    static final String CART_QUANTITIES_CHANGE = "cart-quantities-v1";
 
     private CheckoutProgress progress;
     private Boolean authorized;
@@ -164,8 +170,16 @@ class CheckoutWorkflowImpl implements CheckoutWorkflow {
             steps.place(input.orderId(), reserved);
             progress = progress.at(CheckoutProgress.Phase.PLACED);
             try {
-                steps.clearCart(input.customerId(), draft.shipments().stream()
-                        .flatMap(s -> s.lines().stream()).map(CheckoutPlan.Line::variantAtin).distinct().toList());
+                if (Workflow.getVersion(CART_QUANTITIES_CHANGE, Workflow.DEFAULT_VERSION, 1) >= 1) {
+                    Map<String, Integer> bought = new LinkedHashMap<>();
+                    draft.shipments().forEach(s -> s.lines()
+                            .forEach(l -> bought.merge(l.variantAtin(), l.quantity(), Integer::sum)));
+                    steps.clearOrderedCart(input.customerId(), input.orderId(), draft.createdAt(), bought.entrySet()
+                            .stream().map(b -> new CartClient.OrderedLine(b.getKey(), b.getValue())).toList());
+                } else {
+                    steps.clearCart(input.customerId(), draft.shipments().stream()
+                            .flatMap(s -> s.lines().stream()).map(CheckoutPlan.Line::variantAtin).distinct().toList());
+                }
             } catch (ActivityFailure e) {
                 LOG.warn("Order {} placed but its cart could not be cleared: {}", input.orderNumber(), e.getMessage());
             }

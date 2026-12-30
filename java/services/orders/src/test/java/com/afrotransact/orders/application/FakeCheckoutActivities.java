@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.afrotransact.orders.port.CartClient;
 import com.afrotransact.orders.domain.DeliveryMethod;
 import com.afrotransact.orders.domain.DeliveryPreferences;
 import com.afrotransact.orders.domain.FulfilmentType;
@@ -108,6 +109,12 @@ class FakeCheckoutActivities implements CheckoutActivities {
 
     @Override
     public void clearCart(String customerId, List<String> variantAtins) {
+        record("clearCart");
+    }
+
+    @Override
+    public void clearOrderedCart(String customerId, String orderId, Instant orderedAt,
+                                 List<CartClient.OrderedLine> lines) {
         record("clearCart");
     }
 

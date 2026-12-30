@@ -1,5 +1,7 @@
 package com.afrotransact.orders.application;
 
+import com.afrotransact.orders.port.CartClient;
+import java.time.Instant;
 import java.util.List;
 
 import io.temporal.activity.ActivityInterface;
@@ -56,6 +58,9 @@ public interface CheckoutActivities {
 
     /** Removes the ordered lines from the customer's cart. */
     void clearCart(String customerId, List<String> variantAtins);
+
+    /** Takes the ordered quantities out of the cart, leaving anything the customer added since. */
+    void clearOrderedCart(String customerId, String orderId, Instant orderedAt, List<CartClient.OrderedLine> lines);
 
     /** Compensation: give the reserved stock back. */
     void releaseReservation(String orderId, String reason);

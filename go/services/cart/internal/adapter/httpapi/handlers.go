@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -201,12 +202,21 @@ func (h *handlersImpl) merge(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlersImpl) ordered(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		VariantATINs []string `json:"variantAtins"`
+		VariantATINs []string             `json:"variantAtins"`
+		OrderID      string               `json:"orderId"`
+		OrderedAt    time.Time            `json:"orderedAt"`
+		Lines        []domain.OrderedLine `json:"lines"`
 	}
 	if !decode(w, r, &b) {
 		return
 	}
-	err := h.carts.RemoveOrdered(r.Context(), domain.Owner{Kind: domain.OwnerUser, ID: r.PathValue("customerId")}, b.VariantATINs)
+	owner := domain.Owner{Kind: domain.OwnerUser, ID: r.PathValue("customerId")}
+	var err error
+	if b.OrderID != "" && !b.OrderedAt.IsZero() && len(b.Lines) > 0 {
+		err = h.carts.RemoveOrder(r.Context(), owner, b.OrderID, b.OrderedAt, b.Lines)
+	} else {
+		err = h.carts.RemoveOrdered(r.Context(), owner, b.VariantATINs)
+	}
 	if err != nil {
 		writeErr(w, r, err)
 		return

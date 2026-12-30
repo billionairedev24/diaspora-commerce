@@ -1,5 +1,6 @@
 package com.afrotransact.orders.adapter.out.http;
 
+import java.time.Instant;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -76,6 +77,15 @@ class HttpCartClient implements CartClient {
         cart.call(c -> c.post().uri("/v1/carts/{customerId}/ordered", customerId)
                 .headers(h -> h.setBearerAuth(tokens.token()))
                 .body(Map.of("variantAtins", variantAtins))
+                .retrieve().toBodilessEntity());
+    }
+
+    @Override
+    public void clearOrder(String customerId, String orderId, Instant orderedAt, List<OrderedLine> lines) {
+        cart.call(c -> c.post().uri("/v1/carts/{customerId}/ordered", customerId)
+                .headers(h -> h.setBearerAuth(tokens.token()))
+                .body(Map.of("variantAtins", lines.stream().map(OrderedLine::variantAtin).toList(),
+                        "orderId", orderId, "orderedAt", orderedAt.toString(), "lines", lines))
                 .retrieve().toBodilessEntity());
     }
 

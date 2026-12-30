@@ -912,6 +912,15 @@ class CheckoutActivitiesImpl implements CheckoutActivities {
         });
     }
 
+    @Override
+    public void clearOrderedCart(String customerId, String orderId, Instant orderedAt,
+                                 List<CartClient.OrderedLine> lines) {
+        guard(() -> {
+            cart.clearOrder(customerId, orderId, orderedAt, lines);
+            return null;
+        });
+    }
+
     // ------------------------------------------------------------------ compensations
 
     @Override

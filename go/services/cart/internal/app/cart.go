@@ -30,6 +30,8 @@ type CartService interface {
 	MergeGuest(ctx context.Context, user domain.Owner, guestID string) (domain.View, error)
 	// RemoveOrdered clears lines that were checked out (called when an order is placed).
 	RemoveOrdered(ctx context.Context, owner domain.Owner, variantATINs []string) error
+	// RemoveOrder takes the ordered quantities out, once per order, leaving what the shopper added since.
+	RemoveOrder(ctx context.Context, owner domain.Owner, orderID string, orderedAt time.Time, lines []domain.OrderedLine) error
 	// SetPreorderFulfilment records the door / pickup choice for a pre-order window (S272).
 	SetPreorderFulfilment(ctx context.Context, owner domain.Owner, windowID, fulfilment string) (domain.View, error)
 }
@@ -408,6 +410,11 @@ func (s *cartServiceImpl) MergeGuest(ctx context.Context, user domain.Owner, gue
 		return domain.View{}, fmt.Errorf("delete guest cart: %w", err)
 	}
 	return s.present(ctx, c)
+}
+
+func (s *cartServiceImpl) RemoveOrder(ctx context.Context, owner domain.Owner, orderID string, orderedAt time.Time, lines []domain.OrderedLine) error {
+	_, err := s.mutate(ctx, owner, func(c *domain.Cart) error { c.RemoveOrder(orderID, orderedAt, lines); return nil })
+	return err
 }
 
 func (s *cartServiceImpl) RemoveOrdered(ctx context.Context, owner domain.Owner, atins []string) error {

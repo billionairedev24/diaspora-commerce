@@ -83,6 +83,8 @@ type Cart struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 	// PreorderFulfilment is the door / pickup choice per pre-order window (S272): window id → DOOR | PICKUP.
 	PreorderFulfilment map[string]string `json:"preorderFulfilment,omitempty"`
+	// ClearedOrders are the latest orders already taken out of this cart, so a repeated call changes nothing.
+	ClearedOrders []string `json:"clearedOrders,omitempty"`
 }
 
 func (c *Cart) index(lines []Line, atin string) int {
@@ -206,7 +208,42 @@ func (c *Cart) Merge(guest Cart, available map[string]int) {
 	}
 }
 
-// RemoveOrdered drops the lines that were checked out (cart cleared after a successful order).
+// OrderedLine is what one order bought of a variant.
+type OrderedLine struct {
+	VariantATIN string `json:"variantAtin"`
+	Quantity    int    `json:"quantity"`
+}
+
+// rememberedOrders bounds ClearedOrders; a retry comes within minutes, long before this many further orders.
+const rememberedOrders = 20
+
+// RemoveOrder takes an order's items out of the cart, once per order. It runs shortly after the order is placed, so the
+// shopper may already be filling the cart again.
+func (c *Cart) RemoveOrder(orderID string, orderedAt time.Time, ordered []OrderedLine) {
+	if slices.Contains(c.ClearedOrders, orderID) {
+		return
+	}
+	for _, o := range ordered {
+		i := c.index(c.Lines, o.VariantATIN)
+		// A line added after the order was made was not part of it: the shopper is buying the item again.
+		if i < 0 || c.Lines[i].AddedAt.After(orderedAt) {
+			continue
+		}
+		// Only what was ordered comes out: units added to the same line since stay in the cart.
+		if c.Lines[i].Quantity > o.Quantity {
+			c.Lines[i].Quantity -= o.Quantity
+		} else {
+			c.Lines = slices.Delete(c.Lines, i, i+1)
+		}
+	}
+	c.ClearedOrders = append(c.ClearedOrders, orderID)
+	if n := len(c.ClearedOrders) - rememberedOrders; n > 0 {
+		c.ClearedOrders = slices.Delete(c.ClearedOrders, 0, n)
+	}
+}
+
+// RemoveOrdered takes whole lines out, for a caller that does not say which order or how many (checkouts started before
+// RemoveOrder).
 func (c *Cart) RemoveOrdered(atins []string) {
 	c.Lines = slices.DeleteFunc(c.Lines, func(l Line) bool { return slices.Contains(atins, l.VariantATIN) })
 }
