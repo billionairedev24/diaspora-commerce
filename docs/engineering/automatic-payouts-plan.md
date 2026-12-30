@@ -26,14 +26,15 @@ The job reads these each time it runs, so changing one needs no deployment.
 | Condition | Setting | Starting value |
 |---|---|---|
 | Payment mode | **Automatic** or **On request**, switched at any time | On request |
-| When | Daily, weekly (which day) or every two weeks | Weekly, Monday |
+| When | A schedule (cron expression with time zone), **developer only** | Weekly, Monday 09:00 America/Chicago |
 | How much is owed | Pay when available is at least | USD 25 |
 | Wait after delivery | Days before money becomes available (today the `SETTLEMENT_HOLD` environment value, 7 days) | 7 |
-| Ceiling | Above this amount, a person approves instead | USD 2,500 (empty = no ceiling) |
+| Review limit | A payout of this amount **or more** is queued for an admin with payout permission | USD 2,500 (empty = no limit) |
 | New sellers | Days since first sale before automatic payment starts | 30 |
 | Bank details changed | Days to wait | 3 |
 | Disputes | Do not pay while a dispute is open | On |
-| Per seller | Follow these settings / always manual / never pay (with a reason) | Follow |
+| Seller's choice (Seller Center) | Automatic or on request; follows the platform until the seller chooses | Follow |
+| Per seller (Finance) | Never pay, with a reason | Off |
 
 - **Switching mode takes effect at once, in both directions, with no deployment.**
   - To automatic: the next run pays whoever qualifies. Requests already waiting stay in Finance's queue and count against the
@@ -63,12 +64,22 @@ The job reads these each time it runs, so changing one needs no deployment.
 6. **Roll out.** Off by default. Run in "report only" for two weeks (lists what it would pay, pays nothing) and compare with what
    Finance approves. Then turn on for a few sellers, then everyone.
 
-## Decisions needed from the owner
-1. Are the starting values above right?
-2. Should raising the ceiling or shortening the wait need a second person?
-3. Should a seller be able to choose "on request" for themselves while the platform is automatic?
+## Owner decisions (2026-12-30)
+- Weekly on a day we choose; the schedule is a cron expression that developers change in Admin without a deployment.
+- The review limit is a setting; a payout at or above it waits for an admin with the right permission.
+- Two people for oversight: a change that lets more money out (raising or removing the limit, shortening the wait, running more
+  often) is proposed by one person and approved by another. The proposer cannot approve their own change.
+- Sellers choose automatic or on request. When the platform is on request, nobody is paid automatically whatever they chose.
 
-To check with your accountant or counsel: any rule about how long you may hold sellers' money, and tax reporting for sellers.
+## How the changeable schedule works
+The server wakes every minute, reads the saved expression and runs the payout job when a time has passed since the last run. The
+last run is stored, and claimed with a database lock, so a restart or a second instance cannot run the same slot twice, and a slot
+missed during a restart runs once afterwards. Admin refuses an invalid expression or one that runs more than once a day, and shows
+the next three run times before saving.
+
+## To confirm
+- Does a queued (large) payout need one approver or two?
+- To check with your accountant or counsel: any rule about how long you may hold sellers' money, and tax reporting for sellers.
 
 ## Tests that must pass before it is switched on
 Running the job twice pays once; a crash between Stripe and the database pays once; each stop skips; refunds after a transfer
