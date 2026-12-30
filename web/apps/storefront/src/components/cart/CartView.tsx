@@ -8,7 +8,6 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { ArrangedShipmentDialog } from '@/components/checkout/ArrangedShipmentPanel';
-import { TaxZipEstimate } from '@/components/checkout/TaxZipEstimate';
 import { CartMembershipUpsell } from '@/components/membership/MembershipUpsell';
 import { CartPreorderHeader, CartPreorderSummary, CartShipsNowHeader, FulfilmentChoice, RunNote } from '@/components/preorder/CartPreorder';
 import { useT } from '@/i18n/t';
@@ -427,16 +426,6 @@ export function CartView() {
             )}
           </div>
           <div className={styles.details}>
-            {cart.selectedCount > 0 && (
-              <div className={styles.taxEstimate} data-testid="cart-tax-estimate">
-                <strong>{t('co.tax')}</strong>
-                <TaxZipEstimate
-                  useSavedAddress
-                  refreshKey={`${cart.selectedCount}:${cart.subtotalMinor}`}
-                  onRemoveLine={(l) => m.mutate({ kind: 'remove', lineId: l.lineId, title: l.title })}
-                />
-              </div>
-            )}
             {membershipOn && cart.selectedCount > 0 && <CartMembershipUpsell subtotalMinor={cart.subtotalMinor} selectedCount={cart.selectedCount} />}
             <label className={styles.gift}>
               <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
