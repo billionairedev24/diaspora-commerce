@@ -665,6 +665,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
         {/* Until someone resizes a column the table fits its container (columns keep their proportions; the checkbox
             column stays 44px), so nothing hides off to the side. Resized columns keep their pixel widths and the
             region scrolls sideways with the checkbox and first column pinned. */}
+        {/* Rows stay readable and clickable while new ones load: a thin line says so. */}
+        {fetching && !loading ? <div role="progressbar" aria-label="Loading" className="sticky left-0 h-0.5 w-full animate-pulse bg-gold-500" /> : null}
         <table
           className="table-fixed border-collapse text-sm @max-xl/dt:block @max-xl/dt:w-full! @max-xl/dt:min-w-0!"
           style={{ width: fitted ? '100%' : table.getTotalSize(), minWidth: fitted ? `max(100%, ${minFitted}px)` : '100%', ...(rowHeight ? ({ '--dt-row-h': `${rowHeight}px` } as CSSProperties) : {}) }}
@@ -684,7 +686,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
               </tr>
             ))}
           </thead>
-          <tbody className={cx(fetching && !loading && 'opacity-60', '@max-xl/dt:flex @max-xl/dt:flex-col @max-xl/dt:gap-0 @max-xl/dt:border-t @max-xl/dt:border-border')}>
+          <tbody className={cx('@max-xl/dt:flex @max-xl/dt:flex-col @max-xl/dt:gap-0 @max-xl/dt:border-t @max-xl/dt:border-border')}>
             {error ? (
               <tr className="@max-xl/dt:block">
                 <td colSpan={visibleCount} className="p-4 @max-xl/dt:block">
@@ -764,7 +766,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
             </select>
           </label>
           <nav aria-label={`${label} pages`} className="flex flex-wrap items-center gap-1">
-            <Button variant="neutral" size="sm" icon={<CaretLeft size={14} aria-hidden />} disabled={!hasPrev || fetching} onClick={() => goTo(pagination.pageIndex - 1)}>
+            <Button variant="neutral" size="sm" icon={<CaretLeft size={14} aria-hidden />} disabled={!hasPrev} onClick={() => goTo(pagination.pageIndex - 1)}>
               Previous
             </Button>
             {pageNumbers(pagination.pageIndex, numberedCount).map((n, i) =>
@@ -778,7 +780,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                   type="button"
                   aria-label={`Page ${n + 1}`}
                   aria-current={n === pagination.pageIndex ? 'page' : undefined}
-                  disabled={fetching || !reachable(n)}
+                  disabled={!reachable(n)}
                   onClick={() => goTo(n)}
                   className={cx(
                     'h-8 min-w-8 rounded-sm border px-2 text-xs font-semibold tabular-nums disabled:cursor-default pointer-coarse:h-11 pointer-coarse:min-w-11',
@@ -789,7 +791,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                 </button>
               )
             )}
-            <Button variant="neutral" size="sm" disabled={!hasNext || fetching} onClick={goNext}>
+            <Button variant="neutral" size="sm" disabled={!hasNext || (fetching && paging === 'cursor')} onClick={goNext}>
               Next <CaretRight size={14} aria-hidden />
             </Button>
           </nav>
