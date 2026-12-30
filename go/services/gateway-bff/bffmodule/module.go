@@ -216,7 +216,7 @@ func build(host Deps, closers *module.Closers) (Module, error) {
 			RedirectURIs: cfg.RedirectURIs(), AppOrigins: cfg.AppOrigins(), BFFPath: cfg.Web.BFFPath,
 			Scopes: cfg.OIDC.Scopes, WebOrigin: cfg.Web.PublicOrigin, Applications: sellerDeps.Sellers, OrgSync: sellerDeps.Orgs, Log: log}),
 		Native: app.NewNativeAuthService(upstreams.NewNativeSignIn(identityClient, serviceTokens), app.NativeAuthOptions{}),
-		Site: app.NewSiteService(app.SiteDeps{Content: content, Identity: identity, Search: search, Catalog: catalog, Inventory: inventory,
+		Site: app.NewSiteService(app.SiteDeps{Content: content, Identity: identity, Search: app.ShareHomeSearches(search), Catalog: catalog, Inventory: inventory,
 			Offers: storefrontOffers, Orders: orders, Services: upstreams.NewCustomerBookings(client("bookings", up.Bookings)), Arrival: arrival,
 			Location: location, Estimator: estimator, Sellers: sellers, Market: cfg.Market, Log: log,
 			Membership: upstreams.NewMembership(paymentsClient), Tokens: serviceTokens,
