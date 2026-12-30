@@ -11,7 +11,7 @@ paid without asking and without anyone approving.
 | 1. Shopper pays; the money is held in AfroTransact's Stripe account. | Yes |
 | 2. Delivery, then a 7-day hold, then a transfer to the seller's Stripe account (`PaymentsJobs.releaseMaturedSettlements`, every 15 minutes). | Yes |
 | 3. Stripe account to the seller's bank: payout schedule is `MANUAL` (`StripeConnectAdapter`). The seller asks (USD 25 minimum, one a day) and Finance approves (`PayoutServiceImpl`). | **No** |
-| 4. Marking a payout paid or failed: staff press "sync" (`syncWithStripe`). Payout webhooks are not handled. | **No** |
+| 4. Marking a payout paid or failed: payments has handlers for `payout.paid` / `payout.failed` (`StripeEventHandlers`) and staff can "sync". Whether Stripe actually delivers connected accounts' payout events to them is not checked. | **Unconfirmed** |
 
 So "automatic payment" means automating steps 3 and 4.
 
@@ -48,7 +48,7 @@ The job reads these each time it runs, so changing one needs no deployment.
   has payouts disabled, money reserved for refunds or owed fees, AfroTransact Retail.
 
 ## Build order
-1. **Know the result (needed first).** Handle `payout.paid` and `payout.failed` from connected accounts, plus a daily job that
+1. **Know the result (needed first).** Confirm `payout.paid` and `payout.failed` from connected accounts reach the existing handlers, plus a daily job that
    re-checks anything still in transit. A failed payout returns the money to "available", tells the seller and Finance, and is not
    retried until the bank details change or Finance releases it.
 2. **Make sending safe to repeat.** Save the request before calling Stripe. Before any retry, look for an existing Stripe payout
