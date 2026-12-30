@@ -57,6 +57,12 @@ class SellerLookupApiAdapter implements SellerLookupApi {
     }
 
     @Override
+    public Optional<ShipFromLocation> defaultShipFromLocation(String orgId) {
+        return entry.run(() -> addresses.defaultLocation(orgId).map(a -> new ShipFromLocation(a.id().toString(),
+                a.orgId(), a.city(), a.state(), a.country(), a.postalCode(), a.pickup().enabled())));
+    }
+
+    @Override
     public Optional<ShipFromLocation> shipFromLocation(String locationId) {
         return entry.run(() -> {
             try {

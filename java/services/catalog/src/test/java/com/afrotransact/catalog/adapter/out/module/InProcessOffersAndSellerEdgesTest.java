@@ -206,6 +206,11 @@ class InProcessOffersAndSellerEdgesTest {
         public Optional<ShipFromLocation> shipFromLocation(String locationId) {
             return Optional.empty();
         }
+
+        @Override
+        public Optional<ShipFromLocation> defaultShipFromLocation(String orgId) {
+            return Optional.empty();
+        }
     }
 
     private static class FakeOrders implements OrderLookupApi {

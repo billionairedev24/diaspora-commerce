@@ -48,8 +48,17 @@ class HttpPickupLocationClient implements PickupLocationClient {
 
     @Override
     public Optional<PickupLocation> find(String locationId) {
+        return read("/v1/ship-from-locations/{id}", locationId);
+    }
+
+    @Override
+    public Optional<PickupLocation> findDefault(String orgId) {
+        return read("/v1/orgs/{orgId}/default-ship-from-location", orgId);
+    }
+
+    private Optional<PickupLocation> read(String path, String id) {
         try {
-            LocationJson l = client.get().uri("/v1/ship-from-locations/{id}", locationId)
+            LocationJson l = client.get().uri(path, id)
                     .headers(h -> h.setBearerAuth(tokens.token())).retrieve().body(LocationJson.class);
             if (l == null) {
                 return Optional.empty();

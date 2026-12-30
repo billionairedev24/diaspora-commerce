@@ -31,4 +31,10 @@ describe('a new offer defaults to Fulfilled by AfroTransact only where AfroTrans
   it('with several locations and no default it does not guess', () => {
     expect(defaultOfferFulfilment([at('a', { enabled: true }), at('b', { enabled: true })], true)).toBe('SELLER');
   });
+
+  it('follows the location that was chosen, not the default one', () => {
+    const places = [at('a', { isDefault: true }), at('b', { enabled: true })];
+    expect(defaultOfferFulfilment(places, true, 'b')).toBe('AFROTRANSACT_DELIVERY');
+    expect(defaultOfferFulfilment(places, true, 'a')).toBe('SELLER');
+  });
 });

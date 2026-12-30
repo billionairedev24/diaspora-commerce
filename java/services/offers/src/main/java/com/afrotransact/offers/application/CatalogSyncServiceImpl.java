@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -17,6 +18,7 @@ import com.afrotransact.offers.domain.OfferStatus;
 import com.afrotransact.offers.domain.SellerKind;
 import com.afrotransact.offers.domain.ShipFrom;
 import com.afrotransact.offers.port.OfferRepository;
+import com.afrotransact.offers.port.PickupLocationClient;
 import com.afrotransact.platform.events.DomainEventPublisher;
 import com.afrotransact.platform.events.InboxDeduplicator;
 import org.slf4j.Logger;
@@ -37,15 +39,18 @@ class CatalogSyncServiceImpl implements CatalogSyncService {
     private final DomainEventPublisher events;
     private final OffersSettings settings;
     private final Clock clock;
+    private final PickupLocationClient locations;
 
     CatalogSyncServiceImpl(OfferRepository offers, BuyBoxService buyBox, InboxDeduplicator inbox,
-                           DomainEventPublisher events, OffersSettings settings, Clock clock) {
+                           DomainEventPublisher events, OffersSettings settings, Clock clock,
+                           PickupLocationClient locations) {
         this.offers = offers;
         this.buyBox = buyBox;
         this.inbox = inbox;
         this.events = events;
         this.settings = settings;
         this.clock = clock;
+        this.locations = locations;
     }
 
     @Override
@@ -66,14 +71,15 @@ class CatalogSyncServiceImpl implements CatalogSyncService {
                 continue;
             }
             try {
-                Fulfilment fulfilment = platform || "AFROTRANSACT".equals(p.fulfilment()) ? Fulfilment.AFROTRANSACT
-                        : Fulfilment.SELLER;
+                Optional<PickupLocationClient.PickupLocation> collects = fba ? Optional.empty() : collectionPoint(p);
+                Fulfilment fulfilment = fba ? Fulfilment.AFROTRANSACT
+                        : collects.isPresent() ? Fulfilment.AFROTRANSACT_DELIVERY : Fulfilment.SELLER;
                 Offer offer = offers.insert(new Offer(UUID.randomUUID(), v.atin(), p.atin(), p.productId(), v.gtin(),
                         p.categoryId(), p.ownerOrgId(), platform ? SellerKind.PLATFORM : SellerKind.SELLER, sku, sku,
                         condition(p), v.priceMinor(), listPrice(v),
                         v.currency() == null ? "USD" : v.currency().toUpperCase(Locale.ROOT), 0,
                         fulfilment, fulfilment.sellerStock() ? Math.max(0, v.quantity()) : 0, handlingDays(p),
-                        shipFrom(p, fulfilment), OfferStatus.ACTIVE, LIVE.equals(p.status()), now, now, 0, null, null,
+                        collects.map(CatalogSyncServiceImpl::from).orElseGet(() -> shipFrom(p, fulfilment)), OfferStatus.ACTIVE, LIVE.equals(p.status()), now, now, 0, null, null,
                         null, null, Offer.TAX_BASIS_OWNER_PAGE));
                 events.publish(OffersEvents.OFFER_CREATED, OffersEvents.AGGREGATE, offer.atin(),
                         OfferEventPayload.of(offer));
@@ -105,6 +111,12 @@ class CatalogSyncServiceImpl implements CatalogSyncService {
             }
             for (Offer o : open) {
                 Fulfilment wanted = wantedFulfilment(p, o);
+                // A saved listing follows the location's setting, which is what Seller Center tells the seller it does.
+                Optional<PickupLocationClient.PickupLocation> collects = wanted == Fulfilment.SELLER
+                        && p.fulfilment() != null ? collectionPoint(p) : Optional.empty();
+                if (collects.isPresent()) {
+                    wanted = Fulfilment.AFROTRANSACT_DELIVERY;
+                }
                 if (wanted.fulfilledByAfroTransact() != o.fulfilment().fulfilledByAfroTransact()) {
                     // The seller moved the listing to the other channel (ships themselves ⇄ Fulfilled by
                     // AfroTransact): the old channel's offer is withdrawn and the new one is created below.
@@ -124,7 +136,8 @@ class CatalogSyncServiceImpl implements CatalogSyncService {
                 Offer.Terms next = new Offer.Terms(t.condition(), v.priceMinor(), listPrice(v), t.shippingMinor(),
                         wanted, wanted.sellerStock() ? Math.max(0, v.quantity()) : t.sellerQuantity(),
                         p.handlingDays() == null || p.handlingDays() <= 0 ? t.handlingDays() : handlingDays(p),
-                        o.fulfilment().sellerStock() && p.shipFrom() != null ? shipFrom(p, o.fulfilment()) : t.shipFrom(),
+                        collects.map(CatalogSyncServiceImpl::from).orElseGet(() -> o.fulfilment().sellerStock()
+                                && p.shipFrom() != null ? shipFrom(p, o.fulfilment()) : t.shipFrom()),
                         t.inventorySku());
                 if (next.equals(t)) {
                     continue;
@@ -184,6 +197,21 @@ class CatalogSyncServiceImpl implements CatalogSyncService {
     private int handlingDays(ProductSnapshot p) {
         return p.handlingDays() == null || p.handlingDays() <= 0
                 ? settings.defaultHandlingDays() : Math.min(p.handlingDays(), Offer.MAX_HANDLING_DAYS);
+    }
+
+    /**
+     * The seller's location AfroTransact collects this listing from: the one it names, else the default one, when
+     * AfroTransact pickup is on there. A lookup that fails is thrown, so the event is tried again and never saved wrong.
+     */
+    private Optional<PickupLocationClient.PickupLocation> collectionPoint(ProductSnapshot p) {
+        String named = p.shipFrom() == null ? null : p.shipFrom().locationId();
+        Optional<PickupLocationClient.PickupLocation> location = named == null || named.isBlank()
+                ? locations.findDefault(p.ownerOrgId()) : locations.find(named.trim());
+        return location.filter(l -> p.ownerOrgId().equals(l.orgId()) && l.pickupEnabled());
+    }
+
+    private static ShipFrom from(PickupLocationClient.PickupLocation l) {
+        return new ShipFrom(l.city(), l.region(), l.country() == null ? "US" : l.country(), l.postalCode(), l.id());
     }
 
     private static ShipFrom shipFrom(ProductSnapshot p, Fulfilment fulfilment) {

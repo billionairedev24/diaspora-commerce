@@ -70,6 +70,11 @@ class InProcessEdgesTest {
                 return "known".equals(id) ? Optional.of(new ShipFromLocation("known", "org", "Houston", "TX", "US", "77002",
                         true)) : Optional.empty();
             }
+
+            @Override
+            public Optional<ShipFromLocation> defaultShipFromLocation(String orgId) {
+                return Optional.empty();
+            }
         };
         StaticListableBeanFactory beans = beans(api);
         PickupLocationClient client = new InProcessPickupLocationClient(beans.getBeanProvider(SellerLookupApi.class),
@@ -175,6 +180,11 @@ class InProcessEdgesTest {
 
         @Override
         public Optional<ShipFromLocation> shipFromLocation(String locationId) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<ShipFromLocation> defaultShipFromLocation(String orgId) {
             return Optional.empty();
         }
     }

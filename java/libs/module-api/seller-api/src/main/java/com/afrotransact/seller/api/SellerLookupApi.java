@@ -26,6 +26,12 @@ public interface SellerLookupApi {
      */
     Optional<ShipFromLocation> shipFromLocation(String locationId);
 
+    /**
+     * {@code GET /v1/orgs/{orgId}/default-ship-from-location} (same scope): the address the organisation's orders ship from
+     * when a listing names none; empty when it has no address yet.
+     */
+    Optional<ShipFromLocation> defaultShipFromLocation(String orgId);
+
     /** @param level SELL, APPLY or NOT_AVAILABLE */
     record SellingStatus(String level, String reason, List<Missing> missing, List<String> pendingFacts) {
 

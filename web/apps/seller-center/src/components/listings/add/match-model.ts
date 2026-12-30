@@ -128,9 +128,11 @@ export const locationProblem = (code: string | undefined): { message: MessageKey
  */
 export function defaultOfferFulfilment(
   locations: { id: string; isDefault: boolean; position: unknown; afrotransactPickup: { enabled: boolean } }[],
-  orgApproved: boolean
+  orgApproved: boolean,
+  chosenId = ''
 ): 'SELLER' | 'AFROTRANSACT_DELIVERY' {
-  const home = locations.find((l) => l.isDefault) ?? (locations.length === 1 ? locations[0] : undefined);
+  // The place the listing will ship from: the one chosen, else the default (or only) location. Wherever it is.
+  const home = locations.find((l) => l.id === chosenId) ?? locations.find((l) => l.isDefault) ?? (locations.length === 1 ? locations[0] : undefined);
   return orgApproved && home && home.afrotransactPickup.enabled && home.position ? 'AFROTRANSACT_DELIVERY' : 'SELLER';
 }
 

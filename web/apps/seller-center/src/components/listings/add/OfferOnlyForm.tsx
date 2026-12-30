@@ -59,7 +59,7 @@ export function OfferOnlyForm({ match, atin, onBack, onAnother }: Props) {
   const conditions = conditionsAllowed(match);
   // The place shown selected is the place sent: the one chosen, else the seller's default (or only) location.
   const locationId = chosenLocation(f.shipFromId, locations);
-  const fulfilmentDefault = defaultOfferFulfilment(locations, session.approved);
+  const fulfilmentDefault = defaultOfferFulfilment(locations, session.approved, locationId);
   const sent: OfferForm = { ...(askCondition ? f : { ...f, condition: 'NEW', note: '' }), shipFromId: locationId, fulfilment: fulfilmentChosen ? f.fulfilment : fulfilmentDefault };
   const delivers = sent.fulfilment === 'AFROTRANSACT_DELIVERY';
   const pickupToo = delivers ? pickupAlso : true;

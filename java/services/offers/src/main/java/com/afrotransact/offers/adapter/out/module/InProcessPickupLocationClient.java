@@ -33,6 +33,16 @@ class InProcessPickupLocationClient implements PickupLocationClient {
     }
 
     @Override
+    public Optional<PickupLocation> findDefault(String orgId) {
+        try {
+            return seller.call(api -> api.defaultShipFromLocation(orgId)).map(l -> new PickupLocation(l.id(), l.orgId(),
+                    l.pickupEnabled(), l.city(), l.state(), l.country(), l.postalCode()));
+        } catch (RuntimeException ex) {
+            throw new SellerUnavailableException("seller refused or failed the in-process call: " + ex.getMessage(), ex);
+        }
+    }
+
+    @Override
     public Optional<PickupLocation> find(String locationId) {
         try {
             return seller.call(api -> api.shipFromLocation(locationId)).map(l -> new PickupLocation(l.id(), l.orgId(),

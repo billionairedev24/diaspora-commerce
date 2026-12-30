@@ -12,6 +12,11 @@ public interface PickupLocationClient {
     /** The location, or empty when seller-service doesn't know it. */
     Optional<PickupLocation> find(String locationId);
 
+    /** The organisation's default ship-from address, used by a listing that names none. */
+    default Optional<PickupLocation> findDefault(String orgId) {
+        return Optional.empty();
+    }
+
     /** What offers needs of a location. */
     record PickupLocation(String id, String orgId, boolean pickupEnabled, String city, String region, String country,
                           String postalCode) {
