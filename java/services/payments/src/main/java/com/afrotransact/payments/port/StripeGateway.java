@@ -28,6 +28,11 @@ public interface StripeGateway {
     /** Reads the current status (confirmation / 3-D Secure / authorisation). */
     IntentSnapshot retrieveIntent(String intentId);
 
+    /** The {@code capture_before} of the intent's card charge; empty when it has none. */
+    default Optional<Instant> captureBefore(String intentId) {
+        return Optional.empty();
+    }
+
     /**
      * The PaymentIntent's metadata (to recognise a seller plan fee, {@code purpose=plan_fee}, from a charge or dispute
      * that does not carry it). Empty when unknown.

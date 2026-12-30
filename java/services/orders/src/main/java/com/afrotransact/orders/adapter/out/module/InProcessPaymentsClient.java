@@ -68,6 +68,11 @@ class InProcessPaymentsClient implements PaymentsClient {
     }
 
     @Override
+    public Optional<Instant> holdExpiresAt(String paymentId) {
+        return upstream.call(SERVICE, () -> api.getObject().holdExpiresAt(paymentId));
+    }
+
+    @Override
     public Optional<Intent> findByOrder(String orderId) {
         try {
             return upstream.call(SERVICE, () -> api.getObject().findByOrder(orderId)).map(InProcessPaymentsClient::intent);

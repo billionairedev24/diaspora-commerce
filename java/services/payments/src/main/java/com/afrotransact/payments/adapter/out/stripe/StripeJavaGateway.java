@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import com.afrotransact.payments.domain.Money;
 import com.afrotransact.payments.port.StripeGateway;
 import com.afrotransact.payments.port.StripeGatewayException;
+import com.stripe.param.PaymentIntentRetrieveParams;
 import com.stripe.StripeClient;
 import com.stripe.exception.CardException;
 import com.stripe.exception.InvalidRequestException;
@@ -492,6 +493,21 @@ public class StripeJavaGateway implements StripeGateway {
         return call(() -> {
             SetupIntent si = client.v1().setupIntents().create(params.build(), key(idempotencyKey));
             return new SetupIntentSnapshot(si.getId(), si.getClientSecret(), si.getStatus());
+        });
+    }
+
+    @Override
+    public Optional<Instant> captureBefore(String intentId) {
+        return call(() -> {
+            PaymentIntent intent = client.v1().paymentIntents().retrieve(intentId,
+                    PaymentIntentRetrieveParams.builder().addExpand("latest_charge").build(), null);
+            Charge charge = intent.getLatestChargeObject();
+            if (charge == null || charge.getPaymentMethodDetails() == null
+                    || charge.getPaymentMethodDetails().getCard() == null) {
+                return Optional.<Instant>empty();
+            }
+            return Optional.ofNullable(charge.getPaymentMethodDetails().getCard().getCaptureBefore())
+                    .map(Instant::ofEpochSecond);
         });
     }
 

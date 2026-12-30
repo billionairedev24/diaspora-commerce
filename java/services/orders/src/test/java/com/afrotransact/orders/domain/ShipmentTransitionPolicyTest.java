@@ -45,7 +45,8 @@ class ShipmentTransitionPolicyTest {
             case CUSTOMER -> m.put(CANCELLED, EnumSet.of(PLACED, CONFIRMED, PACKED, READY));
             case SYSTEM -> {
                 m.put(PLACED, EnumSet.of(PENDING));
-                m.put(CANCELLED, EnumSet.of(PENDING));
+                // Before collection too: the card hold is running out (PaymentHoldService).
+                m.put(CANCELLED, EnumSet.of(PENDING, PLACED, CONFIRMED, PACKED, READY));
             }
             case SELLER -> {
                 if (seller) {

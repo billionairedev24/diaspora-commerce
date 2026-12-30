@@ -22,6 +22,11 @@ public interface OrderPaymentsApi {
     /** @param refresh read the intent's status from Stripe first */
     PaymentInfo get(String paymentId, boolean refresh);
 
+    /** When the card hold ends, read from Stripe; empty for a payment with no card hold. */
+    default Optional<Instant> holdExpiresAt(String paymentId) {
+        return Optional.empty();
+    }
+
     /** @return the order's payment, empty when it has none (HTTP 404) */
     Optional<PaymentInfo> findByOrder(String orderId);
 

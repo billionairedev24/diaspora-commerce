@@ -1,5 +1,7 @@
 package com.afrotransact.payments.application;
 
+import java.time.Instant;
+import java.util.Optional;
 import java.util.List;
 import java.util.UUID;
 
@@ -18,6 +20,11 @@ public interface PaymentService {
 
     /** @param refresh read the intent's status from Stripe first (confirmation / 3-D Secure) */
     Payment get(UUID paymentId, boolean refresh);
+
+    /** When the payment's card hold ends; empty when there is none to speak of. */
+    default Optional<Instant> holdExpiresAt(UUID paymentId) {
+        return Optional.empty();
+    }
 
     Payment getByOrder(String orderId);
 

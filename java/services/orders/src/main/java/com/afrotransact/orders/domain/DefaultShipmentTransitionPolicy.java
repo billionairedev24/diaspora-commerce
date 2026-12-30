@@ -37,6 +37,12 @@ public final class DefaultShipmentTransitionPolicy implements ShipmentTransition
     private static final Set<ShipmentStatus> BEFORE_PICKUP = EnumSet.of(ShipmentStatus.PLACED,
             ShipmentStatus.CONFIRMED, ShipmentStatus.PACKED, ShipmentStatus.READY);
 
+    private static Set<ShipmentStatus> systemCancellable() {
+        Set<ShipmentStatus> from = EnumSet.copyOf(BEFORE_PICKUP);
+        from.add(ShipmentStatus.PENDING_PAYMENT);
+        return from;
+    }
+
     @Override
     public TransitionDecision decide(Shipment shipment, ShipmentStatus to, ActorKind actor) {
         if (actor == ActorKind.CARRIER || actor == ActorKind.COURIER) {
@@ -182,7 +188,8 @@ public final class DefaultShipmentTransitionPolicy implements ShipmentTransition
                             ? EnumSet.of(ShipmentStatus.PLACED, ShipmentStatus.CONFIRMED, ShipmentStatus.PACKED)
                             : EnumSet.copyOf(BEFORE_PICKUP));
             case SYSTEM -> Map.of(ShipmentStatus.PLACED, EnumSet.of(ShipmentStatus.PENDING_PAYMENT),
-                    ShipmentStatus.CANCELLED, EnumSet.of(ShipmentStatus.PENDING_PAYMENT));
+                    // Also before collection: the card hold that pays for the order is running out (PaymentHoldService).
+                    ShipmentStatus.CANCELLED, systemCancellable());
             case SELLER -> type == FulfilmentType.SELLER_FULFILLED ? sellerSteps(method) : Map.of();
             case PLATFORM_ADMIN -> type == FulfilmentType.SELLER_FULFILLED ? oversight(method) : everyStep(method);
             case FULFILMENT_OPS -> type == FulfilmentType.SELLER_FULFILLED ? Map.of() : everyStep(method);

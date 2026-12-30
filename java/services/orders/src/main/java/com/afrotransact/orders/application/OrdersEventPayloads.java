@@ -321,4 +321,9 @@ public final class OrdersEventPayloads {
                                 String sellerOrgId, int photoCount, boolean recipientNamed, boolean hasPosition,
                                 Instant deliveredAt, int corrections, String recordedById, Instant at) {
     }
+
+    /** orders.payment_hold.expiring: collect the order before {@code deadline} or it is cancelled. */
+    public record PaymentHoldExpiring(String orderId, String orderNumber, List<String> sellerOrgIds, Instant deadline,
+                                      int daysLeft) {
+    }
 }

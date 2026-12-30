@@ -8,6 +8,7 @@ public final class OrdersEvents {
 
     public static final String AGGREGATE = "order";
     public static final String ORDER_PLACED = "orders.order.placed";
+    public static final String PAYMENT_HOLD_EXPIRING = "orders.payment_hold.expiring";
     public static final String ORDER_CANCELLED = "orders.order.cancelled";
     public static final String SHIPMENT_STATUS_CHANGED = "orders.shipment.status_changed";
     public static final String SHIPMENT_DELIVERED = "orders.shipment.delivered";

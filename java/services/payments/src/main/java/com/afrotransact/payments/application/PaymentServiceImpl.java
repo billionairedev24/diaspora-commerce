@@ -825,4 +825,10 @@ class PaymentServiceImpl implements PaymentService {
         }
         return cmd.reason() == null || cmd.reason().isBlank() ? base : base + ": " + cmd.reason();
     }
+
+    @Override
+    public Optional<Instant> holdExpiresAt(UUID paymentId) {
+        Payment p = get(paymentId, false);
+        return p.stripePaymentIntentId() == null ? Optional.empty() : stripe.captureBefore(p.stripePaymentIntentId());
+    }
 }

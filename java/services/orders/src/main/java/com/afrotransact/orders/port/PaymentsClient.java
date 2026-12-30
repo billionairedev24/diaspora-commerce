@@ -148,6 +148,11 @@ public interface PaymentsClient {
      * @param creditMinor the part of the order paid with AfroTransact credit (S320); the card pays the rest, and a
      *                    payment that credit pays in full is AUTHORIZED at once with no client secret
      */
+    /** When the card hold of a payment ends, as the card network gave it; empty when it is not known. */
+    default Optional<Instant> holdExpiresAt(String paymentId) {
+        return Optional.empty();
+    }
+
     record Intent(String paymentId, String status, String clientSecret, long amountMinor, String failureMessage,
                   long creditMinor) {
 

@@ -74,6 +74,11 @@ class OrderPaymentsApiAdapter implements OrderPaymentsApi {
     }
 
     @Override
+    public Optional<Instant> holdExpiresAt(String paymentId) {
+        return entry.run(() -> payments.holdExpiresAt(UUID.fromString(paymentId)), PaymentsFailures::map);
+    }
+
+    @Override
     public Optional<PaymentInfo> findByOrder(String orderId) {
         return entry.run(() -> {
             try {
