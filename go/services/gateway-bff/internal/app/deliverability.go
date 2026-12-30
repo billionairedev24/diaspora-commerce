@@ -241,6 +241,29 @@ func (e *deliverabilityEvaluator) stateReach(ctx context.Context, country, state
 	return limit
 }
 
+// sellerPickupNear reports whether the seller has an active place of their own where customers collect, near the
+// destination (the same places and distance checkout offers). When geo cannot be asked, the item is not blocked: checkout
+// shows what is really on offer.
+func (e *deliverabilityEvaluator) sellerPickupNear(ctx context.Context, sellerOrgID string, dest destinationGeo) bool {
+	if e.d.Delivery == nil || sellerOrgID == "" {
+		return false
+	}
+	places, err := e.d.Delivery.PickupLocations(ctx, sellerOrgID, "")
+	if err != nil {
+		if e.d.Log != nil {
+			e.d.Log.WarnContext(ctx, "seller pickup places unavailable; not blocking the item", "error", err)
+		}
+		return true
+	}
+	at := &port.IdentityAddress{Latitude: dest.Lat, Longitude: dest.Lon}
+	for _, l := range places {
+		if l.Active && l.Kind == "SELLER" && l.OwnerOrg == sellerOrgID && nearby(pickupPoint(l, at), l, dest.ZIP) {
+			return true
+		}
+	}
+	return false
+}
+
 // evaluate computes per-target deliverability for the shopper's destination. Zero external routing calls are made; only
 // cached/fast geo lookups and active market/shipping settings are inspected.
 func (e *deliverabilityEvaluator) evaluate(ctx context.Context, c *domain.Caller, targets []deliveryTarget) (destinationGeo, string, map[string]deliverabilityVerdict) {
@@ -331,6 +354,12 @@ func (e *deliverabilityEvaluator) evaluate(ctx context.Context, c *domain.Caller
 				if !selfShipEnabled || selfShipOrgs[t.SellerOrgID] == 0 {
 					// Confirm key exists (0 charge is still free self-shipping if key is present).
 					if _, offered := selfShipOrgs[t.SellerOrgID]; !selfShipEnabled || !offered {
+						// Nothing ships it, but the shopper can still collect it from the seller's own place nearby.
+						if e.sellerPickupNear(ctx, t.SellerOrgID, dest) {
+							ok := true
+							out[t.Key] = deliverabilityVerdict{Deliverable: &ok, CoverageHint: hint}
+							continue
+						}
 						no := false
 						out[t.Key] = deliverabilityVerdict{
 							Deliverable:  &no,
