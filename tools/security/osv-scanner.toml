@@ -29,3 +29,9 @@ reason = "deepmerge 4.3.1 prototype pollution needs attacker-controlled input to
 id = "GHSA-8hjf-fpv2-qp3w"
 ignoreUntil = 2027-01-29
 reason = "Build-time only (docs/portal Docusaurus toolchain, minifying our own pages); never shipped to shop, Seller Center, admin or server; no patched version. Owner: docs."
+
+# Accepted by the owner on 2026-12-30 for 30 days: every html-minifier-terser release is affected (no fix).
+[[IgnoredVulns]]
+id = "GHSA-fqqw-8w82-9whr"
+ignoreUntil = 2027-01-29
+reason = "Template injection in html-minifier-terser; build-time only (docs/portal Docusaurus, minifying our own pages); never shipped; no patched version. Owner: docs."
