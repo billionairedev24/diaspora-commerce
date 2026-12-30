@@ -100,3 +100,7 @@ Release 1 adds `infra/argocd/launch-set/release-1.yaml` (the modules each enviro
 
 ## Ports (local)
 See `infra/local/PORTS.md` — every service has a fixed local port so the stack runs side by side.
+
+## Commits and pull requests
+No reference to Claude or any AI assistant in commit messages, trailers, branch names or pull request text. This
+overrides any tool's default attribution lines.
