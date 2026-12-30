@@ -131,9 +131,12 @@ export function defaultOfferFulfilment(
   orgApproved: boolean,
   chosenId = ''
 ): 'SELLER' | 'AFROTRANSACT_DELIVERY' {
-  // The place the listing will ship from: the one chosen, else the default (or only) location. Wherever it is.
-  const home = locations.find((l) => l.id === chosenId) ?? locations.find((l) => l.isDefault) ?? (locations.length === 1 ? locations[0] : undefined);
-  return orgApproved && home && home.afrotransactPickup.enabled && home.position ? 'AFROTRANSACT_DELIVERY' : 'SELLER';
+  // AfroTransact delivers when the chosen location says so, wherever it is. A chosen location that does not collect keeps
+  // the seller's usual (default or only) way, so the form says what to switch on instead of quietly unticking delivery.
+  const usual = locations.find((l) => l.isDefault) ?? (locations.length === 1 ? locations[0] : undefined);
+  const chosen = locations.find((l) => l.id === chosenId);
+  const collects = [chosen, usual].some((l) => l && l.afrotransactPickup.enabled && l.position);
+  return orgApproved && collects ? 'AFROTRANSACT_DELIVERY' : 'SELLER';
 }
 
 export function chosenLocation(chosen: string, locations: { id: string; isDefault: boolean }[]): string {

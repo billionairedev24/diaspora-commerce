@@ -2,6 +2,8 @@ package com.afrotransact.offers.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,11 +44,11 @@ class ListingCollectionPointTest {
             }
         };
         when(inbox.firstDelivery(any(), any())).thenReturn(true);
-        when(offers.findOpen(any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(Optional.empty());
+        when(offers.findOpen(any(), any(), any(), anyBoolean())).thenReturn(Optional.empty());
         ArgumentCaptor<Offer> saved = ArgumentCaptor.forClass(Offer.class);
         when(offers.insert(any())).thenAnswer(call -> call.getArgument(0));
         CatalogSyncServiceImpl sync = new CatalogSyncServiceImpl(offers, mock(BuyBoxService.class), inbox,
-                mock(DomainEventPublisher.class), mock(OffersSettings.class, org.mockito.Mockito.RETURNS_DEEP_STUBS),
+                mock(DomainEventPublisher.class), mock(OffersSettings.class, RETURNS_DEEP_STUBS),
                 Clock.systemUTC(), locations);
         sync.productCreated(UUID.randomUUID(), new ProductSnapshot(UUID.randomUUID(), "ATP0000001", "SELLER", "org_ope", "LIVE",
                 UUID.randomUUID(), List.of(new ProductSnapshot.VariantSnapshot("ATV0000001", "SKU1", null, 2300, "USD", 5, null)),
