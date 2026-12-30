@@ -41,9 +41,9 @@ upstreams:
     breaker: {failures: 20, cooldown: 3s}
   inventory:
     url: http://localhost:8103
-    timeout: 1500ms
+    timeout: 3s
     retries: 1
-    breaker: {failures: 5, cooldown: 15s}
+    breaker: {failures: 20, cooldown: 3s}
   cart:
     url: http://localhost:8203
     timeout: 3s
@@ -61,9 +61,9 @@ upstreams:
     breaker: {failures: 5, cooldown: 15s}
   content:
     url: http://localhost:8112
-    timeout: 1500ms
+    timeout: 3s
     retries: 1
-    breaker: {failures: 5, cooldown: 15s}
+    breaker: {failures: 20, cooldown: 3s}
   payments:
     url: http://localhost:8105
     timeout: 5s
@@ -95,9 +95,9 @@ upstreams:
     breaker: {failures: 5, cooldown: 15s}
   offers:
     url: http://localhost:8102
-    timeout: 2s
+    timeout: 3s
     retries: 1
-    breaker: {failures: 5, cooldown: 15s}
+    breaker: {failures: 20, cooldown: 3s}
   bookings:
     url: http://localhost:8109
     timeout: 3s

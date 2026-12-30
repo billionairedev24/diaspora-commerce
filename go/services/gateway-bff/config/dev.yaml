@@ -41,9 +41,9 @@ upstreams:
     breaker: {failures: 20, cooldown: 3s}
   inventory:
     url: http://inventory
-    timeout: 1500ms
+    timeout: 3s
     retries: 1
-    breaker: {failures: 5, cooldown: 15s}
+    breaker: {failures: 20, cooldown: 3s}
   cart:
     url: http://cart
     timeout: 3s
@@ -61,9 +61,9 @@ upstreams:
     breaker: {failures: 5, cooldown: 15s}
   content:
     url: http://content
-    timeout: 1500ms
+    timeout: 3s
     retries: 1
-    breaker: {failures: 5, cooldown: 15s}
+    breaker: {failures: 20, cooldown: 3s}
   payments:
     url: http://payments
     timeout: 5s
@@ -95,9 +95,9 @@ upstreams:
     breaker: {failures: 5, cooldown: 15s}
   offers:
     url: http://offers
-    timeout: 2s
+    timeout: 3s
     retries: 1
-    breaker: {failures: 5, cooldown: 15s}
+    breaker: {failures: 20, cooldown: 3s}
   bookings:
     url: http://bookings
     timeout: 3s

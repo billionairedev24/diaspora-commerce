@@ -225,7 +225,7 @@ func build(host Deps, closers *module.Closers) (Module, error) {
 		Location: location,
 		Search: app.NewSearchService(search, storefrontOffers, location, estimator, cfg.Market, nil,
 			app.WithServices(upstreams.NewCustomerBookings(client("bookings", up.Bookings)))),
-		Products: app.NewProductService(app.ProductDeps{Catalog: catalog, Inventory: inventory, Places: places, Arrival: arrival, Offers: storefrontOffers,
+		Products: app.NewProductService(app.ProductDeps{Catalog: catalog, Inventory: app.SharePageStock(inventory), Places: places, Arrival: arrival, Offers: storefrontOffers,
 			Notifications: notifications, Tokens: serviceTokens, Limiter: store, Location: location, Estimator: estimator, Sellers: sellers, Log: log,
 			GeoZip: geo.Zip, Delivery: storePickup, LocalDelivery: localDelivery, GeoReach: geo.(port.ReachAreasClient),
 			Content: content, SelfShipping: selfShipping, Market: cfg.Market,
