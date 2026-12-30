@@ -2,6 +2,9 @@
 
 Status: proposal. Nothing here is built.
 
+**The requirement (owner):** automatic payment driven by settings. When a seller's money meets the conditions set in Settings, the seller is
+paid without asking and without anyone approving.
+
 ## How it works today (from the code)
 | Step | Automatic? |
 |---|---|
@@ -17,6 +20,32 @@ Stripe can pay out on its own schedule, but it would pay everything in the selle
 for refunds that could not be taken back, and fees still owed. Keep the schedule `MANUAL` and add a job that pays the same
 "available" amount the seller sees today.
 
+## The settings (Admin > Settings > Payouts)
+The job reads these each time it runs, so changing one needs no deployment.
+
+| Condition | Setting | Starting value |
+|---|---|---|
+| Payment mode | **Automatic** or **On request**, switched at any time | On request |
+| When | Daily, weekly (which day) or every two weeks | Weekly, Monday |
+| How much is owed | Pay when available is at least | USD 25 |
+| Wait after delivery | Days before money becomes available (today the `SETTLEMENT_HOLD` environment value, 7 days) | 7 |
+| Ceiling | Above this amount, a person approves instead | USD 2,500 (empty = no ceiling) |
+| New sellers | Days since first sale before automatic payment starts | 30 |
+| Bank details changed | Days to wait | 3 |
+| Disputes | Do not pay while a dispute is open | On |
+| Per seller | Follow these settings / always manual / never pay (with a reason) | Follow |
+
+- **Switching mode takes effect at once, in both directions, with no deployment.**
+  - To automatic: the next run pays whoever qualifies. Requests already waiting stay in Finance's queue and count against the
+    seller's balance, so nothing is paid twice.
+  - To on request: no new automatic payments. Money already sent to the bank carries on; payments queued for a person stay there.
+  - In either mode a seller's own "request payout" keeps working.
+- Money is paid only when **every** condition holds; otherwise the seller and Finance see which one did not.
+- Only Finance and the super admin can change the settings. A change that lets more money out (a higher ceiling, a shorter wait)
+  needs a second person to approve it; switching the mode does not. Every change records who, when, the old value and the new one.
+- The stops that are not settings and can never be switched off: a payout pause or compliance hold, no connected account or Stripe
+  has payouts disabled, money reserved for refunds or owed fees, AfroTransact Retail.
+
 ## Build order
 1. **Know the result (needed first).** Handle `payout.paid` and `payout.failed` from connected accounts, plus a daily job that
    re-checks anything still in transit. A failed payout returns the money to "available", tells the seller and Finance, and is not
@@ -29,19 +58,15 @@ for refunds that could not be taken back, and fees still owed. Keep the schedule
 4. **Stops** (the seller is skipped and Finance sees why): payouts paused or compliance hold; no connected account or Stripe has
    payouts disabled; open dispute; bank details changed in the last 3 days; first ever payout; amount above the automatic limit.
    Skipped payouts wait in today's approval queue.
-5. **Screens.** Seller: next payout date and amount, history, why one is on hold. Finance: an on/off switch for automatic payouts,
-   the limit, and the list of skipped sellers. Seller Center wording and all languages.
+5. **Screens.** Admin: the settings above, a preview ("with these settings, the next run pays N sellers USD X") and the list of
+   skipped sellers with the reason. Seller Center: next payment date and amount, history, why one is held. All languages.
 6. **Roll out.** Off by default. Run in "report only" for two weeks (lists what it would pay, pays nothing) and compare with what
    Finance approves. Then turn on for a few sellers, then everyone.
 
 ## Decisions needed from the owner
-| Question | Suggested |
-|---|---|
-| How often? | Weekly, one fixed day |
-| Smallest automatic payout | USD 25, as today |
-| Largest paid without a person approving | USD 2,500 |
-| Do sellers opt in? | On for everyone; "request payout" stays |
-| Keep the 7-day hold after delivery? | Yes |
+1. Are the starting values above right?
+2. Should raising the ceiling or shortening the wait need a second person?
+3. Should a seller be able to choose "on request" for themselves while the platform is automatic?
 
 To check with your accountant or counsel: any rule about how long you may hold sellers' money, and tax reporting for sellers.
 
