@@ -154,7 +154,8 @@ def build(data):
     rows = ""
     for key, name, limit in STEPS:
         values = data["steps"].get(key)
-        if not values:
+        # A step asked for only once or twice (a lookup before the run starts) says nothing about its speed.
+        if not values or len(values) < 5:
             continue
         typical, slow = pct(values, 0.5), pct(values, 0.95)
         rows += (f"<tr><th>{name}</th><td>{typical:.2f} s</td><td>{slow:.2f} s</td><td>{limit:g} s</td>"

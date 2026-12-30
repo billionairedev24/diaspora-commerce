@@ -119,7 +119,13 @@ function signIn(email) {
       sleep(retryAfter(page));
       continue;
     }
-    if (page.status !== 200 || !page.body || !page.body.includes('name="password"')) return { problem: stopped('sign-in page did not load', page) };
+    if (page.status !== 200 || !page.body || !page.body.includes('name="password"')) {
+      // After a rate-limited attempt identity may still know this shopper and send them straight back, signed in. Cookies
+      // are fresh each iteration, so such a session is this account's.
+      const held = (http.cookieJar().cookiesForURL(`${origin}/`).at_session || [])[0];
+      if (held && page.status === 200) return { account: { name: email.split('@')[0], cookie: `at_session=${held}` } };
+      return { problem: stopped('sign-in page did not load', page) };
+    }
     const done = page.submitForm({ formSelector: 'form[action$="/login"]', fields: { username: email, password }, params: { headers: AS_BROWSER, tags: { step: 'signin', name: 'signin' } } });
     if (done.status === 429) {
       sleep(retryAfter(done));
