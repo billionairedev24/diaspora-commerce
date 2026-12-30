@@ -34,6 +34,9 @@ type Breaker interface {
 	Success()
 	// Failure records an availability failure (opens after the threshold, or immediately from half-open).
 	Failure()
+	// Abandon ends a call that says nothing about the upstream: our own caller gave up first. It counts neither way and
+	// frees the half-open probe.
+	Abandon()
 	State() BreakerState
 }
 
@@ -109,6 +112,12 @@ func (b *breakerImpl) Failure() {
 		b.openedAt = b.now()
 		b.setState(StateOpen)
 	}
+}
+
+func (b *breakerImpl) Abandon() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.probing = false
 }
 
 func (b *breakerImpl) State() BreakerState {

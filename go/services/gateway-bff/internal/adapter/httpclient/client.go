@@ -238,6 +238,18 @@ func (c *clientImpl) Do(ctx context.Context, req Request) (*Response, error) {
 	return nil, lastErr
 }
 
+// failed records an attempt that got no answer. When the caller's own context ended first (the shopper left, or a page
+// gave this call less time than the upstream is allowed), the upstream is not at fault: counting it let one slow page stop
+// every shopper's search.
+func (c *clientImpl) failed(ctx context.Context) string {
+	if ctx.Err() != nil {
+		c.breaker.Abandon()
+		return "abandoned"
+	}
+	c.breaker.Failure()
+	return "unavailable"
+}
+
 // once performs one attempt. retryable reports whether another attempt could help.
 func (c *clientImpl) once(ctx context.Context, method string, req Request) (*Response, error, bool) {
 	start := time.Now()
@@ -262,15 +274,13 @@ func (c *clientImpl) once(ctx context.Context, method string, req Request) (*Res
 	}
 	res, err := c.http.Do(hreq)
 	if err != nil {
-		outcome = "unavailable"
-		c.breaker.Failure()
+		outcome = c.failed(ctx)
 		return nil, unavailable(c.o.Name, err), true
 	}
 	defer func() { _ = res.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxBody))
 	if err != nil {
-		outcome = "unavailable"
-		c.breaker.Failure()
+		outcome = c.failed(ctx)
 		return nil, unavailable(c.o.Name, err), true
 	}
 	switch {

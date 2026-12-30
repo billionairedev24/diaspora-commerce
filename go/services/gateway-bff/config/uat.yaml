@@ -31,14 +31,16 @@ oidc:
 upstreams:
   search:
     url: http://search
-    timeout: 2s
+    # A browsing page asks this often: a few slow answers under load must not stop it for every shopper.
+    timeout: 3s
     retries: 1
-    breaker: {failures: 5, cooldown: 15s}
+    breaker: {failures: 20, cooldown: 3s}
   catalog:
     url: http://catalog
-    timeout: 2s
+    # A browsing page asks this often: a few slow answers under load must not stop it for every shopper.
+    timeout: 3s
     retries: 1
-    breaker: {failures: 5, cooldown: 15s}
+    breaker: {failures: 20, cooldown: 3s}
   inventory:
     url: http://inventory
     timeout: 1500ms

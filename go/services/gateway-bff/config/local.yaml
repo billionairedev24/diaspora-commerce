@@ -31,14 +31,14 @@ oidc:
 upstreams:
   search:
     url: http://localhost:8201
-    timeout: 2s
+    timeout: 3s
     retries: 1
-    breaker: {failures: 5, cooldown: 15s}
+    breaker: {failures: 20, cooldown: 3s}
   catalog:
     url: http://localhost:8101
-    timeout: 2s
+    timeout: 3s
     retries: 1
-    breaker: {failures: 5, cooldown: 15s}
+    breaker: {failures: 20, cooldown: 3s}
   inventory:
     url: http://localhost:8103
     timeout: 1500ms
