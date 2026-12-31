@@ -58,6 +58,8 @@ type ExportMeta struct {
 	GeneratedAt time.Time
 	// Summary replaces the figures and charts worked out from the rows when the report computes its own (the ledger statement).
 	Summary *ExportSummary
+	// SumColumns are the keys of money columns totalled under the table: as formulas in Excel, as a last row in PDF.
+	SumColumns []string
 }
 
 // ExportTotal is one key figure of the summary.

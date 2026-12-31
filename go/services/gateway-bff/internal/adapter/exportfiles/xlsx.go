@@ -3,6 +3,7 @@ package exportfiles
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -23,6 +24,7 @@ const (
 )
 
 type xlsxWriter struct {
+	sums     map[int]float64
 	out      io.Writer
 	meta     domain.ExportMeta
 	f        *excelize.File
@@ -146,6 +148,16 @@ func xmlSafe(s string) string {
 
 func (x *xlsxWriter) Row(cells []any) error {
 	x.analyzer.Add(cells)
+	for _, i := range sumColumns(x.meta) {
+		if i < len(cells) {
+			if v, ok := cells[i].(float64); ok {
+				if x.sums == nil {
+					x.sums = map[int]float64{}
+				}
+				x.sums[i] += v
+			}
+		}
+	}
 	out := make([]any, len(cells))
 	for i, v := range cells {
 		kind := ""
@@ -192,8 +204,12 @@ func (x *xlsxWriter) Close() error {
 		if err != nil {
 			return fmt.Errorf("export: xlsx range: %w", err)
 		}
+		lastRow := x.row
 		if err := x.sw.AddTable(&excelize.Table{Range: "A1:" + last, Name: "ExportData", StyleName: "TableStyleLight9"}); err != nil {
 			return fmt.Errorf("export: xlsx table: %w", err)
+		}
+		if err := x.totalRows(lastRow); err != nil {
+			return err
 		}
 	}
 	if err := x.sw.Flush(); err != nil {
@@ -207,6 +223,49 @@ func (x *xlsxWriter) Close() error {
 		return fmt.Errorf("export: xlsx write: %w", err)
 	}
 	return nil
+}
+
+// totalRows writes, one blank row under the table, the sum of each column the report totals, as formulas that follow
+// the table's filters; with exactly two, the difference between them as well (debits less credits must be zero).
+func (x *xlsxWriter) totalRows(lastRow int) error {
+	cols := sumColumns(x.meta)
+	if len(cols) == 0 || lastRow < 2 {
+		return nil
+	}
+	x.row = lastRow + 1
+	total := make([]any, len(x.meta.Columns))
+	total[0] = excelize.Cell{StyleID: x.styles["label"], Value: "Total"}
+	refs := make([]string, 0, len(cols))
+	for _, i := range cols {
+		name, err := excelize.ColumnNumberToName(i + 1)
+		if err != nil {
+			return fmt.Errorf("export: xlsx column: %w", err)
+		}
+		total[i] = excelize.Cell{StyleID: x.styles["money"], Formula: fmt.Sprintf("SUBTOTAL(109,%s2:%s%d)", name, name, lastRow), Value: x.sums[i]}
+		refs = append(refs, name)
+	}
+	if err := x.setRow(total); err != nil {
+		return err
+	}
+	if len(cols) != 2 {
+		return nil
+	}
+	check := make([]any, len(x.meta.Columns))
+	check[0] = excelize.Cell{StyleID: x.styles["label"], Value: "Difference"}
+	check[cols[1]] = excelize.Cell{StyleID: x.styles["money"], Formula: fmt.Sprintf("ROUND(%s%d-%s%d,2)", refs[0], x.row, refs[1], x.row),
+		Value: x.sums[cols[0]] - x.sums[cols[1]]}
+	return x.setRow(check)
+}
+
+// sumColumns are the positions of the columns the report totals.
+func sumColumns(meta domain.ExportMeta) []int {
+	out := []int{}
+	for i, c := range meta.Columns {
+		if slices.Contains(meta.SumColumns, c.Key) {
+			out = append(out, i)
+		}
+	}
+	return out
 }
 
 // writeSummary lays out the title, scope, key totals and one block per chart: its aggregate table on the left and the
@@ -276,7 +335,7 @@ func (x *xlsxWriter) writeSummary(s domain.ExportSummary) error {
 		if err := x.chartBlock(row, i, c, set); err != nil {
 			return err
 		}
-		row += max(chartRows, len(c.Points)+3)
+		row += max(chartRows, len(c.Points)+4)
 	}
 	return nil
 }
@@ -306,6 +365,23 @@ func (x *xlsxWriter) chartBlock(row, index int, c domain.ExportChart, set func(s
 		}
 	}
 	first, last := head+1, head+len(c.Points)
+	// The parts add up in the sheet itself, so a changed figure carries through.
+	if c.Type != domain.ChartLine && len(c.Points) > 1 {
+		sum := 0.0
+		for _, p := range c.Points {
+			sum += p.Value
+		}
+		cell := "B" + r(last+1)
+		if err := set("A"+r(last+1), "Total", "label"); err != nil {
+			return err
+		}
+		if err := set(cell, sum, style); err != nil {
+			return err
+		}
+		if err := x.f.SetCellFormula(summarySheet, cell, fmt.Sprintf("SUM(B%d:B%d)", first, last)); err != nil {
+			return fmt.Errorf("export: xlsx chart total: %w", err)
+		}
+	}
 	series := excelize.ChartSeries{
 		Name:       fmt.Sprintf("%s!$B$%d", summarySheet, head),
 		Categories: fmt.Sprintf("%s!$A$%d:$A$%d", summarySheet, first, last),

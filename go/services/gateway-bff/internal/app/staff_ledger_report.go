@@ -69,7 +69,7 @@ func (s *staffExportsImpl) ledgerReport(ctx context.Context, c *domain.Caller, r
 	total, _ := first["total"].(int64)
 	summary, scope := ledgerReportSummary(sum, from, to)
 	return s.e.start(ctx, sc.me.ID, "", sc.bearer, req.Format, exportPlan{key: ledgerReportKey, title: "Ledger report", small: total <= int64(domain.ExportSyncRows),
-		meta: domain.ExportMeta{Title: "Ledger report " + from + " to " + to, Columns: ledgerReportColumns, Scope: scope, Summary: summary},
+		meta: domain.ExportMeta{Title: "Ledger report " + from + " to " + to, Columns: ledgerReportColumns, Scope: scope, Summary: summary, SumColumns: []string{"debit", "credit"}},
 		rows: func(ctx context.Context, emit func([]any) error) error {
 			out, page, n := first, 0, 0
 			for {

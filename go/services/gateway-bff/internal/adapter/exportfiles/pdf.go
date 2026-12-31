@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -40,6 +41,7 @@ var (
 )
 
 type pdfWriter struct {
+	sums     map[int]float64
 	out      io.Writer
 	meta     domain.ExportMeta
 	analyzer domain.ExportAnalyzer
@@ -54,6 +56,17 @@ func newPDFWriter(meta domain.ExportMeta, out io.Writer) port.ExportFileWriter {
 func (p *pdfWriter) Row(cells []any) error {
 	p.analyzer.Add(cells)
 	p.total++
+	// Totals cover every row, also those past what the pages list.
+	for _, i := range sumColumns(p.meta) {
+		if i < len(cells) {
+			if v, ok := cells[i].(float64); ok {
+				if p.sums == nil {
+					p.sums = map[int]float64{}
+				}
+				p.sums[i] += v
+			}
+		}
+	}
 	if len(p.rows) >= domain.ExportPDFMaxRows {
 		return nil
 	}
@@ -153,11 +166,18 @@ func (p *pdfWriter) summaryPage(d *pdfDoc, s domain.ExportSummary) {
 		x := pdfMargin + float64(i)*(bw+gap)
 		d.color(pdfFill, true)
 		d.RoundedRect(x, y, bw, 18, 2, "1234", "F")
-		d.SetXY(x+3, y+3)
 		d.font("", 8)
 		d.color(pdfMuted, false)
-		d.CellFormat(bw-6, 4, d.fit(t.Label, bw-6), "", 0, "L", false, 0, "")
-		d.SetXY(x+3, y+8)
+		// A long name takes a second line rather than being cut off.
+		lines := d.SplitText(d.tr(t.Label), bw-6)
+		if len(lines) > 2 {
+			lines = []string{lines[0], d.fit(t.Label, bw-6)}
+		}
+		for n, line := range lines {
+			d.SetXY(x+3, y+2+float64(n)*3.2)
+			d.CellFormat(bw-6, 3.2, line, "", 0, "L", false, 0, "")
+		}
+		d.SetXY(x+3, y+9)
 		d.font("B", 14)
 		d.color(pdfText, false)
 		d.CellFormat(bw-6, 7, d.fit(totalText(t), bw-6), "", 0, "L", false, 0, "")
@@ -395,8 +415,14 @@ func (p *pdfWriter) table(d *pdfDoc) {
 		return
 	}
 	bottom := d.h - pdfMargin - 2
+	cols := sumColumns(p.meta)
 	for r, row := range p.rows {
-		if d.GetY()+pdfRowH > bottom {
+		// The total never stands alone on a page: the last row moves over with it.
+		need := pdfRowH
+		if len(cols) > 0 && r == len(p.rows)-1 {
+			need += pdfRowH
+		}
+		if d.GetY()+need > bottom {
 			header()
 		}
 		zebra := r%2 == 1
@@ -407,6 +433,21 @@ func (p *pdfWriter) table(d *pdfDoc) {
 		}
 		d.Ln(pdfRowH)
 	}
+	if len(cols) == 0 {
+		return
+	}
+	d.font("B", pdfFontSize)
+	d.color(pdfText, false)
+	for i, c := range p.meta.Columns {
+		text := ""
+		if slices.Contains(cols, i) {
+			text = displayText(c.Kind, p.sums[i])
+		} else if i == 0 {
+			text = "Total"
+		}
+		d.CellFormat(d.widths[i], pdfRowH, d.fit(text, d.widths[i]-2), "T", 0, alignOf(c.Kind), false, 0, "")
+	}
+	d.Ln(pdfRowH)
 }
 
 func alignOf(kind string) string {

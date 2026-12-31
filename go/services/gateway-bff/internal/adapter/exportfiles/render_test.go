@@ -162,3 +162,51 @@ func TestPDFHasSummaryPageAndPagedTable(t *testing.T) {
 		t.Fatalf("big pdf pages = %d", pages)
 	}
 }
+
+func TestReportTotalsAreExcelFormulas(t *testing.T) {
+	cols := []domain.ExportColumn{{Key: "what", Label: "What", Kind: "text"}, {Key: "debit", Label: "Debit", Kind: "money"}, {Key: "credit", Label: "Credit", Kind: "money"}}
+	summary := &domain.ExportSummary{Charts: []domain.ExportChart{{Title: "Parts", Type: domain.ChartPie, CategoryLabel: "Part", ValueLabel: "Amount", ValueKind: "money",
+		Points: []domain.ExportPoint{{Label: "a", Value: 2}, {Label: "b", Value: 3}}}}}
+	var buf bytes.Buffer
+	w, err := exportfiles.NewRenderer().Start("xlsx", domain.ExportMeta{Title: "Ledger", Columns: cols, Summary: summary, SumColumns: []string{"debit", "credit"}}, &buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range [][]any{{"sale", 10.0, 0.0}, {"payout", 0.0, 10.0}} {
+		if err := w.Row(row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	f, err := excelize.OpenReader(bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Calculate them as Excel would.
+	sheets := f.GetSheetList()
+	for cell, want := range map[string]string{"B5": "10", "C5": "10", "C6": "0"} {
+		formula, _ := f.GetCellFormula(sheets[1], cell)
+		got, err := f.CalcCellValue(sheets[1], cell, excelize.Options{RawCellValue: true})
+		if formula == "" || err != nil || got != want {
+			t.Errorf("data %s: formula %q = %q (%v), want %s", cell, formula, got, err, want)
+		}
+	}
+	rows, err := f.GetRows(sheets[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for i, row := range rows {
+		if len(row) > 0 && row[0] == "Total" {
+			cell := fmt.Sprintf("B%d", i+1)
+			formula, _ := f.GetCellFormula(sheets[0], cell)
+			got, err := f.CalcCellValue(sheets[0], cell, excelize.Options{RawCellValue: true})
+			found = formula != "" && err == nil && got == "5"
+		}
+	}
+	if !found {
+		t.Error("the chart's table has no working total")
+	}
+}
