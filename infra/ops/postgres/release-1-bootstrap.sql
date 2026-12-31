@@ -17,7 +17,7 @@
 -- Run:   psql -v ON_ERROR_STOP=1 -h <host> -U <admin> -d postgres -f release-1-bootstrap.sql
 -- Variables (psql -v name=value), all optional:
 --   role_suffix   '_app' (default; Layerbase/prod). The local stack uses '' because its roles are named after the module.
---   extensions    'postgis,btree_gist' (default). A server without PostGIS: -v extensions=btree_gist (fulfilment and geo then fail to migrate).
+--   extensions    'postgis,btree_gist,pg_trgm' (default). A server without PostGIS: -v extensions=btree_gist (fulfilment and geo then fail to migrate).
 --   extra_core_modules  more 'schema:pool' pairs appended to core_modules (the local stack adds retail and delivery_runs, not in the launch set).
 --   conn_limits   'true' (default) sets CONNECTION LIMIT 2 x pool + 2 per role; 'false' = unlimited (the local stack, where the old
 --                 per-service containers and core share one Postgres with pools of 10).
@@ -33,7 +33,7 @@
 \endif
 \if :{?extensions}
 \else
-  \set extensions 'postgis,btree_gist'
+  \set extensions 'postgis,btree_gist,pg_trgm'
 \endif
 \if :{?conn_limits}
 \else

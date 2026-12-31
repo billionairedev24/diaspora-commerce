@@ -46,7 +46,7 @@ export PGSSLMODE="${PGSSLMODE:-require}" PGDATABASE="${PGDATABASE:-postgres}"
 PGPORT="${PGPORT:-5432}"; export PGPORT
 ROTATE="${ROTATE:-false}"   # true = reset existing role passwords too
 # Extensions the ADMIN must create per database (see the header). Space separated "db:extension".
-EXTENSIONS="${EXTENSIONS:-geo:postgis fulfilment:postgis bookings:btree_gist}"
+EXTENSIONS="${EXTENSIONS:-geo:postgis fulfilment:postgis bookings:btree_gist orders:pg_trgm}"
 
 psql_admin() { psql -v ON_ERROR_STOP=1 -qtA "$@"; }
 

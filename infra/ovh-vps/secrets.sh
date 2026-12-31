@@ -172,6 +172,7 @@ databases() {
     case "$db" in
       geo|fulfilment) psql_admin "$db" -c "CREATE EXTENSION IF NOT EXISTS postgis" >/dev/null || die "cannot create postgis in $db (ask the provider; docs/runbooks/release-1-go-live.md)" ;;
       bookings) psql_admin "$db" -c "CREATE EXTENSION IF NOT EXISTS btree_gist" >/dev/null || die "cannot create btree_gist in $db" ;;
+      orders) psql_admin "$db" -c "CREATE EXTENSION IF NOT EXISTS pg_trgm" >/dev/null || die "cannot create pg_trgm in $db" ;;
     esac
   done
 }

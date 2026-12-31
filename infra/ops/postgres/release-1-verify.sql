@@ -9,7 +9,7 @@
 \endif
 \if :{?extensions}
 \else
-  \set extensions 'postgis,btree_gist'
+  \set extensions 'postgis,btree_gist,pg_trgm'
 \endif
 \if :{?extra_core_modules}
 \else

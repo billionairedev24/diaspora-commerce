@@ -43,7 +43,7 @@ fi
 export PGSSLMODE="${PGSSLMODE:-require}" PGDATABASE="${PGDATABASE:-postgres}"
 
 role_of() { case "$1" in temporal_visibility) echo temporal_app ;; *) echo "${1}_app" ;; esac; }
-ext_of() { case "$1" in geo|fulfilment) echo postgis ;; bookings) echo btree_gist ;; esac; }
+ext_of() { case "$1" in geo|fulfilment) echo postgis ;; bookings) echo btree_gist ;; orders) echo pg_trgm ;; esac; }
 psql_admin() { psql -v ON_ERROR_STOP=1 -qtA "$@"; }
 
 latest() { # latest PREFIX -> newest object path below it

@@ -1,7 +1,14 @@
 -- The order tables are searched and sorted by the database, over every order. Each order and shipment keeps the text it
 -- can be found by (what the table shows) and the values it can be sorted by. Triggers keep them right on every path,
 -- erasure of a customer's details included.
-create extension if not exists pg_trgm;
+-- The word index needs pg_trgm, which the database admin creates (infra/ops/postgres). Where it is missing, search still
+-- works by reading the rows, and the indexes can be added later (the two statements at the end of this file).
+do $$
+begin
+    create extension if not exists pg_trgm;
+exception when insufficient_privilege or undefined_file then
+    raise notice 'pg_trgm is not available: order search runs without its word index';
+end $$;
 
 alter table customer_order
     add column search_text  text,
@@ -98,10 +105,16 @@ create trigger line_touches_shipment
 update customer_order set number = number;
 update shipment set seq = seq;
 
-create index customer_order_search_text on customer_order using gin (search_text gin_trgm_ops);
 create index customer_order_placed on customer_order (placed_at desc);
 create index customer_order_total_sort on customer_order (total_minor);
 create index customer_order_customer_sort on customer_order (sort_customer);
-create index shipment_search_text on shipment using gin (search_text gin_trgm_ops);
 create index shipment_seller_placed on shipment (seller_org_id, list_placed desc);
 create index shipment_seller_total on shipment (seller_org_id, list_total);
+
+do $$
+begin
+    if exists (select 1 from pg_extension where extname = 'pg_trgm') then
+        create index customer_order_search_text on customer_order using gin (search_text gin_trgm_ops);
+        create index shipment_search_text on shipment using gin (search_text gin_trgm_ops);
+    end if;
+end $$;
