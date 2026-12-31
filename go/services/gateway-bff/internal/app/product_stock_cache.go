@@ -10,7 +10,7 @@ import (
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/port"
 )
 
-// A product page only shows stock: the cart and checkout ask inventory themselves, and checkout reserves. So a busy page
+// The home and product pages only show stock: the cart and checkout ask inventory themselves, and checkout reserves. So a busy page
 // may share an answer a few seconds old instead of asking once per view, and keep showing the last one for a moment if
 // inventory cannot answer.
 const (
@@ -25,7 +25,7 @@ type pageStock struct {
 	now   func() time.Time
 }
 
-// SharePageStock caches stock reads for product pages only. Never give it to the cart or checkout.
+// SharePageStock caches stock reads for browsing pages only. Never give it to the cart or checkout.
 func SharePageStock(next port.InventoryClient) port.InventoryClient {
 	return &pageStock{next: next, cache: newTTLCache[map[string]int](pageStockFresh, pageStockStale), now: time.Now}
 }

@@ -567,19 +567,41 @@ func (s *siteServiceImpl) byATIN(ctx context.Context, atins []string, limit int)
 	if len(atins) > limit {
 		atins = atins[:limit]
 	}
-	out := make([]*domain.ProductSummary, len(atins))
+	found := make([]*port.CatalogProduct, len(atins))
 	var wg sync.WaitGroup
 	for i, a := range atins {
 		wg.Go(func() {
 			p, _, err := resolveProduct(ctx, s.d.Catalog, a)
-			if err != nil || len(p.Variants) == 0 || !taxResolved(p) {
-				return
+			if err == nil && len(p.Variants) > 0 && taxResolved(p) {
+				found[i] = &p
 			}
+		})
+	}
+	wg.Wait()
+	// Stock of the whole row is one question to inventory, not one per product.
+	skus := []string{}
+	for _, p := range found {
+		if p != nil {
+			skus = append(skus, p.Variants[0].ATIN)
+		}
+	}
+	if len(skus) == 0 {
+		return []domain.ProductSummary{}
+	}
+	avail, err := s.d.Inventory.Available(ctx, skus)
+	if err != nil {
+		// A card that cannot say whether it can be bought is left out.
+		s.d.Log.WarnContext(ctx, "stock unavailable; products left out of a row", "error", err, "products", len(skus))
+		return []domain.ProductSummary{}
+	}
+	out := make([]*domain.ProductSummary, len(atins))
+	for i, fp := range found {
+		if fp == nil {
+			continue
+		}
+		p := *fp
+		wg.Go(func() {
 			v := p.Variants[0]
-			avail, err := s.d.Inventory.Available(ctx, []string{v.ATIN})
-			if err != nil {
-				return
-			}
 			seller, fulfilment := s.d.Sellers.Describe(p.OwnerKind, p.SellerOrgID)
 			qty := max(0, avail[v.ATIN])
 			status := domain.StockStatusFor(qty)
