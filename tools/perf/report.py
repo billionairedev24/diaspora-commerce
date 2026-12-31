@@ -26,7 +26,7 @@ def pct(values, q):
 def read(path):
     data = {"placed": [], "failed": 0, "order": [], "steps": defaultdict(list), "errors": 0, "requests": [], "users": 0,
             "first": None, "last": None,
-            "vus": [], "place": [], "failures": [], "reasons": defaultdict(int)}
+            "vus": [], "place": [], "timed": [], "failures": [], "reasons": defaultdict(int)}
     with open(path, encoding="utf-8") as fh:
         for line in fh:
             row = json.loads(line)
@@ -52,6 +52,7 @@ def read(path):
             elif metric == "http_req_duration" and tags.get("step"):
                 data["steps"][tags["step"]].append(value / 1000)
                 data["requests"].append((at, value / 1000))
+                data["timed"].append((at, tags["step"], value / 1000))
                 if tags["step"] == "place":
                     data["place"].append((at, value / 1000))
                 status = tags.get("status", "200")
@@ -105,6 +106,8 @@ def levels(data):
     held = {users: seconds for users, seconds in held.items() if users and len(seconds) >= 30}
     if len(held) < 2:
         return ""
+    if not data["placed"] and not data["failures"]:
+        return browsing_levels(data, held)
     rows = ""
     for users, seconds in sorted(held.items()):
         placed = sum(1 for at in data["placed"] if at in seconds)
@@ -115,6 +118,19 @@ def levels(data):
     return ('<section><h2>By number of shoppers</h2><p class="note">The system is at its limit where orders per minute stop rising, '
             'the time to place one climbs steeply, or orders start to fail.</p><table><tr><th>Shoppers</th><td>Orders per minute</td>'
             f'<td>Place order, typical</td><td>Slowest 5%</td><td>Failed</td></tr>{rows}</table></section>')
+
+
+def browsing_levels(data, held):
+    """A browsing run places no orders: what matters at each level is the request rate and how slow each page got."""
+    pages = [(key, name) for key, name, _ in STEPS if any(step == key for _, step, _ in data["timed"])]
+    rows = ""
+    for users, seconds in sorted(held.items()):
+        inside = [(step, v) for at, step, v in data["timed"] if at in seconds]
+        cells = "".join(f"<td>{pct([v for step, v in inside if step == key], 0.95):.2f} s</td>" for key, _ in pages)
+        rows += f"<tr><th>{users}</th><td>{len(inside) / len(seconds):,.1f}</td>{cells}</tr>"
+    heads = "".join(f"<td>{name}, slowest 5%</td>" for _, name in pages)
+    return ('<section><h2>By number of shoppers</h2><p class="note">The system is at its limit where requests per second stop '
+            f'rising or a page gets much slower.</p><table><tr><th>Shoppers</th><td>Requests per second</td>{heads}</tr>{rows}</table></section>')
 
 
 def reasons(data):
