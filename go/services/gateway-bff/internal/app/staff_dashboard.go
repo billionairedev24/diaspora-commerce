@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -246,25 +245,17 @@ func (s *staffDashboardImpl) payouts(ctx context.Context, sc staffCtx, from, to 
 	if !sc.access.CanAny("payouts:read", "payouts:approve") {
 		return byWeek, 0, 0, false
 	}
-	var list []jobj
-	if err := sc.get(ctx, sc.up.Payments, "/v1/payouts/requests", url.Values{"limit": {"500"}}, &list); err != nil {
+	q := url.Values{"from": {from.Format(time.RFC3339)}, "to": {to.Format(time.RFC3339)}}
+	var st jobj
+	if err := sc.get(ctx, sc.up.Payments, "/v1/payouts/requests/stats", q, &st); err != nil {
 		return byWeek, 0, 0, false
 	}
-	var queued int64
-	n := 0
-	for _, p := range list {
-		amt := int64(num(p, "amountMinor"))
-		if jstr(p, "status") == "REQUESTED" {
-			queued += amt
-			n++
+	for _, d := range objs(st, "byDay") {
+		if at, err := time.Parse(time.DateOnly, jstr(d, "day")); err == nil {
+			byWeek[weekStart(at).Format(time.DateOnly)] += int64(num(d, "amountMinor"))
 		}
-		at := timeOf(p, "requestedAt")
-		if at.Before(from) || at.After(to) || jstr(p, "status") == "FAILED" {
-			continue
-		}
-		byWeek[weekStart(at).Format(time.DateOnly)] += amt
 	}
-	return byWeek, queued, n, true
+	return byWeek, int64(num(st, "queuedMinor")), int(num(st, "queuedCount")), true
 }
 
 // refunds sums trust-ops claims resolved with a refund by week, and counts open claims.
@@ -273,28 +264,15 @@ func (s *staffDashboardImpl) refunds(ctx context.Context, sc staffCtx, from, to 
 	if !sc.access.Can("disputes:manage") {
 		return byWeek, 0, false
 	}
-	var resolved, open struct {
-		Items []jobj `json:"items"`
-		Total int64  `json:"total"`
-	}
-	if err := sc.get(ctx, sc.up.TrustOps, "/v1/claims", url.Values{"status": {"RESOLVED_REFUND"}, "size": {"200"}}, &resolved); err != nil {
+	q := url.Values{"from": {from.Format(time.RFC3339)}, "to": {to.Format(time.RFC3339)}}
+	var st jobj
+	if err := sc.get(ctx, sc.up.TrustOps, "/v1/claims/stats", q, &st); err != nil {
 		return byWeek, 0, false
 	}
-	for _, c := range resolved.Items {
-		at := timeOf(c, "decidedAt")
-		if at.Before(from) || at.After(to) {
-			continue
-		}
-		byWeek[weekStart(at).Format(time.DateOnly)] += int64(num(c, "refundMinor"))
-	}
-	if err := sc.get(ctx, sc.up.TrustOps, "/v1/claims", url.Values{"status": {"UNDER_REVIEW"}, "size": {"1"}}, &open); err != nil {
-		var p *domain.Problem
-		if pp, ok := domain.AsProblem(err); ok {
-			p = pp
-		}
-		if p == nil || p.Status != http.StatusForbidden {
-			s.r.d.Log.DebugContext(ctx, "open claims count unavailable", "error", err.Error())
+	for _, d := range objs(st, "byDay") {
+		if at, err := time.Parse(time.DateOnly, jstr(d, "day")); err == nil {
+			byWeek[weekStart(at).Format(time.DateOnly)] += int64(num(d, "refundMinor"))
 		}
 	}
-	return byWeek, open.Total, true
+	return byWeek, int64(num(st, "underReview")), true
 }

@@ -426,6 +426,10 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"address": map[string]any{"line1": "100 Main St", "city": "Houston", "state": "TX", "postalCode": "77002"},
 			"hours":   []any{map[string]any{"weekday": 1, "open": "09:00", "close": "17:00"}}, "readyHours": 2}}})
 	// orders
+	case p == "/v1/payouts/requests/stats":
+		writeJ(w, 200, map[string]any{"queuedCount": 1, "queuedMinor": 2500, "byDay": []any{map[string]any{"day": time.Now().UTC().Format("2006-01-02"), "amountMinor": 2500}}})
+	case p == "/v1/claims/stats":
+		writeJ(w, 200, map[string]any{"underReview": 1, "byDay": []any{map[string]any{"day": time.Now().UTC().Format("2006-01-02"), "refundMinor": 500}}})
 	case p == "/v1/admin/orders/stats":
 		today := time.Now().UTC().Format("2006-01-02")
 		writeJ(w, 200, map[string]any{"count": 2, "grossMinor": 9000,
