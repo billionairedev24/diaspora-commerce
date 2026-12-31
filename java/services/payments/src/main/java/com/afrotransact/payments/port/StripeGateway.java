@@ -91,6 +91,15 @@ public interface StripeGateway {
     PayoutSnapshot createPayout(String connectedAccount, Money amount, Map<String, String> metadata,
                                 String idempotencyKey);
 
+    /**
+     * The payout already made for a payout request, if any, found by its metadata. Asked before every send: Stripe
+     * forgets idempotency keys after a day, so the key alone does not stop a later retry paying twice.
+     */
+    Optional<PayoutSnapshot> findPayout(String connectedAccount, String payoutRequestId, Instant since);
+
+    /** Whether Stripe lets the account be paid out, and which bank account or card it pays. */
+    PayoutDestination payoutDestination(String connectedAccount);
+
     /** Platform balance transactions created in [from, to) (all pages). */
     List<BalanceTxn> balanceTransactions(Instant from, Instant to);
 
@@ -241,6 +250,10 @@ public interface StripeGateway {
     }
 
     record ConnectedBalanceSnapshot(String account, String currency, long availableMinor, long pendingMinor) {
+    }
+
+    /** {@code destinationId} is null when Stripe does not show it. */
+    record PayoutDestination(boolean payoutsEnabled, String destinationId) {
     }
 
     record PayoutSnapshot(String id, String status, long amount) {

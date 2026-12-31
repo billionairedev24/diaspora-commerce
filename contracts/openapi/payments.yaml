@@ -65,6 +65,186 @@ tags:
     The shopper''s own membership, the fee waivers checkout applies, entitlements for other services and the free days programs
     grant.'
 paths:
+  /v1/payouts/automation:
+    get:
+      summary: "Automatic payout settings, the change waiting and the next runs"
+      operationId: payoutAutomation
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/payouts/automation/mode:
+    put:
+      summary: "Switch automatic or on request (payments:configure)"
+      operationId: setPayoutMode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/payouts/automation/conditions:
+    put:
+      summary: "Change the conditions; looser ones need a second person"
+      operationId: setPayoutConditions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/payouts/automation/schedule:
+    put:
+      summary: "Change the schedule (platform developers)"
+      operationId: setPayoutSchedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/payouts/automation/proposals/{id}/decision:
+    post:
+      summary: "Approve or reject the change waiting"
+      operationId: decidePayoutChange
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/payouts/automation/history:
+    get:
+      summary: "Who changed the settings, when and why"
+      operationId: payoutAutomationHistory
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+  /v1/payouts/automation/runs/latest:
+    get:
+      summary: "The last automatic payout run"
+      operationId: latestPayoutRun
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/payouts/automation/preview:
+    get:
+      summary: "What a run would do now"
+      operationId: previewPayoutRun
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/payouts/choice:
+    get:
+      summary: "An organisation's automatic payout choice"
+      operationId: payoutChoice
+      parameters:
+      - name: orgId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+    put:
+      summary: "Choose automatic, on request or follow the platform"
+      operationId: setPayoutChoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  /v1/payouts/sellers/{orgId}/automatic-block:
+    put:
+      summary: "Finance: never pay this organisation automatically"
+      operationId: blockAutomaticPayout
+      parameters:
+      - name: orgId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
   /v1/payouts/requests/stats:
     get:
       summary: "Payout totals for a range (payouts:approve)"

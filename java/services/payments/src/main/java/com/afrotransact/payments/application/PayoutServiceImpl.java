@@ -1,5 +1,6 @@
 package com.afrotransact.payments.application;
 
+import java.time.Duration;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -39,7 +40,7 @@ import com.afrotransact.platform.web.error.NotFoundException;
 import org.springframework.stereotype.Service;
 
 @Service
-class PayoutServiceImpl implements PayoutService {
+class PayoutServiceImpl implements PayoutService, PayoutLedger {
 
     static final String PAYOUTS_PAUSED = "payments.payouts_paused";
     static final String RETAIL_NO_PAYOUTS = "payments.retail-no-payouts";
@@ -107,7 +108,8 @@ class PayoutServiceImpl implements PayoutService {
                 .min(Comparator.naturalOrder()).orElse(null);
     }
 
-    private PayoutBalance compute(String org, String currency) {
+    @Override
+    public PayoutBalance compute(String org, String currency) {
         Money zero = Money.zero(currency);
         if (isRetail(org)) {
             // AfroTransact Retail is the merchant of record: its sales are AfroTransact revenue (4400), nothing is
@@ -226,14 +228,7 @@ class PayoutServiceImpl implements PayoutService {
             }
             ensureNotRetail(r.orgId());
             ensureNotPaused(r.orgId());
-            String account = accounts.find(r.orgId()).orElseThrow(() -> new PaymentsRuleViolation(
-                    "payments.no-connected-account", "Organisation " + r.orgId() + " has no connected account"));
-            r.approve(actor.subject(), Instant.now(clock), "pending");
-            StripeGateway.PayoutSnapshot payout = stripe.createPayout(account, r.amount(),
-                    Map.of("payout_request_id", r.id().toString(), "org_id", r.orgId()), "payout:" + r.id());
-            PayoutRequest stored = payouts.update(r.approve(actor.subject(), Instant.now(clock), payout.id()));
-            publish(PaymentsEvents.PAYOUT_APPROVED, stored);
-            return stored;
+            return send(r, actor.subject());
         });
     }
 
@@ -267,29 +262,49 @@ class PayoutServiceImpl implements PayoutService {
         return tx.serializable(() -> {
             PayoutRequest r = payouts.lock(id).orElseThrow(() -> notFound(id));
             access.payoutApprover(r.id(), r.orgId());
-            if (r.status() != PayoutStatus.IN_TRANSIT || r.stripePayoutId() == null) {
-                return r;
-            }
-            Optional<StripeGateway.ObjectSnapshot> found = stripe.lookup(r.stripePayoutId(),
-                    accounts.find(r.orgId()).orElse(null));
-            if (found.isEmpty()) {
-                return r;
-            }
-            String status = found.get().status() == null ? "" : found.get().status();
-            PayoutRequest after = switch (status) {
-                case "paid" -> r.paid();
-                case "failed", "canceled" -> r.failed(Optional.ofNullable(found.get().failure()).orElse(status));
-                default -> r;
-            };
-            if (after.status() == r.status()) {
-                return r;
-            }
-            PayoutRequest stored = payouts.update(after);
-            events.publish(after.status() == PayoutStatus.PAID ? PaymentsEvents.PAYOUT_PAID
-                            : PaymentsEvents.PAYOUT_FAILED, PaymentsEvents.AGGREGATE_PAYOUT, stored.orgId(),
-                    PaymentsEventPayloads.PayoutPayload.of(stored));
-            return stored;
+            return refresh(r);
         });
+    }
+
+    @Override
+    public PayoutRequest send(PayoutRequest r, String by) {
+        ensureNotRetail(r.orgId());
+        ensureNotPaused(r.orgId());
+        String account = accounts.find(r.orgId()).orElseThrow(() -> new PaymentsRuleViolation(
+                "payments.no-connected-account", "Organisation " + r.orgId() + " has no connected account"));
+        r.approve(by, Instant.now(clock), "pending");
+        StripeGateway.PayoutSnapshot payout = stripe
+                .findPayout(account, r.id().toString(), r.requestedAt().minus(Duration.ofDays(1)))
+                .orElseGet(() -> stripe.createPayout(account, r.amount(),
+                        Map.of("payout_request_id", r.id().toString(), "org_id", r.orgId()), "payout:" + r.id()));
+        PayoutRequest stored = payouts.update(r.approve(by, Instant.now(clock), payout.id()));
+        publish(PaymentsEvents.PAYOUT_APPROVED, stored);
+        return stored;
+    }
+
+    @Override
+    public PayoutRequest refresh(PayoutRequest r) {
+        if (r.status() != PayoutStatus.IN_TRANSIT || r.stripePayoutId() == null) {
+            return r;
+        }
+        Optional<StripeGateway.ObjectSnapshot> found = stripe.lookup(r.stripePayoutId(),
+                accounts.find(r.orgId()).orElse(null));
+        if (found.isEmpty()) {
+            return r;
+        }
+        String status = found.get().status() == null ? "" : found.get().status();
+        PayoutRequest after = switch (status) {
+            case "paid" -> r.paid();
+            case "failed", "canceled" -> r.failed(Optional.ofNullable(found.get().failure()).orElse(status));
+            default -> r;
+        };
+        if (after.status() == r.status()) {
+            return r;
+        }
+        PayoutRequest stored = payouts.update(after);
+        events.publish(after.status() == PayoutStatus.PAID ? PaymentsEvents.PAYOUT_PAID : PaymentsEvents.PAYOUT_FAILED,
+                PaymentsEvents.AGGREGATE_PAYOUT, stored.orgId(), PaymentsEventPayloads.PayoutPayload.of(stored));
+        return stored;
     }
 
     private boolean isRetail(String org) {

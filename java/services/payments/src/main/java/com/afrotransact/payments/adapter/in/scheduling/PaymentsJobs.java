@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import com.afrotransact.payments.application.GiftCardService;
 import com.afrotransact.payments.application.MembershipBillingService;
 import com.afrotransact.payments.application.NegotiatedRateService;
+import com.afrotransact.payments.application.PayoutRunService;
 import com.afrotransact.payments.application.ProviderFeeService;
 import com.afrotransact.payments.application.ReferralProgram;
 import com.afrotransact.payments.application.ReconciliationService;
@@ -37,6 +38,7 @@ class PaymentsJobs {
     private final GiftCardService giftCards;
     private final MembershipBillingService membership;
     private final ReferralProgram referrals;
+    private final PayoutRunService payoutRuns;
     private final Clock clock;
     private final int webhookBatch;
     private final int settlementBatch;
@@ -45,7 +47,8 @@ class PaymentsJobs {
 
     PaymentsJobs(WebhookService webhooks, SettlementService settlements, ProviderFeeService providerFees,
                  ReconciliationService reconciliation, NegotiatedRateService negotiatedRates, GiftCardService giftCards,
-                 MembershipBillingService membership, ReferralProgram referrals, Clock clock,
+                 MembershipBillingService membership, ReferralProgram referrals, PayoutRunService payoutRuns,
+                 Clock clock,
                  @Value("${at.payments.jobs.webhook-batch:100}") int webhookBatch,
                  @Value("${at.payments.jobs.settlement-batch:200}") int settlementBatch,
                  @Value("${at.payments.jobs.referral-batch:100}") int referralBatch,
@@ -58,6 +61,7 @@ class PaymentsJobs {
         this.giftCards = giftCards;
         this.membership = membership;
         this.referrals = referrals;
+        this.payoutRuns = payoutRuns;
         this.clock = clock;
         this.webhookBatch = webhookBatch;
         this.settlementBatch = settlementBatch;
@@ -85,6 +89,23 @@ class PaymentsJobs {
                 LOG.info("Collected {} outstanding provider fees", collected);
             }
         });
+    }
+
+    /** Automatic payouts: the schedule itself is a setting, so this only asks every minute whether it is time. */
+    @Scheduled(fixedDelayString = "${at.payments.jobs.payout-run-interval:60s}")
+    void runAutomaticPayouts() {
+        run("automatic-payouts", () -> {
+            int sent = payoutRuns.recover() + payoutRuns.runDue();
+            if (sent > 0) {
+                LOG.info("Sent {} automatic payouts", sent);
+            }
+        });
+    }
+
+    /** Payouts whose paid or failed message never arrived. */
+    @Scheduled(cron = "${at.payments.jobs.payout-refresh-cron:0 40 * * * *}")
+    void refreshPayouts() {
+        run("payout-refresh", () -> payoutRuns.refreshInTransit());
     }
 
     @Scheduled(cron = "${at.payments.jobs.reconciliation-cron:0 10 3 * * *}", zone = "${at.payments.zone:UTC}")

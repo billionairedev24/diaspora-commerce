@@ -158,9 +158,31 @@ final class StripeStubs {
                 .withHeader("Stripe-Account", WireMock.equalTo(account)),
                 "{\"id\":\"" + payoutId + "\",\"object\":\"payout\",\"amount\":" + amount
                         + ",\"currency\":\"usd\",\"status\":\"pending\"}");
+        // Asked before every send: Stripe has no payout for the request yet. payouts(...) replaces this.
+        server.stubFor(WireMock.get(WireMock.urlPathEqualTo("/v1/payouts"))
+                .withHeader("Stripe-Account", WireMock.equalTo(account)).atPriority(10)
+                .willReturn(WireMock.aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody(list(""))));
     }
 
     /** Platform balance transactions created in [gte, …). */
+    /** What an automatic run asks about a connected account: whether it may be paid, to which bank, and its balance. */
+    void payoutAccount(String account, String bankId, long available) {
+        json(WireMock.get(WireMock.urlPathEqualTo("/v1/accounts/" + account)),
+                "{\"id\":\"" + account + "\",\"object\":\"account\",\"payouts_enabled\":true,\"external_accounts\":"
+                        + list("{\"id\":\"" + bankId + "\",\"object\":\"bank_account\"}") + "}");
+        json(WireMock.get(WireMock.urlPathEqualTo("/v1/balance"))
+                        .withHeader("Stripe-Account", WireMock.equalTo(account)),
+                "{\"object\":\"balance\",\"available\":[{\"amount\":" + available + ",\"currency\":\"usd\"}],"
+                        + "\"pending\":[]}");
+    }
+
+    /** The payouts Stripe already has for an account, each carrying the payout request it was made for. */
+    void payouts(String account, String... data) {
+        json(WireMock.get(WireMock.urlPathEqualTo("/v1/payouts"))
+                .withHeader("Stripe-Account", WireMock.equalTo(account)), list(String.join(",", data)));
+    }
+
     void balanceTransactions(long createdGte, String dataJson) {
         json(WireMock.get(WireMock.urlPathEqualTo("/v1/balance_transactions"))
                 .withQueryParam("created[gte]", WireMock.equalTo(Long.toString(createdGte))), list(dataJson));

@@ -24,6 +24,8 @@ import org.springframework.stereotype.Component;
 @Component
 class PaymentsAccess {
 
+    private static final String DEVELOPER = "platform.developer";
+
     private final PermissionChecker permissions;
     private final ResourceAccessChecker relationships;
     private final ActorResolver actors;
@@ -151,6 +153,21 @@ class PaymentsAccess {
             return actor;
         }
         return configure();
+    }
+
+    /** The automatic payout settings: whoever may see payouts in Finance, and platform developers. */
+    Actor automationReader() {
+        Actor actor = actors.current();
+        return actor.roles().contains(DEVELOPER) ? actor : reader();
+    }
+
+    /** The payout schedule is a developer setting. */
+    Actor developer() {
+        Actor actor = actors.current();
+        if (!actor.roles().contains(DEVELOPER)) {
+            throw new ForbiddenActionException("payments.developer-only", "Only a developer changes the schedule");
+        }
+        return actor;
     }
 
     Actor approver() {

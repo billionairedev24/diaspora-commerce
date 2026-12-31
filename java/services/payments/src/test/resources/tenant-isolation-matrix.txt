@@ -121,6 +121,17 @@ GET /v1/payouts/label-charges | ORG_SCOPED_LIST | orgOf(): non-staff org is the 
 GET /v1/payouts/statement | ORG_SCOPED_LIST | orgOf(): non-staff org is the JWT claim and the org param is ignored (payout queue refuses a foreign one) plus balanceViewer; SQL filtered by that org | OrgDataTenantIsolationTest
 POST /v1/payouts/requests | ORG_SCOPED_LIST | orgOf(): non-staff org is the JWT claim and the org param is ignored (payout queue refuses a foreign one) plus balanceViewer; SQL filtered by that org; payoutRequester re-reads the member role live from seller (sellers:membership.read, token role ignored, fail closed 503, staff and service skip it) | OrgDataTenantIsolationTest
 GET /v1/payouts/requests | ORG_SCOPED_LIST | orgOf(): non-staff org is the JWT claim and the org param is ignored (payout queue refuses a foreign one) plus balanceViewer; SQL filtered by that org | OrgDataTenantIsolationTest
+GET /v1/payouts/automation | STAFF_ONLY | automationReader: staff with payments:read, or platform.developer | -
+PUT /v1/payouts/automation/mode | STAFF_ONLY | configure: staff with payments:configure | -
+PUT /v1/payouts/automation/conditions | STAFF_ONLY | configure; looser conditions need a second person | -
+PUT /v1/payouts/automation/schedule | STAFF_ONLY | platform.developer only | -
+POST /v1/payouts/automation/proposals/{id}/decision | STAFF_ONLY | configure; never the proposer | -
+GET /v1/payouts/automation/history | STAFF_ONLY | automationReader | -
+GET /v1/payouts/automation/runs/latest | STAFF_ONLY | queueReader(null): platform-wide Finance | -
+GET /v1/payouts/automation/preview | STAFF_ONLY | queueReader(null): platform-wide Finance | -
+GET /v1/payouts/choice | ORG_SCOPED_LIST | orgOf(): a non-staff caller's own organisation whatever is asked, plus balanceViewer | OrgDataTenantIsolationTest
+PUT /v1/payouts/choice | ORG_SCOPED_LIST | orgOf() plus payoutRequester: the member role is read live from seller | OrgDataTenantIsolationTest
+PUT /v1/payouts/sellers/{orgId}/automatic-block | STAFF_ONLY | approver plus queueReader(orgId) | -
 GET /v1/payouts/requests/stats | STAFF_ONLY | PaymentsPermissions queueReader(null): staff only; totals, no organisation in the answer | -
 GET /v1/payouts/requests/{id} | ORG_OWNED | PayoutServiceImpl.get: balanceViewer(request.orgId) | OrgDataTenantIsolationTest
 POST /v1/payouts/requests/{id}/approve | STAFF_ONLY | staff principal plus payments:read/configure, ledger:adjust/approve or payouts:approve (PaymentsAccess reader/configure/adjuster/approver); org members and shoppers refused | -

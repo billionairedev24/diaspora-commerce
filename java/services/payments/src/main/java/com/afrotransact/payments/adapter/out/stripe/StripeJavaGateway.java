@@ -1,5 +1,7 @@
 package com.afrotransact.payments.adapter.out.stripe;
 
+import com.stripe.model.ExternalAccount;
+import com.stripe.param.PayoutListParams;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -311,6 +313,33 @@ public class StripeJavaGateway implements StripeGateway {
         return call(() -> {
             Payout p = client.v1().payouts().create(params, options);
             return new PayoutSnapshot(p.getId(), p.getStatus(), nz(p.getAmount()));
+        });
+    }
+
+    @Override
+    public Optional<PayoutSnapshot> findPayout(String connectedAccount, String payoutRequestId, Instant since) {
+        PayoutListParams params = PayoutListParams.builder()
+                .setCreated(PayoutListParams.Created.builder().setGte(since.getEpochSecond()).build())
+                .setLimit(100L).build();
+        RequestOptions onAccount = RequestOptions.builder().setStripeAccount(connectedAccount).build();
+        return call(() -> {
+            for (Payout p : client.v1().payouts().list(params, onAccount).autoPagingIterable()) {
+                if (p.getMetadata() != null && payoutRequestId.equals(p.getMetadata().get("payout_request_id"))) {
+                    return Optional.of(new PayoutSnapshot(p.getId(), p.getStatus(), nz(p.getAmount())));
+                }
+            }
+            return Optional.empty();
+        });
+    }
+
+    @Override
+    public PayoutDestination payoutDestination(String connectedAccount) {
+        return call(() -> {
+            Account a = client.v1().accounts().retrieve(connectedAccount);
+            String destination = a.getExternalAccounts() == null || a.getExternalAccounts().getData() == null ? null
+                    : a.getExternalAccounts().getData().stream().map(ExternalAccount::getId).sorted()
+                            .reduce((x, y) -> x + "," + y).orElse(null);
+            return new PayoutDestination(Boolean.TRUE.equals(a.getPayoutsEnabled()), destination);
         });
     }
 

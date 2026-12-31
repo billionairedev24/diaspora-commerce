@@ -183,6 +183,16 @@ public class LocalTestStripeGateway implements StripeGateway {
     }
 
     @Override
+    public Optional<PayoutSnapshot> findPayout(String connectedAccount, String payoutRequestId, Instant since) {
+        return Optional.empty();
+    }
+
+    @Override
+    public PayoutDestination payoutDestination(String connectedAccount) {
+        return new PayoutDestination(true, "ba_localtest");
+    }
+
+    @Override
     public List<BalanceTxn> balanceTransactions(Instant from, Instant to) {
         return List.of();
     }
