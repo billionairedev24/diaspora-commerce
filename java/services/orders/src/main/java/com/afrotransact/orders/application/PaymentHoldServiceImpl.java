@@ -6,7 +6,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import com.afrotransact.orders.domain.Order;
 import com.afrotransact.orders.domain.Shipment;
@@ -123,11 +122,11 @@ class PaymentHoldServiceImpl implements PaymentHoldService {
     }
 
     private void warn(Order order, Instant deadline, int days) {
-        tx.executeWithoutResult(status -> events.publish(OrdersEvents.PAYMENT_HOLD_EXPIRING, OrdersEvents.AGGREGATE,
-                order.id(), new OrdersEventPayloads.PaymentHoldExpiring(order.id(), order.number(),
-                        order.shipments().stream().filter(PaymentHoldServiceImpl::uncollected)
-                                .map(Shipment::sellerOrgId).distinct().collect(Collectors.toList()),
-                        deadline, days)));
+        List<String> sellers = order.shipments().stream().filter(PaymentHoldServiceImpl::uncollected)
+                .map(Shipment::sellerOrgId).distinct().toList();
+        tx.executeWithoutResult(status -> sellers.forEach(seller -> events.publish(OrdersEvents.PAYMENT_HOLD_EXPIRING,
+                OrdersEvents.AGGREGATE, order.id(), new OrdersEventPayloads.PaymentHoldExpiring(order.id(),
+                        order.number(), seller, deadline, days))));
     }
 
     private static boolean uncollected(Shipment s) {

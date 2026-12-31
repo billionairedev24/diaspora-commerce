@@ -239,6 +239,9 @@ var DefaultEventRules = map[string][]EventRule{
 		Recipient: RecipientUsers, IDField: "recipientUserIds", Enrich: enrichStaffQuote}},
 	"orders.delivery-quote.escalated": {{Topic: TopicOrders, Template: "staff.delivery_quote.escalated", Channels: chEmail,
 		Recipient: RecipientUsers, IDField: "recipientUserIds", Enrich: enrichStaffQuote}},
+	// The card is only held for a few days: each seller still holding goods is told when they must be collected by.
+	"orders.payment_hold.expiring": {{Topic: TopicOrders, Template: "seller.order.collect_by", Channels: chEmailPush,
+		Recipient: RecipientOrgOwners, IDField: "sellerOrgId", Enrich: enrichCollectBy}},
 	// Pre-orders (S270–S275): missed delivery date → refund or new date.
 	"orders.preorder.delivery_missed": {{Topic: TopicOrders, Template: "preorder.delivery_missed", Channels: chEmail,
 		Recipient: RecipientUser, IDField: "customerId", Enrich: enrichPreorderMissed}},
@@ -738,6 +741,11 @@ func enrichPlanPaymentAction(d map[string]any, l Links) {
 		d["confirmByLine"] = "Please confirm it by " + f + ", or the payment counts as failed."
 	}
 	d["actionUrl"] = join(l.SellerCenter, "/billing")
+}
+
+func enrichCollectBy(d map[string]any, l Links) {
+	d["deadlineText"] = friendlyDate(str(d, "deadline"))
+	d["actionUrl"] = join(l.SellerCenter, "/orders/"+str(d, "orderNumber"))
 }
 
 func enrichPayout(d map[string]any, l Links) {

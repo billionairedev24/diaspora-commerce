@@ -54,6 +54,8 @@ func SampleEvents(l Links) map[string][]map[string]any {
 			"amountMinor": 2250, "currency": "USD", "expiresAt": "2026-11-13T15:00:00Z", "at": "2026-11-11T15:00:00Z"}},
 		"orders.delivery-quote.declined": {{"quoteId": "0e5a6c2c-1b2d-4c3e-8f40-5a6b7c8d9e02", "reference": "DQ-2026-K7M2XQ", "customerId": "cust-1",
 			"place": "Marfa, TX 79843", "itemCount": 3, "at": "2026-11-11T15:00:00Z"}},
+		"orders.payment_hold.expiring": {{"orderId": "0f6c1d5a-2b3e-4c7d-8e9f-a0b1c2d3e401", "orderNumber": "AT-2026-7KQ3MD",
+			"sellerOrgId": "org_1", "deadline": "2026-10-17T15:00:00Z", "daysLeft": 3}},
 		"orders.preorder.delivery_missed": {{"orderId": "5c2d8e1f-3a4b-4c5d-8e6f-7a8b9c0d1e21", "orderNumber": "AT-2026-PRE7LB",
 			"customerId": "cust-1", "windowId": samplePreorderWindowID, "code": "LBK-7", "name": "Lubbock Pre-order #7",
 			"deliversOn": "2026-10-25", "newDate": "2026-10-28", "offerRefund": true, "offerNewDate": true, "refundUrl": nil,

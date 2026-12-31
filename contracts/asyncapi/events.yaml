@@ -675,6 +675,8 @@ channels:
         $ref: '#/components/messages/ordersDeliveryProofAttached'
       ordersDeliveryProofCorrected:
         $ref: '#/components/messages/ordersDeliveryProofCorrected'
+      ordersPaymentHoldExpiring:
+        $ref: '#/components/messages/ordersPaymentHoldExpiring'
       ordersPreorderDeliveryMissed:
         $ref: '#/components/messages/ordersPreorderDeliveryMissed'
       ordersPreorderMissedDeliveryAnswered:
@@ -2399,6 +2401,13 @@ components:
         $ref: '#/components/schemas/EventHeaders'
       payload:
         $ref: '#/components/schemas/OrdersDeliveryProof'
+    ordersPaymentHoldExpiring:
+      name: orders.payment_hold.expiring
+      title: The card hold of an order is about to end; the seller must have the goods collected before the deadline
+      headers:
+        $ref: '#/components/schemas/EventHeaders'
+      payload:
+        $ref: '#/components/schemas/OrdersPaymentHoldExpiring'
     ordersPreorderDeliveryMissed:
       name: orders.preorder.delivery_missed
       title: 'A pre-order package was not delivered on the window''s date; the customer chooses a refund or the new date (the
@@ -8776,6 +8785,26 @@ components:
           - 'null'
           examples:
           - LBK-7
+    OrdersPaymentHoldExpiring:
+      type: object
+      required:
+      - orderId
+      - orderNumber
+      - sellerOrgId
+      - deadline
+      - daysLeft
+      properties:
+        orderId:
+          type: string
+        orderNumber:
+          type: string
+        sellerOrgId:
+          type: string
+        deadline:
+          type: string
+          format: date-time
+        daysLeft:
+          type: integer
     OrdersPreorderDeliveryMissed:
       type: object
       required:
