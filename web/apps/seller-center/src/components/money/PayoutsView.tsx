@@ -1,6 +1,6 @@
 'use client';
 
-import { type Payout, type PlanFeeDeduction, sellerKeys, sellerQueries } from '@afrotransact/api-client';
+import { type Payout, type PayoutAutomatic,type PlanFeeDeduction, sellerKeys, sellerQueries } from '@afrotransact/api-client';
 import { DataTable, useTableState } from '@afrotransact/data-table';
 import { Button, Dialog, StatStrip, TextField, useToast } from '@afrotransact/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -61,6 +61,42 @@ function PlanFeeDeductions({ items, currency, t }: { items: PlanFeeDeduction[]; 
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+/** Whether the organisation is paid without asking, and its choice. The platform's setting wins: on request means nobody is. */
+function AutomaticPayouts({ automatic, editable, t }: { automatic: PayoutAutomatic; editable: boolean; t: Translator<MessageKey> }) {
+  const api = sellerApi();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { orgId } = useSeller();
+  const save = useMutation({
+    mutationFn: (choice: PayoutAutomatic['choice']) => api.setPayoutChoice(choice),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: sellerKeys.payouts(orgId) });
+      toast.show(t('sc.payouts.auto.saved'));
+    }
+  });
+  return (
+    <Card title={t('sc.payouts.auto.title')}>
+      <p className="m-0 text-sm">
+        {automatic.blocked
+          ? t('sc.payouts.auto.blocked')
+          : automatic.automatic
+            ? t('sc.payouts.auto.on', { when: automatic.nextRun ? shortDate(automatic.nextRun) : '—' })
+            : t('sc.payouts.auto.off')}
+      </p>
+      <fieldset className="m-0 mt-2 flex flex-col gap-1 border-0 p-0 text-sm" disabled={!editable || save.isPending}>
+        <legend className="sr-only">{t('sc.payouts.auto.title')}</legend>
+        {(['FOLLOW', 'AUTOMATIC', 'ON_REQUEST'] as const).map((choice) => (
+          <label key={choice} className="flex min-h-11 items-center gap-2">
+            <input type="radio" name="payout-choice" checked={automatic.choice === choice} onChange={() => save.mutate(choice)} />
+            {t(`sc.payouts.auto.choice.${choice}` as MessageKey)}
+          </label>
+        ))}
+      </fieldset>
+      {save.isError ? <p role="alert" className="m-0 text-sm text-danger">{t('sc.payouts.auto.failed')}</p> : null}
     </Card>
   );
 }
@@ -155,6 +191,7 @@ export function PayoutsView() {
           </ul>
         </Card>
       ) : null}
+      {q.data.automatic ? <AutomaticPayouts automatic={q.data.automatic} editable={can('payouts')} t={t} /> : null}
       {q.data.planFeeDeductions.length ? <PlanFeeDeductions items={q.data.planFeeDeductions} currency={b.currency} t={t} /> : null}
       <Card title={t('sc.tax.link')}>
         <p className="m-0 text-sm text-muted">{t('sc.tax.linkHelp')}</p>

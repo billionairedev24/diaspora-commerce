@@ -1974,11 +1974,20 @@ export const PlanFeeDeductionSchema = z.object({
   transfers: z.array(z.object({ orderId: z.string(), orderNumber: nullableString, amountMinor: z.number().int(), at: z.string(), label: z.string() }))
 });
 export type PlanFeeDeduction = z.infer<typeof PlanFeeDeductionSchema>;
+export const PayoutAutomaticSchema = z.object({
+  choice: z.enum(['FOLLOW', 'AUTOMATIC', 'ON_REQUEST']),
+  blocked: z.boolean(),
+  automatic: z.boolean(),
+  nextRun: z.string().nullable()
+});
+export type PayoutAutomatic = z.infer<typeof PayoutAutomaticSchema>;
+
 export const PayoutsViewSchema = z.object({
   balance: PayoutBalanceSchema,
   payouts: z.array(PayoutSchema),
   historyAvailable: z.boolean(),
-  planFeeDeductions: z.array(PlanFeeDeductionSchema).default([])
+  planFeeDeductions: z.array(PlanFeeDeductionSchema).default([]),
+  automatic: PayoutAutomaticSchema.optional()
 });
 export type PayoutsView = z.infer<typeof PayoutsViewSchema>;
 

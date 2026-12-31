@@ -587,6 +587,14 @@ function earningsRows(db: MockSellerDb, now: Date): EarningsRow[] {
     .sort((a, b) => b.startAt.localeCompare(a.startAt));
 }
 
+/** The seller's choice about automatic payouts; the mock platform itself is on request, so only "automatic" turns it on. */
+const payoutChoice = new WeakMap<object, 'FOLLOW' | 'AUTOMATIC' | 'ON_REQUEST'>();
+const PayoutChoiceBody = z.object({ choice: z.enum(['FOLLOW', 'AUTOMATIC', 'ON_REQUEST']) });
+const automaticOf = (choice: 'FOLLOW' | 'AUTOMATIC' | 'ON_REQUEST', now: Date) => ({
+  choice, blocked: false, automatic: choice === 'AUTOMATIC',
+  nextRun: choice === 'AUTOMATIC' ? new Date(now.getTime() + 3 * 86_400_000).toISOString() : null
+});
+
 /** Provider fees (late provider cancellations), as payments GET /v1/payouts/provider-fees lists them. */
 function providerFees(db: MockSellerDb) {
   return db.bookings
@@ -2543,8 +2551,18 @@ export const sellerHandlers = [
           planFeesMinor: ctx.db.planFeeDeductions.reduce((a, d) => a + d.outstandingMinor, 0) },
         payouts: ctx.db.payouts,
         historyAvailable: true,
-        planFeeDeductions: ctx.org.kind === 'SELLER' ? ctx.db.planFeeDeductions : []
+        planFeeDeductions: ctx.org.kind === 'SELLER' ? ctx.db.planFeeDeductions : [],
+        automatic: automaticOf(payoutChoice.get(ctx.db) ?? 'FOLLOW', ctx.now)
       };
+    })
+  ),
+  http.put(
+    `${W}/payouts/choice`,
+    route(async (ctx) => {
+      const b = await body(ctx.request, PayoutChoiceBody);
+      require(ctx, 'payouts', 'EDIT');
+      payoutChoice.set(ctx.db, b.choice);
+      return automaticOf(b.choice, ctx.now);
     })
   ),
   http.post(

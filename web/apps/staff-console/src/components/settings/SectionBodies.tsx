@@ -11,6 +11,7 @@ import { MarketsView } from '@/components/markets/MarketsView';
 import { ModuleView } from '@/components/module/ModuleView';
 import { NotificationsView } from '@/components/notifications/NotificationsView';
 import { PublishedPagesView } from '@/components/pages/PublishedPagesView';
+import { PayoutAutomationView } from '@/components/payout-automation/PayoutAutomationView';
 import { PlansTabs } from '@/components/plans/PlansView';
 import { ResourceTable } from '@/components/resources/ResourceTable';
 import { EconomicsSettingsView } from '@/components/runs/EconomicsSettingsView';
@@ -53,6 +54,7 @@ export function SectionBody({ section }: { section: SettingsKey }): ReactNode {
             <Link href="/payouts">Payouts &amp; ledger</Link>.
           </p>
           <ResourceTable resource="payment-settings" urlPrefix="payment-settings" />
+          <PayoutAutomationView />
         </div>
       );
     case 'credit':
