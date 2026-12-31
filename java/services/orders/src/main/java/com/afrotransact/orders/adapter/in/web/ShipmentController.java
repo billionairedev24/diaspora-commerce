@@ -104,8 +104,10 @@ class ShipmentController {
                                               @Parameter(description = "Staff only: seller organisation")
                                               @RequestParam(required = false) String org,
                                               @RequestParam(required = false) String cursor,
-                                              @RequestParam(defaultValue = "20") int limit) {
-        return queries.sellerQueue(org, status, cursor, limit);
+                                              @RequestParam(defaultValue = "20") int limit,
+                                               @RequestParam(required = false) String q,
+                                               @RequestParam(required = false) String sort) {
+        return queries.sellerQueue(org, status, cursor, limit, q, sort);
     }
 
     @Operation(summary = "Sales figures for orders created in a range (orders:read)")
@@ -127,8 +129,10 @@ class ShipmentController {
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
                                 Instant to,
                                 @RequestParam(required = false) String cursor,
-                                @RequestParam(defaultValue = "20") int limit) {
-        return queries.search(new OrderSearchQuery(number, customer, seller, status, shipmentStatus, from, to),
+                                @RequestParam(defaultValue = "20") int limit,
+                                @RequestParam(required = false) String q,
+                                @RequestParam(required = false) String sort) {
+        return queries.search(new OrderSearchQuery(number, customer, seller, status, shipmentStatus, from, to, q, sort),
                 cursor, limit);
     }
 }

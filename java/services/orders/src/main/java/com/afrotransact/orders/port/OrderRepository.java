@@ -42,7 +42,8 @@ public interface OrderRepository {
 
     Page<Order> byCustomer(String customerId, int offset, int limit);
 
-    Page<SellerShipment> sellerShipments(String sellerOrgId, ShipmentStatus status, int offset, int limit);
+    Page<SellerShipment> sellerShipments(String sellerOrgId, ShipmentStatus status, TableQuery table,
+                                         int offset, int limit);
 
     /** The range's sales figures, added up in the database. */
     OrderStats stats(Instant from, Instant to);
@@ -94,6 +95,6 @@ public interface OrderRepository {
 
     /** Staff search filters; null means "any". */
     record Search(String number, String customerId, String sellerOrgId, OrderStatus status,
-                  ShipmentStatus shipmentStatus, Instant from, Instant to) {
+                  ShipmentStatus shipmentStatus, Instant from, Instant to, TableQuery table) {
     }
 }

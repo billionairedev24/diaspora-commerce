@@ -39,7 +39,7 @@ public class OrdersEndpointViews {
     }
 
     public Object sellerShipments(String status, String cursor, int limit) {
-        return tree(shipments.sellerQueue(status, null, cursor, limit));
+        return tree(shipments.sellerQueue(status, null, cursor, limit, null, null));
     }
 
     public Object paymentSplit(String orderNumber) {

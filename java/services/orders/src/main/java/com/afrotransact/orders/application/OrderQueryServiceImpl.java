@@ -1,5 +1,6 @@
 package com.afrotransact.orders.application;
 
+import com.afrotransact.orders.port.TableQuery;
 import java.time.temporal.ChronoUnit;
 import java.time.Instant;
 import java.util.List;
@@ -56,11 +57,12 @@ class OrderQueryServiceImpl implements OrderQueryService {
 
     @Override
     @Transactional(readOnly = true)
-    public OrderPage<SellerShipmentView> sellerQueue(String sellerOrgId, String status, String cursor, int limit) {
+    public OrderPage<SellerShipmentView> sellerQueue(String sellerOrgId, String status, String cursor, int limit,
+                                                     String q, String sort) {
         String org = access.sellerOrg(sellerOrgId);
         ShipmentStatus filter = status == null || status.isBlank() ? null : shipmentStatus(status);
-        Page<OrderRepository.SellerShipment> page = orders.sellerShipments(org, filter, offset(cursor),
-                clamp(limit));
+        Page<OrderRepository.SellerShipment> page = orders.sellerShipments(org, filter,
+                TableQuery.of(q, sort), offset(cursor), clamp(limit));
         Viewer viewer = new Viewer(Viewer.Kind.SELLER, org);
         return page(page, page.items().stream().map(r -> new SellerShipmentView(r.shipment().orderId(), r.orderNumber(),
                 r.orderStatus().name().toLowerCase(Locale.ROOT), r.placedAt(), r.shipTo(),
@@ -74,9 +76,9 @@ class OrderQueryServiceImpl implements OrderQueryService {
         OrderRepository.Search criteria = new OrderRepository.Search(blank(q.number()), blank(q.customerId()),
                 blank(q.sellerOrgId()), q.status() == null || q.status().isBlank() ? null : orderStatus(q.status()),
                 q.shipmentStatus() == null || q.shipmentStatus().isBlank() ? null : shipmentStatus(q.shipmentStatus()),
-                q.from(), q.to());
+                q.from(), q.to(), TableQuery.of(q.q(), q.sort()));
         // "k_<micros>_<id>" continues after the last order shown; a plain number is an offset (older links).
-        boolean keyset = cursor != null && cursor.startsWith("k_");
+        boolean keyset = criteria.table().sort().isEmpty() && cursor != null && cursor.startsWith("k_");
         Page<Order> page;
         if (keyset) {
             String[] parts = cursor.split("_", 3);
@@ -88,9 +90,13 @@ class OrderQueryServiceImpl implements OrderQueryService {
         Viewer staff = new Viewer(Viewer.Kind.STAFF, null);
         boolean more = keyset ? page.items().size() == clamp(limit) : page.hasMore();
         String next = null;
-        if (more && !page.items().isEmpty()) {
+        if (more && !page.items().isEmpty() && criteria.table().sort().isEmpty()) {
             Order last = page.items().get(page.items().size() - 1);
             next = "k_" + ChronoUnit.MICROS.between(Instant.EPOCH, last.createdAt()) + "_" + last.id();
+        }
+        // A sorted table pages by position: the next page starts after the rows shown so far.
+        if (more && !criteria.table().sort().isEmpty()) {
+            next = Integer.toString(offset(cursor) + page.items().size());
         }
         return new OrderPage<>(page.items().stream().map(o -> views.of(o, staff, List.of())).toList(), next,
                 page.total());

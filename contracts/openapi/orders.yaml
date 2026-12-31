@@ -75,6 +75,18 @@ paths:
       summary: Staff order search (orders:read)
       operationId: search
       parameters:
+      - name: q
+        in: query
+        required: false
+        description: "Search over every column of the table; every word must match"
+        schema:
+          type: string
+      - name: sort
+        in: query
+        required: false
+        description: "column,asc|desc pairs separated by ';'"
+        schema:
+          type: string
       - name: number
         in: query
         required: false
@@ -590,6 +602,18 @@ paths:
       description: 'Shipments of the caller''s organisation (staff: name it with org), newest first.'
       operationId: sellerQueue
       parameters:
+      - name: q
+        in: query
+        required: false
+        description: "Search over every column of the table; every word must match"
+        schema:
+          type: string
+      - name: sort
+        in: query
+        required: false
+        description: "column,asc|desc pairs separated by ';'"
+        schema:
+          type: string
       - name: status
         in: query
         required: false

@@ -1,5 +1,6 @@
 package com.afrotransact.orders.adapter.out.persistence;
 
+import com.afrotransact.orders.port.TableQuery;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -44,6 +45,14 @@ import org.springframework.stereotype.Repository;
 /** PostgreSQL orders: header, shipments, lines and history; optimistic version on the order header. */
 @Repository
 class JdbcOrderRepository implements OrderRepository {
+
+    private static final Map<String, String> ORDER_SORTS = Map.of("orderNumber", "o.number", "customerName",
+            "o.sort_customer", "sellers", "o.sort_sellers", "totalMinor", "o.total_minor", "placedAt", "o.placed_at",
+            "shipTo", "o.sort_ship_to", "status", "o.status");
+    private static final Map<String, String> SHIPMENT_SORTS = Map.of("orderNumber", "s.list_number", "placedAt",
+            "s.list_placed", "buyerName", "s.list_buyer", "shipTo", "s.list_ship_to", "itemsSummary", "s.list_items",
+            "itemCount", "s.list_count", "totalMinor", "s.list_total", "fulfilment", "s.fulfilment_type", "status",
+            "s.status", "trackingNumber", "s.tracking_number");
 
     private static final String ORDER_COLUMNS = """
             o.id, o.number, o.customer_id, o.currency, o.status, o.items_minor, o.shipping_minor, o.tax_minor,
@@ -284,13 +293,16 @@ class JdbcOrderRepository implements OrderRepository {
     }
 
     @Override
-    public Page<SellerShipment> sellerShipments(String sellerOrgId, ShipmentStatus status, int offset, int limit) {
+    public Page<SellerShipment> sellerShipments(String sellerOrgId, ShipmentStatus status, TableQuery table,
+                                               int offset, int limit) {
+        Map<String, Object> search = new LinkedHashMap<>();
         String where = " from shipment s join customer_order o on o.id = s.order_id where s.seller_org_id = :org"
-                + " and o.placed_at is not null" + (status == null ? "" : " and s.status = :status");
-        var count = jdbc.sql("select count(*)" + where).param("org", sellerOrgId);
+                + " and o.placed_at is not null" + (status == null ? "" : " and s.status = :status")
+                + matching("s.search_text", table, search);
+        var count = jdbc.sql("select count(*)" + where).param("org", sellerOrgId).params(search);
         var select = jdbc.sql("select s.id as shipment_id, o.id as order_id" + where
-                + " order by o.placed_at desc, s.seq limit :limit offset :offset")
-                .param("org", sellerOrgId).param("limit", limit).param("offset", offset);
+                + " order by " + ordering(table, SHIPMENT_SORTS, "s.list_placed desc, s.seq") + " limit :limit offset :offset")
+                .params(search).param("org", sellerOrgId).param("limit", limit).param("offset", offset);
         if (status != null) {
             count = count.param("status", status.name());
             select = select.param("status", status.name());
@@ -347,7 +359,31 @@ class JdbcOrderRepository implements OrderRepository {
             where.append(" and o.created_at < :to");
             params.put("to", Sql.ts(q.to()));
         }
+        where.append(matching("o.search_text", q.table(), params));
         return new Filter(where, params);
+    }
+
+    /** Every term must be somewhere in the row's search text; the trigram index finds the rows. */
+    private static String matching(String column, TableQuery table, Map<String, Object> params) {
+        StringBuilder sql = new StringBuilder();
+        for (int i = 0; i < table.terms().size(); i++) {
+            sql.append(" and ").append(column).append(" like :term").append(i);
+            params.put("term" + i, "%" + table.terms().get(i).replace("\\", "\\\\").replace("%", "\\%")
+                    .replace("_", "\\_") + "%");
+        }
+        return sql.toString();
+    }
+
+    /** Only the listed columns sort; anything else is ignored, so nothing from the request reaches the SQL. */
+    private static String ordering(TableQuery table, Map<String, String> columns, String otherwise) {
+        StringBuilder sql = new StringBuilder();
+        for (TableQuery.Sort key : table.sort()) {
+            String column = columns.get(key.key());
+            if (column != null) {
+                sql.append(column).append(key.descending() ? " desc" : " asc").append(" nulls last, ");
+            }
+        }
+        return sql.append(otherwise).toString();
     }
 
     @Override
@@ -356,7 +392,8 @@ class JdbcOrderRepository implements OrderRepository {
         Map<String, Object> pageParams = new LinkedHashMap<>(f.params());
         pageParams.put("limit", limit);
         pageParams.put("offset", offset);
-        List<UUID> ids = jdbc.sql("select o.id" + f.where() + " order by o.created_at desc, o.id limit :limit offset :offset")
+        List<UUID> ids = jdbc.sql("select o.id" + f.where() + " order by "
+                        + ordering(q.table(), ORDER_SORTS, "o.created_at desc, o.id") + " limit :limit offset :offset")
                 .params(pageParams).query(UUID.class).list();
         return new Page<>(load(ids, false), offset, limit, count(q, f));
     }

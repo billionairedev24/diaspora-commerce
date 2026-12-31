@@ -16,7 +16,12 @@ public interface OrderQueryService {
     OrderView get(String numberOrId);
 
     /** {@code GET /v1/seller/shipments}: the seller organisation's shipments, optionally by status. */
-    OrderPage<SellerShipmentView> sellerQueue(String sellerOrgId, String status, String cursor, int limit);
+    OrderPage<SellerShipmentView> sellerQueue(String sellerOrgId, String status, String cursor, int limit,
+                                              String q, String sort);
+
+    default OrderPage<SellerShipmentView> sellerQueue(String sellerOrgId, String status, String cursor, int limit) {
+        return sellerQueue(sellerOrgId, status, cursor, limit, null, null);
+    }
 
     /** {@code GET /v1/admin/orders}: staff search. */
     OrderPage<OrderView> search(OrderSearchQuery query, String cursor, int limit);

@@ -198,13 +198,13 @@ class OrdersTenantIsolationTest {
 
     @Test
     void sellerQueueIgnoresAClientSuppliedOrgForSellers() {
-        when(orders.sellerShipments(any(), any(), anyInt(), anyInt())).thenReturn(new Page<>(List.of(), 0, 20, 0));
+        when(orders.sellerShipments(any(), any(), any(), anyInt(), anyInt())).thenReturn(new Page<>(List.of(), 0, 20, 0));
         tenants.as(TenantFixture.sellerOf(TenantFixture.ORG_A, SELLER_PERMS_READ));
 
         queries.sellerQueue(TenantFixture.ORG_B, null, null, 20);
 
         ArgumentCaptor<String> org = ArgumentCaptor.forClass(String.class);
-        verify(orders).sellerShipments(org.capture(), any(), anyInt(), anyInt());
+        verify(orders).sellerShipments(org.capture(), any(), any(), anyInt(), anyInt());
         assertThat(org.getValue()).isEqualTo(TenantFixture.ORG_A);
     }
 
@@ -214,7 +214,7 @@ class OrdersTenantIsolationTest {
         CrossTenant.assertDenied(() -> queries.sellerQueue(TenantFixture.ORG_B, null, null, 20));
         tenants.as(TenantFixture.sellerOf(TenantFixture.ORG_A));
         CrossTenant.assertDenied(() -> queries.sellerQueue(null, null, null, 20));
-        verify(orders, never()).sellerShipments(any(), any(), anyInt(), anyInt());
+        verify(orders, never()).sellerShipments(any(), any(), any(), anyInt(), anyInt());
     }
 
     @Test
@@ -223,7 +223,7 @@ class OrdersTenantIsolationTest {
 
         CrossTenant.assertDenied(() -> queries.sellerQueue(null, null, null, 20));
         CrossTenant.assertDenied(() -> queries.sellerQueue("  ", null, null, 20));
-        verify(orders, never()).sellerShipments(any(), any(), anyInt(), anyInt());
+        verify(orders, never()).sellerShipments(any(), any(), any(), anyInt(), anyInt());
     }
 
     // ----------------------------------------------------------------- GET /v1/admin/orders
