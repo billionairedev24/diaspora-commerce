@@ -42,6 +42,32 @@ tags:
   description: Ask for a delivery quote when the address is outside the delivery zones (listing rules D20). Signed-in shoppers
     only; each shopper sees only their own requests.
 paths:
+  /v1/admin/orders/stats:
+    get:
+      tags:
+      - Shipments
+      summary: Sales figures for orders created in a range (orders:read)
+      operationId: stats
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderStats"
   /v1/admin/orders:
     get:
       tags:
@@ -1154,6 +1180,43 @@ paths:
 
 components:
   schemas:
+    OrderStats:
+      type: object
+      description: Cancelled and unpaid orders are not sales and are left out.
+      properties:
+        count:
+          type: integer
+          format: int64
+        grossMinor:
+          type: integer
+          format: int64
+        byDay:
+          type: array
+          items:
+            type: object
+            properties:
+              day:
+                type: string
+                format: date
+              count:
+                type: integer
+                format: int64
+              grossMinor:
+                type: integer
+                format: int64
+              netMinor:
+                type: integer
+                format: int64
+        byCategory:
+          type: array
+          items:
+            type: object
+            properties:
+              category:
+                type: string
+              orders:
+                type: integer
+                format: int64
     SellerSelfShippingSetting:
       type: object
       properties:
