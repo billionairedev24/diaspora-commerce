@@ -135,10 +135,6 @@ class PlanAdminServiceImpl implements PlanAdminService {
                     throw new SellerRuleViolation("seller.plan-unchanged", "These are already the current prices "
                             + "and trial", Map.of("monthlyCents", "Unchanged"));
                 }
-                if (current.isFree() != prices.values().stream().allMatch(v -> v == 0)) {
-                    throw new SellerRuleViolation("seller.plan-free-switch", "A free plan can't become paid (or the "
-                            + "reverse); create another plan", Map.of("monthlyCents", "Free and paid plans differ"));
-                }
             }
             plans.insertVersion(new PlanVersion(code, plans.nextVersionNumber(code), PlanVersionStatus.DRAFT, prices,
                     in.trialDays(), in.note(), actor.subject(), now, null));
@@ -234,6 +230,12 @@ class PlanAdminServiceImpl implements PlanAdminService {
         tx.executeWithoutResult(s -> {
             Subscription locked = subs.lock(sub.orgId()).orElseThrow();
             Instant now = Instant.now(clock);
+            boolean fromFree = plans.find(locked.planCode(), locked.planVersion()).map(Plan::isFree).orElse(false);
+            if (fromFree && !target.isFree()) {
+                // Nobody starts paying because staff moved them: a seller on a free version takes the paid one themselves.
+                throw new SellerStateConflict("seller.migration-needs-consent", "On a commission-only version: the "
+                        + "seller has to choose the paid price themselves");
+            }
             Subscription next = locked.withPlan(target.code(), target.version(), locked.cadence(), now);
             Subscription saved = subs.update(next.withPending(locked.pendingPlanCode(), locked.pendingCadence(),
                     locked.pendingEffectiveAt(), now));

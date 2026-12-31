@@ -102,6 +102,34 @@ class PlanCatalogIT extends SellerIntegrationTest {
     }
 
     @Test
+    void aPlanCanSwitchBetweenCommissionOnlyAndPaidWithoutChargingAnyoneWhoDidNotChooseIt() {
+        String code = "seller_s" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        TestActors.as(TestActors.staff(unique("plans"), SellerPermissions.PLANS_MANAGE));
+        post(PLANS, plan(code, "PUBLIC"));
+        put(PLANS + "/" + code + "/draft", prices(0, 0, 0, 0));
+        assertThat(post(PLANS + "/" + code + "/publish", Map.of()).status()).isEqualTo(200);
+        String org = approvedSeller(unique("switch"), code, Cadence.MONTHLY);
+        String subscribed = column(org, "plan_version");
+
+        TestActors.as(TestActors.staff(unique("plans"), SellerPermissions.PLANS_MANAGE));
+        Response paid = put(PLANS + "/" + code + "/draft", prices(3000, 8550, 30000, 0));
+        assertThat(paid.status()).as("commission only may become paid").isEqualTo(200);
+        post(PLANS + "/" + code + "/publish", Map.of());
+        Response migrated = post(PLANS + "/" + code + "/migration", Map.of("orgIds", List.of(org)));
+        assertThat(migrated.body().path("migrated").size()).isZero();
+        assertThat(migrated.body().path("failed").get(0).path("orgId").asString()).isEqualTo(org);
+        assertThat(column(org, "plan_version")).as("still on the version they chose").isEqualTo(subscribed);
+
+        assertThat(put(PLANS + "/" + code + "/draft", prices(0, 0, 0, 0)).status())
+                .as("and paid may become commission only").isEqualTo(200);
+    }
+
+    private static Map<String, Object> prices(long monthly, long quarterly, long annual, int trialDays) {
+        return Map.of("monthlyCents", monthly, "quarterlyCents", quarterly, "annualCents", annual, "trialDays",
+                trialDays);
+    }
+
+    @Test
     void inviteOnlyPlansAndMetadataEdits() {
         String code = "seller_i" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         String owner = unique("inv");

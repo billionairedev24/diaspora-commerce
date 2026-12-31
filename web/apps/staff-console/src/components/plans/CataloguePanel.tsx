@@ -88,7 +88,7 @@ function tierQuotaFor(tier: StaffPlanEntitlements['lolaTier'], limits: StaffAiTi
 }
 
 /** Create a plan, or edit its name, tagline, features, visibility and order (prices and trial are versioned: see PricesDialog). */
-function PlanDialog({ editing, onClose, t }: { editing: Editing; onClose: () => void; t: T }) {
+function PlanDialog({ editing, onClose, onPrices, t }: { editing: Editing; onClose: () => void; onPrices: (plan: StaffPlan) => void; t: T }) {
   const qc = useQueryClient();
   const toast = useToast();
   const { services } = useFeatures();
@@ -316,7 +316,12 @@ function PlanDialog({ editing, onClose, t }: { editing: Editing; onClose: () => 
             <TextField id="plan-annual" label={t('st.plans.annual')} inputMode="decimal" value={f.annual} error={errors['prices.annualCents']} onChange={set('annual')} />
             <TextField id="plan-trial" label={t('st.plans.trialDays')} inputMode="numeric" value={f.trialDays} error={errors['prices.trialDays']} onChange={set('trialDays')} />
           </div>
-        ) : null}
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-surface-muted p-2 text-sm">
+            <span>{t('st.plans.currentPrices', { monthly: money(plan.monthlyCents), quarterly: money(plan.quarterlyCents), annual: money(plan.annualCents) })}</span>
+            <Button variant="neutral" size="sm" onClick={() => onPrices(plan)}>{t('st.plans.changePrices')}</Button>
+          </div>
+        )}
         {errors._ ? <p role="alert" className="m-0 text-sm text-danger">{errors._}</p> : null}
         <div className="flex justify-end gap-2">
           <Button variant="neutral" onClick={onClose}>{t('st.plans.cancel')}</Button>
@@ -542,7 +547,7 @@ export function CataloguePanel() {
         }}
       />
       <PlanViewSheet plan={editing?.mode === 'view' ? editing.plan : null} onClose={() => setEditing(null)} onEdit={(p) => setEditing({ mode: 'edit', plan: p })} canEdit={manage} t={t} />
-      <PlanDialog key={editing?.mode === 'edit' ? editing.plan.code : editing?.mode ?? 'none'} editing={editing} onClose={() => setEditing(null)} t={t} />
+      <PlanDialog key={editing?.mode === 'edit' ? editing.plan.code : editing?.mode ?? 'none'} editing={editing} onClose={() => setEditing(null)} onPrices={(p) => setEditing({ mode: 'prices', plan: p })} t={t} />
       <PricesDialog key={editing?.mode === 'prices' ? `p-${editing.plan.code}` : 'p'} plan={editing?.mode === 'prices' ? editing.plan : null} onClose={() => setEditing(null)} t={t} />
       <MigrationDialog plan={editing?.mode === 'migrate' ? editing.plan : null} onClose={() => setEditing(null)} t={t} />
     </div>
