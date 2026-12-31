@@ -1300,6 +1300,22 @@ func (u *Upstreams) moneyRoutes(mux *http.ServeMux) {
 					"orderId": "o1", "amountMinor": 9000, "at": "2026-10-12T00:00:00Z",
 					"label": "Plan fee (invoice AT-0003) deducted from order AT-2026-000123"}}}})
 	})
+	choice := "FOLLOW"
+	mux.HandleFunc("GET /v1/payouts/choice", func(w http.ResponseWriter, _ *http.Request) {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		writeJSON(w, 200, map[string]any{"orgId": "org-1", "choice": choice, "blocked": false, "automatic": choice == "AUTOMATIC", "nextRun": nil})
+	})
+	mux.HandleFunc("PUT /v1/payouts/choice", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Choice string `json:"choice"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		choice = in.Choice
+		writeJSON(w, 200, map[string]any{"orgId": "org-1", "choice": choice, "blocked": false, "automatic": choice == "AUTOMATIC", "nextRun": nil})
+	})
 	mux.HandleFunc("GET /v1/payouts/provider-fees", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, []map[string]any{
 			{"id": "fee-1", "orgId": ProviderOrgID, "bookingId": "23970", "bookingReference": "BK-23970", "amountMinor": 1500, "currency": "usd",

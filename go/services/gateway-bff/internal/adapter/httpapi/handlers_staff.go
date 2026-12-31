@@ -50,6 +50,8 @@ type StaffServices struct {
 	Inventory app.StaffInventoryService
 	// Plans serves Plans & billing (S292–S297); routes are registered when it is set.
 	Plans app.StaffPlansService
+	// Payouts serves automatic payouts; routes are registered when it is set.
+	Payouts app.StaffPayoutsService
 	// Identity serves the token inspector and published documents of Identity & access (S291); routes are registered when
 	// it is set.
 	Identity app.StaffIdentityService
@@ -90,6 +92,7 @@ func (h *handlersImpl) registerStaff(route func(pattern string, fn http.HandlerF
 		route("POST /v1/staff/assistant/chat", h.staffAssistantChat)
 	}
 	h.registerStaffPlans(route)
+	h.registerStaffPayouts(route)
 	route("GET /v1/staff/dashboard", h.staffDashboard)
 	route("GET /v1/staff/lookups/{kind}", h.staffLookup)
 	route("GET /v1/staff/resources/{resource}", h.staffList)

@@ -2916,6 +2916,23 @@ paths:
         '403': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
+  /v1/seller/payouts/choice:
+    put:
+      tags: [Money]
+      operationId: setPayoutChoice
+      security: [{sessionCookie: []}]
+      summary: Choose automatic payouts, on request, or follow the platform (owner / finance)
+      description: payments `PUT /v1/payouts/choice`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [choice], properties: {choice: {type: string, enum: [FOLLOW, AUTOMATIC, ON_REQUEST]}}}}}
+      responses:
+        '200': {description: The choice in force, content: {application/json: {schema: {$ref: '#/components/schemas/PayoutAutomatic'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
   /v1/seller/payouts:
     get:
       tags: [Money]
@@ -6737,6 +6754,16 @@ components:
         payouts: {type: array, items: {$ref: '#/components/schemas/Payout'}}
         historyAvailable: {type: boolean}
         planFeeDeductions: {type: array, items: {$ref: '#/components/schemas/PlanFeeDeduction'}, description: 'Plan invoices paid from sales, newest first (S298)'}
+        automatic: {$ref: '#/components/schemas/PayoutAutomatic'}
+    PayoutAutomatic:
+      type: object
+      description: How the organisation is paid. Absent from the payouts view when payments could not say.
+      required: [choice, blocked, automatic, nextRun]
+      properties:
+        choice: {type: string, enum: [FOLLOW, AUTOMATIC, ON_REQUEST]}
+        blocked: {type: boolean}
+        automatic: {type: boolean, description: A run will pay once the organisation qualifies}
+        nextRun: {type: [string, 'null'], format: date-time}
     PlanFeeDeduction:
       type: object
       description: 'A plan invoice paid from sales: "Plan fee (invoice …)", deducted from the next transfers (S298)'

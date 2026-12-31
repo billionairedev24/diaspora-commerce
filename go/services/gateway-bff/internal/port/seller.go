@@ -1270,6 +1270,14 @@ type PayoutBalanceResponse struct {
 	} `json:"onHold"`
 }
 
+// PayoutChoiceResponse is payments' seller view of automatic payouts.
+type PayoutChoiceResponse struct {
+	Choice    string `json:"choice"`
+	Blocked   bool   `json:"blocked"`
+	Automatic bool   `json:"automatic"`
+	NextRun   string `json:"nextRun"`
+}
+
 // PayoutResponse is payments' PayoutResponse.
 type PayoutResponse struct {
 	ID             string `json:"id"`
@@ -1300,6 +1308,10 @@ type PayoutsClient interface {
 	ProviderFees(ctx context.Context, bearer, orgID string) ([]ProviderFeeResponse, error)
 	Requests(ctx context.Context, bearer, orgID string) ([]PayoutResponse, error)
 	RequestPayout(ctx context.Context, bearer, idempotencyKey string, amountMinor int64, all bool) (PayoutResponse, error)
+	// Choice is payments GET /v1/payouts/choice: whether the organisation is paid automatically.
+	Choice(ctx context.Context, bearer, orgID string) (PayoutChoiceResponse, error)
+	// SetChoice is payments PUT /v1/payouts/choice (FOLLOW, AUTOMATIC or ON_REQUEST).
+	SetChoice(ctx context.Context, bearer, orgID, choice string) (PayoutChoiceResponse, error)
 	// PlanFeeWithholdings is payments GET /v1/orgs/{orgId}/plan-fee-withholdings (S298): plan invoices paid from sales.
 	PlanFeeWithholdings(ctx context.Context, bearer, orgID string) ([]PlanFeeWithholding, error)
 }

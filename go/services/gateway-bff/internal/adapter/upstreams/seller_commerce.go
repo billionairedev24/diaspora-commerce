@@ -502,6 +502,19 @@ func (p *payoutsImpl) Requests(ctx context.Context, bearer, orgID string) ([]por
 	return items, err
 }
 
+func (p *payoutsImpl) Choice(ctx context.Context, bearer, orgID string) (port.PayoutChoiceResponse, error) {
+	var out port.PayoutChoiceResponse
+	_, err := call(ctx, p.c, httpclient.Request{Path: "/v1/payouts/choice", Query: url.Values{"orgId": {orgID}}, Bearer: bearer, UserBearer: true}, &out)
+	return out, err
+}
+
+func (p *payoutsImpl) SetChoice(ctx context.Context, bearer, orgID, choice string) (port.PayoutChoiceResponse, error) {
+	var out port.PayoutChoiceResponse
+	_, err := call(ctx, p.c, httpclient.Request{Method: http.MethodPut, Path: "/v1/payouts/choice", Bearer: bearer, UserBearer: true,
+		JSON: map[string]any{"orgId": orgID, "choice": choice}}, &out)
+	return out, err
+}
+
 func (p *payoutsImpl) RequestPayout(ctx context.Context, bearer, key string, amountMinor int64, all bool) (port.PayoutResponse, error) {
 	body := map[string]any{"currency": domain.Currency}
 	if all {

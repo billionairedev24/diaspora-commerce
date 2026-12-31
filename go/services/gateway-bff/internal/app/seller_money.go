@@ -16,6 +16,8 @@ import (
 type SellerMoneyService interface {
 	Payouts(ctx context.Context, c *domain.Caller) (domain.PayoutsView, error)
 	RequestPayout(ctx context.Context, c *domain.Caller, idempotencyKey string, amountMinor int64, all bool) (domain.Payout, error)
+	// SetPayoutChoice chooses how the organisation is paid (owner / finance).
+	SetPayoutChoice(ctx context.Context, c *domain.Caller, choice string) (domain.PayoutAutomatic, error)
 	Billing(ctx context.Context, c *domain.Caller) (domain.BillingView, error)
 	ChangePlan(ctx context.Context, c *domain.Caller, planCode, cadence string) (domain.ChangePlanResult, error)
 	MakeDefaultPaymentMethod(ctx context.Context, c *domain.Caller, id string) ([]domain.BillingPaymentMethod, error)
@@ -64,11 +66,15 @@ func (s *sellerMoneyImpl) Payouts(ctx context.Context, c *domain.Caller) (domain
 		history  []port.PayoutResponse
 		histErr  error
 		planFees []port.PlanFeeWithholding
+		choice   port.PayoutChoiceResponse
+		chErr    error
 	)
 	wg.Go(func() { bal, balErr = s.r.d.Payouts.Balance(ctx, c.BearerToken, sc.org.ID) })
 	wg.Go(func() { history, histErr = s.r.d.Payouts.Requests(ctx, c.BearerToken, sc.org.ID) })
 	// Plan invoices paid from sales (S298) are optional: the page works without them.
 	wg.Go(func() { planFees, _ = s.r.d.Payouts.PlanFeeWithholdings(ctx, c.BearerToken, sc.org.ID) })
+	// How they are paid is optional: the page works without it.
+	wg.Go(func() { choice, chErr = s.r.d.Payouts.Choice(ctx, c.BearerToken, sc.org.ID) })
 	wg.Wait()
 	if balErr != nil {
 		return domain.PayoutsView{}, mapErr("payments", balErr)
@@ -78,6 +84,10 @@ func (s *sellerMoneyImpl) Payouts(ctx context.Context, c *domain.Caller) (domain
 		ProviderFeesMinor: bal.ProviderFeesMinor, PlanFeesMinor: bal.PlanFeesMinor, MinimumPayoutMinor: bal.MinimumPayoutMinor,
 		CanRequestToday: bal.CanRequestToday && !bal.PayoutsPaused, PayoutsPaused: bal.PayoutsPaused, Holds: []domain.PayoutHold{}},
 		Payouts: []domain.Payout{}, HistoryAvailable: histErr == nil, PlanFeeDeductions: planFeeDeductionsOf(planFees)}
+	if chErr == nil {
+		a := payoutAutomaticOf(choice)
+		out.Automatic = &a
+	}
 	out.Balance.PayoutAccountMissing = bal.ConnectedAccount != nil && !*bal.ConnectedAccount
 	if bal.PayoutsPaused {
 		reason := strings.ToUpper(bal.PayoutsPausedReason)
@@ -192,6 +202,26 @@ func (s *sellerMoneyImpl) RequestPayout(ctx context.Context, c *domain.Caller, k
 		return domain.Payout{}, mapErr("payments", err)
 	}
 	return payoutOf(p), nil
+}
+
+func payoutAutomaticOf(c port.PayoutChoiceResponse) domain.PayoutAutomatic {
+	return domain.PayoutAutomatic{Choice: firstNonEmpty(c.Choice, "FOLLOW"), Blocked: c.Blocked, Automatic: c.Automatic, NextRun: strPtr(c.NextRun)}
+}
+
+func (s *sellerMoneyImpl) SetPayoutChoice(ctx context.Context, c *domain.Caller, choice string) (domain.PayoutAutomatic, error) {
+	choice = strings.ToUpper(strings.TrimSpace(choice))
+	if choice != "FOLLOW" && choice != "AUTOMATIC" && choice != "ON_REQUEST" {
+		return domain.PayoutAutomatic{}, domain.ValidationProblem(map[string]string{"choice": "Choose automatic, on request or follow the platform"})
+	}
+	sc, err := s.r.require(ctx, c, "", "payouts", domain.LevelEdit)
+	if err != nil {
+		return domain.PayoutAutomatic{}, err
+	}
+	out, err := s.r.d.Payouts.SetChoice(ctx, c.BearerToken, sc.org.ID, choice)
+	if err != nil {
+		return domain.PayoutAutomatic{}, mapErr("payments", err)
+	}
+	return payoutAutomaticOf(out), nil
 }
 
 func isOwner(role string) bool { return strings.HasSuffix(role, ".owner") }

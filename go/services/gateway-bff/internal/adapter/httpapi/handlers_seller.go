@@ -187,6 +187,7 @@ func (h *handlersImpl) registerSeller(route func(pattern string, fn http.Handler
 	// Money
 	route("GET /v1/seller/payouts", h.payouts)
 	route("POST /v1/seller/payouts", h.requestPayout)
+	route("PUT /v1/seller/payouts/choice", h.setPayoutChoice)
 	if h.s.SellerFees != nil {
 		route("GET /v1/seller/fees", h.sellerFees)
 	}
@@ -595,6 +596,18 @@ func (h *handlersImpl) adjustStock(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlersImpl) payouts(w http.ResponseWriter, r *http.Request) {
 	v, err := h.s.SellerMoney.Payouts(r.Context(), callerFrom(r.Context()))
+	h.reply(w, r, http.StatusOK, v, err)
+}
+
+func (h *handlersImpl) setPayoutChoice(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Choice string `json:"choice"`
+	}
+	if err := decode(r, &b, false); err != nil {
+		h.reply(w, r, 0, nil, err)
+		return
+	}
+	v, err := h.s.SellerMoney.SetPayoutChoice(r.Context(), callerFrom(r.Context()), b.Choice)
 	h.reply(w, r, http.StatusOK, v, err)
 }
 

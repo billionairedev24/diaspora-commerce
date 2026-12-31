@@ -112,9 +112,12 @@ func registeredRoutes(t *testing.T) []string {
 		return "", false
 	}
 	// The registration loops, by file: what they range over.
-	dynamic := map[string][]string{"handlers_billing.go": nil, "handlers_staff_inventory.go": nil, "handlers_retail_builder.go": nil}
+	dynamic := map[string][]string{"handlers_billing.go": nil, "handlers_staff_inventory.go": nil, "handlers_retail_builder.go": nil, "handlers_payout_automation.go": nil}
 	for _, op := range app.StaffPlanOps {
 		dynamic["handlers_billing.go"] = append(dynamic["handlers_billing.go"], op.Route)
+	}
+	for _, op := range app.StaffPayoutOps {
+		dynamic["handlers_payout_automation.go"] = append(dynamic["handlers_payout_automation.go"], op.Route)
 	}
 	for _, m := range []string{"GET", "POST", "PUT"} {
 		for _, a := range []string{"inventory", "retail"} {

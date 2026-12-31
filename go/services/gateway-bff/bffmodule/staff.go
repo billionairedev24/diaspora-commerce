@@ -92,6 +92,7 @@ func staffServices(cfg config.Config, client func(string, config.Upstream) httpc
 	out.ContentPages = app.NewStaffContentPagesService(d)
 	out.Taxonomy = app.NewStaffTaxonomyService(d)
 	out.Plans = app.NewStaffPlansService(d)
+	out.Payouts = app.NewStaffPayoutsService(d)
 	out.Departments = app.NewStaffDepartmentsService(d)
 	out.Identity = app.NewStaffIdentityService(d)
 	out.Access = app.NewStaffAccessService(d)

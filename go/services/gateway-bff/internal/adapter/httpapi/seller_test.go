@@ -355,6 +355,8 @@ func TestSellerContractConformance(t *testing.T) {
 	}
 	mustStatus(t, b.do("POST", "/v1/seller/payouts", map[string]any{"all": true}), 201)
 	mustStatus(t, b.do("POST", "/v1/seller/payouts", map[string]any{"amountMinor": 100}), 422)
+	mustStatus(t, b.do("PUT", "/v1/seller/payouts/choice", map[string]any{"choice": "AUTOMATIC"}), 200)
+	mustStatus(t, b.do("PUT", "/v1/seller/payouts/choice", map[string]any{"choice": "DAILY"}), 422)
 	// Fees (read-only): commission per category with the org's own overrides, FBA and card fees, the upcoming change.
 	if r := b.do("GET", "/v1/seller/fees", nil); r.status != 200 {
 		t.Fatalf("fees = %d %s", r.status, r.body)
@@ -813,7 +815,7 @@ func TestSellerContractConformance(t *testing.T) {
 	for _, op := range []string{"getSellerSession", "setActiveOrg", "getOnboarding", "getCompliance", "getDashboard", "listSellerOrders", "getSellerOrder",
 		"updateShipmentStatus", "quoteShippingRates", "buyShippingLabel", "listListings", "setListingActive", "submitProduct", "getCategoryTree", "getSellerCatalogScope", "listSellerDepartments", "requestSellerDepartment",
 		"getProductType", "getSellerPictureRules", "checkGtin", "listCategoryRequests", "requestCategory", "requestUpload", "completeUpload", "getInventory", "adjustStock",
-		"getPayouts", "requestPayout", "getSellerFees", "getBilling", "changePlan", "makeDefaultPaymentMethod", "removePaymentMethod", "getTeam", "inviteMember",
+		"getPayouts", "requestPayout", "setPayoutChoice", "getSellerFees", "getBilling", "changePlan", "makeDefaultPaymentMethod", "removePaymentMethod", "getTeam", "inviteMember",
 		"assignRole", "removeMember", "revokeInvitation", "lookupInvitation", "acceptInvitation", "getCalendar", "listBookingRequests", "actOnBooking", "getWorkingHours", "saveWorkingHours", "listServices", "createService",
 		"updateService", "getCancellationPolicy", "saveCancellationPolicy", "getEarnings",
 		"saveOnboardingOwners", "createSellerStripeSession", "saveOnboardingPlan", "saveOnboardingCompliance", "getOnboardingPlans", "createOnboardingStripeSession",

@@ -48,6 +48,8 @@ servers:
   - url: https://api.afrotransact.com/bff
     description: prod
 tags:
+  - name: Payouts
+    description: Automatic payouts (payments owns the rules; the BFF relays)
   - name: Home
     description: Dynamic home settings, community registry and the home preview with eligibility reasons
   - name: Shell
@@ -193,6 +195,141 @@ tags:
 security:
   - sessionCookie: []
 paths:
+  /v1/staff/payouts/automation:
+    get:
+      tags: [Payouts]
+      operationId: getPayoutAutomation
+      security: [{sessionCookie: []}]
+      summary: Automatic payout settings, the change waiting and the next runs
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/payouts/automation/mode:
+    put:
+      tags: [Payouts]
+      operationId: setPayoutMode
+      security: [{sessionCookie: []}]
+      summary: Switch automatic or on request
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/payouts/automation/conditions:
+    put:
+      tags: [Payouts]
+      operationId: setPayoutConditions
+      security: [{sessionCookie: []}]
+      summary: Change the conditions; looser ones wait for a second person
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/payouts/automation/schedule:
+    put:
+      tags: [Payouts]
+      operationId: setPayoutSchedule
+      security: [{sessionCookie: []}]
+      summary: Change the schedule (developers)
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/payouts/automation/proposals/{id}/decision:
+    post:
+      tags: [Payouts]
+      operationId: decidePayoutChange
+      security: [{sessionCookie: []}]
+      summary: Approve or reject the change waiting
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/payouts/automation/history:
+    get:
+      tags: [Payouts]
+      operationId: getPayoutAutomationHistory
+      security: [{sessionCookie: []}]
+      summary: Who changed the settings
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: array, items: {type: object}}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/payouts/automation/runs/latest:
+    get:
+      tags: [Payouts]
+      operationId: getLatestPayoutRun
+      security: [{sessionCookie: []}]
+      summary: The last automatic run
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/payouts/automation/preview:
+    get:
+      tags: [Payouts]
+      operationId: previewPayoutRun
+      security: [{sessionCookie: []}]
+      summary: What a run would do now
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  /v1/staff/payouts/sellers/{orgId}/automatic-block:
+    put:
+      tags: [Payouts]
+      operationId: blockAutomaticPayout
+      security: [{sessionCookie: []}]
+      summary: Never pay this seller automatically
+      parameters:
+        - {name: orgId, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
   # ───────────────────────────────────────────────────────────── shell
   /v1/staff/session:
     get:

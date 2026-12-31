@@ -866,6 +866,18 @@ type PayoutsView struct {
 	HistoryAvailable bool          `json:"historyAvailable"`
 	// PlanFeeDeductions are plan invoices paid from sales (S298), newest first.
 	PlanFeeDeductions []PlanFeeDeduction `json:"planFeeDeductions"`
+	// Automatic is how the organisation is paid; absent when payments could not say.
+	Automatic *PayoutAutomatic `json:"automatic,omitempty"`
+}
+
+// PayoutAutomatic is the organisation's choice about automatic payouts and what will actually happen.
+type PayoutAutomatic struct {
+	// Choice is FOLLOW, AUTOMATIC or ON_REQUEST.
+	Choice  string `json:"choice"`
+	Blocked bool   `json:"blocked"`
+	// Automatic is true when a run will pay this organisation once it qualifies.
+	Automatic bool    `json:"automatic"`
+	NextRun   *string `json:"nextRun"`
 }
 
 // PlanFeeTransfer is part of a plan fee deducted from (or, negative, paid back with) one order's settlement.
