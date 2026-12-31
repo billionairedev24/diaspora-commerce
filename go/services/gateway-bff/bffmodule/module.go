@@ -206,6 +206,7 @@ func build(host Deps, closers *module.Closers) (Module, error) {
 	selfShipping := upstreams.NewSelfShipping(ordersClient)
 	// Browsing pages share stock answers for a few seconds; the cart and checkout ask inventory themselves.
 	pageStock := app.SharePageStock(inventory)
+	pageOffers := app.SharePageOffers(storefrontOffers)
 	carts := app.NewCartService(app.CartDeps{Cart: cart, Catalog: catalog, Inventory: inventory, Offers: storefrontOffers, Selection: store,
 		Sessions: sessions, Estimator: estimator, Log: log, Location: location, Market: cfg.Market, ShippingSettings: shippingSync,
 		Places: places, Arrival: arrival, GeoZip: geo.Zip, Delivery: storePickup, LocalDelivery: localDelivery,
@@ -219,15 +220,15 @@ func build(host Deps, closers *module.Closers) (Module, error) {
 			Scopes: cfg.OIDC.Scopes, WebOrigin: cfg.Web.PublicOrigin, Applications: sellerDeps.Sellers, OrgSync: sellerDeps.Orgs, Log: log}),
 		Native: app.NewNativeAuthService(upstreams.NewNativeSignIn(identityClient, serviceTokens), app.NativeAuthOptions{}),
 		Site: app.NewSiteService(app.SiteDeps{Content: content, Identity: identity, Search: app.ShareHomeSearches(search), Catalog: catalog, Inventory: pageStock,
-			Offers: storefrontOffers, Orders: orders, Services: upstreams.NewCustomerBookings(client("bookings", up.Bookings)), Arrival: arrival,
+			Offers: pageOffers, Orders: orders, Services: upstreams.NewCustomerBookings(client("bookings", up.Bookings)), Arrival: arrival,
 			Location: location, Estimator: estimator, Sellers: sellers, Market: cfg.Market, Log: log,
 			Membership: upstreams.NewMembership(paymentsClient), Tokens: serviceTokens,
 			GeoReach: geo.(port.ReachAreasClient), Delivery: storePickup,
 			Env: loader.Env(), HomeContent: upstreams.NewContentHome(client("content", up.Content)), Memory: valkey.NewHomeMemory(rdb), Metrics: homemetrics.New(reg), Cart: cart}),
 		Location: location,
-		Search: app.NewSearchService(search, storefrontOffers, location, estimator, cfg.Market, nil,
+		Search: app.NewSearchService(search, pageOffers, location, estimator, cfg.Market, nil,
 			app.WithServices(upstreams.NewCustomerBookings(client("bookings", up.Bookings)))),
-		Products: app.NewProductService(app.ProductDeps{Catalog: catalog, Inventory: pageStock, Places: places, Arrival: arrival, Offers: storefrontOffers,
+		Products: app.NewProductService(app.ProductDeps{Catalog: catalog, Inventory: pageStock, Places: places, Arrival: arrival, Offers: pageOffers,
 			Notifications: notifications, Tokens: serviceTokens, Limiter: store, Location: location, Estimator: estimator, Sellers: sellers, Log: log,
 			GeoZip: geo.Zip, Delivery: storePickup, LocalDelivery: localDelivery, GeoReach: geo.(port.ReachAreasClient),
 			Content: content, SelfShipping: selfShipping, Market: cfg.Market,
