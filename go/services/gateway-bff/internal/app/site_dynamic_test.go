@@ -926,9 +926,9 @@ func TestAsOfPreviewReadsPlacementsAtThatInstant(t *testing.T) {
 	}
 }
 
-func hasBlockOfType(h domain.Home, typ string) bool {
+func hasMembershipBlock(h domain.Home) bool {
 	for _, b := range h.Blocks {
-		if b.Type == typ {
+		if b.Type == domain.BlockMembership {
 			return true
 		}
 	}
@@ -939,7 +939,7 @@ func TestPlusBandAppearsOnlyWhenStaffPlaceAMembershipPromo(t *testing.T) {
 	for _, n := range []int{0, 10, 100, 10000} {
 		r := newHomeRig(t, n, max(1, n/10), "dev")
 		h := r.compose(t, guest("v", "w"))
-		if hasBlockOfType(h, domain.BlockMembership) || hasModule(h, domain.ModPlus) {
+		if hasMembershipBlock(h) || hasModule(h, domain.ModPlus) {
 			t.Errorf("%d products, no staff placement: the Plus band must not appear: %v", n, homeBlockTypes(h))
 		}
 	}
@@ -948,18 +948,18 @@ func TestPlusBandAppearsOnlyWhenStaffPlaceAMembershipPromo(t *testing.T) {
 	}
 	r := newHomeRig(t, 100, 10, "dev")
 	r.svc.d.Content = homeContent{pl: domain.Placements{Body: promo(`{"type":"membership-promo","title":"Join AfroTransact Plus","href":"/plus"}`)}}
-	if h := r.compose(t, guest("v", "w")); !hasBlockOfType(h, domain.BlockMembership) {
+	if h := r.compose(t, guest("v", "w")); !hasMembershipBlock(h) {
 		t.Errorf("a staff membership placement shows the band: %v", homeBlockTypes(h))
 	}
 	r = newHomeRig(t, 100, 10, "dev")
 	r.svc.d.Content = homeContent{pl: domain.Placements{Body: promo(`{"type":"membership-promo","title":"Join AfroTransact Plus","href":"/plus"}`)}}
 	r.svc.d.Membership = stubMembershipTiers(nil)
-	if h := r.compose(t, guest("v", "w")); hasBlockOfType(h, domain.BlockMembership) || hasModule(h, domain.ModPlus) {
+	if h := r.compose(t, guest("v", "w")); hasMembershipBlock(h) || hasModule(h, domain.ModPlus) {
 		t.Errorf("when membership is disabled, the Plus band must not appear: %v", homeBlockTypes(h))
 	}
 	r = newHomeRig(t, 100, 10, "dev")
 	r.svc.d.Content = homeContent{pl: domain.Placements{Body: promo(`{"type":"membership-promo","title":"","href":""}`)}}
-	if h := r.compose(t, guest("v", "w")); hasBlockOfType(h, domain.BlockMembership) {
+	if h := r.compose(t, guest("v", "w")); hasMembershipBlock(h) {
 		t.Errorf("an empty placement is not a band: %v", homeBlockTypes(h))
 	}
 }

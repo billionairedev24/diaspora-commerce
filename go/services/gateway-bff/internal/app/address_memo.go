@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/port"
 )
@@ -34,5 +35,8 @@ func addressesOf(ctx context.Context, identity port.IdentityClient, token string
 	if err == nil && m != nil {
 		m.token, m.list, m.loaded = token, list, true
 	}
-	return list, err
+	if err != nil {
+		return list, fmt.Errorf("saved addresses: %w", err)
+	}
+	return list, nil
 }

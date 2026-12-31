@@ -505,8 +505,6 @@ func withMin(f domain.FormField, n int) domain.FormField {
 
 func withMax(f domain.FormField, n int) domain.FormField { f.MaxLength = n; return f }
 
-func withSection(f domain.FormField, s string) domain.FormField { f.Section = s; return f }
-
 func withValue(f domain.FormField, v any) domain.FormField { f.Value = v; return f }
 
 // withLookup makes a text field a searchable picker of drivers or sellers; the value is still the id.

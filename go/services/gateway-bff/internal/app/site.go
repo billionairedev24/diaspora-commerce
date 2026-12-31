@@ -158,13 +158,13 @@ func (s *siteServiceImpl) membershipEnabled(ctx context.Context) bool {
 		if s.d.Tokens != nil {
 			t, terr := s.d.Tokens.Token(ctx, GuestMembershipOfferScope)
 			if terr != nil {
-				return false, terr
+				return false, fmt.Errorf("service token: %w", terr)
 			}
 			bearer = t
 		}
 		tiers, derr := s.d.Membership.Tiers(callCtx, bearer)
 		if derr != nil {
-			return false, derr
+			return false, fmt.Errorf("membership tiers: %w", derr)
 		}
 		return len(tiers) > 0, nil
 	})

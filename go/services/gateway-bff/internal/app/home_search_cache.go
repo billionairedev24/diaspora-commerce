@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"time"
 
@@ -29,13 +30,22 @@ func ShareHomeSearches(next port.SearchClient) port.SearchClient {
 	return &sharedSearch{SearchClient: next, cache: newTTLCache[port.SearchResult](sharedSearchFresh, sharedSearchStale), now: time.Now}
 }
 
+// direct asks search itself, for what must not be shared.
+func (s *sharedSearch) direct(ctx context.Context, p port.SearchParams) (port.SearchResult, error) {
+	res, err := s.SearchClient.Search(ctx, p)
+	if err != nil {
+		return res, fmt.Errorf("search: %w", err)
+	}
+	return res, nil
+}
+
 func (s *sharedSearch) Search(ctx context.Context, p port.SearchParams) (port.SearchResult, error) {
 	if !p.NoTrack || p.Ads {
-		return s.SearchClient.Search(ctx, p)
+		return s.direct(ctx, p)
 	}
 	key, err := json.Marshal(p)
 	if err != nil {
-		return s.SearchClient.Search(ctx, p)
+		return s.direct(ctx, p)
 	}
 	res, _, err := s.cache.get(string(key), s.now(), func() (port.SearchResult, error) {
 		// Others wait for this answer, so it does not end because the first visitor left.

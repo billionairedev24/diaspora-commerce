@@ -108,10 +108,11 @@ jobs:
           fail=0
           for d in $DIRS; do
             echo "::group::$d"
-            ( cd "$d"
-              test -z "$(gofmt -l .)" || { echo "::error::gofmt differs in $d"; gofmt -l .; exit 1; }
-              go vet ./...
-              golangci-lint run --config "$GITHUB_WORKSPACE/go/.golangci.yml" --timeout 5m ./...
+            # Chained with &&: `set -e` does not apply inside a subshell followed by `||`, which let lint failures pass.
+            ( cd "$d" &&
+              { test -z "$(gofmt -l .)" || { echo "::error::gofmt differs in $d"; gofmt -l .; false; }; } &&
+              go vet ./... &&
+              golangci-lint run --config "$GITHUB_WORKSPACE/go/.golangci.yml" --timeout 5m ./... &&
               go test -race -count=1 ./... ) || fail=1
             echo "::endgroup::"
           done

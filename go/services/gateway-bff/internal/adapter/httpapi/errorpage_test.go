@@ -17,7 +17,7 @@ func TestRateLimitIsAPageForANavigationAndAProblemForAnAPICall(t *testing.T) {
 	} {
 		p := domain.NewProblem(429, domain.CodeRateLimited, "Too many requests", "Please wait a moment and try again.")
 		p.RetryAfter = 42
-		r := httptest.NewRequest("GET", "/v1/auth/login", nil)
+		r := httptest.NewRequestWithContext(t.Context(), "GET", "/v1/auth/login", nil)
 		r.Header.Set("Accept", tc.accept)
 		w := httptest.NewRecorder()
 		writeProblem(w, r, slog.New(slog.NewTextHandler(io.Discard, nil)), p)
