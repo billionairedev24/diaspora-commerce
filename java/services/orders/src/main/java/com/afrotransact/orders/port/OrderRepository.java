@@ -44,6 +44,9 @@ public interface OrderRepository {
 
     Page<SellerShipment> sellerShipments(String sellerOrgId, ShipmentStatus status, int offset, int limit);
 
+    /** The range's sales figures, added up in the database. */
+    OrderStats stats(Instant from, Instant to);
+
     Page<Order> search(Search criteria, int offset, int limit);
 
     /**

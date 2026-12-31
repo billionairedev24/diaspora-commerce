@@ -2,6 +2,7 @@ package com.afrotransact.orders.adapter.in.web;
 
 import java.time.Instant;
 
+import com.afrotransact.orders.port.OrderStats;
 import com.afrotransact.orders.adapter.in.web.OrdersDtos.CourierEventRequest;
 import com.afrotransact.orders.adapter.in.web.OrdersDtos.OverrideRequest;
 import com.afrotransact.orders.adapter.in.web.OrdersDtos.TrackingRequest;
@@ -105,6 +106,13 @@ class ShipmentController {
                                               @RequestParam(required = false) String cursor,
                                               @RequestParam(defaultValue = "20") int limit) {
         return queries.sellerQueue(org, status, cursor, limit);
+    }
+
+    @Operation(summary = "Sales figures for orders created in a range (orders:read)")
+    @GetMapping("/v1/admin/orders/stats")
+    OrderStats stats(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        return queries.stats(from, to);
     }
 
     @Operation(summary = "Staff order search (orders:read)")

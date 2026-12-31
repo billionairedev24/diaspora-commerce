@@ -1,10 +1,12 @@
 package com.afrotransact.orders.application;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.afrotransact.orders.port.OrderStats;
 import com.afrotransact.orders.domain.Order;
 import com.afrotransact.orders.domain.OrderStatus;
 import com.afrotransact.orders.domain.OrdersRuleViolation;
@@ -75,6 +77,13 @@ class OrderQueryServiceImpl implements OrderQueryService {
         Page<Order> page = orders.search(criteria, offset(cursor), clamp(limit));
         Viewer staff = new Viewer(Viewer.Kind.STAFF, null);
         return page(page, page.items().stream().map(o -> views.of(o, staff, List.of())).toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OrderStats stats(Instant from, Instant to) {
+        access.staffReader();
+        return orders.stats(from, to);
     }
 
     @Override

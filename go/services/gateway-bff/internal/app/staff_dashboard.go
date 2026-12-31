@@ -35,19 +35,15 @@ func NewStaffDashboardService(d StaffDeps) StaffDashboardService {
 	return &staffDashboardImpl{r: newStaffResolver(d), cache: newFeedCache[staffFeed]()}
 }
 
-// dashboardOrderPages caps how many order pages (100 each) the dashboard reads for one range.
-const dashboardOrderPages = 20
-
 var applicationStatuses = []string{"PENDING_REVIEW", "FLAGGED", "AWAITING_FINAL_APPROVAL", "INFO_REQUESTED", "APPROVED", "REJECTED"}
 
 type orderStats struct {
-	ok      bool
-	sampled bool
-	count   int
-	gross   int64
-	byDay   map[string][2]int64
-	perDay  map[string]int
-	byDept  map[string]int
+	ok     bool
+	count  int
+	gross  int64
+	byDay  map[string][2]int64
+	perDay map[string]int
+	byDept map[string]int
 }
 
 func (s *staffDashboardImpl) Dashboard(ctx context.Context, c *domain.Caller, rangeDays int) (domain.StaffDashboard, error) {
@@ -124,9 +120,6 @@ func (s *staffDashboardImpl) build(ctx context.Context, sc staffCtx, from, to ti
 		}
 		d.Charts = append(d.Charts, trend, dept)
 		detail := fmt.Sprintf("%d orders in %d days", orders.count, rangeDays)
-		if orders.sampled {
-			detail += " (first 2,000)"
-		}
 		d.Kpis = append(d.Kpis, domain.Kpi{Label: "Gross sales", Value: moneyLabel(orders.gross), Detail: detail, Tone: "positive"})
 	} else {
 		d.Charts = append(d.Charts, domain.UnavailableChart("sales", "Sales and net sales", "trend", "Day", "money", salesSeries),
@@ -193,52 +186,27 @@ func sortedByCount(m map[string]int) []string {
 	return keys
 }
 
-// orders pages through orders `GET /v1/admin/orders` in the range (up to 2,000 orders).
+// orders reads the range's figures that orders adds up in its database (`GET /v1/admin/orders/stats`), over every order.
 func (s *staffDashboardImpl) orders(ctx context.Context, sc staffCtx, from, to time.Time) orderStats {
 	st := orderStats{byDay: map[string][2]int64{}, perDay: map[string]int{}, byDept: map[string]int{}}
 	if !sc.access.Can("orders:read") {
 		return st
 	}
-	cursor := ""
-	for page := 0; page < dashboardOrderPages; page++ {
-		q := url.Values{"from": {from.Format(time.RFC3339)}, "to": {to.Format(time.RFC3339)}, "limit": {"100"}}
-		if cursor != "" {
-			q.Set("cursor", cursor)
-		}
-		var raw any
-		if err := sc.get(ctx, sc.up.Orders, "/v1/admin/orders", q, &raw); err != nil {
-			s.r.d.Log.DebugContext(ctx, "dashboard orders unavailable", "error", err.Error())
-			return st
-		}
-		pg := jpage(raw)
-		for _, o := range pg.items {
-			if jstr(o, "status") == "CANCELLED" {
-				continue
-			}
-			day := timeOf(o, "placedAt").UTC().Format(time.DateOnly)
-			total, net := int64(num(o, "totalMinor")), int64(num(o, "itemsMinor")-num(o, "discountMinor"))
-			v := st.byDay[day]
-			st.byDay[day] = [2]int64{v[0] + total, v[1] + net}
-			st.perDay[day]++
-			st.gross += total
-			st.count++
-			seen := map[string]bool{}
-			for _, sh := range objs(o, "shipments") {
-				for _, l := range objs(sh, "lines") {
-					if cat := firstNonEmpty(jstr(l, "category"), "Other"); !seen[cat] {
-						seen[cat] = true
-						st.byDept[domain.Humanize(cat)]++
-					}
-				}
-			}
-		}
-		if pg.next == nil {
-			st.ok = true
-			return st
-		}
-		cursor = *pg.next
+	q := url.Values{"from": {from.Format(time.RFC3339)}, "to": {to.Format(time.RFC3339)}}
+	var raw jobj
+	if err := sc.get(ctx, sc.up.Orders, "/v1/admin/orders/stats", q, &raw); err != nil {
+		s.r.d.Log.DebugContext(ctx, "dashboard orders unavailable", "error", err.Error())
+		return st
 	}
-	st.ok, st.sampled = true, true
+	st.ok, st.count, st.gross = true, int(num(raw, "count")), int64(num(raw, "grossMinor"))
+	for _, d := range objs(raw, "byDay") {
+		day := jstr(d, "day")
+		st.byDay[day] = [2]int64{int64(num(d, "grossMinor")), int64(num(d, "netMinor"))}
+		st.perDay[day] = int(num(d, "count"))
+	}
+	for _, c := range objs(raw, "byCategory") {
+		st.byDept[domain.Humanize(jstr(c, "category"))] += int(num(c, "orders"))
+	}
 	return st
 }
 

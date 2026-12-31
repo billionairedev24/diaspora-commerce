@@ -1,7 +1,9 @@
 package com.afrotransact.orders.application;
 
+import java.time.Instant;
 import java.util.Optional;
 
+import com.afrotransact.orders.port.OrderStats;
 import com.afrotransact.orders.port.PaymentsClient;
 
 /** Read side: the customer's orders page, order detail per viewer, the seller queue and staff search. */
@@ -18,6 +20,9 @@ public interface OrderQueryService {
 
     /** {@code GET /v1/admin/orders}: staff search. */
     OrderPage<OrderView> search(OrderSearchQuery query, String cursor, int limit);
+
+    /** {@code GET /v1/admin/orders/stats}: the dashboard's figures for a range (orders:read). */
+    OrderStats stats(Instant from, Instant to);
 
     /**
      * Who may follow the live shipment feed: staff with orders:read see every shipment (empty), sellers with

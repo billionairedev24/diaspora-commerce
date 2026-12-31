@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.afrotransact.orders.port.OrderStats;
 import com.afrotransact.orders.domain.ActorKind;
 import com.afrotransact.orders.domain.CourierProof;
 import com.afrotransact.orders.domain.DeliveryMethod;
@@ -342,6 +343,33 @@ class JdbcOrderRepository implements OrderRepository {
         List<UUID> ids = jdbc.sql("select o.id" + where + " order by o.created_at desc, o.id limit :limit offset :offset")
                 .params(pageParams).query(UUID.class).list();
         return new Page<>(load(ids, false), offset, limit, total);
+    }
+
+    @Override
+    public OrderStats stats(Instant from, Instant to) {
+        List<OrderStats.Day> days = jdbc.sql("""
+                select (coalesce(o.placed_at, o.created_at) at time zone 'UTC')::date as day, count(*) as orders,
+                       coalesce(sum(o.total_minor), 0) as gross,
+                       coalesce(sum(o.items_minor - o.discount_minor), 0) as net
+                from customer_order o
+                where o.created_at >= :from and o.created_at < :to and o.status not in ('CANCELLED', 'PENDING_PAYMENT')
+                group by 1 order by 1
+                """)
+                .param("from", Sql.ts(from)).param("to", Sql.ts(to))
+                .query((rs, n) -> new OrderStats.Day(rs.getObject("day", LocalDate.class), rs.getLong("orders"),
+                        rs.getLong("gross"), rs.getLong("net")))
+                .list();
+        List<OrderStats.Category> categories = jdbc.sql("""
+                select coalesce(nullif(l.category, ''), 'Other') as category, count(distinct l.order_id) as orders
+                from order_line l join customer_order o on o.id = l.order_id
+                where o.created_at >= :from and o.created_at < :to and o.status not in ('CANCELLED', 'PENDING_PAYMENT')
+                group by 1 order by 2 desc, 1
+                """)
+                .param("from", Sql.ts(from)).param("to", Sql.ts(to))
+                .query((rs, n) -> new OrderStats.Category(rs.getString("category"), rs.getLong("orders")))
+                .list();
+        return new OrderStats(days.stream().mapToLong(OrderStats.Day::count).sum(),
+                days.stream().mapToLong(OrderStats.Day::grossMinor).sum(), days, categories);
     }
 
     @Override

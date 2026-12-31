@@ -12,6 +12,7 @@ POST /v1/shipments/{id}/override | STAFF_ONLY | OrdersAccess.overrideActor: STAF
 POST /v1/shipments/{id}/tracking | ORG_OWNED | ShipmentServiceImpl.attachTracking: transitionActor (seller org claim == shipment owner) | OrdersTenantIsolationTest
 GET /v1/seller/shipments | ORG_SCOPED_LIST | OrdersAccess.sellerOrg: org from the token for non-staff (param ignored), staff must name it; SQL where seller_org_id | OrdersTenantIsolationTest
 GET /v1/admin/orders | STAFF_ONLY | OrdersAccess.staffReader: orders:read and STAFF/SERVICE principal | -
+GET /v1/admin/orders/stats | STAFF_ONLY | OrdersAccess.staffReader: orders:read and STAFF/SERVICE principal; totals only, no order or customer in the answer | -
 GET /v1/shipments/stream | ORG_SCOPED_LIST | OrderQueryServiceImpl.liveFeedScope: seller org from token, staff all, others refused | OrdersTenantIsolationTest
 POST /v1/service/pay-links/{orderNumber}/lookup | TOKEN_LINK | SERVICE orders:pay-link plus HMAC token bound to order id and number with expiry; wrong token and unknown order are the same 404 | PayLinkAccessTest
 POST /v1/service/pay-links/{orderNumber}/confirm | TOKEN_LINK | same as lookup; idempotent placement | PayLinkAccessTest

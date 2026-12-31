@@ -426,6 +426,11 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"address": map[string]any{"line1": "100 Main St", "city": "Houston", "state": "TX", "postalCode": "77002"},
 			"hours":   []any{map[string]any{"weekday": 1, "open": "09:00", "close": "17:00"}}, "readyHours": 2}}})
 	// orders
+	case p == "/v1/admin/orders/stats":
+		today := time.Now().UTC().Format("2006-01-02")
+		writeJ(w, 200, map[string]any{"count": 2, "grossMinor": 9000,
+			"byDay":      []any{map[string]any{"day": today, "count": 2, "grossMinor": 9000, "netMinor": 8000}},
+			"byCategory": []any{map[string]any{"category": "grocery", "orders": 2}}})
 	case p == "/v1/admin/orders":
 		if f.bigOrders && r.URL.Query().Get("customer") == "" && r.URL.Query().Get("from") == "" {
 			start, _ := strconv.Atoi(r.URL.Query().Get("cursor"))

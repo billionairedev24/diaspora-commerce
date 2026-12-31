@@ -164,9 +164,6 @@ func (s *staffDashboardImpl) modules(ctx context.Context, sc staffCtx, days int,
 			}
 			m.Chart = chartOf("sparkline", fmt.Sprintf("Orders per day, last %d days", days), "count", pts)
 			line := moneyLabel(o.gross) + " gross sales"
-			if o.sampled {
-				line += " (first 2,000 orders)"
-			}
 			m.TotalLine = &line
 			m.Actions = staffActions(sc, [3]string{"orders", "All orders", "/orders"}, [3]string{"dispatch", "Dispatch", "/dispatch"}, [3]string{"exports", "Exports", "/exports"})
 			add(m)
