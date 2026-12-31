@@ -95,13 +95,13 @@ func (s *staffPayoutsImpl) Do(ctx context.Context, c *domain.Caller, name string
 	if len(out) == 0 {
 		return json.RawMessage("{}"), nil
 	}
+	// Names are a courtesy: a document that cannot be read or written back is relayed as payments sent it.
 	var doc any
-	if json.Unmarshal(out, &doc) != nil {
-		return out, nil
-	}
-	sc.names.nameWho(ctx, sc, doc)
-	if named, err := json.Marshal(doc); err == nil {
-		return named, nil
+	if json.Unmarshal(out, &doc) == nil {
+		sc.names.nameWho(ctx, sc, doc)
+		if named, merr := json.Marshal(doc); merr == nil {
+			out = named
+		}
 	}
 	return out, nil
 }

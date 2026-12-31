@@ -2709,6 +2709,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/payouts/choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose automatic payouts, on request, or follow the platform (owner / finance)
+         * @description payments `PUT /v1/payouts/choice`.
+         */
+        put: operations["setPayoutChoice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/payouts": {
         parameters: {
             query?: never;
@@ -6657,6 +6677,17 @@ export interface components {
             historyAvailable: boolean;
             /** @description Plan invoices paid from sales, newest first (S298) */
             planFeeDeductions: components["schemas"]["PlanFeeDeduction"][];
+            automatic?: components["schemas"]["PayoutAutomatic"];
+        };
+        /** @description How the organisation is paid. Absent from the payouts view when payments could not say. */
+        PayoutAutomatic: {
+            /** @enum {string} */
+            choice: "FOLLOW" | "AUTOMATIC" | "ON_REQUEST";
+            blocked: boolean;
+            /** @description A run will pay once the organisation qualifies */
+            automatic: boolean;
+            /** Format: date-time */
+            nextRun: string | null;
         };
         /** @description A plan invoice paid from sales: "Plan fee (invoice …)", deducted from the next transfers (S298) */
         PlanFeeDeduction: {
@@ -11863,6 +11894,38 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    setPayoutChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    choice: "FOLLOW" | "AUTOMATIC" | "ON_REQUEST";
+                };
+            };
+        };
+        responses: {
+            /** @description The choice in force */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutAutomatic"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
     };
