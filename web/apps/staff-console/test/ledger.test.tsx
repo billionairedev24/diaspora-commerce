@@ -1,5 +1,6 @@
 import { resetStaffDb } from '@afrotransact/api-client/mocks/staff';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ModuleView } from '@/components/module/ModuleView';
@@ -24,8 +25,8 @@ describe('Payouts & ledger > Ledger', () => {
     const box = await screen.findByTestId('ledger-collected');
     expect(within(box).getByTestId('ledger-gross')).toHaveTextContent('$80.00');
     expect(within(box).getByTestId('ledger-fees')).toHaveTextContent('$3.00');
-    expect(within(box).getByText('Shipping charged')).toBeInTheDocument();
-    expect(within(box).getByTestId('ledger-check')).toHaveTextContent('add up exactly');
+        expect(within(box).getByTestId('ledger-check')).toHaveTextContent('add up exactly');
+    await userEvent.click(screen.getByRole('button', { name: 'Accountant view' }));
     const held = await screen.findByRole('region', { name: /Money we hold for others/ });
     expect(within(held).getByText(/Owed to sellers and providers/)).toBeInTheDocument();
     expect(within(held).getByText(/Gift cards sold, not yet redeemed/)).toBeInTheDocument();

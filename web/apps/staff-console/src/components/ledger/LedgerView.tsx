@@ -12,6 +12,8 @@ import { staffApi } from '@/lib/api';
 import { dateTime, idempotencyKey, money } from '@/lib/format';
 import { useFeatures } from '@/lib/runtime-config';
 
+import { MoneyOverview, type Movement as Entry, Movements, Waiting } from './MoneyOverview';
+
 const ACCOUNT_CODES = /^[0-9]{4}$/;
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -20,6 +22,8 @@ function ranges(): { label: string; from: string; to: string }[] {
   const y = now.getUTCFullYear();
   const m = now.getUTCMonth();
   return [
+    { label: 'Today', from: day(now), to: day(now) },
+    { label: '7 days', from: day(new Date(now.getTime() - 6 * 86_400_000)), to: day(now) },
     { label: 'Last 30 days', from: day(new Date(now.getTime() - 29 * 86_400_000)), to: day(now) },
     { label: 'This month', from: day(new Date(Date.UTC(y, m, 1))), to: day(now) },
     { label: 'Last month', from: day(new Date(Date.UTC(y, m - 1, 1))), to: day(new Date(Date.UTC(y, m, 0))) },
@@ -42,8 +46,10 @@ export function LedgerView() {
   const pathname = usePathname();
   const params = useSearchParams();
   const presets = ranges();
-  const from = params.get('ledger.from') ?? presets[0]?.from ?? '';
-  const to = params.get('ledger.to') ?? presets[0]?.to ?? '';
+  const usual = presets.find((p) => p.label === 'Last 30 days');
+  const from = params.get('ledger.from') ?? usual?.from ?? '';
+  const to = params.get('ledger.to') ?? usual?.to ?? '';
+  const accountant = params.get('ledger.view') === 'accountant';
   const account = params.get('ledger.account') ?? '';
   const seller = params.get('ledger.seller') ?? '';
   const order = params.get('ledger.order') ?? '';
@@ -72,10 +78,13 @@ export function LedgerView() {
 
   return (
     <div className="flex flex-col gap-8">
-      <p className="m-0 max-w-[80ch] text-sm text-muted">
-        Every payment, refund, payout, fee, subscription and gift card is written to the ledger as a balanced entry. This page adds them up for the days you choose
-        and lets you open every entry.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="View" className="flex gap-1.5">
+          <Button size="sm" variant={accountant ? 'neutral' : 'secondary'} aria-pressed={!accountant} onClick={() => setMany({ view: '' })}>Overview</Button>
+          <Button size="sm" variant={accountant ? 'secondary' : 'neutral'} aria-pressed={accountant} onClick={() => setMany({ view: 'accountant' })}>Accountant view</Button>
+        </div>
+        <ReportDownloads from={from} to={to} disabled={!ok} />
+      </div>
       <Toolbar>
         <TextField label="From" type="date" value={from} max={to} onChange={(e) => setMany({ from: e.currentTarget.value })} />
         <TextField label="To" type="date" value={to} min={from} error={badRange} onChange={(e) => setMany({ to: e.currentTarget.value })} />
@@ -87,10 +96,15 @@ export function LedgerView() {
           ))}
         </div>
       </Toolbar>
-      <ReportDownloads from={from} to={to} disabled={!ok} />
       {summary.isPending && ok ? <Spinner /> : null}
       {summary.isError ? <ErrorState error={summary.error} onRetry={() => void summary.refetch()} /> : null}
-      {summary.data ? (
+      {summary.data && !accountant ? (
+        <>
+          <MoneyOverview d={summary.data} sellersLabel={services ? 'Sellers and providers' : 'Sellers'} />
+          <Waiting />
+        </>
+      ) : null}
+      {summary.data && accountant ? (
         <Summary
           d={
             services
@@ -101,27 +115,24 @@ export function LedgerView() {
                   heldForOthers: summary.data.heldForOthers.map((r) => ({ ...r, title: labelAccount(r.title) })),
                   costs: summary.data.costs.map((r) => ({ ...r, title: labelAccount(r.title) })),
                   cash: summary.data.cash.map((r) => ({ ...r, title: labelAccount(r.title) })),
-                  collected: {
-                    ...summary.data.collected,
-                    allocation: summary.data.collected.allocation.map((a) => ({ ...a, label: labelAccount(a.label) }))
-                  }
+                  collected: { ...summary.data.collected, allocation: summary.data.collected.allocation.map((a) => ({ ...a, label: labelAccount(a.label) })) }
                 }
           }
         />
       ) : null}
 
       <section aria-label="Journal" className="flex flex-col gap-3">
-        <h3 className="m-0 text-lg font-bold">Every entry</h3>
-        <Toolbar>
+        <h3 className="m-0 text-lg font-bold">Every movement</h3>
+        {accountant ? <Toolbar>
           <Select label="Account" value={account} options={accountOptions} onChange={(e) => setMany({ account: e.currentTarget.value })} className="min-w-72" error={badAccount} />
           <TextField label="Store id" value={seller} onChange={(e) => setMany({ seller: e.currentTarget.value.trim() })} help="Show one store only" />
           <TextField label="Order id" value={order} onChange={(e) => setMany({ order: e.currentTarget.value.trim() })} help="Show one order only" />
-        </Toolbar>
+        </Toolbar> : null}
         {lines.isPending && ok ? <Spinner /> : null}
         {lines.isError ? <ErrorState error={lines.error} onRetry={() => void lines.refetch()} /> : null}
         {lines.data ? (
           <>
-            <Journal items={lines.data.items} />
+            {accountant ? <Journal items={lines.data.items} /> : <Movements entries={entriesOf(lines.data.items)} />}
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <span className="text-muted">
                 {lines.data.total === 0
@@ -247,7 +258,7 @@ const GROUPS: { key: LedgerCollected['allocation'][number]['group']; label: stri
 function Collected({ c, from, to }: { c: LedgerCollected; from: string; to: string }) {
   const balanced = c.differenceMinor === 0;
   return (
-    <section aria-label="What customers paid" className="flex flex-col gap-4 rounded-lg border border-border p-4 sm:p-5" data-testid="ledger-collected">
+    <section aria-label="The statement" className="flex flex-col gap-4 rounded-lg border border-border p-4 sm:p-5">
       <div className="flex flex-col gap-0.5">
         <h3 className="m-0 text-lg font-bold">What customers paid, {from} to {to}</h3>
         <strong className="text-3xl tabular-nums" data-testid="ledger-gross">{money(c.grossMinor, c.currency)}</strong>
@@ -360,19 +371,6 @@ function Movement({ title, help, rows, heads, side, empty, currency, total }: { 
       )}
     </section>
   );
-}
-
-interface Entry {
-  journalId: string;
-  occurredAt: string;
-  type: string;
-  description: string;
-  orderNumber: string;
-  orderHref: string;
-  stripeRef: string;
-  stripeUrl: string;
-  stores: string[];
-  lines: LedgerLine[];
 }
 
 /** The page's lines gathered into their entries (an entry that straddles two pages shows the part on each). */
