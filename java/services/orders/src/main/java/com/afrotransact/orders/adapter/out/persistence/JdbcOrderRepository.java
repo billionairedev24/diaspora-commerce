@@ -2,8 +2,10 @@ package com.afrotransact.orders.adapter.out.persistence;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -55,6 +57,13 @@ class JdbcOrderRepository implements OrderRepository {
             s.last_external_event_at, s.status_changed_at, s.version, s.local_delivery::text as local_delivery,
             s.preorder::text as preorder, s.delivery_fee_rule::text as delivery_fee_rule,
             s.membership_waiver::text as membership_waiver""";
+
+    private static final Duration COUNT_KEPT = Duration.ofMinutes(1);
+
+    private record Counted(long total, long at) {
+    }
+
+    private final Map<Search, Counted> counts = new ConcurrentHashMap<>();
 
     private final JdbcClient jdbc;
     private final JsonCodec json;
@@ -300,8 +309,10 @@ class JdbcOrderRepository implements OrderRepository {
         return new Page<>(out, offset, limit, total);
     }
 
-    @Override
-    public Page<Order> search(Search q, int offset, int limit) {
+    private record Filter(StringBuilder where, Map<String, Object> params) {
+    }
+
+    private static Filter filter(Search q) {
         StringBuilder where = new StringBuilder(" from customer_order o where 1 = 1");
         Map<String, Object> params = new LinkedHashMap<>();
         if (q.number() != null) {
@@ -336,23 +347,54 @@ class JdbcOrderRepository implements OrderRepository {
             where.append(" and o.created_at < :to");
             params.put("to", Sql.ts(q.to()));
         }
-        long total = jdbc.sql("select count(*)" + where).params(params).query(Long.class).single();
-        Map<String, Object> pageParams = new LinkedHashMap<>(params);
+        return new Filter(where, params);
+    }
+
+    @Override
+    public Page<Order> search(Search q, int offset, int limit) {
+        Filter f = filter(q);
+        Map<String, Object> pageParams = new LinkedHashMap<>(f.params());
         pageParams.put("limit", limit);
         pageParams.put("offset", offset);
-        List<UUID> ids = jdbc.sql("select o.id" + where + " order by o.created_at desc, o.id limit :limit offset :offset")
+        List<UUID> ids = jdbc.sql("select o.id" + f.where() + " order by o.created_at desc, o.id limit :limit offset :offset")
                 .params(pageParams).query(UUID.class).list();
-        return new Page<>(load(ids, false), offset, limit, total);
+        return new Page<>(load(ids, false), offset, limit, count(q, f));
+    }
+
+    @Override
+    public Page<Order> searchAfter(Search q, Instant createdAt, String orderId, int limit) {
+        Filter f = filter(q);
+        Map<String, Object> pageParams = new LinkedHashMap<>(f.params());
+        pageParams.put("limit", limit);
+        pageParams.put("after", Sql.ts(createdAt));
+        pageParams.put("afterId", Sql.uuid(orderId));
+        List<UUID> ids = jdbc.sql("select o.id" + f.where() + " and o.created_at <= :after and (o.created_at < :after "
+                        + "or o.id > :afterId) order by o.created_at desc, o.id limit :limit")
+                .params(pageParams).query(UUID.class).list();
+        return new Page<>(load(ids, false), 0, limit, count(q, f));
+    }
+
+    /** Counting every match gets slow as orders pile up, so a count is kept for a minute per filter. */
+    private long count(Search q, Filter f) {
+        long now = System.nanoTime();
+        Counted known = counts.get(q);
+        if (known != null && now - known.at() < COUNT_KEPT.toNanos()) {
+            return known.total();
+        }
+        long total = jdbc.sql("select count(*)" + f.where()).params(f.params()).query(Long.class).single();
+        if (counts.size() > 500) {
+            counts.clear();
+        }
+        counts.put(q, new Counted(total, now));
+        return total;
     }
 
     @Override
     public OrderStats stats(Instant from, Instant to) {
         List<OrderStats.Day> days = jdbc.sql("""
-                select (coalesce(o.placed_at, o.created_at) at time zone 'UTC')::date as day, count(*) as orders,
-                       coalesce(sum(o.total_minor), 0) as gross,
-                       coalesce(sum(o.items_minor - o.discount_minor), 0) as net
-                from customer_order o
-                where o.created_at >= :from and o.created_at < :to and o.status not in ('CANCELLED', 'PENDING_PAYMENT')
+                select (hour at time zone 'UTC')::date as day, sum(orders) as orders, sum(gross_minor) as gross,
+                       sum(net_minor) as net
+                from order_hourly_stats where hour >= date_trunc('hour', cast(:from as timestamptz), 'UTC') and hour < :to
                 group by 1 order by 1
                 """)
                 .param("from", Sql.ts(from)).param("to", Sql.ts(to))
@@ -360,9 +402,8 @@ class JdbcOrderRepository implements OrderRepository {
                         rs.getLong("gross"), rs.getLong("net")))
                 .list();
         List<OrderStats.Category> categories = jdbc.sql("""
-                select coalesce(nullif(l.category, ''), 'Other') as category, count(distinct l.order_id) as orders
-                from order_line l join customer_order o on o.id = l.order_id
-                where o.created_at >= :from and o.created_at < :to and o.status not in ('CANCELLED', 'PENDING_PAYMENT')
+                select category, sum(orders) as orders from order_hourly_category
+                where hour >= date_trunc('hour', cast(:from as timestamptz), 'UTC') and hour < :to
                 group by 1 order by 2 desc, 1
                 """)
                 .param("from", Sql.ts(from)).param("to", Sql.ts(to))
@@ -370,6 +411,46 @@ class JdbcOrderRepository implements OrderRepository {
                 .list();
         return new OrderStats(days.stream().mapToLong(OrderStats.Day::count).sum(),
                 days.stream().mapToLong(OrderStats.Day::grossMinor).sum(), days, categories);
+    }
+
+    @Override
+    public int refreshStats() {
+        // One instance at a time; another one running the job simply finds the row taken.
+        Optional<Instant> countedTo = jdbc.sql(
+                        "select counted_to from order_stats_watermark where id = 1 for update skip locked")
+                .query((rs, n) -> rs.getTimestamp(1).toInstant()).optional();
+        if (countedTo.isEmpty()) {
+            return 0;
+        }
+        Instant started = jdbc.sql("select now()").query((rs, n) -> rs.getTimestamp(1).toInstant()).single();
+        // Looks back a few minutes: a change committed after the last run may carry an earlier time.
+        List<Instant> hours = jdbc.sql("""
+                select distinct date_trunc('hour', created_at, 'UTC') from customer_order where updated_at >= :since
+                """)
+                .param("since", Sql.ts(countedTo.get().minus(Duration.ofMinutes(5))))
+                .query((rs, n) -> rs.getTimestamp(1).toInstant()).list();
+        for (Instant hour : hours) {
+            jdbc.sql("delete from order_hourly_stats where hour = :h").param("h", Sql.ts(hour)).update();
+            jdbc.sql("delete from order_hourly_category where hour = :h").param("h", Sql.ts(hour)).update();
+            jdbc.sql("""
+                    insert into order_hourly_stats (hour, orders, gross_minor, net_minor)
+                    select cast(:h as timestamptz), count(*), sum(total_minor), sum(items_minor - discount_minor)
+                    from customer_order where created_at >= :h and created_at < :next
+                      and status not in ('CANCELLED', 'PENDING_PAYMENT')
+                    having count(*) > 0
+                    """)
+                    .param("h", Sql.ts(hour)).param("next", Sql.ts(hour.plus(Duration.ofHours(1)))).update();
+            jdbc.sql("""
+                    insert into order_hourly_category (hour, category, orders)
+                    select cast(:h as timestamptz), coalesce(nullif(l.category, ''), 'Other'), count(distinct o.id)
+                    from order_line l join customer_order o on o.id = l.order_id
+                    where o.created_at >= :h and o.created_at < :next and o.status not in ('CANCELLED', 'PENDING_PAYMENT')
+                    group by 2
+                    """)
+                    .param("h", Sql.ts(hour)).param("next", Sql.ts(hour.plus(Duration.ofHours(1)))).update();
+        }
+        jdbc.sql("update order_stats_watermark set counted_to = :to where id = 1").param("to", Sql.ts(started)).update();
+        return hours.size();
     }
 
     @Override

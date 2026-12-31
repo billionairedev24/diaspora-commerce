@@ -47,6 +47,12 @@ public interface OrderRepository {
     /** The range's sales figures, added up in the database. */
     OrderStats stats(Instant from, Instant to);
 
+    /** Recomputes the hourly totals of every hour whose orders changed since the last run; returns how many hours. */
+    int refreshStats();
+
+    /** As {@link #search} ({@code offset} 0), continuing after the order last shown: costs the same on any page. */
+    Page<Order> searchAfter(Search q, Instant createdAt, String orderId, int limit);
+
     Page<Order> search(Search criteria, int offset, int limit);
 
     /**

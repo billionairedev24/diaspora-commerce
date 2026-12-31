@@ -1,5 +1,6 @@
 package com.afrotransact.orders.application;
 
+import java.time.temporal.ChronoUnit;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -74,9 +75,25 @@ class OrderQueryServiceImpl implements OrderQueryService {
                 blank(q.sellerOrgId()), q.status() == null || q.status().isBlank() ? null : orderStatus(q.status()),
                 q.shipmentStatus() == null || q.shipmentStatus().isBlank() ? null : shipmentStatus(q.shipmentStatus()),
                 q.from(), q.to());
-        Page<Order> page = orders.search(criteria, offset(cursor), clamp(limit));
+        // "k_<micros>_<id>" continues after the last order shown; a plain number is an offset (older links).
+        boolean keyset = cursor != null && cursor.startsWith("k_");
+        Page<Order> page;
+        if (keyset) {
+            String[] parts = cursor.split("_", 3);
+            long micros = Long.parseLong(parts[1]);
+            page = orders.searchAfter(criteria, Instant.EPOCH.plus(micros, ChronoUnit.MICROS), parts[2], clamp(limit));
+        } else {
+            page = orders.search(criteria, offset(cursor), clamp(limit));
+        }
         Viewer staff = new Viewer(Viewer.Kind.STAFF, null);
-        return page(page, page.items().stream().map(o -> views.of(o, staff, List.of())).toList());
+        boolean more = keyset ? page.items().size() == clamp(limit) : page.hasMore();
+        String next = null;
+        if (more && !page.items().isEmpty()) {
+            Order last = page.items().get(page.items().size() - 1);
+            next = "k_" + ChronoUnit.MICROS.between(Instant.EPOCH, last.createdAt()) + "_" + last.id();
+        }
+        return new OrderPage<>(page.items().stream().map(o -> views.of(o, staff, List.of())).toList(), next,
+                page.total());
     }
 
     @Override
