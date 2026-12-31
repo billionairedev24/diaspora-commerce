@@ -195,6 +195,19 @@ tags:
 security:
   - sessionCookie: []
 paths:
+  /v1/staff/orders/counts:
+    get:
+      tags: [Shell]
+      operationId: getStaffOrderCounts
+      security: [{sessionCookie: []}]
+      summary: Orders in each state, and how many paid orders are not complete
+      description: orders `GET /v1/admin/orders/counts`.
+      responses:
+        '200': {description: Counts, content: {application/json: {schema: {type: object, required: [pendingPayment, placed, inProgress, completed, cancelled, open], properties: {pendingPayment: {type: integer}, placed: {type: integer}, inProgress: {type: integer}, completed: {type: integer}, cancelled: {type: integer}, open: {type: integer}}}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
   /v1/staff/payouts/automation:
     get:
       tags: [Payouts]

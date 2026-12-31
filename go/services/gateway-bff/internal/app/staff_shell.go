@@ -242,6 +242,8 @@ func needsPermission(permission string) *domain.Problem {
 // StaffShellService serves GET /v1/staff/session.
 type StaffShellService interface {
 	Session(ctx context.Context, c *domain.Caller) (domain.StaffSession, error)
+	// OrderCounts is how many orders are in each state, for the Orders page.
+	OrderCounts(ctx context.Context, c *domain.Caller) (domain.OrderCounts, error)
 }
 
 type staffShellImpl struct{ r *staffResolver }
@@ -288,6 +290,23 @@ func (s *staffShellImpl) Session(ctx context.Context, c *domain.Caller) (domain.
 	}, nil
 }
 
+const orderCountsPath = "/v1/admin/orders/counts"
+
+func (s *staffShellImpl) OrderCounts(ctx context.Context, c *domain.Caller) (domain.OrderCounts, error) {
+	var out domain.OrderCounts
+	sc, err := s.r.require(ctx, c, "orders", domain.LevelView)
+	if err != nil {
+		return out, err
+	}
+	if !sc.access.Can("orders:read") {
+		return out, needsPermission("orders:read")
+	}
+	if err := sc.get(ctx, sc.up.Orders, orderCountsPath, url.Values{}, &out); err != nil {
+		return out, err
+	}
+	return out, nil
+}
+
 // badges counts the queues that need someone (applications to review, open support cases, claims to decide). Each
 // count is best effort: a failing upstream simply shows no badge.
 func (s *staffShellImpl) badges(ctx context.Context, sc staffCtx) map[string]int {
@@ -298,6 +317,8 @@ func (s *staffShellImpl) badges(ctx context.Context, sc staffCtx) map[string]int
 		q            url.Values
 	}
 	probes := []probe{
+		// Paid orders that are not complete yet.
+		{"orders", "orders:read", sc.up.Orders, orderCountsPath, url.Values{}},
 		{"apps", "applications:review", sc.up.Seller, "/v1/applications", url.Values{"size": {"1"}}},
 		{"support", "support:respond", sc.up.TrustOps, "/v1/support-cases", url.Values{"status": {"OPEN"}, "size": {"1"}}},
 		{domain.DepartmentRequestsModule, "applications:review", sc.up.Seller, "/v1/department-requests", url.Values{"status": {"PENDING"}}},
@@ -337,7 +358,9 @@ func (s *staffShellImpl) badges(ctx context.Context, sc staffCtx) map[string]int
 			case []any:
 				count = len(v)
 			case map[string]any:
-				if t, ok := v["total"].(float64); ok {
+				if n, ok := v["open"].(float64); ok {
+					count = int(n)
+				} else if t, ok := v["total"].(float64); ok {
 					count = int(t)
 				} else if a, ok := v["assets"].([]any); ok {
 					count = len(a)

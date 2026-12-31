@@ -91,6 +91,7 @@ import {
   DeliveryUploadTicketSchema
 } from './schemas/staff-delivery';
 import { createStaffAccessApi } from './staff-access';
+import { type StaffOrderCounts, StaffOrderCountsSchema } from './staff-order-counts';
 import { createStaffAiSpendApi } from './staff-ai-spend';
 import { createStaffContentApi } from './staff-content';
 import { createStaffDeliveryFeesApi } from './staff-delivery-fees';
@@ -133,6 +134,7 @@ export function createStaffApiClient(options: ApiClientOptions) {
       request(`/v1/geo/address-suggestions/${encodeURIComponent(id)}`, PostalAddressSchema, { query: { sessionToken }, signal }),
     /* Shell & dashboard */
     getSession: (signal?: AbortSignal): Promise<StaffSession> => request('/v1/staff/session', StaffSessionSchema, { signal }),
+    getOrderCounts: (signal?: AbortSignal): Promise<StaffOrderCounts> => request('/v1/staff/orders/counts', StaffOrderCountsSchema, { signal }),
     getDashboard: (range: number | { from: string; to: string }, signal?: AbortSignal): Promise<StaffDashboard> =>
       request('/v1/staff/dashboard', StaffDashboardSchema, { query: typeof range === 'number' ? { rangeDays: String(range) } : { from: range.from, to: range.to }, signal }),
 

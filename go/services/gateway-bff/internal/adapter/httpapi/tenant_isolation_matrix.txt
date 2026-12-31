@@ -592,6 +592,7 @@ GET /v1/staff/retail/{rest...} | STAFF_ONLY | identity /v1/me principalType STAF
 POST /v1/staff/retail/{rest...} | STAFF_ONLY | identity /v1/me principalType STAFF for the bearer, then module level; non-staff 403 NOT_STAFF before any other upstream call | kit:staff-gate
 PUT /v1/staff/retail/{rest...} | STAFF_ONLY | identity /v1/me principalType STAFF for the bearer, then module level; non-staff 403 NOT_STAFF before any other upstream call | kit:staff-gate
 GET /v1/staff/session | STAFF_ONLY | identity /v1/me principalType STAFF for the bearer, then module level; non-staff 403 NOT_STAFF before any other upstream call | kit:staff-gate
+GET /v1/staff/orders/counts | STAFF_ONLY | identity /v1/me principalType STAFF for the bearer, then module level; non-staff 403 NOT_STAFF before any other upstream call | kit:staff-gate
 GET /v1/staff/ship-from-locations/{locationId} | STAFF_ONLY | identity /v1/me principalType STAFF for the bearer, then module level; non-staff 403 NOT_STAFF before any other upstream call | kit:staff-gate
 GET /v1/staff/support/customers | STAFF_ONLY | identity /v1/me principalType STAFF for the bearer, then module level; non-staff 403 NOT_STAFF before any other upstream call | kit:staff-gate
 GET /v1/staff/support/customers/{customerId} | STAFF_ONLY | identity /v1/me principalType STAFF for the bearer, then module level; non-staff 403 NOT_STAFF before any other upstream call | kit:staff-gate

@@ -87,6 +87,7 @@ func (h *handlersImpl) registerStaff(route func(pattern string, fn http.HandlerF
 		return
 	}
 	route("GET /v1/staff/session", h.staffSession)
+	route("GET /v1/staff/orders/counts", h.staffOrderCounts)
 	if s.Assistant != nil {
 		route("GET /v1/staff/assistant", h.staffAssistantStatus)
 		route("POST /v1/staff/assistant/chat", h.staffAssistantChat)
@@ -197,6 +198,11 @@ func (h *handlersImpl) registerStaff(route func(pattern string, fn http.HandlerF
 
 func (h *handlersImpl) staffSession(w http.ResponseWriter, r *http.Request) {
 	v, err := h.s.Staff.Shell.Session(r.Context(), callerFrom(r.Context()))
+	h.reply(w, r, http.StatusOK, v, err)
+}
+
+func (h *handlersImpl) staffOrderCounts(w http.ResponseWriter, r *http.Request) {
+	v, err := h.s.Staff.Shell.OrderCounts(r.Context(), callerFrom(r.Context()))
 	h.reply(w, r, http.StatusOK, v, err)
 }
 

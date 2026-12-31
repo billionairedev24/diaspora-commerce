@@ -84,6 +84,7 @@ export * from './staff-content';
 export { createStaffDeliveryFeesApi, staffDeliveryFeeKeys, staffDeliveryFeeQueries, type StaffDeliveryFeesApi } from './staff-delivery-fees';
 export * from './staff-departments';
 export * from './staff-ledger';
+export * from './staff-order-counts';
 export {
   createStaffMarketsApi,
   staffMarketKeys,

@@ -1,5 +1,6 @@
 package com.afrotransact.orders.adapter.out.persistence;
 
+import com.afrotransact.orders.port.OrderCounts;
 import com.afrotransact.orders.port.TableQuery;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -45,6 +46,12 @@ import org.springframework.stereotype.Repository;
 /** PostgreSQL orders: header, shipments, lines and history; optimistic version on the order header. */
 @Repository
 class JdbcOrderRepository implements OrderRepository {
+
+    private record CountedByState(OrderCounts counts, long at) {
+    }
+
+    /** Kept for a minute: the staff menu asks on every page. */
+    private volatile CountedByState byState;
 
     private static final Map<String, String> ORDER_SORTS = Map.of("orderNumber", "o.number", "customerName",
             "o.sort_customer", "sellers", "o.sort_sellers", "totalMinor", "o.total_minor", "placedAt", "o.placed_at",
@@ -424,6 +431,25 @@ class JdbcOrderRepository implements OrderRepository {
         }
         counts.put(q, new Counted(total, now));
         return total;
+    }
+
+    @Override
+    public OrderCounts counts() {
+        long now = System.nanoTime();
+        CountedByState known = byState;
+        if (known != null && now - known.at() < COUNT_KEPT.toNanos()) {
+            return known.counts();
+        }
+        Map<String, Long> n = new LinkedHashMap<>();
+        jdbc.sql("select status, count(*) from customer_order group by status")
+                .query((rs, i) -> n.put(rs.getString(1), rs.getLong(2))).list();
+        long placed = n.getOrDefault(OrderStatus.PLACED.name(), 0L);
+        long inProgress = n.getOrDefault(OrderStatus.IN_PROGRESS.name(), 0L);
+        OrderCounts counts = new OrderCounts(n.getOrDefault(OrderStatus.PENDING_PAYMENT.name(), 0L), placed,
+                inProgress, n.getOrDefault(OrderStatus.COMPLETED.name(), 0L),
+                n.getOrDefault(OrderStatus.CANCELLED.name(), 0L), placed + inProgress);
+        byState = new CountedByState(counts, now);
+        return counts;
     }
 
     @Override

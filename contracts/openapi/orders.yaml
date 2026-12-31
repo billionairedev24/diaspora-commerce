@@ -42,6 +42,17 @@ tags:
   description: Ask for a delivery quote when the address is outside the delivery zones (listing rules D20). Signed-in shoppers
     only; each shopper sees only their own requests.
 paths:
+  /v1/admin/orders/counts:
+    get:
+      summary: "Orders in each state (orders:read)"
+      operationId: orderCounts
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
   /v1/admin/orders/stats:
     get:
       tags:

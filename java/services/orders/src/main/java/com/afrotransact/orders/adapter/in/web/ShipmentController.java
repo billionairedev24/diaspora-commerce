@@ -1,5 +1,6 @@
 package com.afrotransact.orders.adapter.in.web;
 
+import com.afrotransact.orders.port.OrderCounts;
 import java.time.Instant;
 
 import com.afrotransact.orders.port.OrderStats;
@@ -115,6 +116,12 @@ class ShipmentController {
     OrderStats stats(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
         return queries.stats(from, to);
+    }
+
+    @Operation(summary = "Orders in each state (orders:read)")
+    @GetMapping("/v1/admin/orders/counts")
+    OrderCounts counts() {
+        return queries.counts();
     }
 
     @Operation(summary = "Staff order search (orders:read)")

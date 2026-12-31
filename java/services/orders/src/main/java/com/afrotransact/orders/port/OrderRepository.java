@@ -45,6 +45,8 @@ public interface OrderRepository {
     Page<SellerShipment> sellerShipments(String sellerOrgId, ShipmentStatus status, TableQuery table,
                                          int offset, int limit);
 
+    OrderCounts counts();
+
     /** The range's sales figures, added up in the database. */
     OrderStats stats(Instant from, Instant to);
 

@@ -1,5 +1,6 @@
 package com.afrotransact.orders.application;
 
+import com.afrotransact.orders.port.OrderCounts;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -28,6 +29,9 @@ public interface OrderQueryService {
 
     /** {@code GET /v1/admin/orders/stats}: the dashboard's figures for a range (orders:read). */
     OrderStats stats(Instant from, Instant to);
+
+    /** {@code GET /v1/admin/orders/counts}: orders in each state (orders:read). */
+    OrderCounts counts();
 
     /**
      * Who may follow the live shipment feed: staff with orders:read see every shipment (empty), sellers with

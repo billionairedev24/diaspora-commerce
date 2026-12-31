@@ -31,7 +31,7 @@ func ordersResource() *staffResource {
 		key: "orders", module: "orders", title: "Orders", statusKey: "status", exportable: true, searchPlaceholder: "Order number (AT-…)",
 		columns: []domain.Column{col("orderNumber", "Order", "mono", 13), col("customerName", "Customer", "strong", 18), col("sellers", "Sellers", "text", 20),
 			col("totalMinor", "Total", "money", 11), col("placedAt", "Placed", "datetime", 16), col("shipTo", "Ship to", "text", 12), col("status", "Status", "status", 10)},
-		facets: domain.StaffFacets("PENDING_PAYMENT", "PLACED", "PARTIALLY_SHIPPED", "COMPLETED", "CANCELLED"),
+		facets: domain.StaffFacets("PENDING_PAYMENT", "PLACED", "IN_PROGRESS", "COMPLETED", "CANCELLED"),
 		finds:  true,
 		cells: func(o jobj) map[string]any {
 			return map[string]any{"sellers": cellValue(sellers(o))}

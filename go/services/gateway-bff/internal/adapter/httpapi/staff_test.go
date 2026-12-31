@@ -431,6 +431,8 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJ(w, 200, map[string]any{"queuedCount": 1, "queuedMinor": 2500, "byDay": []any{map[string]any{"day": time.Now().UTC().Format("2006-01-02"), "amountMinor": 2500}}})
 	case p == "/v1/claims/stats":
 		writeJ(w, 200, map[string]any{"underReview": 1, "byDay": []any{map[string]any{"day": time.Now().UTC().Format("2006-01-02"), "refundMinor": 500}}})
+	case p == "/v1/admin/orders/counts":
+		writeJ(w, 200, map[string]any{"pendingPayment": 1, "placed": 2, "inProgress": 3, "completed": 4, "cancelled": 5, "open": 5})
 	case p == "/v1/admin/orders/stats":
 		today := time.Now().UTC().Format("2006-01-02")
 		writeJ(w, 200, map[string]any{"count": 2, "grossMinor": 9000,

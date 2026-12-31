@@ -3,6 +3,26 @@
 /* eslint-disable */
 
 export interface paths {
+    "/v1/staff/orders/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Orders in each state, and how many paid orders are not complete
+         * @description orders `GET /v1/admin/orders/counts`.
+         */
+        get: operations["getStaffOrderCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/staff/payouts/automation": {
         parameters: {
             query?: never;
@@ -12944,6 +12964,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getStaffOrderCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pendingPayment: number;
+                        placed: number;
+                        inProgress: number;
+                        completed: number;
+                        cancelled: number;
+                        open: number;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     getPayoutAutomation: {
         parameters: {
             query?: never;

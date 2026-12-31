@@ -13,6 +13,7 @@ import { useFeatures } from '@/lib/runtime-config';
 import { useStaff } from '@/lib/session';
 
 import { ModulePage } from './ModulePage';
+import { OrderSummary } from './OrderSummary';
 
 /** A module page: one server-driven table, or tabs when the module has several (claims and returns, people and roles…). */
 export function ModuleView({ module }: { module: StaffModuleKey }) {
@@ -41,6 +42,7 @@ export function ModuleView({ module }: { module: StaffModuleKey }) {
   const only = tables.length === 1 && !ledgerTab ? tables[0] : undefined;
   return (
     <ModulePage module={module}>
+      {module === 'orders' ? <OrderSummary /> : null}
       {only ? (
         <ResourceTable resource={only.resource} statusFilter={only.statusFilter} defaultStatus={only.defaultStatus} fixedStatus={only.fixedStatus} />
       ) : (

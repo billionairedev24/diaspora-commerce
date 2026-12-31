@@ -1038,3 +1038,13 @@ func FormChanged(f Form, values map[string]any) bool {
 	}
 	return false
 }
+
+// OrderCounts is orders in each state; Open is paid and not yet complete.
+type OrderCounts struct {
+	PendingPayment int64 `json:"pendingPayment"`
+	Placed         int64 `json:"placed"`
+	InProgress     int64 `json:"inProgress"`
+	Completed      int64 `json:"completed"`
+	Cancelled      int64 `json:"cancelled"`
+	Open           int64 `json:"open"`
+}

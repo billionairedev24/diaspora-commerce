@@ -1,5 +1,6 @@
 package com.afrotransact.orders.application;
 
+import com.afrotransact.orders.port.OrderCounts;
 import com.afrotransact.orders.port.TableQuery;
 import java.time.temporal.ChronoUnit;
 import java.time.Instant;
@@ -100,6 +101,13 @@ class OrderQueryServiceImpl implements OrderQueryService {
         }
         return new OrderPage<>(page.items().stream().map(o -> views.of(o, staff, List.of())).toList(), next,
                 page.total());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OrderCounts counts() {
+        access.staffReader();
+        return orders.counts();
     }
 
     @Override
