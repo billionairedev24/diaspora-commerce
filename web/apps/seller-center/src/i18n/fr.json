@@ -9,6 +9,7 @@
   "sc.header.accountMenu": "Menu du compte de {name}",
   "sc.header.openStorefront": "Ouvrir la boutique",
   "sc.header.signOut": "Se déconnecter",
+  "sc.orders.collectBy": "À collecter avant le {when}, sinon annulée",
   "sc.payouts.auto.blocked": "AfroTransact a arrêté les versements automatiques pour votre compte. Vous pouvez toujours demander un versement.",
   "sc.payouts.auto.choice.AUTOMATIC": "Me payer automatiquement",
   "sc.payouts.auto.choice.FOLLOW": "Suivre le réglage d’AfroTransact",

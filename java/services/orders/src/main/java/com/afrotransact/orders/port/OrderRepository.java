@@ -92,7 +92,7 @@ public interface OrderRepository {
 
     /** A shipment in a seller's queue with what the seller needs to ship it. */
     record SellerShipment(Shipment shipment, String orderNumber, OrderStatus orderStatus, ShipTo shipTo,
-                          Instant placedAt, int shipmentCount) {
+                          Instant placedAt, int shipmentCount, Instant collectBy) {
     }
 
     /** Staff search filters; null means "any". */

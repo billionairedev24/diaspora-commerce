@@ -4068,6 +4068,11 @@ export interface components {
          */
         SellerStatusAction: "CONFIRMED" | "PACKED" | "READY" | "PICKED_UP" | "DELIVERED";
         SellerOrderRow: {
+            /**
+             * Format: date-time
+             * @description Collect before this or the order is cancelled (card hold)
+             */
+            collectBy?: string;
             orderNumber: string;
             shipmentId: string;
             /** Format: date-time */

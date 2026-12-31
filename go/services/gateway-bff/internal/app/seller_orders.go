@@ -217,7 +217,7 @@ func sellerOrderRowOf(it port.SellerShipmentRow) domain.SellerOrderRow {
 	for _, l := range sh.Lines {
 		count += l.Quantity
 	}
-	row := domain.SellerOrderRow{OrderNumber: it.OrderNumber, ShipmentID: sh.ShipmentID, PlacedAt: it.PlacedAt, ItemsSummary: it.Shipment.Items,
+	row := domain.SellerOrderRow{CollectBy: it.CollectBy, OrderNumber: it.OrderNumber, ShipmentID: sh.ShipmentID, PlacedAt: it.PlacedAt, ItemsSummary: it.Shipment.Items,
 		ItemCount: max(count, 1), TotalMinor: sh.TotalMinor, Currency: domain.Currency, Fulfilment: sh.Fulfilment, Status: sh.Status,
 		StatusLabel: sh.StatusLabel, Carrier: sh.Carrier, TrackingNumber: sh.TrackingNumber, NextActions: sh.NextActions, CanBuyLabel: sh.CanBuyLabel}
 	if it.ShipTo != nil {

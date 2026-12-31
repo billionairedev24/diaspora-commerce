@@ -1088,6 +1088,7 @@ type SellerShipmentRow struct {
 	PlacedAt    time.Time         `json:"placedAt"`
 	ShipTo      *ShipTo           `json:"shipTo"`
 	Shipment    OrderShipmentView `json:"shipment"`
+	CollectBy   *time.Time        `json:"collectBy"`
 }
 
 // ShipmentQueue is orders' OrderPage<SellerShipmentView>.

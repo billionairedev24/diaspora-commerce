@@ -471,7 +471,8 @@ export const SellerOrderRowSchema = z.object({
   carrier: nullableString,
   trackingNumber: nullableString,
   nextActions: z.array(SellerStatusActionSchema),
-  canBuyLabel: z.boolean()
+  canBuyLabel: z.boolean(),
+  collectBy: z.string().optional()
 });
 export type SellerOrderRow = z.infer<typeof SellerOrderRowSchema>;
 export const SellerOrderPageSchema = z.object({

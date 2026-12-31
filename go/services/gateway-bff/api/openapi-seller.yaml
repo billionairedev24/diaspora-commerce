@@ -4307,6 +4307,7 @@ components:
       type: object
       required: [orderNumber, shipmentId, placedAt, buyerName, shipTo, itemsSummary, itemCount, totalMinor, currency, fulfilment, status, statusLabel, carrier, trackingNumber, nextActions, canBuyLabel]
       properties:
+        collectBy: {type: string, format: date-time, description: 'Collect before this or the order is cancelled (card hold)'}
         orderNumber: {type: string}
         shipmentId: {type: string}
         placedAt: {type: string, format: date-time}

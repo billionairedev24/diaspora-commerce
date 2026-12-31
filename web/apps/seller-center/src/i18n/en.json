@@ -2,6 +2,7 @@
   "sc.header.accountMenu": "Account menu for {name}",
   "sc.header.openStorefront": "Open AfroTransact",
   "sc.header.signOut": "Sign out",
+  "sc.orders.collectBy": "Collect by {when} or it is cancelled",
   "sc.payouts.auto.blocked": "AfroTransact has stopped automatic payments for your account. You can still request a payout.",
   "sc.payouts.auto.choice.AUTOMATIC": "Pay me automatically",
   "sc.payouts.auto.choice.FOLLOW": "Follow AfroTransact’s setting",

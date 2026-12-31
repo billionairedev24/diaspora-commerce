@@ -15,7 +15,7 @@ import { ErrorState, problemMessage } from '@/components/ui/States';
 import { StatusPill, toneOf } from '@/components/ui/StatusPill';
 import { useT } from '@/i18n/t';
 import { sellerApi } from '@/lib/api';
-import { dateTime, idempotencyKey, money } from '@/lib/format';
+import { dateTime, idempotencyKey, money, shortDate } from '@/lib/format';
 import { moduleCopy } from '@/lib/modules';
 import { useSeller } from '@/lib/session';
 import { exportTable, pollExport, runForEach } from '@/lib/table-export';
@@ -76,7 +76,12 @@ export function OrdersView() {
         id: 'fulfilment', accessorFn: (r) => t(`sc.ff.${r.fulfilment}`), header: 'Fulfilment', size: 140,
         cell: ({ row }) => <Badge tone={row.original.fulfilment === 'SELLER' ? 'seller' : 'fulfilled'}>{t(`sc.ff.${row.original.fulfilment}`)}</Badge>
       },
-      { id: 'status', accessorFn: (r) => r.statusLabel, header: 'Status', size: 130, meta: { kind: 'status' }, cell: ({ row }) => <StatusPill tone={toneOf(row.original.status)}>{row.original.statusLabel}</StatusPill> },
+      { id: 'status', accessorFn: (r) => r.statusLabel, header: 'Status', size: 130, meta: { kind: 'status' }, cell: ({ row }) => (
+        <span className="flex flex-col items-start gap-0.5">
+          <StatusPill tone={toneOf(row.original.status)}>{row.original.statusLabel}</StatusPill>
+          {row.original.collectBy ? <span className="text-xs font-semibold text-warning">{t('sc.orders.collectBy', { when: shortDate(row.original.collectBy) })}</span> : null}
+        </span>
+      ) },
       {
         id: 'trackingNumber', accessorFn: (r) => r.trackingNumber ?? undefined, header: 'Tracking', size: 170, meta: { kind: 'mono' },
         cell: ({ row }) => <span className="font-mono text-xs">{row.original.trackingNumber ?? '—'}</span>

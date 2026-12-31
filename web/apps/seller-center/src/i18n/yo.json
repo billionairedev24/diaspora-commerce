@@ -9,6 +9,7 @@
   "sc.header.accountMenu": "Àkójọ àkọọ́lẹ̀ fún {name}",
   "sc.header.openStorefront": "Ṣí ilé ìtajà",
   "sc.header.signOut": "Jáde",
+  "sc.orders.collectBy": "Gbà á kí {when} tó, bí bẹ́ẹ̀ kọ́ a ó fagilé e",
   "sc.payouts.auto.blocked": "AfroTransact ti dá ìsanwó aládàáṣe dúró fún àkáǹtì rẹ. O ṣì lè béèrè ìsanwó.",
   "sc.payouts.auto.choice.AUTOMATIC": "Sanwó fún mi fúnra rẹ̀",
   "sc.payouts.auto.choice.FOLLOW": "Tẹ̀lé ètò AfroTransact",

@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import com.afrotransact.orders.port.OrderStats;
@@ -46,6 +47,9 @@ import org.springframework.stereotype.Repository;
 /** PostgreSQL orders: header, shipments, lines and history; optimistic version on the order header. */
 @Repository
 class JdbcOrderRepository implements OrderRepository {
+
+    private static final Set<ShipmentStatus> COLLECTABLE = Set.of(ShipmentStatus.PLACED, ShipmentStatus.CONFIRMED,
+            ShipmentStatus.PACKED, ShipmentStatus.READY);
 
     private record CountedByState(OrderCounts counts, long at) {
     }
@@ -319,11 +323,21 @@ class JdbcOrderRepository implements OrderRepository {
             rs.getObject("order_id", UUID.class)}).list();
         Map<UUID, Order> byId = new LinkedHashMap<>();
         load(rows.stream().map(r -> r[1]).distinct().toList(), false).forEach(o -> byId.put(UUID.fromString(o.id()), o));
+        // Goods not collected before the card hold ends are cancelled: show the date while there is something to collect.
+        Map<UUID, Instant> holds = new LinkedHashMap<>();
+        if (!byId.isEmpty()) {
+            jdbc.sql("select order_id, deadline from order_payment_hold where order_id in (:ids) and not closed")
+                    .param("ids", List.copyOf(byId.keySet()))
+                    .query((rs, n) -> holds.put(rs.getObject("order_id", UUID.class),
+                            rs.getTimestamp("deadline").toInstant())).list();
+        }
         List<SellerShipment> out = new ArrayList<>();
         for (UUID[] r : rows) {
             Order o = byId.get(r[1]);
-            out.add(new SellerShipment(o.shipment(r[0].toString()), o.number(), o.status(), o.shipTo(), o.placedAt(),
-                    o.shipments().size()));
+            Shipment shipment = o.shipment(r[0].toString());
+            boolean waiting = !shipment.captured() && COLLECTABLE.contains(shipment.status());
+            out.add(new SellerShipment(shipment, o.number(), o.status(), o.shipTo(), o.placedAt(),
+                    o.shipments().size(), waiting ? holds.get(r[1]) : null));
         }
         return new Page<>(out, offset, limit, total);
     }

@@ -212,6 +212,8 @@ type SellerOrderRow struct {
 	TrackingNumber *string   `json:"trackingNumber"`
 	NextActions    []string  `json:"nextActions"`
 	CanBuyLabel    bool      `json:"canBuyLabel"`
+	// CollectBy is set while the goods must be collected before the card hold ends, or the order is cancelled.
+	CollectBy *time.Time `json:"collectBy,omitempty"`
 }
 
 // SellerOrderPage is GET /v1/seller/orders.
