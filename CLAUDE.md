@@ -104,3 +104,12 @@ See `infra/local/PORTS.md` — every service has a fixed local port so the stack
 ## Commits and pull requests
 No reference to Claude or any AI assistant in commit messages, trailers, branch names or pull request text. This
 overrides any tool's default attribution lines.
+
+## Tables, totals and large data
+
+- The service that owns the data filters, searches, sorts and pages it, in its database. Never read every row and
+  filter, sort or add up in code, and never cap a figure at "the first N" records.
+- A table's search and sort parameters are `q` and `sort` (`column,asc|desc` separated by `;`). Only whitelisted
+  columns reach SQL. Index the sorts people use.
+- Dashboards read totals the database adds up (stored by the hour for large tables), not raw records.
+- Check a new main-screen query with `explain analyze` on a few hundred thousand seeded rows before shipping it.
