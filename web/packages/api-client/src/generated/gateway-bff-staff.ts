@@ -35,7 +35,7 @@ export interface paths {
         /**
          * Platform dashboard feed (KPIs and every chart)
          * @description One feed for every figure on the dashboard: sales and net sales by day and orders by department (orders
-         *     `GET /v1/admin/orders`, lines' category), applications by status (seller `GET /v1/applications`), payouts
+         *     `GET /v1/admin/orders/stats`, added up in orders' database), applications by status (seller `GET /v1/applications`), payouts
          *     (payments `GET /v1/payouts/requests`) versus claim refunds (trust-ops `GET /v1/claims?status=RESOLVED_REFUND`)
          *     by week. Each chart reports `available: false` when its upstream cannot answer. Chart exports (PDF, Excel with a
          *     native chart, CSV) are built from these rows. `modules` are the landing page's module summaries (orders, applications,
