@@ -331,6 +331,18 @@ func (o *sellerOrdersImpl) Queue(ctx context.Context, bearer, status, cursor str
 	return out, err
 }
 
+func (o *sellerOrdersImpl) Find(ctx context.Context, bearer, status, search, sort string, offset, limit int) (port.ShipmentQueue, error) {
+	q := url.Values{"limit": {strconv.Itoa(limit)}, "cursor": {strconv.Itoa(offset)}}
+	for k, v := range map[string]string{"status": status, "q": search, "sort": sort} {
+		if v != "" {
+			q.Set(k, v)
+		}
+	}
+	var out port.ShipmentQueue
+	_, err := call(ctx, o.c, httpclient.Request{Path: "/v1/seller/shipments", Query: q, Bearer: bearer, UserBearer: true}, &out)
+	return out, err
+}
+
 func (o *sellerOrdersImpl) Order(ctx context.Context, bearer, number string) (port.OrderView, error) {
 	var out port.OrderView
 	_, err := call(ctx, o.c, httpclient.Request{Path: "/v1/orders/" + url.PathEscape(number), Bearer: bearer, UserBearer: true}, &out)

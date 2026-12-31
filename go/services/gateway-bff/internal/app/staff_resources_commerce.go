@@ -32,6 +32,7 @@ func ordersResource() *staffResource {
 		columns: []domain.Column{col("orderNumber", "Order", "mono", 13), col("customerName", "Customer", "strong", 18), col("sellers", "Sellers", "text", 20),
 			col("totalMinor", "Total", "money", 11), col("placedAt", "Placed", "datetime", 16), col("shipTo", "Ship to", "text", 12), col("status", "Status", "status", 10)},
 		facets: domain.StaffFacets("PENDING_PAYMENT", "PLACED", "PARTIALLY_SHIPPED", "COMPLETED", "CANCELLED"),
+		finds:  true,
 		cells: func(o jobj) map[string]any {
 			return map[string]any{"sellers": cellValue(sellers(o))}
 		},
@@ -43,7 +44,10 @@ func ordersResource() *staffResource {
 				v.Set("status", q.Status)
 			}
 			if q.Q != "" {
-				v.Set("number", strings.ToUpper(q.Q))
+				v.Set("q", q.Q)
+			}
+			if q.Sort != "" {
+				v.Set("sort", q.Sort)
 			}
 			if q.Cursor != "" {
 				v.Set("cursor", q.Cursor)

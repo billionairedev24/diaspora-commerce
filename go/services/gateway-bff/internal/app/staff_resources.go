@@ -23,7 +23,9 @@ type jobj = map[string]any
 // staffQuery is a table request.
 type staffQuery struct {
 	Q, Status, Cursor string
-	Page, Size        int
+	// Sort is "<column>,asc|desc;…", only for a resource that finds in its own database.
+	Sort       string
+	Page, Size int
 }
 
 // staffList is one page from an upstream.
@@ -80,17 +82,20 @@ type staffResource struct {
 	statusKey         string
 	searchPlaceholder string
 	exportable        bool
-	list              func(ctx context.Context, sc staffCtx, q staffQuery) (staffList, error)
-	get               func(ctx context.Context, sc staffCtx, id string) (jobj, error)
-	idOf              func(o jobj) string
-	cells             func(o jobj) map[string]any
-	titleOf           func(o jobj) string
-	subtitleOf        func(o jobj) string
-	status            func(o jobj) string
-	sections          func(o jobj) []domain.DetailSection
-	tables            func(o jobj) []domain.DetailTable
-	activity          func(ctx context.Context, sc staffCtx, o jobj) []domain.ActivityEntry
-	links             func(o jobj) []domain.RecordLink
+	// finds says list passes the search and the sort on to the service that owns the data, which answers for every
+	// row; without it the BFF reads the table (up to domain.TableScanMaxRows rows) and filters and sorts it itself.
+	finds      bool
+	list       func(ctx context.Context, sc staffCtx, q staffQuery) (staffList, error)
+	get        func(ctx context.Context, sc staffCtx, id string) (jobj, error)
+	idOf       func(o jobj) string
+	cells      func(o jobj) map[string]any
+	titleOf    func(o jobj) string
+	subtitleOf func(o jobj) string
+	status     func(o jobj) string
+	sections   func(o jobj) []domain.DetailSection
+	tables     func(o jobj) []domain.DetailTable
+	activity   func(ctx context.Context, sc staffCtx, o jobj) []domain.ActivityEntry
+	links      func(o jobj) []domain.RecordLink
 	// banner is a notice above the sheet's sections (nil: none).
 	banner func(o jobj) *domain.RecordBanner
 	// file returns the URL of one file attached to the record (an application's uploaded document); the BFF sends the

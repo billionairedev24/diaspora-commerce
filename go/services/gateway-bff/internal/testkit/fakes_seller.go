@@ -1358,9 +1358,14 @@ func (u *Upstreams) orderJSON() map[string]any {
 }
 
 func (u *Upstreams) ordersRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /v1/seller/shipments", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /v1/seller/shipments", func(w http.ResponseWriter, r *http.Request) {
 		u.mu.Lock()
 		defer u.mu.Unlock()
+		// Orders does the searching: the fake's one shipment matches anything but "zzz".
+		if strings.Contains(r.URL.Query().Get("q"), "zzz") {
+			writeJSON(w, 200, map[string]any{"items": []any{}, "nextCursor": nil, "total": 0})
+			return
+		}
 		o := u.orderJSON()
 		sh := o["shipments"].([]map[string]any)[0]
 		writeJSON(w, 200, map[string]any{"items": []any{map[string]any{"orderId": o["id"], "orderNumber": o["orderNumber"], "orderStatus": o["status"], "placedAt": o["placedAt"],

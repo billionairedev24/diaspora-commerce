@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -60,16 +61,16 @@ var adminPerms = []string{"access:admin", "access:read", "ai:cap.manage", "ai:ma
 	"refunds:issue", "reports:read", "retail:po:approve", "retail:po:write", "returns:manage", "support:respond", "tax:configure", "users:read"}
 
 type fakePlatform struct {
-	mu        sync.Mutex
-	calls     []string
-	bodies    map[string]map[string]any
-	payoutSt  string
-	bigOrders bool
-	fees      []map[string]any
+	mu       sync.Mutex
+	calls    []string
+	bodies   map[string]map[string]any
+	payoutSt string
+	fees     []map[string]any
 	// idAdmin is identity's admin console API (S291), see staff_identity_test.go.
 	idAdmin fakeIdentityAdmin
 	// override answers a request before the defaults when it returns true (scenario tests).
-	override func(w http.ResponseWriter, r *http.Request, body map[string]any) bool
+	override  func(w http.ResponseWriter, r *http.Request, body map[string]any) bool
+	bigOrders bool
 }
 
 // feeSchedules fakes payments' fee-schedule routes: v1 in force, v2 scheduled (with overrides), v3 cancelled.
@@ -436,7 +437,7 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"byDay":      []any{map[string]any{"day": today, "count": 2, "grossMinor": 9000, "netMinor": 8000}},
 			"byCategory": []any{map[string]any{"category": "grocery", "orders": 2}}})
 	case p == "/v1/admin/orders":
-		if f.bigOrders && r.URL.Query().Get("customer") == "" && r.URL.Query().Get("from") == "" {
+		if f.bigOrders && r.URL.Query().Get("customer") == "" && r.URL.Query().Get("from") == "" && r.URL.Query().Get("q") == "" {
 			start, _ := strconv.Atoi(r.URL.Query().Get("cursor"))
 			items := []map[string]any{}
 			for i := start; i < start+100 && i < 6000; i++ {
@@ -449,7 +450,18 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJ(w, 200, res)
 			return
 		}
-		writeJ(w, 200, map[string]any{"items": []any{order(1), order(2)}, "total": 2})
+		// Orders searches and sorts in its database: the fake does the same for the two orders it holds.
+		found := []any{}
+		for _, n := range []int{1, 2} {
+			text := strings.ToLower(fmt.Sprintf("AT-%06d amara nwosu kente naturals 27.64 placed houston", n))
+			if !slices.ContainsFunc(strings.Fields(strings.ToLower(r.URL.Query().Get("q"))), func(term string) bool { return !strings.Contains(text, term) }) {
+				found = append(found, order(n))
+			}
+		}
+		if r.URL.Query().Get("sort") == "orderNumber,desc" {
+			slices.Reverse(found)
+		}
+		writeJ(w, 200, map[string]any{"items": found, "total": len(found)})
 	case strings.HasPrefix(p, "/v1/orders/"):
 		if strings.HasSuffix(p, "AT-999999") {
 			problemJ(w, 404, "orders.not-found")

@@ -155,7 +155,7 @@ func (s *sellerOrdersImpl) List(ctx context.Context, c *domain.Caller, q SellerT
 	if err != nil {
 		return domain.SellerOrderPage{}, err
 	}
-	sc, err := s.r.require(ctx, c, domain.OrgKindSeller, "orders", domain.LevelView)
+	_, err = s.r.require(ctx, c, domain.OrgKindSeller, "orders", domain.LevelView)
 	if err != nil {
 		return domain.SellerOrderPage{}, err
 	}
@@ -171,18 +171,18 @@ func (s *sellerOrdersImpl) List(ctx context.Context, c *domain.Caller, q SellerT
 		}
 		return out, nil
 	}
-	// Search over every column and any sort: the BFF reads the queue and pages it (cursor = offset).
-	rows, partial, err := s.cache.load(sc.member.ID+"@"+sc.org.ID, "orders", q.Status, func() ([]domain.SellerOrderRow, bool, error) {
-		return s.scan(ctx, c.BearerToken, q.Status, domain.TableScanMaxRows)
-	})
-	if err != nil {
-		return domain.SellerOrderPage{}, err
-	}
-	picked := pickRows(rows, SellerOrderColumns, sellerOrderRowCells, q.Q, nil, sort)
+	// Orders searches and sorts every shipment; pages are counted from the start of that order (cursor = offset).
 	offset := cursorOffset(q.Cursor)
-	pageItems, more := pageSlice(picked, offset, q.Size)
-	out := domain.SellerOrderPage{Items: pageItems, Total: int64(len(picked)), Sort: domain.SortStrings(sort), Partial: partial}
-	if more {
+	page, ferr := s.r.d.Orders.Find(ctx, c.BearerToken, strings.ToLower(q.Status), strings.TrimSpace(q.Q),
+		strings.Join(domain.SortStrings(sort), ";"), offset, q.Size)
+	if ferr != nil {
+		return domain.SellerOrderPage{}, mapErr("orders", ferr)
+	}
+	out := domain.SellerOrderPage{Items: []domain.SellerOrderRow{}, Total: page.Total, Sort: domain.SortStrings(sort)}
+	for _, it := range page.Items {
+		out.Items = append(out.Items, sellerOrderRowOf(it))
+	}
+	if int64(offset+len(page.Items)) < page.Total {
 		next := strconv.Itoa(offset + q.Size)
 		out.NextCursor = &next
 	}

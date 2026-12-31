@@ -1127,6 +1127,8 @@ type SalesAnalytics struct {
 // SellerOrdersClient calls orders for the seller side.
 type SellerOrdersClient interface {
 	Queue(ctx context.Context, bearer, status, cursor string, limit int) (ShipmentQueue, error)
+	// Find is Queue searched and sorted by orders over every shipment; offset counts rows from the start of that order.
+	Find(ctx context.Context, bearer, status, search, sort string, offset, limit int) (ShipmentQueue, error)
 	Order(ctx context.Context, bearer, orderNumber string) (OrderView, error)
 	// Transition moves a shipment; handoverCode is the customer's 4-digit code for handing a pickup order over.
 	// note is the handover details a seller who ships it themselves gives when marking it shipped (the transition's reason).

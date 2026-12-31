@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
@@ -121,6 +122,16 @@ func (s *staffRecordsImpl) List(ctx context.Context, c *domain.Caller, name stri
 			return domain.ResourcePage{}, err
 		}
 		return s.page(r, sc, q, list, nil, false), nil
+	}
+	if r.finds {
+		// The owning service searches and sorts every row; pages are counted from the start of that order.
+		list, err := r.list(ctx, sc, staffQuery{Q: q.Q, Sort: strings.Join(domain.SortStrings(sort), ";"), Status: q.Status,
+			Cursor: strconv.Itoa(q.Page * q.Size), Page: q.Page, Size: q.Size})
+		if err != nil {
+			return domain.ResourcePage{}, err
+		}
+		list.next = nil
+		return s.page(r, sc, q, list, sort, false), nil
 	}
 	// Search over every column and sort by any column: the BFF reads the table and pages it (page numbers).
 	rows, partial, err := s.cache.load(sc.me.ID, r.key, q.Status, func() ([]domain.Row, bool, error) {

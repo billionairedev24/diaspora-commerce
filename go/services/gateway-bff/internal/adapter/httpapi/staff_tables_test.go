@@ -41,7 +41,7 @@ func TestStaffTablesSearchEveryColumnSortAndExport(t *testing.T) {
 		return out
 	}
 
-	// Customer, seller, amount as text, status label: none of these are searched by the orders upstream.
+	// The search and the sort go to orders, which answers for every order; nothing is read and filtered here.
 	for q, want := range map[string]int{"amara": 2, "kente": 2, "27.64": 2, "placed": 2, "AT-000002": 1, "amara+zzz": 0} {
 		p := get("/v1/staff/resources/orders?q="+q, 200)
 		if len(rows(p)) != want || p["total"].(float64) != float64(want) || p["nextCursor"] != nil {
@@ -57,22 +57,6 @@ func TestStaffTablesSearchEveryColumnSortAndExport(t *testing.T) {
 	}
 	get("/v1/staff/resources/orders?sort=nope,asc", 422)
 	get("/v1/staff/resources/orders?sort=orderNumber,sideways", 422)
-
-	// A big table: search and sort read the first 5,000 rows and say so. Rows read for searching are cached for a
-	// few seconds per caller; any write through the BFF drops them.
-	f.bigOrders = true
-	if cached := get("/v1/staff/resources/orders?q=AT-0049&size=20", 200); cached["total"].(float64) != 0 {
-		t.Fatalf("cached rows = %v", cached["total"])
-	}
-	post("/v1/staff/resources/orders/AT-000001/actions/shipment-status", map[string]any{"values": map[string]any{"step": "shp-1|CANCELLED", "reason": "Customer asked"}}, 200)
-	big := get("/v1/staff/resources/orders?q=AT-0049&size=20", 200)
-	if big["partial"] != true || big["total"].(float64) != 100 || len(rows(big)) != 20 {
-		t.Fatalf("partial = %v total = %v", big["partial"], big["total"])
-	}
-	if next := get("/v1/staff/resources/orders?q=AT-0049&size=20&page=4", 200); len(rows(next)) != 20 || next["hasNext"] != false {
-		t.Fatalf("last page = %d %v", len(rows(next)), next["hasNext"])
-	}
-	f.bigOrders = false
 
 	// Exports follow the table: visible columns in order, search and sort; or only the selected rows.
 	xlsx := post("/v1/staff/exports", map[string]any{"resource": "orders", "format": "xlsx", "q": "amara", "sort": []string{"orderNumber,desc"},
