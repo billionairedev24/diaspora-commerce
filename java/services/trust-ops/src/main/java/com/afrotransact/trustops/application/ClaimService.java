@@ -1,8 +1,10 @@
 package com.afrotransact.trustops.application;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.afrotransact.trustops.port.ClaimStats;
 import com.afrotransact.trustops.domain.ClaimStatus;
 import com.afrotransact.trustops.port.ClaimHistoryEntry;
 import com.afrotransact.trustops.port.Page;
@@ -42,4 +44,7 @@ public interface ClaimService {
      * can be retried. Both parties are notified; the decision is audited.
      */
     ClaimView decide(UUID id, DecideClaimCommand command);
+
+    /** {@code GET /v1/claims/stats}: totals for the dashboard (disputes:manage). */
+    ClaimStats stats(Instant from, Instant to);
 }

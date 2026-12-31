@@ -1,8 +1,10 @@
 package com.afrotransact.trustops.adapter.in.web;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.afrotransact.trustops.port.ClaimStats;
 import com.afrotransact.trustops.adapter.in.web.ClaimDtos.ClaimResponse;
 import com.afrotransact.trustops.adapter.in.web.ClaimDtos.DecisionRequest;
 import com.afrotransact.trustops.adapter.in.web.ClaimDtos.EscalateClaimRequest;
@@ -19,6 +21,7 @@ import com.afrotransact.trustops.port.PaymentsClient.RefundLine;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -74,6 +77,13 @@ class ClaimController {
                                       @RequestParam(required = false) Integer size) {
         return PageResponse.of(claims.queue(status, sellerOrgId, orderId, CommonDtos.page(page),
                 CommonDtos.size(size)), ClaimResponse::of);
+    }
+
+    @Operation(summary = "Claim totals for a range (disputes:manage)")
+    @GetMapping("/v1/claims/stats")
+    ClaimStats stats(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        return claims.stats(from, to);
     }
 
     @Operation(summary = "One claim (customer, seller or staff)")

@@ -41,4 +41,6 @@ public interface ClaimRepository {
     void appendHistory(UUID claimId, ClaimHistoryEntry entry);
 
     List<ClaimHistoryEntry> history(UUID claimId);
+
+    ClaimStats stats(Instant from, Instant to);
 }

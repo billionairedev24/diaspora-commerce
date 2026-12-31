@@ -1,8 +1,10 @@
 package com.afrotransact.payments.application;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.afrotransact.payments.port.PayoutStats;
 import com.afrotransact.payments.domain.PayoutBalance;
 import com.afrotransact.payments.domain.PayoutRequest;
 import com.afrotransact.payments.domain.PayoutStatus;
@@ -19,6 +21,9 @@ public interface PayoutService {
     PayoutRequest request(PayoutCommand command, String idempotencyKey);
 
     List<PayoutRequest> queue(PayoutStatus status, String orgId, int limit);
+
+    /** {@code GET /v1/payouts/requests/stats}: totals for Finance's dashboard. */
+    PayoutStats stats(Instant from, Instant to);
 
     PayoutRequest get(UUID id);
 

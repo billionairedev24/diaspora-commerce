@@ -3,6 +3,7 @@ package com.afrotransact.payments.adapter.out.persistence;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
@@ -10,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.afrotransact.payments.port.PayoutStats;
 import com.afrotransact.payments.domain.Money;
 import com.afrotransact.payments.domain.PayoutRequest;
 import com.afrotransact.payments.domain.PayoutStatus;
@@ -122,5 +124,21 @@ class JdbcPayoutRepository implements PayoutRepository {
                 Sql.instant(rs, "requested_at"), rs.getDate("request_day").toLocalDate(), rs.getString("decided_by"),
                 Sql.instant(rs, "decided_at"), rs.getString("hold_reason"), rs.getString("stripe_payout_id"),
                 rs.getString("failure_message"), rs.getLong("version"));
+    }
+
+    @Override
+    public PayoutStats stats(Instant from, Instant to) {
+        long[] queued = jdbc.sql("""
+                select count(*), coalesce(sum(amount_minor), 0) from payout_request where status = 'REQUESTED'
+                """)
+                .query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
+        List<PayoutStats.Day> days = jdbc.sql("""
+                select (requested_at at time zone 'UTC')::date as day, sum(amount_minor) as amount from payout_request
+                where requested_at >= :from and requested_at <= :to and status <> 'FAILED' group by 1 order by 1
+                """)
+                .param("from", Sql.ts(from)).param("to", Sql.ts(to))
+                .query((rs, n) -> new PayoutStats.Day(rs.getObject("day", LocalDate.class), rs.getLong("amount")))
+                .list();
+        return new PayoutStats(queued[0], queued[1], days);
     }
 }

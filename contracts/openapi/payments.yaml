@@ -65,6 +65,30 @@ tags:
     The shopper''s own membership, the fee waivers checkout applies, entitlements for other services and the free days programs
     grant.'
 paths:
+  /v1/payouts/requests/stats:
+    get:
+      summary: "Payout totals for a range (payouts:approve)"
+      operationId: payoutStats
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
   /v1/connected-accounts/{orgId}:
     get:
       tags:

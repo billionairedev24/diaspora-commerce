@@ -3,6 +3,7 @@
 @ModerationController | STAFF_ONLY | catalog:moderate / bookings:reviews:moderate (platform roles only) | -
 @SellerController | STAFF_ONLY | orgs:read / sellers:enforce (platform roles and service scopes only); no seller-facing route | -
 @SupportCaseController | STAFF_ONLY | SupportCaseServiceImpl.staffOnly: support:respond is also held by seller/provider roles, so a STAFF principal is required (fixed) | -
+GET /v1/claims/stats | STAFF_ONLY | ClaimServiceImpl.stats: disputes:manage plus staff principal; totals only | -
 GET /v1/claims | STAFF_ONLY | ClaimServiceImpl.queue: disputes:manage plus staff principal | -
 POST /v1/claims/{id}/decision | STAFF_ONLY | ClaimServiceImpl.decide: disputes:manage plus staff principal | -
 POST /v1/claims/{id}/escalate | STAFF_ONLY | ClaimServiceImpl.escalate: disputes:manage plus staff principal | -

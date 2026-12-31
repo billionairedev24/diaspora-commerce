@@ -33,6 +33,30 @@ tags:
 - name: Seller health & enforcement
   description: Late shipment, cancellation and defect rates; suspend and reinstate sellers
 paths:
+  /v1/claims/stats:
+    get:
+      summary: "Claim totals for a range (disputes:manage)"
+      operationId: claimStats
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
   /v1/audit/entries:
     get:
       tags:

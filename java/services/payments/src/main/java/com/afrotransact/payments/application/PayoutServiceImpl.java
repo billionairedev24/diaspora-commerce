@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.afrotransact.payments.port.PayoutStats;
 import com.afrotransact.payments.domain.HeldOrder;
 import com.afrotransact.payments.domain.Money;
 import com.afrotransact.payments.domain.PaymentsRuleViolation;
@@ -192,6 +193,12 @@ class PayoutServiceImpl implements PayoutService {
             idempotency.complete("payout-request", idempotencyKey, new StoredRef(request.id()));
             return request;
         });
+    }
+
+    @Override
+    public PayoutStats stats(Instant from, Instant to) {
+        access.queueReader(null);
+        return payouts.stats(from, to);
     }
 
     @Override

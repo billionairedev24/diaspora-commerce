@@ -1,5 +1,6 @@
 package com.afrotransact.payments.port;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,8 @@ public interface PayoutRepository {
     Optional<PayoutRequest> lockByStripeId(String stripePayoutId);
 
     List<PayoutRequest> list(Optional<PayoutStatus> status, Optional<String> orgId, int limit);
+
+    PayoutStats stats(Instant from, Instant to);
 
     List<PayoutRequest> requestsOn(String orgId, LocalDate day);
 

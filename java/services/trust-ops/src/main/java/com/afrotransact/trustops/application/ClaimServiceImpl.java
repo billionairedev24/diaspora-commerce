@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.afrotransact.trustops.port.ClaimStats;
 import com.afrotransact.platform.events.DomainEventPublisher;
 import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.security.ActorResolver;
@@ -125,6 +126,12 @@ class ClaimServiceImpl implements ClaimService {
 
     @Override
     @Transactional(readOnly = true)
+    public ClaimStats stats(Instant from, Instant to) {
+        staffOnly(permissions.require(TrustOpsPermissions.DISPUTES));
+        return claims.stats(from, to);
+    }
+
+    @Override
     public Page<ClaimView> queue(ClaimStatus status, String sellerOrgId, String orderId, int page, int size) {
         staffOnly(permissions.require(TrustOpsPermissions.DISPUTES));
         Instant now = Instant.now(clock);

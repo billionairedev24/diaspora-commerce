@@ -1,7 +1,9 @@
 package com.afrotransact.trustops.adapter.out.persistence;
 
+import java.sql.Timestamp;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -10,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.afrotransact.trustops.port.ClaimStats;
 import com.afrotransact.platform.web.error.ConflictException;
 import com.afrotransact.trustops.domain.Claim;
 import com.afrotransact.trustops.domain.ClaimOutcome;
@@ -209,5 +212,19 @@ class JdbcClaimRepository implements ClaimRepository {
                 refundMinor, rs.getString("refund_id"), rs.getString("decided_by"), Sql.instant(rs, "decided_at"),
                 rs.getString("decision_note"), Sql.instant(rs, "opened_at"), Sql.instant(rs, "updated_at"),
                 rs.getLong("version"));
+    }
+
+    @Override
+    public ClaimStats stats(Instant from, Instant to) {
+        long open = jdbc.sql("select count(*) from claim where status = 'UNDER_REVIEW'").query(Long.class).single();
+        List<ClaimStats.Day> days = jdbc.sql("""
+                select (decided_at at time zone 'UTC')::date as day, coalesce(sum(refund_minor), 0) as refunded
+                from claim where status = 'RESOLVED_REFUND' and decided_at >= :from and decided_at <= :to
+                group by 1 order by 1
+                """)
+                .param("from", Timestamp.from(from)).param("to", Timestamp.from(to))
+                .query((rs, n) -> new ClaimStats.Day(rs.getObject("day", LocalDate.class), rs.getLong("refunded")))
+                .list();
+        return new ClaimStats(open, days);
     }
 }

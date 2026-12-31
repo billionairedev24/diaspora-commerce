@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
+import com.afrotransact.payments.port.PayoutStats;
 import com.afrotransact.payments.adapter.in.web.PaymentsDtos.DeliveredRequest;
 import com.afrotransact.payments.adapter.in.web.PaymentsDtos.HoldRequest;
 import com.afrotransact.payments.adapter.in.web.PaymentsDtos.LabelChargeResponse;
@@ -31,6 +32,7 @@ import com.afrotransact.payments.domain.SettlementKind;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -172,6 +174,13 @@ class SettlementPayoutController {
                            String idempotencyKey, @Valid @RequestBody PayoutRequestBody body) {
         return PayoutResponse.of(payouts.request(new PayoutCommand(body.orgId(), body.amountMinor(), Boolean.TRUE.equals(body.all()),
                 body.currency()), idempotencyKey));
+    }
+
+    @Operation(summary = "Payout totals for a range (payouts:approve)")
+    @GetMapping("/v1/payouts/requests/stats")
+    PayoutStats stats(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        return payouts.stats(from, to);
     }
 
     @Operation(summary = "Payout requests: Finance queue (payouts:approve); members may list their own organisation (orgId)")
