@@ -1,5 +1,6 @@
 package com.afrotransact.inventory.adapter.out.persistence;
 
+import com.afrotransact.platform.web.table.TableSql;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -122,6 +123,12 @@ class JdbcLotRepository implements LotRepository {
                 .query(JdbcLotRepository::map).list();
     }
 
+    private static final String WORDS = "lower(concat_ws(' | ', sku, lot_no, node_id, bin, status, currency, "
+            + "search_money(unit_landed_cost_minor), search_day(exp_date)))";
+    private static final Map<String, String> SORTS = Map.of("sku", "sku", "lotNo", "lot_no", "nodeId", "node_id",
+            "qtyOnHand", "qty_on_hand", "qtyReserved", "qty_reserved", "qtyAvailable", "qty_on_hand - qty_reserved",
+            "expDate", "exp_date", "status", "status");
+
     @Override
     public Page<Lot> search(LotQuery q) {
         StringBuilder where = new StringBuilder(" where 1 = 1");
@@ -146,10 +153,12 @@ class JdbcLotRepository implements LotRepository {
             where.append(" and lot_no = :lotNo");
             params.put("lotNo", q.lotNo());
         }
+        where.append(TableSql.matching(q.table(), WORDS, List.of("owner_org"), params));
         long total = jdbc.sql("select count(*) from lot" + where).params(params).query(Long.class).single();
         params.put("limit", q.size());
         params.put("offset", (long) q.page() * q.size());
-        List<Lot> items = jdbc.sql(SELECT + where + " order by sku, node_id, exp_date nulls last, received_at, lot_no"
+        List<Lot> items = jdbc.sql(SELECT + where + " order by "
+                        + TableSql.ordering(q.table(), SORTS, "sku, node_id, exp_date nulls last, received_at, lot_no")
                         + " limit :limit offset :offset")
                 .params(params).query(JdbcLotRepository::map).list();
         return new Page<>(items, total, q.page(), q.size());

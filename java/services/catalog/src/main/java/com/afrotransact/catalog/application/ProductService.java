@@ -2,6 +2,7 @@ package com.afrotransact.catalog.application;
 
 import java.util.UUID;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import com.afrotransact.catalog.domain.Product;
 import com.afrotransact.catalog.domain.ProductStatus;
 import com.afrotransact.catalog.domain.Variant;
@@ -44,6 +45,10 @@ public interface ProductService {
 
     /** As above; {@code heldForTax} keeps only the listings closed by the tax gate (in review with the tax-hold note). */
     PageView<Product> list(String ownerOrgId, ProductStatus status, boolean heldForTax, String text, int page, int size);
+
+    /** The same listing with a table's search words and column sort. */
+    PageView<Product> list(String ownerOrgId, ProductStatus status, boolean heldForTax, String text, TableQuery table,
+                           int page, int size);
 
     /**
      * Approves a product in review (catalog:moderate) through the selling approval and the tax gate. A product that is

@@ -347,9 +347,16 @@ func productsResource() *staffResource {
 		columns: []domain.Column{col("atin", "ATIN", "mono", 15), col("title", "Product", "strong", 30), col("ownerOrgName", "Seller", "text", 20),
 			col("productType", "Type", "text", 15), col("status", "Status", "status", 20)},
 		facets: domain.StaffFacets("IN_REVIEW", productHeldForTax, "PENDING_CATEGORY_APPROVAL", "LIVE", "PAUSED", "REJECTED", "TAKEN_DOWN"),
+		finds:  true,
+		also: func(ctx context.Context, sc staffCtx, text string) []string {
+			return sc.names.orgIDsNamed(ctx, sc, text)
+		},
 		list: listPaged("/v1/products", upCatalog, func(q staffQuery, v url.Values) {
-			if q.Q != "" {
-				v.Set("q", q.Q)
+			findParams(q, v)
+			// The table searches every column it shows (`words`); catalog's `q` is title or ATIN only.
+			if v.Has("q") {
+				v.Set("words", v.Get("q"))
+				v.Del("q")
 			}
 			// "Held for tax" is not a catalog status: the tax gate sends a listing back to review with a tax note.
 			if q.Status == productHeldForTax {
@@ -450,7 +457,7 @@ func inventoryResource() *staffResource {
 		}
 	}
 	return &staffResource{
-		key: "inventory", module: "inventory", title: "Lots", statusKey: "status", exportable: true, searchPlaceholder: "SKU",
+		key: "inventory", module: "inventory", title: "Lots", statusKey: "status", exportable: true, searchPlaceholder: "Search SKU, lot, centre or seller",
 		columns: []domain.Column{col("sku", "SKU", "mono", 12), col("lotNo", "Lot", "mono", 13), col("nodeId", "Centre", "text", 10), col("qtyOnHand", "On hand", "number", 8),
 			col("qtyReserved", "Reserved", "number", 8), col("qtyAvailable", "Available", "number", 8), col("costPaid", "Unit cost paid", "text", 13),
 			col("unitCostUsdMinor", "Unit cost (USD)", "money", 10), col("expDate", "Expires", "date", 10), col("status", "Status", "status", 8)},
@@ -463,11 +470,11 @@ func inventoryResource() *staffResource {
 			}
 			return map[string]any{"costPaid": paid}
 		},
-		list: listPaged("/v1/lots", upInventory, func(q staffQuery, v url.Values) {
-			if q.Q != "" {
-				v.Set("sku", strings.ToUpper(q.Q))
-			}
-		}),
+		finds: true,
+		also: func(ctx context.Context, sc staffCtx, text string) []string {
+			return sc.names.orgIDsNamed(ctx, sc, text)
+		},
+		list:       listPaged("/v1/lots", upInventory, findByWords),
 		get:        getByPath("/v1/lots/", upInventory),
 		titleOf:    func(o jobj) string { return jstr(o, "sku") + " · " + jstr(o, "lotNo") },
 		subtitleOf: func(o jobj) string { return jstr(o, "nodeId") + " · bin " + jstr(o, "bin") },

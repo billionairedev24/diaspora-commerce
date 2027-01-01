@@ -1,5 +1,6 @@
 package com.afrotransact.inventory.adapter.in.web;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.util.List;
 import java.util.UUID;
 
@@ -49,8 +50,12 @@ class LotController {
                    @RequestParam(required = false) LotStatus status,
                    @RequestParam(required = false) String lotNo,
                    @RequestParam(defaultValue = "0") int page,
-                   @RequestParam(defaultValue = "50") int size) {
-        return LotPage.of(lots.search(new LotRepository.LotQuery(sku, nodeId, ownerOrg, status, lotNo, page, size)));
+                   @RequestParam(defaultValue = "50") int size,
+                   @RequestParam(required = false) String q,
+                   @RequestParam(required = false) String sort,
+                   @RequestParam(required = false) List<String> also) {
+        return LotPage.of(lots.search(new LotRepository.LotQuery(sku, nodeId, ownerOrg, status, lotNo, page, size,
+                TableQuery.of(q, sort, also))));
     }
 
     @Operation(summary = "Markdown list: sellable lots expiring within 60 (or 30) days, soonest first")

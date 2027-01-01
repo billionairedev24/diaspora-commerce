@@ -1,5 +1,6 @@
 package com.afrotransact.inventory.port;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -58,6 +59,12 @@ public interface LotRepository {
     Map<String, StockLevels> levelsByPosition();
 
     /** Filter for listing lots; null fields are ignored. */
-    record LotQuery(String sku, String nodeId, String ownerOrg, LotStatus status, String lotNo, int page, int size) {
+    record LotQuery(String sku, String nodeId, String ownerOrg, LotStatus status, String lotNo, int page, int size,
+                    TableQuery table) {
+
+        public LotQuery(String sku, String nodeId, String ownerOrg, LotStatus status, String lotNo, int page,
+                        int size) {
+            this(sku, nodeId, ownerOrg, status, lotNo, page, size, TableQuery.NONE);
+        }
     }
 }

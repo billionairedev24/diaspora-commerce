@@ -1,5 +1,6 @@
 package com.afrotransact.catalog.port;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -153,10 +154,16 @@ public interface ProductRepository {
     }
 
     /** Filter for listing products. Null fields are ignored. */
-    record ProductQuery(String ownerOrgId, ProductStatus status, String text, int page, int size, boolean heldForTax) {
+    record ProductQuery(String ownerOrgId, ProductStatus status, String text, int page, int size, boolean heldForTax,
+                        TableQuery table) {
 
         public ProductQuery(String ownerOrgId, ProductStatus status, String text, int page, int size) {
             this(ownerOrgId, status, text, page, size, false);
+        }
+
+        public ProductQuery(String ownerOrgId, ProductStatus status, String text, int page, int size,
+                            boolean heldForTax) {
+            this(ownerOrgId, status, text, page, size, heldForTax, TableQuery.NONE);
         }
     }
 

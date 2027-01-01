@@ -57,7 +57,7 @@ public class CatalogEndpointViews {
                 throw new ModuleApiException(400, "invalid-input", "Unknown product status " + status);
             }
         }
-        return tree(products.list(orgId, parsed, query, false, page, size));
+        return tree(products.list(orgId, parsed, query, false, page, size, null, null, null));
     }
 
     public Object product(String idOrAtin) {

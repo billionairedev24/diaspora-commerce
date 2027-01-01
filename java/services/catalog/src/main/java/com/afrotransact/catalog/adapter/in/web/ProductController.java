@@ -1,5 +1,7 @@
 package com.afrotransact.catalog.adapter.in.web;
 
+import java.util.List;
+import com.afrotransact.platform.web.table.TableQuery;
 import java.net.URI;
 import java.util.UUID;
 
@@ -83,8 +85,13 @@ class ProductController {
                              @RequestParam(required = false) String q,
                              @RequestParam(defaultValue = "false") boolean heldForTax,
                              @RequestParam(defaultValue = "0") int page,
-                             @RequestParam(defaultValue = "25") int size) {
-        PageView<Product> result = products.list(orgId, status, heldForTax, q, page, size);
+                             @RequestParam(defaultValue = "25") int size,
+                             @RequestParam(required = false) String sort,
+                             @RequestParam(required = false) String words,
+                             @RequestParam(required = false) List<String> also) {
+        // `words` searches every column of a table (and `also` the sellers behind a typed name); `q` is title or ATIN.
+        PageView<Product> result = products.list(orgId, status, heldForTax, q, TableQuery.of(words, sort, also), page,
+                size);
         return new ProductPageResponse(result.items().stream().map(ProductResponse::of).toList(), result.total(),
                 result.page(), result.size());
     }

@@ -64,7 +64,7 @@ class LotServiceImpl implements LotService {
     public Page<Lot> search(LotRepository.LotQuery q) {
         String owner = access.ownerFilter(q.ownerOrg());
         return lots.search(new LotRepository.LotQuery(upper(q.sku()), upper(q.nodeId()), owner, q.status(),
-                upper(q.lotNo()), Math.max(q.page(), 0), Math.clamp(q.size(), 1, 200)));
+                upper(q.lotNo()), Math.max(q.page(), 0), Math.clamp(q.size(), 1, 200), q.table()));
     }
 
     @Override

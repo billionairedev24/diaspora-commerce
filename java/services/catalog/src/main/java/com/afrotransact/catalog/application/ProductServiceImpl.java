@@ -1,5 +1,6 @@
 package com.afrotransact.catalog.application;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -166,6 +167,13 @@ class ProductServiceImpl implements ProductService {
     @Transactional(readOnly = true)
     public PageView<Product> list(String ownerOrgId, ProductStatus status, boolean heldForTax, String text, int page,
                                   int size) {
+        return list(ownerOrgId, status, heldForTax, text, TableQuery.NONE, page, size);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageView<Product> list(String ownerOrgId, ProductStatus status, boolean heldForTax, String text,
+                                  TableQuery table, int page, int size) {
         Actor actor = permissions.require(CatalogPermissions.WRITE);
         String org = isStaff(actor) ? blankToNull(ownerOrgId) : owners.ownerFor(actor).orgId();
         if (org == null) {
@@ -174,7 +182,7 @@ class ProductServiceImpl implements ProductService {
             access.requireForOrg(CatalogPermissions.WRITE, CatalogRelations.ORG_VIEW_PRODUCTS, org);
         }
         ProductRepository.ProductPage result = products.search(new ProductRepository.ProductQuery(org, status, text,
-                Math.max(page, 0), Math.clamp(size, 1, 100), heldForTax));
+                Math.max(page, 0), Math.clamp(size, 1, 100), heldForTax, table));
         return new PageView<>(result.items(), result.total(), result.page(), result.size());
     }
 

@@ -1,5 +1,6 @@
 package com.afrotransact.catalog.adapter.out.persistence;
 
+import com.afrotransact.platform.web.table.TableSql;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -360,6 +361,11 @@ class JdbcProductRepository implements ProductRepository {
                 .query(this::mapProduct).list());
     }
 
+    private static final String WORDS = "lower(concat_ws(' | ', atin, title, replace(product_type, '_', ' '), "
+            + "replace(status, '_', ' '), status))";
+    private static final Map<String, String> SORTS = Map.of("atin", "atin", "title", "lower(title)",
+            "productType", "product_type", "status", "status");
+
     @Override
     public ProductPage search(ProductQuery q) {
         StringBuilder where = new StringBuilder(" where 1 = 1");
@@ -382,10 +388,12 @@ class JdbcProductRepository implements ProductRepository {
             params.put("text", "%" + q.text().trim() + "%");
             params.put("raw", q.text().trim());
         }
+        where.append(TableSql.matching(q.table(), WORDS, List.of("owner_org"), params));
         long total = jdbc.sql("select count(*) from product" + where).params(params).query(Long.class).single();
         params.put("limit", q.size());
         params.put("offset", (long) q.page() * q.size());
-        List<Product> items = withVariants(jdbc.sql(SELECT + where + " order by created_at desc limit :limit offset :offset")
+        List<Product> items = withVariants(jdbc.sql(SELECT + where + " order by "
+                + TableSql.ordering(q.table(), SORTS, "created_at desc, id") + " limit :limit offset :offset")
                 .params(params).query(this::mapProduct).list());
         return new ProductPage(items, total, q.page(), q.size());
     }
