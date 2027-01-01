@@ -17,6 +17,7 @@ import (
 
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/carrier"
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/db"
+	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/dryrun"
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/geo"
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/orders"
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/plan"
@@ -84,6 +85,7 @@ type Session struct {
 	env      string
 	cards    map[string]*CardState
 	conns    map[string]db.Conn // v1-keycloak, v1-app, and each v2 schema by name
+	schemas  map[string]string  // v2 module -> its schema in the connected database
 	geo      geo.Checker
 	carrier  carrier.PickupPoints
 	geoURL   string
@@ -178,6 +180,7 @@ func (s *Session) ConnectV2(ctx context.Context, card V2Card) error {
 		}
 	}
 	var found []string
+	schemas := map[string]string{}
 	for _, name := range V2Schemas {
 		schema := strings.TrimSpace(card.Schemas[name])
 		if schema == "" {
@@ -189,6 +192,7 @@ func (s *Session) ConnectV2(ctx context.Context, card V2Card) error {
 			return s.cardFailed(CardV2, err)
 		}
 		opened[name] = conn
+		schemas[name] = schema
 		var one int64
 		if err := conn.Scalar(ctx, "select count(*) from "+probe[name], &one); err != nil {
 			closeAll()
@@ -196,6 +200,9 @@ func (s *Session) ConnectV2(ctx context.Context, card V2Card) error {
 		}
 		found = append(found, schema)
 	}
+	s.mu.Lock()
+	s.schemas = schemas
+	s.mu.Unlock()
 	return s.cardOK(CardV2, opened, card.Config.WithSchema("").Where(), []string{"schemas " + strings.Join(found, ", ")})
 }
 
@@ -493,6 +500,98 @@ func (s *Session) apply(ctx context.Context, step string, r stepRunner) error {
 	s.record(step+"-verify.txt", v.Text())
 	s.say("%s: applied; verify %s.", title(step), map[bool]string{true: "passed", false: fmt.Sprintf("found %d problems", len(v.Problems))}[v.OK()])
 	return nil
+}
+
+// ---- dry run ------------------------------------------------------------------------------------------------------
+
+// placeholderSeller stands in for a v1 store nobody has matched yet, so its orders can be seen in a dry run.
+const placeholderSeller = "org_dry_run_placeholder"
+
+// DryRun runs every step against v2 inside one transaction, reads the result back next to v1, and rolls it all back.
+func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
+	s.mu.Lock()
+	err := s.need(CardKeycloak, CardV1App, "identity", "orders", "payments", "catalog")
+	if err == nil && s.running != "" {
+		err = ErrBusy
+	}
+	if err != nil {
+		s.mu.Unlock()
+		return dryrun.Report{}, err
+	}
+	base, ok := s.conns["identity"].(db.Sandboxer)
+	keycloak, v1, saved, products, checker := s.conns[CardKeycloak], s.conns[CardV1App], s.sellers, s.products, s.geo
+	schemas := map[string]string{}
+	for name, schema := range s.schemas {
+		schemas[name] = schema
+	}
+	if !ok {
+		s.mu.Unlock()
+		return dryrun.Report{}, errors.New("this v2 connection cannot do a dry run")
+	}
+	s.running = "dry run"
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.running = ""
+		s.mu.Unlock()
+	}()
+	s.say("Dry run: running every step in one transaction that is rolled back ...")
+
+	box, err := base.Sandbox(ctx)
+	if err != nil {
+		return dryrun.Report{}, fmt.Errorf("dry run: %w", err)
+	}
+	defer func() { _ = box.Rollback(context.WithoutCancel(ctx)) }()
+	v2 := map[string]db.Conn{}
+	for name, schema := range schemas {
+		v2[name] = box.Schema(schema)
+	}
+
+	sellers := orders.Sellers{}
+	for store, sl := range saved {
+		sellers[store] = sl
+	}
+	found, err := orders.Suggest(ctx, v1, v2["seller"], nil)
+	if err != nil {
+		return dryrun.Report{}, fmt.Errorf("v1 stores: %w", err)
+	}
+	var unmatched []string
+	for _, f := range found {
+		if _, have := sellers[f.StoreID]; have {
+			continue
+		}
+		if f.House {
+			sellers[f.StoreID] = orders.Seller{OrgID: orders.RetailOrg, Name: "AfroTransact Retail", Fulfilment: "RETAIL_1P"}
+			continue
+		}
+		sellers[f.StoreID] = orders.Seller{OrgID: placeholderSeller, Name: "Your v2 seller (not matched yet)", Fulfilment: "SELLER_FULFILLED"}
+		unmatched = append(unmatched, f.StoreName)
+	}
+	roles, err := users.LoadRoleMap(filepath.Join(s.root, "tools", "migrate", "roles.v1.json"))
+	if err != nil {
+		return dryrun.Report{}, fmt.Errorf("roles: %w", err)
+	}
+	orgs := map[string]reviews.SellerOrg{}
+	for store, sl := range sellers {
+		orgs[store] = reviews.SellerOrg{OrgID: sl.OrgID, Name: sl.Name}
+	}
+	report, err := dryrun.Run(ctx, dryrun.Deps{Keycloak: keycloak, V1App: v1, V2: v2, Steps: []dryrun.Step{
+		{Name: "Users and addresses", Preview: users.New(users.Deps{Keycloak: keycloak, V1App: v1, Identity: v2["identity"],
+			Geo: checker, RoleMap: roles}).Preview},
+		{Name: "Orders, payments and refunds", Preview: orders.New(orders.Deps{V1: v1, Orders: v2["orders"],
+			Payments: v2["payments"], Identity: v2["identity"], Sellers: sellers}).Preview},
+		{Name: "Reviews", Preview: reviews.New(reviews.Deps{V1: v1, Catalog: v2["catalog"], Orders: v2["orders"],
+			Identity: v2["identity"], Sellers: orgs, Edited: products}).Preview},
+	}})
+	if err != nil {
+		s.say("Dry run: failed: %v", err)
+		return report, fmt.Errorf("dry run: %w", err)
+	}
+	if len(unmatched) > 0 && len(report.Steps) > 1 {
+		report.Steps[1].Skipped = append(report.Steps[1].Skipped, "Not matched to a v2 seller yet, shown with a placeholder: "+strings.Join(unmatched, ", "))
+	}
+	s.say("Dry run: done and rolled back; v2 is unchanged.")
+	return report, nil
 }
 
 // ---- sellers and products -----------------------------------------------------------------------------------------

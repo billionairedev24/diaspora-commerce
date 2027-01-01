@@ -59,6 +59,16 @@ func (sv *serverImpl) Handler() http.Handler {
 		reply(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 	mux.HandleFunc("POST /api/steps/{step}/{action}", sv.step)
+	mux.HandleFunc("POST /api/dry-run", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
+		defer cancel()
+		report, err := sv.s.DryRun(ctx)
+		if err != nil {
+			reply(w, http.StatusBadRequest, problem(err))
+			return
+		}
+		reply(w, http.StatusOK, report)
+	})
 	mux.HandleFunc("GET /api/sellers", sv.sellers)
 	mux.HandleFunc("PUT /api/sellers", sv.saveSellers)
 	mux.HandleFunc("GET /api/products", sv.products)

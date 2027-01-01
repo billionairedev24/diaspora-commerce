@@ -793,10 +793,14 @@ property is added. It moves the data straight from the v1 databases into v2's da
    - *v2 address check and pickup points* (optional): geo and carrier-gateway, through `kubectl port-forward` in UAT and
      production; without geo, addresses move unverified.
    Connection details are kept in the console's memory only: never written to a file, never shown again, gone when it stops.
-3. **Users** → Preview (counts and a table of every account and address: moves, skipped and why) → *Migrate N users* (type
+3. **Dry run** → every step runs against v2 inside one transaction and is rolled back, so nothing is saved. It shows,
+   schema by schema, each v2 column, the v1 column it comes from, up to five records side by side, v1 columns that are
+   not carried over, and every v1 table with its row count and what happens to it. A step that v2 would refuse shows the
+   database's error. Stores not matched yet are shown under a placeholder seller. Password hashes are never shown.
+4. **Users** → Preview (counts and a table of every account and address: moves, skipped and why) → *Migrate N users* (type
    the environment) → verified, read back from v2.
-4. **Sellers**: each v1 store with a dropdown of v2 sellers and pickup points, suggested by name and address. Save.
-5. **Orders** and 6. **Reviews** (match each reviewed product to its re-uploaded v2 product first): the same Preview →
+5. **Sellers**: each v1 store with a dropdown of v2 sellers and pickup points, suggested by name and address. Save.
+6. **Orders** and 7. **Reviews** (match each reviewed product to its re-uploaded v2 product first): the same Preview →
    Migrate → verified. Every step can be verified again or undone (type `undo <environment>`).
 
 What ran is kept in `.local/migrate/<environment>/` (previews, the exact SQL applied, verify results, sellers.json,

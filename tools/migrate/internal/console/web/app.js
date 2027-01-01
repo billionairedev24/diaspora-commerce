@@ -21,11 +21,12 @@ async function api(method, path, body) {
 
 const SCREENS = [
   { id: "connect", n: 1, title: "Connect" },
-  { id: "users", n: 2, title: "Users" },
-  { id: "sellers", n: 3, title: "Sellers" },
-  { id: "orders", n: 4, title: "Orders" },
-  { id: "reviews", n: 5, title: "Reviews" },
-  { id: "done", n: 6, title: "Done" },
+  { id: "dryrun", n: 2, title: "Dry run" },
+  { id: "users", n: 3, title: "Users" },
+  { id: "sellers", n: 4, title: "Sellers" },
+  { id: "orders", n: 5, title: "Orders" },
+  { id: "reviews", n: 6, title: "Reviews" },
+  { id: "done", n: 7, title: "Done" },
 ];
 const ENV_NAMES = { local: "Local", uat: "UAT", prod: "Production" };
 
@@ -45,7 +46,7 @@ function canOpen(id) {
   return id === "connect" || base;
 }
 function doneScreen(id) {
-  return { connect: connected("v1-keycloak") && connected("v1-app") && connected("v2"), users: verified("users"),
+  return { connect: connected("v1-keycloak") && connected("v1-app") && connected("v2"), dryrun: !!dry, users: verified("users"),
     sellers: (S.sellers || 0) > 0, orders: verified("orders"), reviews: verified("reviews"), done: false }[id];
 }
 
@@ -128,7 +129,7 @@ function renderConnect() {
       <p class="what">${c.what}</p>${c.fields()}
       <div class="row"><button class="primary" type="submit">Test and connect</button><button type="button" data-drop="${c.id}">Disconnect</button></div>
       <div class="status" data-status="${c.id}" hidden></div></form>`).join("")}</div>
-    ${nextBar(null, "users", "Next: Users", connected("v1-keycloak") && connected("v1-app") && connected("v2"))}`;
+    ${nextBar(null, "dryrun", "Next: Dry run", connected("v1-keycloak") && connected("v1-app") && connected("v2"))}`;
   updateConnect();
 }
 
@@ -144,7 +145,7 @@ function updateConnect() {
     else if (st.error) { box.hidden = false; box.className = "status bad"; box.textContent = st.error; }
     else if (!box.dataset.busy) { box.hidden = true; }
   }
-  const nextBtn = $('.next [data-go="users"]');
+  const nextBtn = $('.next [data-go="dryrun"]');
   if (nextBtn) nextBtn.disabled = !(connected("v1-keycloak") && connected("v1-app") && connected("v2"));
 }
 
@@ -232,6 +233,49 @@ function updateStep(step) {
   sigs[step] = sig;
   const panel = $("#panel");
   if (panel) panel.innerHTML = stepPanel(step);
+}
+
+// ---- 2. dry run ----------------------------------------------------------------------------------------------------
+
+let dry = null, dryBusy = false, dryError = "";
+const dryRec = {};
+const show = (v) => v === null || v === undefined ? `<span class="muted">empty</span>` : esc(typeof v === "object" ? JSON.stringify(v) : v);
+
+function renderDryRun() {
+  $("#screen").innerHTML = `<h2>Dry run: see it before you accept</h2>
+    <p class="lead">Every step runs against your v2 database inside one transaction, the result is read back next to your v1 rows, and everything is rolled back. <strong>Nothing is saved.</strong></p>
+    <div class="row"><button class="primary" id="runDry">Run the dry run</button></div><div id="dryBody"></div>${nextBar("connect", "users", "Next: Users", true)}`;
+  drawDry();
+}
+
+async function runDry() {
+  dryBusy = true; dryError = ""; dry = null; drawDry();
+  try { dry = await api("POST", "/api/dry-run"); } catch (e) { dryError = e.message; }
+  dryBusy = false; renderShell(); drawDry();
+}
+
+function drawDry() {
+  const body = $("#dryBody");
+  if (!body) return;
+  if (dryBusy) { body.innerHTML = `<div class="status">Running every step… nothing is being saved.</div>`; return; }
+  if (dryError) { body.innerHTML = `<div class="status bad">${esc(dryError)}</div>`; return; }
+  if (!dry) { body.innerHTML = `<div class="empty">Not run yet.</div>`; return; }
+  const steps = dry.steps.map((s) => `<div class="status ${s.error ? "bad" : "ok"}"><strong>${esc(s.name)}</strong>: ${s.error ? "would fail: " + esc(s.error) : "would run cleanly"}
+    <div class="stats">${(s.summary || []).map(stat).join("")}</div>${(s.skipped || []).length ? `<details><summary>${s.skipped.length} to read</summary><ul class="problems">${s.skipped.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}</div>`).join("");
+  const tables = dry.tables.map((t, i) => {
+    const samples = t.samples || [];
+    const n = Math.min(dryRec[i] || 0, Math.max(samples.length - 1, 0));
+    const r = samples[n];
+    return `<details class="card" ${t.added ? "open" : ""}><summary><strong>${esc(t.source || "built by the migration")} → ${esc(t.table)}</strong> · ${t.source ? `${t.sourceRows} in v1, ` : ""}${t.added} would be added</summary>
+      ${samples.length ? `<div class="filters">${samples.map((_, k) => `<button data-rec="${i}:${k}" class="${k === n ? "on" : ""}">Record ${k + 1}</button>`).join("")}</div>` : ""}
+      <div class="tablewrap"><table><thead><tr><th>v2 column</th><th>Comes from</th>${r ? "<th>v1 value</th><th>v2 value</th>" : ""}<th>Rows with a value</th></tr></thead><tbody>
+      ${t.columns.map((c) => `<tr><td><code>${esc(c.name)}</code></td><td>${(c.from || []).map((f) => `<code>${esc(f)}</code>`).join(", ")}${c.note ? `<div class="reason">${esc(c.note)}</div>` : ""}</td>
+        ${r ? `<td>${(c.from || []).map((f) => show(r.v1 ? r.v1[f] : null)).join("<br>")}</td><td>${show(r.v2[c.name])}</td>` : ""}<td>${t.added && c.filled >= 0 ? c.filled : ""}</td></tr>`).join("")}
+      </tbody></table></div>${(t.notCarried || []).length ? `<p class="hint">v1 columns not carried over: ${t.notCarried.map((c) => `<code>${esc(c)}</code>`).join(", ")}</p>` : ""}</details>`;
+  }).join("");
+  const v1 = `<h3 style="margin-top:20px">Every v1 table</h3><div class="tablewrap"><table><thead><tr><th>v1 table</th><th>Rows</th><th>What happens</th></tr></thead><tbody>
+    ${dry.v1Tables.map((t) => `<tr><td><code>${esc(t.table)}</code></td><td>${t.rows}</td><td>${t.rows && t.what.startsWith("NOT ") ? `<span class="chip warn">${esc(t.what)}</span>` : esc(t.what)}</td></tr>`).join("")}</tbody></table></div>`;
+  body.innerHTML = steps + `<h3 style="margin-top:20px">Schema by schema</h3>` + tables + v1;
 }
 
 // ---- 3. sellers ----------------------------------------------------------------------------------------------------
@@ -391,6 +435,8 @@ document.addEventListener("click", (e) => {
   else if (t.dataset.filter) { const [s, f] = t.dataset.filter.split(":"); filters[s] = f; updateStep(s); }
   else if (t.dataset.sql) showFile(`${t.dataset.sql}.sql`, `The SQL for ${STEP_TEXT[t.dataset.sql].title}`);
   else if (t.dataset.file) showFile(t.dataset.file);
+  else if (t.id === "runDry") runDry();
+  else if (t.dataset.rec) { const [i, n] = t.dataset.rec.split(":").map(Number); dryRec[i] = n; drawDry(); }
   else if (t.id === "saveSellers") saveSellers();
   else if (t.id === "saveProducts") saveProducts();
   else if (t.id === "sqlClose") $("#sqlview").close();
@@ -402,7 +448,7 @@ $("#env").addEventListener("change", async (e) => {
 });
 
 function renderScreen() {
-  ({ connect: renderConnect, users: () => renderStep("users", "connect", "sellers", "Next: Sellers"), sellers: renderSellers,
+  ({ connect: renderConnect, dryrun: renderDryRun, users: () => renderStep("users", "dryrun", "sellers", "Next: Sellers"), sellers: renderSellers,
     orders: () => renderStep("orders", "sellers", "reviews", "Next: Reviews"), reviews: () => renderStep("reviews", "orders", "done", "Next: Done"), done: renderDone })[screen]();
 }
 
