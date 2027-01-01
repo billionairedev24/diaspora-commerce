@@ -1,5 +1,6 @@
 package com.afrotransact.payments.adapter.in.web;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -187,8 +188,12 @@ class SettlementPayoutController {
     @GetMapping("/v1/payouts/requests")
     List<PayoutResponse> queue(@RequestParam(required = false) PayoutStatus status,
                                @RequestParam(required = false) String orgId,
-                               @RequestParam(defaultValue = "100") int limit) {
-        return payouts.queue(status, orgId, limit).stream().map(PayoutResponse::of).toList();
+                               @RequestParam(defaultValue = "100") int limit,
+                               @RequestParam(defaultValue = "0") int offset,
+                               @RequestParam(required = false) String q,
+                               @RequestParam(required = false) String sort,
+                               @RequestParam(required = false) List<String> also) {
+        return payouts.queue(status, orgId, TableQuery.of(q, sort, also), offset, limit).stream().map(PayoutResponse::of).toList();
     }
 
     @Operation(summary = "One payout request")

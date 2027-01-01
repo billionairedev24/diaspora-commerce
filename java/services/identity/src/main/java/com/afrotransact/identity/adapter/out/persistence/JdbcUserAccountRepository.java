@@ -1,5 +1,8 @@
 package com.afrotransact.identity.adapter.out.persistence;
 
+import java.util.Map;
+import com.afrotransact.platform.web.table.TableSql;
+import com.afrotransact.platform.web.table.TableQuery;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -123,12 +126,20 @@ class JdbcUserAccountRepository implements UserAccountRepository {
         return count(query, roleKey, null);
     }
 
+    private static final Map<String, String> SORTS = Map.of("name", "lower(u.first_name || ' ' || u.last_name)",
+            "email", "lower(u.email)", "status", "u.enabled");
+
     @Override
     public List<UserAccount> search(String query, String roleKey, String audience, int limit, int offset) {
-        return jdbc.sql("select * from user_account u" + WHERE + """
-                 order by lower(last_name), lower(first_name), id
-                 limit :limit offset :offset
-                """)
+        return sorted(query, roleKey, audience, TableQuery.NONE, limit, offset);
+    }
+
+    @Override
+    public List<UserAccount> sorted(String query, String roleKey, String audience, TableQuery table, int limit,
+                                    int offset) {
+        return jdbc.sql("select * from user_account u" + WHERE + " order by "
+                        + TableSql.ordering(table, SORTS, "lower(last_name), lower(first_name), id")
+                        + " limit :limit offset :offset")
                 .param("q", query)
                 .param("like", "%" + query.toLowerCase(Locale.ROOT) + "%")
                 .param("role", blankToNull(roleKey))

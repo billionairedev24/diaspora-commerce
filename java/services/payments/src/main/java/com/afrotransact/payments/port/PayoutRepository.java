@@ -1,5 +1,6 @@
 package com.afrotransact.payments.port;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -25,6 +26,10 @@ public interface PayoutRepository {
     Optional<PayoutRequest> lockByStripeId(String stripePayoutId);
 
     List<PayoutRequest> list(Optional<PayoutStatus> status, Optional<String> orgId, int limit);
+
+    /** {@link #list} for a table: the search words and column sort, and the rows from {@code offset}. */
+    List<PayoutRequest> find(Optional<PayoutStatus> status, Optional<String> orgId, TableQuery table, int offset,
+                             int limit);
 
     PayoutStats stats(Instant from, Instant to);
 

@@ -1,5 +1,6 @@
 package com.afrotransact.identity.application;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,6 +34,10 @@ public interface AccessAdminService {
 
     /** People search narrowed by role and audience ({@code staff}, {@code customers}; null or blank: everyone). */
     PageView<UserAccessView> users(String query, String roleKey, String audience, int page, int size);
+
+    /** {@link #users(String, String, String, int, int)} in the order a table asks for. */
+    PageView<UserAccessView> users(String query, String roleKey, String audience, TableQuery table, int page,
+                                   int size);
 
     UserAccessView user(UUID userId);
 

@@ -24,6 +24,6 @@ public class PayoutEndpointViews {
     }
 
     public Object requests(String orgId, int limit) {
-        return json.convertValue(payouts.queue(null, orgId, limit), Object.class);
+        return json.convertValue(payouts.queue(null, orgId, limit, 0, null, null, null), Object.class);
     }
 }

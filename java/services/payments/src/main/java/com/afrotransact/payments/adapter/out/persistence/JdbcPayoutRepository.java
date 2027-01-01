@@ -1,5 +1,8 @@
 package com.afrotransact.payments.adapter.out.persistence;
 
+import java.util.LinkedHashMap;
+import com.afrotransact.platform.web.table.TableSql;
+import com.afrotransact.platform.web.table.TableQuery;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -97,6 +100,32 @@ class JdbcPayoutRepository implements PayoutRepository {
             spec = spec.param("org", orgId.get());
         }
         return spec.query(JdbcPayoutRepository::row).list();
+    }
+
+    private static final String WORDS = "lower(concat_ws(' | ', replace(status, '_', ' '), status, hold_reason, "
+            + "failure_message, stripe_payout_id, search_money(amount_minor), search_day(requested_at)))";
+    private static final Map<String, String> SORTS = Map.of("amountMinor", "amount_minor", "requestedAt",
+            "requested_at", "holdReason", "lower(hold_reason)", "status", "status");
+
+    @Override
+    public List<PayoutRequest> find(Optional<PayoutStatus> status, Optional<String> orgId, TableQuery table,
+                                    int offset, int limit) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        StringBuilder sql = new StringBuilder("select * from payout_request where 1 = 1");
+        status.ifPresent(s -> {
+            sql.append(" and status = :status");
+            params.put("status", s.name());
+        });
+        orgId.ifPresent(o -> {
+            sql.append(" and org_id = :org");
+            params.put("org", o);
+        });
+        sql.append(TableSql.matching(table, WORDS, List.of("org_id", "requested_by"), params))
+                .append(" order by ").append(TableSql.ordering(table, SORTS, "requested_at desc, id"))
+                .append(" limit :limit offset :offset");
+        params.put("limit", limit);
+        params.put("offset", offset);
+        return jdbc.sql(sql.toString()).params(params).query(JdbcPayoutRepository::row).list();
     }
 
     @Override

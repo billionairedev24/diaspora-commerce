@@ -1,5 +1,6 @@
 package com.afrotransact.payments.application;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.Duration;
 import java.time.Clock;
 import java.time.Instant;
@@ -208,6 +209,13 @@ class PayoutServiceImpl implements PayoutService, PayoutLedger {
         access.queueReader(orgId);
         return payouts.list(Optional.ofNullable(status), Optional.ofNullable(orgId).filter(s -> !s.isBlank()),
                 Math.max(1, Math.min(limit, MAX_LIST)));
+    }
+
+    @Override
+    public List<PayoutRequest> queue(PayoutStatus status, String orgId, TableQuery table, int offset, int limit) {
+        access.queueReader(orgId);
+        return payouts.find(Optional.ofNullable(status), Optional.ofNullable(orgId).filter(s -> !s.isBlank()), table,
+                Math.max(0, offset), Math.max(1, Math.min(limit, MAX_LIST)));
     }
 
     @Override

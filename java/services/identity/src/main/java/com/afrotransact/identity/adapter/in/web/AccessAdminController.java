@@ -1,5 +1,6 @@
 package com.afrotransact.identity.adapter.in.web;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -82,8 +83,9 @@ class AccessAdminController {
                                    example = "platform.customer_support") String role,
                            @RequestParam(required = false) @Schema(description = "staff (holds a platform role) or "
                                    + "customers (holds none); omit for everyone", example = "staff") String audience,
-                           @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
-        PageView<UserAccessView> p = admin.users(q, role, audience, page, size);
+                           @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size,
+                           @RequestParam(required = false) String sort) {
+        PageView<UserAccessView> p = admin.users(q, role, audience, TableQuery.of(null, sort, null), page, size);
         return new UserPageResponse(p.items().stream().map(UserAccessResponse::of).toList(), p.page(), p.size(),
                 p.total());
     }

@@ -56,14 +56,14 @@ func peopleAndSellerIDs(ctx context.Context, sc staffCtx, text string) []string 
 	return append(peopleIDs(ctx, sc, text), sc.names.orgIDsNamed(ctx, sc, text)...)
 }
 
-// returnsPageMax is one less than the most tax-returns answers in one call: the extra row says there is another page.
-const returnsPageMax = 199
+// offsetPageMax is one less than the most tax-returns answers in one call: the extra row says there is another page.
+const offsetPageMax = 199
 
 // listByOffset calls an upstream that returns a bare array and takes limit and offset (the cursor is the offset).
 func listByOffset(path string, upstream func(staffCtx) staffUp) func(context.Context, staffCtx, staffQuery) (staffList, error) {
 	return func(ctx context.Context, sc staffCtx, q staffQuery) (staffList, error) {
 		offset, _ := strconv.Atoi(q.Cursor)
-		size := min(q.Size, returnsPageMax)
+		size := min(q.Size, offsetPageMax)
 		v := url.Values{"limit": {strconv.Itoa(size + 1)}, "offset": {strconv.Itoa(offset)}}
 		if q.Status != "" {
 			v.Set("status", q.Status)

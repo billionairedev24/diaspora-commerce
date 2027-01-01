@@ -156,6 +156,15 @@ class SettlementPayoutIT extends PaymentsIntegrationTest {
         TestSupport.as(TestSupport.FINANCE);
         JsonNode queue = ok(send("GET", "/v1/payouts/requests?status=REQUESTED&orgId=" + org, null, null));
         assertThat(queue.size()).isEqualTo(1);
+        // The table's search and sort are answered by the database: an amount as shown, or a typed store name's id.
+        String amount = String.format(Locale.ROOT, "%.2f", net / 100.0);
+        assertThat(ok(send("GET", "/v1/payouts/requests?orgId=" + org + "&q=requested+" + amount
+                + "&sort=amountMinor,desc", null, null)).toString()).contains(requestId);
+        assertThat(ok(send("GET", "/v1/payouts/requests?orgId=" + org + "&q=paid+" + amount, null, null)).size())
+                .isZero();
+        assertThat(ok(send("GET", "/v1/payouts/requests?q=mama+nkechi&also=" + org, null, null)).toString())
+                .contains(requestId);
+        assertThat(ok(send("GET", "/v1/payouts/requests?orgId=" + org + "&offset=1", null, null)).size()).isZero();
         assertThat(ok(send("POST", "/v1/payouts/requests/" + requestId + "/hold", Map.of("reason", "Check bank"),
                 null)).path("status").asString()).isEqualTo("HELD");
         assertThat(ok(send("POST", "/v1/payouts/requests/" + requestId + "/release", null, null)).path("status")

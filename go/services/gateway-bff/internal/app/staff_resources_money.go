@@ -133,13 +133,15 @@ func payoutsResource() *staffResource {
 			return sc.post(ctx, sc.up.Payments, "/v1/payouts/requests/"+url.PathEscape(jstr(o, "id"))+path, body(v), nil)
 		}
 	}
-	list := listLimited("/v1/payouts/requests", upPayments)
+	list := listByOffset("/v1/payouts/requests", upPayments)
 	return &staffResource{
 		key: "payouts", module: "payouts", title: "Payout requests", statusKey: "status", exportable: true,
 		columns: []domain.Column{col("sellerName", "Seller", "strong", 22), col("requestedByName", "Requested by", "text", 16), col("amountMinor", "Amount", "money", 12),
 			col("requestedAt", "Requested", "date", 12), col("holdReason", "Hold reason", "text", 20), col("status", "Status", "status", 14)},
 		facets: domain.StaffFacets("REQUESTED", "HELD", "IN_TRANSIT", "PAID", "FAILED"),
 		list:   list,
+		finds:  true,
+		also:   peopleAndSellerIDs,
 		names: []nameRef{sellerRef("orgId").named("sellerName"), personRef("requestedBy", "Requested by"), personRef("decidedBy", "Decided by"),
 			orderRef("orderId").inList("transfers"), orderRef("orderId").inList("balance.onHold")},
 		get: func(ctx context.Context, sc staffCtx, id string) (jobj, error) {

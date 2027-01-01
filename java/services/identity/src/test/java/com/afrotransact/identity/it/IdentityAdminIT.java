@@ -1,5 +1,9 @@
 package com.afrotransact.identity.it;
 
+import com.afrotransact.platform.web.table.TableQuery;
+import com.afrotransact.identity.port.UserAccountRepository;
+import java.util.Locale;
+import java.util.Comparator;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
@@ -97,6 +101,18 @@ class IdentityAdminIT {
 
     private static String reason() {
         return "{\"reason\":\"" + REASON + "\"}";
+    }
+
+    @Test
+    void peopleAreSortedByTheColumnTheTableAsksFor(@Autowired UserAccountRepository users) {
+        assertThat(emails(users, "email,desc")).isNotEmpty().isSortedAccordingTo(Comparator.reverseOrder());
+        assertThat(emails(users, "email,asc")).isSorted();
+        assertThat(emails(users, "nonsense;drop table user_account,asc")).isNotEmpty();
+    }
+
+    private static List<String> emails(UserAccountRepository users, String sort) {
+        return users.sorted("", null, null, TableQuery.of(null, sort, null), 100, 0).stream()
+                .map(u -> u.email().toLowerCase(Locale.ROOT)).toList();
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.afrotransact.identity.application;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -152,12 +153,21 @@ class AccessAdminServiceImpl implements AccessAdminService {
     @Override
     @Transactional(readOnly = true)
     public PageView<UserAccessView> users(String query, String roleKey, String audience, int page, int size) {
+        return users(query, roleKey, audience, TableQuery.NONE, page, size);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageView<UserAccessView> users(String query, String roleKey, String audience, TableQuery table, int page,
+                                          int size) {
         requirePeopleRead();
         int s = Math.max(1, Math.min(size, MAX_PAGE));
         int p = Math.max(0, page);
         String q = query == null ? "" : query.trim();
         String role = roleKey == null || roleKey.isBlank() ? null : roleKey.trim();
-        List<UserAccessView> items = users.search(q, role, audience, s, p * s).stream().map(this::view).toList();
+        List<UserAccount> found = table.sort().isEmpty() ? users.search(q, role, audience, s, p * s)
+                : users.sorted(q, role, audience, table, s, p * s);
+        List<UserAccessView> items = found.stream().map(this::view).toList();
         return new PageView<>(items, p, s, users.count(q, role, audience));
     }
 

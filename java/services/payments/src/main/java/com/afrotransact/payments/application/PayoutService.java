@@ -1,5 +1,6 @@
 package com.afrotransact.payments.application;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -21,6 +22,9 @@ public interface PayoutService {
     PayoutRequest request(PayoutCommand command, String idempotencyKey);
 
     List<PayoutRequest> queue(PayoutStatus status, String orgId, int limit);
+
+    /** The queue as a table reads it: searched and sorted by the database, from {@code offset}. */
+    List<PayoutRequest> queue(PayoutStatus status, String orgId, TableQuery table, int offset, int limit);
 
     /** {@code GET /v1/payouts/requests/stats}: totals for Finance's dashboard. */
     PayoutStats stats(Instant from, Instant to);

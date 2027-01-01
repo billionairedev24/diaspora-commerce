@@ -1,5 +1,6 @@
 package com.afrotransact.identity.port;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,4 +35,7 @@ public interface UserAccountRepository {
     List<UserAccount> search(String query, String roleKey, String audience, int limit, int offset);
 
     long count(String query, String roleKey, String audience);
+
+    /** The same people, ordered by the table's column sort. */
+    List<UserAccount> sorted(String query, String roleKey, String audience, TableQuery table, int limit, int offset);
 }
