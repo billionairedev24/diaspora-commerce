@@ -130,8 +130,13 @@ func (s *staffRecordsImpl) List(ctx context.Context, c *domain.Caller, name stri
 		if err != nil {
 			return domain.ResourcePage{}, err
 		}
+		more := list.next != nil
 		list.next = nil
-		return s.page(r, sc, q, list, sort, false), nil
+		p := s.page(r, sc, q, list, sort, false)
+		if list.total == nil {
+			p.HasNext = more // a service that does not count says whether one more row exists
+		}
+		return p, nil
 	}
 	// Search over every column and sort by any column: the BFF reads the table and pages it (page numbers).
 	rows, partial, err := s.cache.load(sc.me.ID, r.key, q.Status, func() ([]domain.Row, bool, error) {

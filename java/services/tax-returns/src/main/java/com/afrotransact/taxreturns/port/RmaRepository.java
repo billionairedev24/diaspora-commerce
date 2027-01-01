@@ -1,5 +1,6 @@
 package com.afrotransact.taxreturns.port;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +54,11 @@ public interface RmaRepository {
     List<Rma> pickupsToSchedule(int limit);
 
     /** Search filter; null fields are not filtered on. */
-    record Filter(String customerId, String sellerOrgId, UUID orderId, RmaStatus status, int limit) {
+    record Filter(String customerId, String sellerOrgId, UUID orderId, RmaStatus status, int limit, int offset,
+                  TableQuery table) {
+
+        public Filter(String customerId, String sellerOrgId, UUID orderId, RmaStatus status, int limit) {
+            this(customerId, sellerOrgId, orderId, status, limit, 0, TableQuery.NONE);
+        }
     }
 }

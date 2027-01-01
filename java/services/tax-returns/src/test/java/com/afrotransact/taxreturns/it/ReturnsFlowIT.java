@@ -1,5 +1,6 @@
 package com.afrotransact.taxreturns.it;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -228,6 +229,14 @@ class ReturnsFlowIT {
         actors.seller("org_b", "returns:manage");
         assertThat(returns.search(new ReturnSearch(null, null, RmaStatus.REQUESTED, 10)))
                 .extracting(Rma::id).contains(rma.id());
+        // The table's search box and column headers are answered by the database.
+        assertThat(returns.search(new ReturnSearch(null, null, null, 10, 0,
+                TableQuery.of("driver " + rma.number(), "estimateMinor,desc", null))))
+                .extracting(Rma::id).containsExactly(rma.id());
+        assertThat(returns.search(new ReturnSearch(null, null, null, 10, 1, TableQuery.of(rma.number(), null, null))))
+                .isEmpty();
+        assertThat(returns.search(new ReturnSearch(null, null, null, 10, 0,
+                TableQuery.of("nobody " + rma.number(), null, null)))).isEmpty();
         Rma approved = returns.approve(rma.id(), "Fine");
         assertThat(approved.status()).isEqualTo(RmaStatus.LABEL_ISSUED);
         assertThat(approved.handoverCode()).matches("\\d{6}");

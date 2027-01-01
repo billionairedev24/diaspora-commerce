@@ -1,5 +1,6 @@
 package com.afrotransact.taxreturns.adapter.out.persistence;
 
+import com.afrotransact.platform.web.table.TableSql;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -139,6 +140,13 @@ class JdbcRmaRepository implements RmaRepository {
                 .param("c", carrier).param("t", trackingNumber).query(this::map).optional();
     }
 
+    private static final String WORDS = "lower(concat_ws(' | ', number, order_number, replace(method, '_', ' '), "
+            + "replace(refund_state, '_', ' '), replace(status, '_', ' '), status, tracking_number, "
+            + "search_money(estimate_minor), search_day(created_at)))";
+    private static final Map<String, String> SORTS = Map.of("number", "number", "orderNumber", "order_number",
+            "method", "method", "refundState", "refund_state", "estimateMinor", "estimate_minor", "status", "status",
+            "createdAt", "created_at");
+
     @Override
     public List<Rma> search(Filter f) {
         StringBuilder sql = new StringBuilder("select * from rma where true");
@@ -159,8 +167,11 @@ class JdbcRmaRepository implements RmaRepository {
             sql.append(" and status = :status");
             params.put("status", f.status().name());
         }
-        sql.append(" order by created_at desc limit :limit");
+        sql.append(TableSql.matching(f.table(), WORDS, List.of("customer_id", "seller_org_id"), params));
+        sql.append(" order by ").append(TableSql.ordering(f.table(), SORTS, "created_at desc, id"))
+                .append(" limit :limit offset :offset");
         params.put("limit", f.limit());
+        params.put("offset", f.offset());
         return jdbc.sql(sql.toString()).params(params).query(this::map).list();
     }
 

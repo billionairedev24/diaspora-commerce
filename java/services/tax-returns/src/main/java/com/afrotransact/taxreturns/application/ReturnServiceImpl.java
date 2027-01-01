@@ -203,17 +203,21 @@ class ReturnServiceImpl implements ReturnService {
     public List<Rma> search(ReturnSearch q) {
         Actor a = access.current();
         int limit = q.limit() <= 0 || q.limit() > 200 ? 50 : q.limit();
+        int offset = Math.max(0, q.offset());
         if (a.type() == PrincipalType.CUSTOMER) {
-            return rmas.search(new RmaRepository.Filter(a.subject(), null, q.orderId(), q.status(), limit));
+            return rmas.search(new RmaRepository.Filter(a.subject(), null, q.orderId(), q.status(), limit, offset,
+                    q.table()));
         }
         if (access.isStaff(a)) {
             access.staff(TaxReturnsPermissions.RETURNS_MANAGE);
-            return rmas.search(new RmaRepository.Filter(null, q.sellerOrgId(), q.orderId(), q.status(), limit));
+            return rmas.search(new RmaRepository.Filter(null, q.sellerOrgId(), q.orderId(), q.status(), limit, offset,
+                    q.table()));
         }
         String org = a.orgId().orElseThrow(() -> new ForbiddenActionException("returns.no-organisation",
                 "Act for an organisation to see its returns"));
         access.orgOrStaff(TaxReturnsPermissions.RETURNS_MANAGE, org);
-        return rmas.search(new RmaRepository.Filter(null, org, q.orderId(), q.status(), limit));
+        return rmas.search(new RmaRepository.Filter(null, org, q.orderId(), q.status(), limit, offset,
+                    q.table()));
     }
 
     @Override

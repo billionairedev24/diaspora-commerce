@@ -1,5 +1,6 @@
 package com.afrotransact.taxreturns.adapter.in.web;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.util.List;
 import java.util.UUID;
 
@@ -72,8 +73,13 @@ class ReturnController {
     List<RmaResponse> search(@RequestParam(required = false) UUID orderId,
                              @RequestParam(required = false) RmaStatus status,
                              @RequestParam(required = false) String sellerOrgId,
-                             @RequestParam(defaultValue = "50") int limit) {
-        return returns.search(new ReturnSearch(sellerOrgId, orderId, status, limit)).stream().map(this::view).toList();
+                             @RequestParam(defaultValue = "50") int limit,
+                             @RequestParam(defaultValue = "0") int offset,
+                             @RequestParam(required = false) String q,
+                             @RequestParam(required = false) String sort,
+                             @RequestParam(required = false) List<String> also) {
+        return returns.search(new ReturnSearch(sellerOrgId, orderId, status, limit, offset,
+                        TableQuery.of(q, sort, also))).stream().map(this::view).toList();
     }
 
     @Operation(summary = "A return")

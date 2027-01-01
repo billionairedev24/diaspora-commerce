@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -53,4 +54,31 @@ func peopleIDs(ctx context.Context, sc staffCtx, text string) []string {
 // peopleAndSellerIDs is for tables that show both.
 func peopleAndSellerIDs(ctx context.Context, sc staffCtx, text string) []string {
 	return append(peopleIDs(ctx, sc, text), sc.names.orgIDsNamed(ctx, sc, text)...)
+}
+
+// returnsPageMax is one less than the most tax-returns answers in one call: the extra row says there is another page.
+const returnsPageMax = 199
+
+// listByOffset calls an upstream that returns a bare array and takes limit and offset (the cursor is the offset).
+func listByOffset(path string, upstream func(staffCtx) staffUp) func(context.Context, staffCtx, staffQuery) (staffList, error) {
+	return func(ctx context.Context, sc staffCtx, q staffQuery) (staffList, error) {
+		offset, _ := strconv.Atoi(q.Cursor)
+		size := min(q.Size, returnsPageMax)
+		v := url.Values{"limit": {strconv.Itoa(size + 1)}, "offset": {strconv.Itoa(offset)}}
+		if q.Status != "" {
+			v.Set("status", q.Status)
+		}
+		findParams(q, v)
+		var raw any
+		if err := sc.get(ctx, upstream(sc), path, v, &raw); err != nil {
+			return staffList{}, err
+		}
+		items := jpage(raw).items
+		out := staffList{items: items}
+		if len(items) > size {
+			next := strconv.Itoa(offset + size)
+			out = staffList{items: items[:size], next: &next}
+		}
+		return out, nil
+	}
 }
