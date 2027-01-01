@@ -16,8 +16,12 @@ begin
     exception when insufficient_privilege or undefined_file then
         raise notice 'pg_trgm is not available: audit search runs without its word index';
     end;
-    if exists (select 1 from pg_extension where extname = 'pg_trgm') then
+    -- The index is a speed-up, never a reason not to start: where the extension is missing, or installed in a schema
+    -- this module cannot see, search works without it.
+    begin
         create index audit_entry_words on audit_entry using gin (
             (lower(action || ' | ' || entity_type || ' | ' || entity_id || ' | ' || coalesce(summary, ''))) gin_trgm_ops);
-    end if;
+    exception when undefined_object then
+        raise notice 'gin_trgm_ops is not available: audit search runs without its word index';
+    end;
 end $$;
