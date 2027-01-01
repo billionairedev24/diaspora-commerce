@@ -45,5 +45,5 @@ extraEnv:
   TEMPORAL_TARGET: "temporal.temporal.svc.cluster.local:7233"
   # END module-env
 image:
-  tag: 676472478442ec3a8668b72c05430e18f1a201aa
-  digest: sha256:b7de0d455a549df76ac99a122fbf966ffb7cfa85ab45c450e8b0107c452a4ea2
+  tag: af39f0d18647d46c60b5879f40b429bddcfc416e
+  digest: sha256:ea69fe54a2c549970a8b5035807fa2f5a88af9c1c34537680e599aa5ea9eaeff
