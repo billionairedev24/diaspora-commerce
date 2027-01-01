@@ -1,6 +1,8 @@
 /* Utilities shared by every app that uses @afrotransact/ui (import once after the tokens). */
 .at-visually-hidden {
   position: absolute;
+  /* Held at the start edge: an absolute box escapes a sideways-scrolling table and, left where the text was, stretched the page on phones. */
+  inset-inline-start: 0;
   width: 1px;
   height: 1px;
   padding: 0;
@@ -9,6 +11,10 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+.sr-only {
+  inset-inline-start: 0;
 }
 
 .at-skip-link {
