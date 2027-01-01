@@ -223,7 +223,9 @@ function renderStep(step, prev, next, nextLabel) {
   $("#screen").innerHTML = `<h2>${STEP_TEXT[step].title}</h2><p class="lead">${STEP_TEXT[step].lead}</p>
     ${step === "reviews" ? `<div class="card" id="matching"><header><h3>Match products</h3><span class="chip" id="matchChip"></span></header><div id="matchBody" class="muted">Loading…</div></div><h3 style="margin-top:24px">Migrate the reviews</h3>` : ""}
     ${step === "orders" && !(S.sellers > 0) ? `<div class="status warn">Match the v1 stores to v2 sellers first (Sellers).</div>` : ""}
-    <div id="panel">${stepPanel(step)}</div>${nextBar(prev, next, nextLabel, true)}`;
+    <div id="panel">${stepPanel(step)}</div>${step === "orders" ? `<div class="card" style="margin-top:24px"><header><h3>Check against Stripe</h3></header>
+      <p class="what">In the Stripe dashboard open Payments, press Export, choose all time and all columns, then pick the file here. Every successful payment is accounted for. The file stays on this computer.</p>
+      <input type="file" id="stripeFile" accept=".csv,text/csv"><div id="stripeBody"></div></div>` : ""}${nextBar(prev, next, nextLabel, true)}`;
   sigs[step] = stepSig(step);
   if (step === "reviews") loadProducts();
 }
@@ -278,6 +280,20 @@ function drawDry() {
     ${dry.v1Tables.map((t) => `<tr><td><code>${esc(t.table)}</code></td><td>${t.rows}</td><td>${t.rows && t.what.startsWith("NOT ") ? `<span class="chip warn">${esc(t.what)}</span>` : esc(t.what)}</td></tr>`).join("")}</tbody></table></div>`;
   body.innerHTML = steps + `<h3 style="margin-top:20px">Schema by schema</h3>` + tables + v1;
 }
+
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "stripeFile" || !e.target.files.length) return;
+  const body = $("#stripeBody");
+  body.innerHTML = `<div class="status">Checking…</div>`;
+  try {
+    const r = await api("POST", "/api/stripe-check", { csv: await e.target.files[0].text() });
+    body.innerHTML = `<div class="stats">${[["Paid in Stripe", `${r.stripe} (${r.payments} payments)`], ["Moving to v2", r.moving], ["Not accounted for", r.missing]].map(([l, v]) => stat({ label: l, value: v })).join("")}</div>
+      <div class="tablewrap"><table><thead><tr><th>Stripe payment</th><th>Date</th><th>Amount</th><th>v1 order</th><th>What happens</th></tr></thead><tbody>
+      ${(r.lines || []).map((l) => `<tr><td><code>${esc(l.stripe)}</code></td><td>${esc(l.created)}</td><td>${esc(l.amount)}</td><td>${esc(l.order)}</td><td>${l.what === "moves" ? "moves" : `<span class="chip warn">${esc(l.what)}</span>`}</td></tr>`).join("")}</tbody></table></div>
+      ${(r.notInStripe || []).length ? `<p class="hint">Orders that move but have no payment in this export: ${r.notInStripe.map(esc).join(", ")}</p>` : ""}`;
+  } catch (err) { body.innerHTML = `<div class="status bad">${esc(err.message)}</div>`; }
+  e.target.value = "";
+});
 
 // ---- 3. sellers ----------------------------------------------------------------------------------------------------
 

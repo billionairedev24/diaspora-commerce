@@ -614,6 +614,27 @@ func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
 	return report, nil
 }
 
+// StripeCheck accounts for every successful payment of a Stripe export against the orders that would move. The file is
+// read in memory and not kept.
+func (s *Session) StripeCheck(ctx context.Context, file string) (orders.Reconciliation, error) {
+	charges, err := orders.ReadStripeCSV(file)
+	if err != nil {
+		return orders.Reconciliation{}, fmt.Errorf("stripe export: %w", err)
+	}
+	s.mu.Lock()
+	importer, err := s.ordersImporter()
+	s.mu.Unlock()
+	if err != nil {
+		return orders.Reconciliation{}, err
+	}
+	out, err := importer.Reconcile(ctx, charges)
+	if err != nil {
+		return orders.Reconciliation{}, fmt.Errorf("stripe check: %w", err)
+	}
+	s.say("Stripe check: %d payments, %s in Stripe, %s moving.", out.Payments, out.Stripe, out.Moving)
+	return out, nil
+}
+
 // ---- sellers and products -----------------------------------------------------------------------------------------
 
 // matchStores matches every v1 store to the v2 seller it just became, keeping any match the operator already made.

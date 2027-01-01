@@ -46,6 +46,8 @@ type Importer interface {
 	Preview(ctx context.Context) (plan.Preview, error)
 	// Verify reads the imported orders and payments back from v2 and compares them with v1, money to the cent.
 	Verify(ctx context.Context) (plan.Verification, error)
+	// Reconcile accounts for Stripe's successful payments: which move, and why each other one does not.
+	Reconcile(ctx context.Context, charges []Charge) (Reconciliation, error)
 	// Undo removes orders/shipments/lines/payments/refunds whose id is a v1 id; needs only V1, Orders, Payments.
 	Undo(ctx context.Context) (string, error)
 }

@@ -69,6 +69,22 @@ func (sv *serverImpl) Handler() http.Handler {
 		}
 		reply(w, http.StatusOK, report)
 	})
+	mux.HandleFunc("POST /api/stripe-check", func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			CSV string `json:"csv"`
+		}
+		if !decode(w, r, &b) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
+		defer cancel()
+		out, err := sv.s.StripeCheck(ctx, b.CSV)
+		if err != nil {
+			reply(w, http.StatusBadRequest, problem(err))
+			return
+		}
+		reply(w, http.StatusOK, out)
+	})
 	mux.HandleFunc("GET /api/sellers", sv.sellers)
 	mux.HandleFunc("PUT /api/sellers", sv.saveSellers)
 	mux.HandleFunc("GET /api/products", sv.products)
