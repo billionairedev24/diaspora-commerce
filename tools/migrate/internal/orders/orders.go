@@ -188,6 +188,22 @@ func (m *importerImpl) Preview(ctx context.Context) (plan.Preview, error) {
 	return buildPreview(in, results, m.d.Sellers, fee), nil
 }
 
+// usersFirst says plainly when orders wait only because their buyers have not been imported: an order needs its
+// customer in v2, so the Users step comes first.
+func usersFirst(in loaded) []string {
+	waiting := 0
+	for _, o := range in.rows {
+		if _, ok := in.customers[o.BuyerID]; !ok && o.BuyerID != "" {
+			waiting++
+		}
+	}
+	if waiting == 0 {
+		return nil
+	}
+	return []string{fmt.Sprintf("Run the Users step first: the buyers of %d of %d v1 orders are not in v2 yet. "+
+		"Nothing is lost; preview again after it and those orders can move.", waiting, len(in.rows))}
+}
+
 // buildPreview is the summary, one row per v1 order, and the two batches (v2 orders, then v2 payments).
 func buildPreview(in loaded, results []result, sellers Sellers, fee string) plan.Preview {
 	orders := moved(results)
@@ -239,7 +255,7 @@ func buildPreview(in loaded, results []result, sellers Sellers, fee string) plan
 			{Label: "to read before cut-over", Value: fmt.Sprintf("%d orders", noted), Tone: tone(noted, "warn")},
 		},
 		Columns: []string{"Number", "Customer", "Status", "Total", "Seller(s)", "Lines"},
-		Notes:   skipReasons(results),
+		Notes:   append(usersFirst(in), skipReasons(results)...),
 		Batches: []plan.Batch{
 			{Target: "orders", Statements: orderStatements(orders)},
 			{Target: "payments", Statements: paymentStatements(orders, fee)},
