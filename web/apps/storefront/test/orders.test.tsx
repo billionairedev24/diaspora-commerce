@@ -89,9 +89,11 @@ describe('Your orders in the flat account language (mock BFF)', () => {
     const user = userEvent.setup();
     renderWithProviders(<OrdersView />);
     await screen.findAllByTestId('order');
-    await user.selectOptions(screen.getByTestId('orders-range'), 'y2024');
+    // The oldest year the list offers (it moves every 1 January), which holds none of the demo orders.
+    const year = new Date().getFullYear() - 2;
+    await user.selectOptions(screen.getByTestId('orders-range'), `y${year}`);
     const empty = await screen.findByTestId('orders-empty');
-    expect(empty).toHaveTextContent('You have not placed any orders in 2024.');
+    expect(empty).toHaveTextContent(`You have not placed any orders in ${year}.`);
     expect(within(empty).getByRole('link', { name: 'Keep shopping' })).toHaveAttribute('href', '/');
     await user.click(within(empty).getByRole('button', { name: 'Change the time range' }));
     expect(screen.getByTestId('orders-range')).toHaveFocus();
