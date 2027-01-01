@@ -72,6 +72,8 @@ func TestDocumentPurposeRules(t *testing.T) {
 		{domain.PurposeCareerResume, domain.ContentTypePDF, 5 << 20},
 		{domain.PurposeExport, domain.ContentTypeCSV, 50 << 20},
 		{domain.PurposeExport, domain.ContentTypeXLSX, 1 << 20},
+		// Every format the staff console offers: a table or a report as PDF is stored like the others.
+		{domain.PurposeExport, domain.ContentTypePDF, 1 << 20},
 	}
 	for _, c := range ok {
 		if err := domain.CheckDeclared(c.p, "f", c.ct, c.size); err != nil {
@@ -87,7 +89,7 @@ func TestDocumentPurposeRules(t *testing.T) {
 		{domain.PurposePurchaseOrder, domain.ContentTypePDF, 10<<20 + 1},
 		{domain.PurposeCareerResume, domain.ContentTypePDF, 5<<20 + 1},
 		{domain.PurposeCareerResume, "application/msword", 1000},
-		{domain.PurposeExport, domain.ContentTypePDF, 1000},
+		{domain.PurposeExport, "image/png", 1000},
 		{domain.PurposeExport, domain.ContentTypeCSV, 50<<20 + 1},
 	}
 	for _, c := range bad {

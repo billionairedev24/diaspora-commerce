@@ -6,7 +6,7 @@ info:
     Direct uploads for product images (UploadThing), storefront media, driver proof-of-delivery photos, return
     photos and KYC documents (private, object-locked bucket on the primary cloud), plus private documents:
     retail purchase orders (PDF ≤ 10 MB), inbound shipping documents (PDF or image ≤ 15 MB), job applicants'
-    résumés (PDF ≤ 5 MB) and staff exports (CSV or XLSX ≤ 50 MB). Flow: `POST /v1/uploads`
+    résumés (PDF ≤ 5 MB) and staff exports (CSV, XLSX or PDF ≤ 50 MB). Flow: `POST /v1/uploads`
     returns a short-lived upload URL; the client PUTs the file straight to storage (as multipart/form-data in
     `upload.formField` when it is set, which UploadThing requires); `POST /v1/assets/{id}/complete` makes the service
     read the object back, detect its real type, measure it and apply the purpose rules (type, size, minimum edge,

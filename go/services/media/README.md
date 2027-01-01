@@ -81,7 +81,7 @@ concurrent completions publish once. Tests use fakes and httptest servers: Uploa
 | `purchase-order` | private bucket | long-lived signed URLs; staff, `retail-service`, `gateway-bff` | PDF ≤ 10 MB |
 | `shipping-document` | private bucket | long-lived signed URLs; staff, `retail-service`, `gateway-bff` | PDF or JPG/PNG/WebP ≤ 15 MB |
 | `career-resume` | private bucket | long-lived signed URLs; the applicant, staff, `retail-service`, `gateway-bff` (guests) | PDF ≤ 5 MB |
-| `export` | private bucket | long-lived signed URLs; staff, `retail-service`, `gateway-bff` | CSV or XLSX ≤ 50 MB |
+| `export` | private bucket | long-lived signed URLs; staff, `retail-service`, `gateway-bff` | CSV, XLSX or PDF ≤ 50 MB |
 
 The real type is checked on completion for every purpose: CSV must sniff as plain text (HTML, scripts and binaries
 declared as CSV are rejected) and XLSX must be a ZIP package with `[Content_Types].xml` and `xl/workbook.xml` (read

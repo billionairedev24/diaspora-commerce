@@ -23,7 +23,7 @@ const (
 	PurposePurchaseOrder    Purpose = "purchase-order"    // retail PO PDF e-mailed to suppliers, private
 	PurposeShippingDocument Purpose = "shipping-document" // inbound shipment papers (ASN, bill of lading …), private
 	PurposeCareerResume     Purpose = "career-resume"     // job applicants' résumés, private
-	PurposeExport           Purpose = "export"            // staff CSV / XLSX exports, private
+	PurposeExport           Purpose = "export"            // staff CSV / XLSX / PDF exports, private
 )
 
 // Content types beyond images.
@@ -141,7 +141,7 @@ func RulesFor(p Purpose) (Rules, error) {
 		return Rules{MaxBytes: 5 << 20, ContentTypes: []string{ContentTypePDF}, ServiceClients: documentClients(),
 			LongLinks: true}, nil
 	case PurposeExport:
-		return Rules{MaxBytes: 50 << 20, ContentTypes: []string{ContentTypeCSV, ContentTypeXLSX},
+		return Rules{MaxBytes: 50 << 20, ContentTypes: []string{ContentTypeCSV, ContentTypeXLSX, ContentTypePDF},
 			ServiceClients: documentClients(), StaffOnly: true, LongLinks: true}, nil
 	default:
 		return Rules{}, fmt.Errorf("%w: unknown purpose %q", ErrRejected, p)

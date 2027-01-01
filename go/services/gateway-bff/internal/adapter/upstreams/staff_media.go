@@ -16,7 +16,7 @@ import (
 // for a direct upload URL, PUT the file to storage, POST /v1/assets/{id}/complete, then GET /v1/assets/{id} for a
 // fresh signed URL on every download (media signs for 5 minutes; the BFF enforces the 24-hour link lifetime).
 //
-// Media's "export" purpose takes CSV and XLSX up to 50 MB for staff callers and the gateway-bff service client; the
+// Media's "export" purpose takes CSV, XLSX and PDF up to 50 MB for staff callers and the gateway-bff service client; the
 // dev, uat and prod configs use this store, APP_ENV=local keeps the BFF's own file store (exportfiles).
 type mediaExportsImpl struct {
 	c       httpclient.Client
