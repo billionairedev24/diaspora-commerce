@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertsScreen, PreferencesScreen } from '@afrotransact/account';
+import { BUSINESS_TIME_ZONE } from '@afrotransact/i18n';
 import { useRouter } from 'next/navigation';
 
 import { SettingsPage } from './SettingsShell';
@@ -19,7 +20,7 @@ export function LanguageSettingsView() {
   const router = useRouter();
   return (
     <SettingsPage section="language">
-      <PreferencesScreen heading={false} showDensity onLanguageChanged={() => router.refresh()} />
+      <PreferencesScreen heading={false} showDensity defaultTimeZone={BUSINESS_TIME_ZONE} onLanguageChanged={() => router.refresh()} />
     </SettingsPage>
   );
 }

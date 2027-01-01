@@ -162,7 +162,7 @@ class JdbcPayoutRepository implements PayoutRepository {
                 """)
                 .query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
         List<PayoutStats.Day> days = jdbc.sql("""
-                select (requested_at at time zone 'UTC')::date as day, sum(amount_minor) as amount from payout_request
+                select (requested_at at time zone 'America/Chicago')::date as day, sum(amount_minor) as amount from payout_request
                 where requested_at >= :from and requested_at <= :to and status <> 'FAILED' group by 1 order by 1
                 """)
                 .param("from", Sql.ts(from)).param("to", Sql.ts(to))

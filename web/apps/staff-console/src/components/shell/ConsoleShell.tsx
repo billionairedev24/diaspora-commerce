@@ -2,6 +2,7 @@
 
 import { AccountFormatPreferences, accountSectionOf, SessionSignedOutLanding } from '@afrotransact/account';
 import { isApiError, sessionEndReasonOf, staffQueries, type StaffSession } from '@afrotransact/api-client';
+import { BUSINESS_TIME_ZONE } from '@afrotransact/i18n';
 import { BackofficeFrame, Button, type NavLoop, useNavLoop } from '@afrotransact/ui';
 import { HourglassMedium, SignOut, WarningCircle } from '@phosphor-icons/react/ssr';
 import { useQuery } from '@tanstack/react-query';
@@ -336,7 +337,7 @@ function ConsoleShellContent({ children }: { children: ReactNode }) {
       >
         <main id="main" tabIndex={-1} className="flex min-w-0 flex-col gap-(--at-page-gap-header) px-4 pt-6 pb-24 outline-none sm:px-8">
           {canOpen ? (
-            <AccountFormatPreferences apply={setFormatPreferences}>{children}</AccountFormatPreferences>
+            <AccountFormatPreferences apply={setFormatPreferences} defaultTimeZone={BUSINESS_TIME_ZONE}>{children}</AccountFormatPreferences>
           ) : (
             <>
               <NoAccess roles={session.roleLabel} />

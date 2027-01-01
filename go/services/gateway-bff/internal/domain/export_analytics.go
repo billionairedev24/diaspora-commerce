@@ -253,7 +253,7 @@ func (a *exportAnalyzerImpl) Add(cells []any) {
 	}
 	if a.date >= 0 {
 		if t, ok := ParseCellTime(textOf(cell(a.date))); ok {
-			day := t.UTC().Format("2006-01-02")
+			day := t.In(BusinessZone).Format("2006-01-02")
 			a.cntDay[day]++
 			if hasAmount {
 				a.byDay[day] += amount

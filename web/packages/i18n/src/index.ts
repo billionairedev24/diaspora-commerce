@@ -264,6 +264,14 @@ export function numberTag(style: NumberStyle | undefined, fallback: string): str
   return style && style !== 'AUTO' ? NUMBER_TAGS[style] : fallback;
 }
 
+/** The business clock of the back offices: times and "today" read in Central time unless a person chose another zone. */
+export const BUSINESS_TIME_ZONE = 'America/Chicago';
+
+/** The business day (YYYY-MM-DD) of an instant. */
+export function businessDay(at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: BUSINESS_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+
 /** The time zone when it is a valid IANA zone, else undefined (the device's zone). */
 export function validZone(tz: string | null | undefined): string | undefined {
   if (!tz) return undefined;

@@ -224,6 +224,7 @@
   "prefs.language": "Language",
   "prefs.languageHelp": "Pages and messages from AfroTransact use this language.",
   "prefs.timeZone": "Time zone",
+  "prefs.timeZoneBusiness": "Business time ({zone})",
   "prefs.timeZoneDevice": "Use this device's time zone ({zone})",
   "prefs.timeZoneHelp": "Dates and times, and quiet hours for alerts.",
   "prefs.dateFormat": "Date format",

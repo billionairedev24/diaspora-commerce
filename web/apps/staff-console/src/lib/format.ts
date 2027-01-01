@@ -2,7 +2,7 @@
    Intl tag from the locale (en-US, fr-FR, es-US, ar, yo-NG) before any page renders. Back-office data loads in the
    browser after the session check, so these run client side. */
 
-import { formatDateParts, type FormatPreferences, numberTag, validZone } from '@afrotransact/i18n';
+import { BUSINESS_TIME_ZONE, formatDateParts, type FormatPreferences, numberTag, validZone } from '@afrotransact/i18n';
 
 let tag = 'en-US';
 let prefs: FormatPreferences = {};
@@ -19,8 +19,7 @@ export function setFormatPreferences(next: FormatPreferences): void {
 
 const numTag = () => numberTag(prefs.numberFormat, tag);
 const zoned = (o: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions => {
-  const tz = validZone(prefs.timeZone);
-  return tz ? { ...o, timeZone: tz } : o;
+  return { ...o, timeZone: validZone(prefs.timeZone) ?? BUSINESS_TIME_ZONE };
 };
 const dateText = (d: Date, o: Intl.DateTimeFormatOptions) => formatDateParts(d, tag, zoned(o), prefs.dateFormat ?? 'AUTO');
 
@@ -47,7 +46,7 @@ export function dollars(major: number): string {
 
 export function shortDate(iso: string | null | undefined): string {
   if (!iso) return '—';
-  const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
+  const d = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
   if (Number.isNaN(d.getTime())) return iso;
   return dateText(d, { month: 'short', day: 'numeric', year: 'numeric' });
 }

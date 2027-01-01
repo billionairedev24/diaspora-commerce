@@ -2,6 +2,7 @@
 
 import { AccountFormatPreferences, accountSectionOf, SessionSignedOutLanding } from '@afrotransact/account';
 import { isApiError, type ModuleKey, type OnboardingStatus, sellerKeys, sellerQueries, type SellerSession, sessionEndReasonOf } from '@afrotransact/api-client';
+import { BUSINESS_TIME_ZONE } from '@afrotransact/i18n';
 import { BackofficeFrame, Button, useNavLoop, useToast } from '@afrotransact/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter } from 'next/navigation';
@@ -279,7 +280,7 @@ function PortalShellContent({ children }: { children: ReactNode }) {
         <Header session={session} />
         {accountPage ? (
           <main id="main" tabIndex={-1} className="px-4 pt-6 pb-12 outline-none sm:px-8">
-            <AccountFormatPreferences apply={setFormatPreferences}>{children}</AccountFormatPreferences>
+            <AccountFormatPreferences apply={setFormatPreferences} defaultTimeZone={BUSINESS_TIME_ZONE}>{children}</AccountFormatPreferences>
           </main>
         ) : (
           <NoOrganisation />
@@ -309,7 +310,7 @@ function PortalShellContent({ children }: { children: ReactNode }) {
           {needsOnboarding || leaveTo ? (
             <ShellLoading label={t('sc.portalShell.loadingYourBackOffice')} onRetry={() => window.location.reload()} />
           ) : canOpen ? (
-            <AccountFormatPreferences apply={setFormatPreferences}>{children}</AccountFormatPreferences>
+            <AccountFormatPreferences apply={setFormatPreferences} defaultTimeZone={BUSINESS_TIME_ZONE}>{children}</AccountFormatPreferences>
           ) : (
             <NoAccess role={session.activeOrg.roleLabel} />
           )}

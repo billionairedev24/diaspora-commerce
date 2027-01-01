@@ -33,7 +33,7 @@ function zones(): string[] {
   }
 }
 
-function PreferencesForm({ data, showDensity, onLanguageChanged }: { data: AccountPreferences; showDensity: boolean; onLanguageChanged?: (locale: Locale) => void }) {
+function PreferencesForm({ data, showDensity, onLanguageChanged, defaultTimeZone }: { data: AccountPreferences; showDensity: boolean; onLanguageChanged?: (locale: Locale) => void; defaultTimeZone?: string }) {
   const t = useAccountT();
   const { api } = useAccountEnv();
   const { locale: uiLocale } = useI18n();
@@ -46,8 +46,9 @@ function PreferencesForm({ data, showDensity, onLanguageChanged }: { data: Accou
   const [density, setDensity] = useState(data.tableDensity);
   const [error, setError] = useState<string | null>(null);
   const device = useMemo(deviceZone, []);
-  const zoneOptions = useMemo(() => [{ value: '', label: t('prefs.timeZoneDevice', { zone: device }) }, ...zones().map((z) => ({ value: z, label: z.replace(/_/g, ' ') }))], [t, device]);
-  const formatters = (d: AccountPreferences['dateFormat'], n: AccountPreferences['numberFormat']) => createFormatters(language, { timeZone: zone || null, dateFormat: d, numberFormat: n });
+  const noChoice = defaultTimeZone ? t('prefs.timeZoneBusiness', { zone: defaultTimeZone.replace(/_/g, ' ') }) : t('prefs.timeZoneDevice', { zone: device });
+  const zoneOptions = useMemo(() => [{ value: '', label: noChoice }, ...zones().map((z) => ({ value: z, label: z.replace(/_/g, ' ') }))], [noChoice]);
+  const formatters = (d: AccountPreferences['dateFormat'], n: AccountPreferences['numberFormat']) => createFormatters(language, { timeZone: zone || defaultTimeZone || null, dateFormat: d, numberFormat: n });
   const dirty = language !== languageOf(data) || zone !== (data.timeZone ?? '') || date !== data.dateFormat || num !== data.numberFormat || (showDensity && density !== data.tableDensity);
   // A saved date or number style re-mounts the pages (so every figure re-formats): the cached mutation keeps "Saved" on screen.
   const saved = useMutationState({ filters: { mutationKey: SAVE_KEY, status: 'success' } }).length > 0;
@@ -121,7 +122,7 @@ function PreferencesForm({ data, showDensity, onLanguageChanged }: { data: Accou
 }
 
 /** Preferences: language, time zone, date and number format, and (back offices) the default table density. */
-export function PreferencesScreen({ showDensity, onLanguageChanged, heading = true }: { showDensity: boolean; onLanguageChanged?: (locale: Locale) => void; heading?: boolean }) {
+export function PreferencesScreen({ showDensity, onLanguageChanged, heading = true, defaultTimeZone }: { showDensity: boolean; onLanguageChanged?: (locale: Locale) => void; heading?: boolean; defaultTimeZone?: string }) {
   const t = useAccountT();
   const { api } = useAccountEnv();
   const q = useQuery(settingsQueries.preferences(api));
@@ -130,7 +131,7 @@ export function PreferencesScreen({ showDensity, onLanguageChanged, heading = tr
       {heading ? <PageHead title={t('prefs.title')} lead={t('prefs.lead')} /> : null}
       {q.isPending ? <Loading height={320} /> : null}
       {q.isError ? <LoadError onRetry={() => void q.refetch()} /> : null}
-      {q.data ? <PreferencesForm data={q.data} showDensity={showDensity} onLanguageChanged={onLanguageChanged} /> : null}
+      {q.data ? <PreferencesForm data={q.data} showDensity={showDensity} onLanguageChanged={onLanguageChanged} defaultTimeZone={defaultTimeZone} /> : null}
     </div>
   );
 }
@@ -140,7 +141,7 @@ export function PreferencesScreen({ showDensity, onLanguageChanged, heading = tr
  * and keeps the default table density in step. `apply` hands them to an app's own formatting module before the pages
  * render; the pages re-mount once when the preferences arrive.
  */
-export function AccountFormatPreferences({ apply, children }: { apply?: (prefs: FormatPreferences) => void; children: ReactNode }) {
+export function AccountFormatPreferences({ apply, children, defaultTimeZone }: { apply?: (prefs: FormatPreferences) => void; children: ReactNode; defaultTimeZone?: string }) {
   const env = useOptionalAccountEnv();
   const q = useQuery({
     queryKey: settingsKeys.preferences(),
@@ -150,13 +151,17 @@ export function AccountFormatPreferences({ apply, children }: { apply?: (prefs: 
     staleTime: 5 * 60_000
   });
   const p = q.data;
-  const prefs: FormatPreferences | undefined = p ? { timeZone: p.timeZone, dateFormat: p.dateFormat, numberFormat: p.numberFormat } : undefined;
+  const prefs: FormatPreferences | undefined = p
+    ? { timeZone: p.timeZone || defaultTimeZone, dateFormat: p.dateFormat, numberFormat: p.numberFormat }
+    : defaultTimeZone
+      ? { timeZone: defaultTimeZone }
+      : undefined;
   if (prefs) apply?.(prefs);
   const density = p?.tableDensity;
   useEffect(() => {
     if (density) writeDefaultDensity(density === 'COMPACT' ? 'compact' : 'comfortable');
   }, [density]);
-  const signature = prefs ? `${prefs.timeZone ?? ''}|${prefs.dateFormat}|${prefs.numberFormat}` : 'default';
+  const signature = p ? `${p.timeZone ?? ''}|${p.dateFormat}|${p.numberFormat}` : 'default';
   return (
     <FormatPreferencesProvider prefs={prefs}>
       <Fragment key={signature}>{children}</Fragment>

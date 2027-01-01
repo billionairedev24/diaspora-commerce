@@ -231,6 +231,7 @@
   "prefs.language": "اللغة",
   "prefs.languageHelp": "تستخدم صفحات ورسائل AfroTransact هذه اللغة.",
   "prefs.timeZone": "المنطقة الزمنية",
+  "prefs.timeZoneBusiness": "توقيت العمل ({zone})",
   "prefs.timeZoneDevice": "استخدام منطقة هذا الجهاز ({zone})",
   "prefs.timeZoneHelp": "التواريخ والأوقات وساعات هدوء التنبيهات.",
   "prefs.dateFormat": "تنسيق التاريخ",

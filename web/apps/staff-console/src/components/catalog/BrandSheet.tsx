@@ -18,6 +18,7 @@ import { ReasonField as RuleReasonField } from '@/components/ui/ReasonField';
 import { problemMessage, Spinner } from '@/components/ui/States';
 import { type MessageKey, useT } from '@/i18n/t';
 import { staffApi } from '@/lib/api';
+import { dateTime } from '@/lib/format';
 
 import { type BrandAction, brandActions, previewBrandList } from './brandModel';
 import { ScopePicker } from './ScopePicker';
@@ -46,7 +47,7 @@ const ACTION_LABEL: Record<BrandAction, MessageKey> = {
   retire: 'st.brand.retire.title'
 };
 
-export const when = (iso: string): string => new Date(iso).toLocaleString('en-US');
+export const when = (iso: string): string => dateTime(iso);
 
 const isReason = (s: string): boolean => s.trim().length >= 3;
 

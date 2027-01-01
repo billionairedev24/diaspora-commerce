@@ -1,6 +1,7 @@
 'use client';
 
 import { AccountShell, AlertsScreen, PreferencesScreen, ProfileScreen, SecurityScreen } from '@afrotransact/account';
+import { BUSINESS_TIME_ZONE } from '@afrotransact/i18n';
 import { useRouter } from 'next/navigation';
 
 /** My account › Profile: details and platform roles (read-only). */
@@ -33,7 +34,7 @@ export function StaffPreferencesPage() {
   const router = useRouter();
   return (
     <AccountShell active="preferences">
-      <PreferencesScreen heading={false} showDensity onLanguageChanged={() => router.refresh()} />
+      <PreferencesScreen heading={false} showDensity defaultTimeZone={BUSINESS_TIME_ZONE} onLanguageChanged={() => router.refresh()} />
     </AccountShell>
   );
 }

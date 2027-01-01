@@ -57,14 +57,14 @@ func (s *staffDashboardImpl) Dashboard(ctx context.Context, c *domain.Caller, ra
 	}
 	// One feed per staff member and range for a minute: the upstream answers depend on what they may read (S195).
 	f := s.cache.do(fmt.Sprintf("%s|%d", sc.me.ID, rangeDays), sc.now, func() staffFeed {
-		to := sc.now.UTC()
+		to := sc.now.In(domain.BusinessZone)
 		return staffFeed{d: s.build(ctx, sc, to.AddDate(0, 0, -rangeDays), to, rangeDays, "", "")}
 	})
 	return f.d, nil
 }
 
 func (s *staffDashboardImpl) DashboardBetween(ctx context.Context, c *domain.Caller, fromDay, toDay string) (domain.StaffDashboard, error) {
-	first, last, days, err := dashboardDays(fromDay, toDay, time.Now().UTC(), time.UTC)
+	first, last, days, err := dashboardDays(fromDay, toDay, time.Now(), domain.BusinessZone)
 	if err != nil {
 		return domain.StaffDashboard{}, err
 	}
@@ -167,6 +167,7 @@ func toneIf(attention bool) string {
 }
 
 func weekStart(t time.Time) time.Time {
+	t = t.In(domain.BusinessZone)
 	t = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 	return t.AddDate(0, 0, -((int(t.Weekday()) + 6) % 7))
 }

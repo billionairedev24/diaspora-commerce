@@ -231,6 +231,7 @@
   "prefs.language": "Langue",
   "prefs.languageHelp": "Les pages et messages d'AfroTransact utilisent cette langue.",
   "prefs.timeZone": "Fuseau horaire",
+  "prefs.timeZoneBusiness": "Heure de l’entreprise ({zone})",
   "prefs.timeZoneDevice": "Utiliser le fuseau de cet appareil ({zone})",
   "prefs.timeZoneHelp": "Dates et heures, et heures calmes des alertes.",
   "prefs.dateFormat": "Format de date",

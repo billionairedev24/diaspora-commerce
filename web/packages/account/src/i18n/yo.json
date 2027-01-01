@@ -231,6 +231,7 @@
   "prefs.language": "Èdè",
   "prefs.languageHelp": "Àwọn ojú-ìwé àti ìfiránṣẹ́ AfroTransact máa lo èdè yìí.",
   "prefs.timeZone": "Agbègbè àkókò",
+  "prefs.timeZoneBusiness": "Àkókò iṣẹ́ ({zone})",
   "prefs.timeZoneDevice": "Lo agbègbè àkókò ẹ̀rọ yìí ({zone})",
   "prefs.timeZoneHelp": "Ọjọ́ àti àkókò, àti wákàtí ìdákẹ́jẹ́ẹ́ fún ìkìlọ̀.",
   "prefs.dateFormat": "Ìrísí ọjọ́",

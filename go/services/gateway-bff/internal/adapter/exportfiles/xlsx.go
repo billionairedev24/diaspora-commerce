@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 
@@ -188,7 +189,7 @@ func (x *xlsxWriter) typed(kind string, v any) any {
 	case string:
 		if kind == "date" || kind == "datetime" {
 			if t, ok := domain.ParseCellTime(n); ok {
-				return excelize.Cell{StyleID: x.styles[kind], Value: t.UTC()}
+				return excelize.Cell{StyleID: x.styles[kind], Value: wallClock(t)}
 			}
 		}
 		return xmlSafe(n)
@@ -300,7 +301,7 @@ func (x *xlsxWriter) writeSummary(s domain.ExportSummary) error {
 	if err := set("A1", xmlSafe(x.meta.Title), "title"); err != nil {
 		return err
 	}
-	sub := "Generated " + x.meta.GeneratedAt.UTC().Format("Jan 2, 2006 15:04 UTC")
+	sub := "Generated " + x.meta.GeneratedAt.In(domain.BusinessZone).Format("Jan 2, 2006 15:04 MST")
 	if x.meta.Scope != "" {
 		sub += " · " + x.meta.Scope
 	}
@@ -437,4 +438,10 @@ func (x *xlsxWriter) summaryOf() domain.ExportSummary {
 		return *x.meta.Summary
 	}
 	return x.analyzer.Summary()
+}
+
+// wallClock is the Central-time reading of an instant, as a spreadsheet stores times (without a zone).
+func wallClock(t time.Time) time.Time {
+	l := t.In(domain.BusinessZone)
+	return time.Date(l.Year(), l.Month(), l.Day(), l.Hour(), l.Minute(), l.Second(), 0, time.UTC)
 }

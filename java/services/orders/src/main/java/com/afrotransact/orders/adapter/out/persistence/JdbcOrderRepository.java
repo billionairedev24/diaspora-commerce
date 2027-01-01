@@ -469,7 +469,7 @@ class JdbcOrderRepository implements OrderRepository {
     @Override
     public OrderStats stats(Instant from, Instant to) {
         List<OrderStats.Day> days = jdbc.sql("""
-                select (hour at time zone 'UTC')::date as day, sum(orders) as orders, sum(gross_minor) as gross,
+                select (hour at time zone 'America/Chicago')::date as day, sum(orders) as orders, sum(gross_minor) as gross,
                        sum(net_minor) as net
                 from order_hourly_stats where hour >= date_trunc('hour', cast(:from as timestamptz), 'UTC') and hour < :to
                 group by 1 order by 1

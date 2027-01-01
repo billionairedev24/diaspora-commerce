@@ -32,9 +32,10 @@ export function searchTexts(kind: ColumnKind | undefined, v: unknown): string[] 
   if (kind === 'date' || kind === 'datetime') {
     const d = new Date(s.length === 10 ? `${s}T12:00:00Z` : s);
     if (!Number.isNaN(d.getTime())) {
-      const tz = { timeZone: 'UTC' } as const;
+      // Dates are typed the way the tables show them: the business day in Central time.
+      const tz = { timeZone: 'America/Chicago' } as const;
       out.push(
-        d.toISOString().slice(0, 10),
+        new Intl.DateTimeFormat('en-CA', { ...tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d),
         d.toLocaleDateString('en-US', { ...tz, month: 'short', day: 'numeric', year: 'numeric' }).toLowerCase(),
         d.toLocaleDateString('en-GB', { ...tz, day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase(),
         d.toLocaleDateString('en-US', { ...tz, month: '2-digit', day: '2-digit', year: 'numeric' }),

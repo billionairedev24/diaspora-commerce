@@ -1,8 +1,8 @@
 package com.afrotransact.payments.adapter.in.web;
 
+import com.afrotransact.platform.web.time.BusinessTime;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -159,14 +159,14 @@ class MembershipAdminController {
 
     @Operation(operationId = "membershipReport", summary = "Members per tier, churn, benefit cost, recurring revenue "
             + "and credit granted (payments:read)",
-            description = "For the period from (inclusive) to to (inclusive), UTC dates; default the last 30 days. "
+            description = "For the period from (inclusive) to to (inclusive), Central-time days; default the last 30 days. "
                     + "mrrMinor is paying members' price per month (a yearly fee divided by twelve).")
     @GetMapping("/v1/memberships/admin/report")
     ReportDto report(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        LocalDate end = to == null ? LocalDate.now(ZoneOffset.UTC) : to;
+        LocalDate end = to == null ? LocalDate.now(BusinessTime.ZONE) : to;
         LocalDate start = from == null ? end.minusDays(DEFAULT_DAYS - 1L) : from;
-        return ReportDto.of(reports.report(start.atStartOfDay().toInstant(ZoneOffset.UTC),
-                end.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC)));
+        return ReportDto.of(reports.report(start.atStartOfDay(BusinessTime.ZONE).toInstant(),
+                end.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant()));
     }
 }

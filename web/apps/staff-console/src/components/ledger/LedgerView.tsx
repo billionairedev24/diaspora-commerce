@@ -1,6 +1,7 @@
 'use client';
 
 import { type LedgerCollected, type LedgerLine, type LedgerSummary, type LedgerSummaryRow, staffLedgerQueries } from '@afrotransact/api-client';
+import { businessDay } from '@afrotransact/i18n';
 import { Button, Select, TextField, Toolbar, useToast } from '@afrotransact/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -15,12 +16,14 @@ import { useFeatures } from '@/lib/runtime-config';
 import { MoneyOverview, type Movement as Entry, Movements, Waiting } from './MoneyOverview';
 
 const ACCOUNT_CODES = /^[0-9]{4}$/;
-const day = (d: Date) => d.toISOString().slice(0, 10);
 
 function ranges(): { label: string; from: string; to: string }[] {
-  const now = new Date();
+  // Days are business days (Central time); the arithmetic runs on the calendar date, held at UTC noon.
+  const today = businessDay(new Date());
+  const now = new Date(`${today}T12:00:00Z`);
   const y = now.getUTCFullYear();
   const m = now.getUTCMonth();
+  const day = (d: Date) => d.toISOString().slice(0, 10);
   return [
     { label: 'Today', from: day(now), to: day(now) },
     { label: '7 days', from: day(new Date(now.getTime() - 6 * 86_400_000)), to: day(now) },

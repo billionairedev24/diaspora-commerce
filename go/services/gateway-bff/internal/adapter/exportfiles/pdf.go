@@ -149,7 +149,7 @@ func (p *pdfWriter) summaryPage(d *pdfDoc, s domain.ExportSummary) {
 	d.CellFormat(d.inner, 9, d.fit(p.meta.Title, d.inner), "", 1, "L", false, 0, "")
 	d.font("", 9)
 	d.color(pdfMuted, false)
-	sub := "Generated " + p.meta.GeneratedAt.UTC().Format("Jan 2, 2006 15:04 UTC")
+	sub := "Generated " + p.meta.GeneratedAt.In(domain.BusinessZone).Format("Jan 2, 2006 15:04 MST")
 	if p.meta.Scope != "" {
 		sub += " · " + p.meta.Scope
 	}

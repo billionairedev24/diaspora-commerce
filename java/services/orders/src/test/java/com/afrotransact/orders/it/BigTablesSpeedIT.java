@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import com.afrotransact.orders.port.OrderRepository;
 import com.afrotransact.orders.port.TableQuery;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -23,11 +24,14 @@ class BigTablesSpeedIT extends OrdersIntegrationTest {
     private static final Duration LIMIT = Duration.ofMillis(1_500);
     private static final String MARK = "speed-test";
 
-    @Autowired
     private OrderRepository orders;
-
-    @Autowired
     private JdbcClient db;
+
+    @BeforeEach
+    void wire(@Autowired OrderRepository repository, @Autowired JdbcClient jdbc) {
+        this.orders = repository;
+        this.db = jdbc;
+    }
 
     @Test
     void orderTablesAnswerQuicklyWithManyOrders() {

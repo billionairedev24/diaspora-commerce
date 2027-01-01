@@ -20,6 +20,7 @@ import { Notice } from '@/components/ui/Notice';
 import { ErrorState, problemMessage, Spinner } from '@/components/ui/States';
 import { type MessageKey, useT } from '@/i18n/t';
 import { staffApi } from '@/lib/api';
+import { dateTime } from '@/lib/format';
 
 import { canHaveChildren, CHILD_LEVEL, moveTargets, productsInUse } from './model';
 import { TypeEditor } from './TypeEditor';
@@ -68,7 +69,7 @@ function History({ node }: { node: TaxonomyNode }) {
       {q.data.items.map((a) => (
         <li key={a.id} className="flex flex-col gap-0.5 border-l-2 border-border pl-3">
           <span className="text-sm font-semibold">{a.summary}</span>
-          <span className="text-xs text-muted">{t('st.catalog.history.by', { name: a.actorName, when: new Date(a.at).toLocaleString('en-US') })}</span>
+          <span className="text-xs text-muted">{t('st.catalog.history.by', { name: a.actorName, when: dateTime(a.at) })}</span>
           <span className="text-xs text-muted">{t('st.catalog.history.reason', { reason: a.reason })}</span>
         </li>
       ))}

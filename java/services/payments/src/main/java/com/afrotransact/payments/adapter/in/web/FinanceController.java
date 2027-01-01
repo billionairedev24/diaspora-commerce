@@ -1,9 +1,9 @@
 package com.afrotransact.payments.adapter.in.web;
 
+import com.afrotransact.platform.web.time.BusinessTime;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -176,30 +176,30 @@ class FinanceController {
 
     @Operation(summary = "Ledger activity of every account in a date range (payments:read)",
             description = "Debits, credits and balance of the lines of journals that occurred from `from` to `to` "
-                    + "(both inclusive, UTC dates; default the last 30 days).")
+                    + "(both inclusive, Central-time days; default the last 30 days).")
     @GetMapping("/v1/ledger/summary")
     List<BalanceResponse> summary(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String types) {
-        LocalDate end = to == null ? LocalDate.now(ZoneOffset.UTC) : to;
+        LocalDate end = to == null ? LocalDate.now(BusinessTime.ZONE) : to;
         LocalDate start = from == null ? end.minusDays(30) : from;
-        return ledger.activity(start.atStartOfDay().toInstant(ZoneOffset.UTC),
-                end.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC), journalTypes(types)).stream()
+        return ledger.activity(start.atStartOfDay(BusinessTime.ZONE).toInstant(),
+                end.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant(), journalTypes(types)).stream()
                 .map(BalanceResponse::of).toList();
     }
 
     @Operation(summary = "Stripe's fee on the captures of a date range (payments:read)",
-            description = "The whole fee of the captures made from `from` to `to` (UTC dates, both inclusive), "
+            description = "The whole fee of the captures made from `from` to `to` (Central-time days, both inclusive), "
                     + "including any true-up to what Stripe really took, in the platform currency.")
     @GetMapping("/v1/ledger/capture-fees")
     CaptureFeesResponse captureFees(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        LocalDate end = to == null ? LocalDate.now(ZoneOffset.UTC) : to;
+        LocalDate end = to == null ? LocalDate.now(BusinessTime.ZONE) : to;
         LocalDate start = from == null ? end.minusDays(30) : from;
-        return new CaptureFeesResponse(ledger.captureFees(start.atStartOfDay().toInstant(ZoneOffset.UTC),
-                end.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC)));
+        return new CaptureFeesResponse(ledger.captureFees(start.atStartOfDay(BusinessTime.ZONE).toInstant(),
+                end.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant()));
     }
 
     /** @param feeMinor the whole Stripe fee of the captures in the range, in minor units */
@@ -215,10 +215,10 @@ class FinanceController {
             @RequestParam(required = false) String orderId, @RequestParam(required = false) String stripeRef,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
-        LocalDate end = to == null ? LocalDate.now(ZoneOffset.UTC) : to;
+        LocalDate end = to == null ? LocalDate.now(BusinessTime.ZONE) : to;
         LocalDate start = from == null ? end.minusDays(30) : from;
-        LedgerService.LinesPage found = ledger.lines(start.atStartOfDay().toInstant(ZoneOffset.UTC),
-                end.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC), blank(account), blank(orgId), blank(orderId),
+        LedgerService.LinesPage found = ledger.lines(start.atStartOfDay(BusinessTime.ZONE).toInstant(),
+                end.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant(), blank(account), blank(orgId), blank(orderId),
                 stripeRefs(stripeRef), page, size);
         return new LinesPageResponse(found.items().stream().map(l -> LedgerLineResponse.of(l, stripeUrl(l.stripeRef())))
                 .toList(), found.total(), found.page(), found.size());

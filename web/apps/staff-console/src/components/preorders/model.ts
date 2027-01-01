@@ -1,6 +1,7 @@
 /* Pre-orders module (S274): access from the staff access model, design copy, formatting and pill styles. */
 import { type AccessLevel } from '@afrotransact/api-client';
 import { dateAtNoon, type PreorderOrderStatus, type PreorderStatus } from '@afrotransact/api-client/staff-preorders';
+import { BUSINESS_TIME_ZONE } from '@afrotransact/i18n';
 
 export type PreorderRole = 'manager' | 'cs' | 'analyst' | 'viewer';
 
@@ -59,10 +60,10 @@ export const ORDER_PILL: Record<PreorderOrderStatus, string> = { PAID: 'bg-green
 
 /* Dates, as the design prints them (en-US: "Oct 6", "Sun, Oct 25", "Tue, Oct 6, 9:00 AM"). */
 const parse = (v: string) => (v.length === 10 ? dateAtNoon(v) : Date.parse(v));
-export const fS = (v: string | number) => new Date(typeof v === 'number' ? v : parse(v)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-export const fD = (v: string | number) => new Date(typeof v === 'number' ? v : parse(v)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-export const fDT = (v: string) => `${fD(v)}, ${new Date(parse(v)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
-export const fTime = (v: string) => new Date(parse(v)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+export const fS = (v: string | number) => new Date(typeof v === 'number' ? v : parse(v)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: BUSINESS_TIME_ZONE });
+export const fD = (v: string | number) => new Date(typeof v === 'number' ? v : parse(v)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: BUSINESS_TIME_ZONE });
+export const fDT = (v: string) => `${fD(v)}, ${new Date(parse(v)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: BUSINESS_TIME_ZONE })}`;
+export const fTime = (v: string) => new Date(parse(v)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: BUSINESS_TIME_ZONE });
 
 export const num = (n: number) => n.toLocaleString('en-US');
 /** Whole currency units ("$12,345") as the list and KPIs show revenue. */
