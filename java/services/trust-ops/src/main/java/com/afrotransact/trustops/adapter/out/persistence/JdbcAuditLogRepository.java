@@ -1,5 +1,6 @@
 package com.afrotransact.trustops.adapter.out.persistence;
 
+import com.afrotransact.platform.web.table.TableSql;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -101,7 +102,8 @@ class JdbcAuditLogRepository implements AuditLogRepository {
         long total = jdbc.sql("select count(*) from audit_entry" + f.clause()).params(f.params()).query(Long.class)
                 .single();
         List<AuditEntry> items = jdbc.sql("select * from audit_entry" + f.clause()
-                        + " order by seq desc limit :limit offset :offset")
+                        + " order by " + TableSql.ordering(q.table(), SORTS, "seq desc")
+                        + " limit :limit offset :offset")
                 .params(f.params()).param("limit", size).param("offset", Sql.offset(page, size))
                 .query(JdbcAuditLogRepository::map).list();
         return new Page<>(items, total, page, size);
@@ -119,6 +121,12 @@ class JdbcAuditLogRepository implements AuditLogRepository {
                 .params(f.params()).param("limit", max).query(handler);
         return count.get();
     }
+
+    /** The words of an entry; the index of V8 is built on exactly this expression. */
+    private static final String WORDS =
+            "lower(action || ' | ' || entity_type || ' | ' || entity_id || ' | ' || coalesce(summary, ''))";
+    private static final Map<String, String> SORTS = Map.of("seq", "seq", "occurredAt", "occurred_at",
+            "action", "action", "entityType", "entity_type", "summary", "lower(summary)");
 
     private record Filter(String clause, Map<String, Object> params) {
     }
@@ -138,6 +146,10 @@ class JdbcAuditLogRepository implements AuditLogRepository {
         if (q.to() != null) {
             where.add("occurred_at < :to");
             params.put("to", Sql.ts(q.to()));
+        }
+        String words = TableSql.matching(q.table(), WORDS, List.of("actor_id"), params);
+        if (!words.isEmpty()) {
+            where.add(words.substring(" and ".length()));
         }
         return new Filter(where.isEmpty() ? "" : " where " + String.join(" and ", where), params);
     }

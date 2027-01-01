@@ -1,5 +1,6 @@
 package com.afrotransact.trustops.port;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,6 +21,6 @@ public interface SupportCaseRepository {
 
     boolean existsByHandoff(UUID handoffId);
 
-    /** Soonest due first; null status = not resolved. */
-    Page<SupportCase> search(SupportCaseStatus status, int page, int size);
+    /** Soonest due first unless the table asks for another order; null status = not resolved. */
+    Page<SupportCase> search(SupportCaseStatus status, TableQuery table, int page, int size);
 }

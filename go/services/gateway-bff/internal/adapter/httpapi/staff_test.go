@@ -541,6 +541,8 @@ func (f *fakePlatform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		claim := map[string]any{"id": "clm-1", "reference": "CLM-1", "type": "DAMAGED_ITEM", "status": "UNDER_REVIEW", "orderId": "ord-1", "orderNumber": "AT-000001",
 			"customerId": "cus-1", "amountMinor": 40000, "openedAt": now, "version": 3}
 		switch {
+		case p == "/v1/claims" && r.URL.Query().Get("q") == "zzz": // trust-ops searches its own rows
+			writeJ(w, 200, map[string]any{"items": []any{}, "total": 0, "page": 0, "size": 50})
 		case p == "/v1/claims":
 			writeJ(w, 200, page(claim))
 		case strings.HasSuffix(p, "/history"):

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/billionairedev24/diaspora-commerce/go/services/gateway-bff/internal/domain"
 )
@@ -101,15 +102,19 @@ func (s *staffExportsImpl) plan(ctx context.Context, sc staffCtx, r *staffResour
 		}
 		return emit(cells)
 	}
-	if req.Q == "" && len(sort) == 0 && len(req.IDs) == 0 {
+	// Without a selection, a table that finds is read in the searched and sorted order straight from its service.
+	if len(req.IDs) == 0 && (r.finds || (req.Q == "" && len(sort) == 0)) {
 		q := staffQuery{Status: req.Status, Size: exportPageSize}
+		if r.finds {
+			q = tableFind(ctx, sc, r, staffQuery{Q: req.Q, Sort: strings.Join(domain.SortStrings(sort), ";"), Status: req.Status, Size: exportPageSize})
+		}
 		first, err := r.list(ctx, sc, q)
 		if err != nil {
 			return exportPlan{}, err
 		}
 		small := (first.total != nil && *first.total <= domain.ExportSyncRows) || (first.total == nil && first.next == nil)
 		return exportPlan{key: r.key, title: r.title, small: small,
-			meta: domain.ExportMeta{Title: r.title, Columns: ecols, Scope: exportScope(cols, "", nil, 0, false)},
+			meta: domain.ExportMeta{Title: r.title, Columns: ecols, Scope: exportScope(cols, req.Q, sort, 0, false)},
 			rows: func(ctx context.Context, emit func([]any) error) error {
 				return walkResource(ctx, sc, r, q, first, domain.ExportMaxRows, func(o jobj) error { return emitRow(rowOf(r, o), emit) })
 			}}, nil

@@ -1,5 +1,6 @@
 package com.afrotransact.trustops.it;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -46,6 +47,27 @@ class ClaimFlowIT extends TrustOpsIntegrationTest {
                 List.of("asset_porch_photo")));
         TestSupport.reset();
         return v;
+    }
+
+    @Test
+    void theStaffQueueSearchesAndSortsInTheDatabase() {
+        String seller = orgId();
+        ClaimView opened = openAs("cust-searching", seller);
+        String reference = opened.claim().reference();
+        TestSupport.as(TestSupport.trustSafety("sara"));
+
+        assertThat(found(TableQuery.of("delivered " + reference, "amountMinor,desc", null)))
+                .containsExactly(reference);
+        assertThat(found(TableQuery.of(reference + " 49.99", null, null))).containsExactly(reference);
+        assertThat(found(TableQuery.of("no-such-words " + reference, null, null))).isEmpty();
+        // A typed name arrives as the ids behind it.
+        assertThat(found(TableQuery.of("Ada Lovelace", null, List.of("cust-searching")))).contains(reference);
+        assertThat(found(TableQuery.of("Ada Lovelace", null, List.of(seller)))).containsExactly(reference);
+        assertThat(found(TableQuery.of("100%_", "status; drop table claim,asc", null))).isEmpty();
+    }
+
+    private List<String> found(TableQuery table) {
+        return claims.queue(null, null, null, table, 0, 50).items().stream().map(v -> v.claim().reference()).toList();
     }
 
     @Test

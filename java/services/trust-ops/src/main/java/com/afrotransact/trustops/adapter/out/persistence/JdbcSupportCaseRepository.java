@@ -1,5 +1,9 @@
 package com.afrotransact.trustops.adapter.out.persistence;
 
+import java.util.Map;
+import java.util.LinkedHashMap;
+import com.afrotransact.platform.web.table.TableSql;
+import com.afrotransact.platform.web.table.TableQuery;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -85,19 +89,26 @@ class JdbcSupportCaseRepository implements SupportCaseRepository {
                 .query(Long.class).single() > 0;
     }
 
+    private static final String WORDS = "lower(concat_ws(' | ', reference, reason, summary, "
+            + "replace(status, '_', ' '), status, search_day(opened_at)))";
+    private static final Map<String, String> SORTS = Map.of("reference", "reference", "reason", "lower(reason)",
+            "openedAt", "opened_at", "status", "status");
+
     @Override
-    public Page<SupportCase> search(SupportCaseStatus status, int page, int size) {
-        String where = status == null ? " where status <> 'RESOLVED'" : " where status = :status";
-        JdbcClient.StatementSpec count = jdbc.sql("select count(*) from support_case" + where);
-        JdbcClient.StatementSpec list = jdbc.sql("select * from support_case" + where
-                + " order by due_at limit :limit offset :offset")
-                .param("limit", size).param("offset", Sql.offset(page, size));
+    public Page<SupportCase> search(SupportCaseStatus status, TableQuery table, int page, int size) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        String where = " where status <> 'RESOLVED'";
         if (status != null) {
-            count = count.param("status", status.name());
-            list = list.param("status", status.name());
+            where = " where status = :status";
+            params.put("status", status.name());
         }
-        List<SupportCase> items = list.query(JdbcSupportCaseRepository::map).list();
-        return new Page<>(items, count.query(Long.class).single(), page, size);
+        where += TableSql.matching(table, WORDS, List.of("customer_id", "assignee"), params);
+        long total = jdbc.sql("select count(*) from support_case" + where).params(params).query(Long.class).single();
+        List<SupportCase> items = jdbc.sql("select * from support_case" + where + " order by "
+                        + TableSql.ordering(table, SORTS, "due_at, id") + " limit :limit offset :offset")
+                .params(params).param("limit", size).param("offset", Sql.offset(page, size))
+                .query(JdbcSupportCaseRepository::map).list();
+        return new Page<>(items, total, page, size);
     }
 
     private static SupportCase map(ResultSet rs, int row) throws SQLException {

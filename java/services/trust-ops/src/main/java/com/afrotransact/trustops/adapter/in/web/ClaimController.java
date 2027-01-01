@@ -1,5 +1,6 @@
 package com.afrotransact.trustops.adapter.in.web;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -73,9 +74,12 @@ class ClaimController {
     PageResponse<ClaimResponse> queue(@RequestParam(required = false) ClaimStatus status,
                                       @RequestParam(required = false) String sellerOrgId,
                                       @RequestParam(required = false) String orderId,
+                                      @RequestParam(required = false) String q,
+                                      @RequestParam(required = false) String sort,
+                                      @RequestParam(required = false) List<String> also,
                                       @RequestParam(required = false) Integer page,
                                       @RequestParam(required = false) Integer size) {
-        return PageResponse.of(claims.queue(status, sellerOrgId, orderId, CommonDtos.page(page),
+        return PageResponse.of(claims.queue(status, sellerOrgId, orderId, TableQuery.of(q, sort, also), CommonDtos.page(page),
                 CommonDtos.size(size)), ClaimResponse::of);
     }
 

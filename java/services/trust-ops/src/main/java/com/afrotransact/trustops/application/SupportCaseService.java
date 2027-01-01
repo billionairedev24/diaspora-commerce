@@ -1,5 +1,6 @@
 package com.afrotransact.trustops.application;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,7 +14,7 @@ public interface SupportCaseService {
     Optional<SupportCaseView> openFromHandoff(UUID eventId, HandoffRequest handoff);
 
     /** Soonest due first; {@code status} null = not resolved. */
-    Page<SupportCaseView> queue(SupportCaseStatus status, int page, int size);
+    Page<SupportCaseView> queue(SupportCaseStatus status, TableQuery table, int page, int size);
 
     SupportCaseView get(UUID id);
 

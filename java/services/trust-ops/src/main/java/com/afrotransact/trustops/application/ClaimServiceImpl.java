@@ -1,5 +1,6 @@
 package com.afrotransact.trustops.application;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -132,10 +133,11 @@ class ClaimServiceImpl implements ClaimService {
     }
 
     @Override
-    public Page<ClaimView> queue(ClaimStatus status, String sellerOrgId, String orderId, int page, int size) {
+    public Page<ClaimView> queue(ClaimStatus status, String sellerOrgId, String orderId, TableQuery table, int page,
+                                 int size) {
         staffOnly(permissions.require(TrustOpsPermissions.DISPUTES));
         Instant now = Instant.now(clock);
-        return claims.search(new ClaimQuery(status, sellerOrgId, null, orderId, status == null), page, size)
+        return claims.search(new ClaimQuery(status, sellerOrgId, null, orderId, status == null, table), page, size)
                 .map(c -> ClaimView.of(c, now));
     }
 

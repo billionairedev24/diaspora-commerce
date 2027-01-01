@@ -1,5 +1,6 @@
 package com.afrotransact.trustops.application;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -26,7 +27,8 @@ public interface ClaimService {
     Page<ClaimView> forSeller(String sellerOrgId, ClaimStatus status, int page, int size);
 
     /** Staff queue (disputes:manage), soonest due first; {@code status} null = open claims. */
-    Page<ClaimView> queue(ClaimStatus status, String sellerOrgId, String orderId, int page, int size);
+    Page<ClaimView> queue(ClaimStatus status, String sellerOrgId, String orderId, TableQuery table, int page,
+                          int size);
 
     /** Customer, seller or staff adds a media asset id as evidence. */
     ClaimView addEvidence(UUID id, String assetId, String note);

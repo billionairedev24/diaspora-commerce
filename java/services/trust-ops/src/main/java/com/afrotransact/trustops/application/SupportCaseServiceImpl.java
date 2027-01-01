@@ -1,5 +1,6 @@
 package com.afrotransact.trustops.application;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -67,10 +68,10 @@ class SupportCaseServiceImpl implements SupportCaseService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<SupportCaseView> queue(SupportCaseStatus status, int page, int size) {
+    public Page<SupportCaseView> queue(SupportCaseStatus status, TableQuery table, int page, int size) {
         staffOnly(permissions.require(TrustOpsPermissions.SUPPORT));
         Instant now = Instant.now(clock);
-        return cases.search(status, page, size).map(c -> SupportCaseView.of(c, now));
+        return cases.search(status, table, page, size).map(c -> SupportCaseView.of(c, now));
     }
 
     @Override

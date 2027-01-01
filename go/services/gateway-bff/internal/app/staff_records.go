@@ -125,8 +125,8 @@ func (s *staffRecordsImpl) List(ctx context.Context, c *domain.Caller, name stri
 	}
 	if r.finds {
 		// The owning service searches and sorts every row; pages are counted from the start of that order.
-		list, err := r.list(ctx, sc, staffQuery{Q: q.Q, Sort: strings.Join(domain.SortStrings(sort), ";"), Status: q.Status,
-			Cursor: strconv.Itoa(q.Page * q.Size), Page: q.Page, Size: q.Size})
+		list, err := r.list(ctx, sc, tableFind(ctx, sc, r, staffQuery{Q: q.Q, Sort: strings.Join(domain.SortStrings(sort), ";"),
+			Status: q.Status, Cursor: strconv.Itoa(q.Page * q.Size), Page: q.Page, Size: q.Size}))
 		if err != nil {
 			return domain.ResourcePage{}, err
 		}

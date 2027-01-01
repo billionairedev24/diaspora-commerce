@@ -1,5 +1,6 @@
 package com.afrotransact.trustops.adapter.out.persistence;
 
+import com.afrotransact.platform.web.table.TableSql;
 import java.sql.Timestamp;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -117,6 +118,12 @@ class JdbcClaimRepository implements ClaimRepository {
         return jdbc.sql("select * from claim where id = :id").param("id", id).query(this::map).optional();
     }
 
+    private static final String WORDS = "lower(concat_ws(' | ', reference, replace(type, '_', ' '), type, "
+            + "order_number, replace(status, '_', ' '), status, description, search_money(amount_minor), "
+            + "search_day(due_at), search_day(opened_at)))";
+    private static final Map<String, String> SORTS = Map.of("reference", "reference", "type", "type",
+            "orderNumber", "order_number", "amountMinor", "amount_minor", "sla.dueAt", "due_at", "status", "status");
+
     @Override
     public Page<Claim> search(ClaimQuery q, int page, int size) {
         List<String> where = new ArrayList<>();
@@ -139,8 +146,13 @@ class JdbcClaimRepository implements ClaimRepository {
             where.add("order_id = :orderId");
             params.put("orderId", q.orderId());
         }
+        String words = TableSql.matching(q.table(), WORDS, List.of("customer_id", "seller_org_id"), params);
+        if (!words.isEmpty()) {
+            where.add(words.substring(" and ".length()));
+        }
         String clause = where.isEmpty() ? "" : " where " + String.join(" and ", where);
-        String order = q.openOnly() ? " order by due_at" : " order by opened_at desc";
+        String order = " order by " + TableSql.ordering(q.table(), SORTS,
+                (q.openOnly() ? "due_at" : "opened_at desc") + ", id");
         long total = jdbc.sql("select count(*) from claim" + clause).params(params).query(Long.class).single();
         List<Claim> items = jdbc.sql("select * from claim" + clause + order + " limit :limit offset :offset")
                 .params(params).param("limit", size).param("offset", Sql.offset(page, size)).query(this::map).list();

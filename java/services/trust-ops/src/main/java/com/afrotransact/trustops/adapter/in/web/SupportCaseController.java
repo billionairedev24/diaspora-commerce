@@ -1,5 +1,7 @@
 package com.afrotransact.trustops.adapter.in.web;
 
+import java.util.List;
+import com.afrotransact.platform.web.table.TableQuery;
 import java.util.UUID;
 
 import com.afrotransact.trustops.adapter.in.web.CommonDtos.PageResponse;
@@ -31,9 +33,12 @@ class SupportCaseController {
     @Operation(summary = "Support queue, soonest due first (default: not resolved)")
     @GetMapping("/v1/support-cases")
     PageResponse<SupportCaseResponse> queue(@RequestParam(required = false) SupportCaseStatus status,
+                                            @RequestParam(required = false) String q,
+                                            @RequestParam(required = false) String sort,
+                                            @RequestParam(required = false) List<String> also,
                                             @RequestParam(required = false) Integer page,
                                             @RequestParam(required = false) Integer size) {
-        return PageResponse.of(cases.queue(status, CommonDtos.page(page), CommonDtos.size(size)),
+        return PageResponse.of(cases.queue(status, TableQuery.of(q, sort, also), CommonDtos.page(page), CommonDtos.size(size)),
                 SupportCaseResponse::of);
     }
 

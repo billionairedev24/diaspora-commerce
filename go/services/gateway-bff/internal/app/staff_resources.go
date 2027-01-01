@@ -24,7 +24,9 @@ type jobj = map[string]any
 type staffQuery struct {
 	Q, Status, Cursor string
 	// Sort is "<column>,asc|desc;…", only for a resource that finds in its own database.
-	Sort       string
+	Sort string
+	// Also are the ids behind the searched words (see staff_table_find.go).
+	Also       []string
 	Page, Size int
 }
 
@@ -84,7 +86,9 @@ type staffResource struct {
 	exportable        bool
 	// finds says list passes the search and the sort on to the service that owns the data, which answers for every
 	// row; without it the BFF reads the table (up to domain.TableScanMaxRows rows) and filters and sorts it itself.
-	finds      bool
+	finds bool
+	// also turns the searched words into ids of the people or sellers the table names.
+	also       func(ctx context.Context, sc staffCtx, text string) []string
 	list       func(ctx context.Context, sc staffCtx, q staffQuery) (staffList, error)
 	get        func(ctx context.Context, sc staffCtx, id string) (jobj, error)
 	idOf       func(o jobj) string

@@ -430,7 +430,9 @@ func supportCasesResource() *staffResource {
 		columns: []domain.Column{col("reference", "Case", "mono", 12), col("customerName", "Customer", "text", 18), col("reason", "Reason", "text", 22),
 			col("assigneeName", "Assignee", "text", 16), col("openedAt", "Opened", "datetime", 16), col("status", "Status", "status", 16)},
 		facets:  domain.StaffFacets("OPEN", "IN_PROGRESS", "RESOLVED"),
-		list:    listPaged("/v1/support-cases", upTrustOps, nil),
+		list:    listPaged("/v1/support-cases", upTrustOps, findByWords),
+		finds:   true,
+		also:    peopleIDs,
 		get:     getByPath("/v1/support-cases/", upTrustOps),
 		names:   []nameRef{customerRef("customerId"), personRef("assignee", "Assignee")},
 		titleOf: func(o jobj) string { return strings.TrimSpace(jstr(o, "reference") + " · " + jstr(o, "reason")) },
@@ -460,17 +462,17 @@ func supportCasesResource() *staffResource {
 
 func auditResource() *staffResource {
 	return &staffResource{
-		key: "audit", module: "audit", title: "Audit log", exportable: true, searchPlaceholder: "Entity id",
+		key: "audit", module: "audit", title: "Audit log", exportable: true, searchPlaceholder: "Search action, entity, id or person",
 		columns: []domain.Column{col("seq", "#", "number", 8), col("occurredAt", "When", "datetime", 16), col("actorName", "Actor", "strong", 16),
 			col("action", "Action", "mono", 18), col("entityType", "Entity", "text", 12), col("summary", "Summary", "text", 30)},
 		idOf:   func(o jobj) string { return jstr(o, "seq") },
 		names:  []nameRef{personRef("actorId", "Actor"), sellerRef("orgId")},
 		search: []string{"entityId"},
+		finds:  true,
+		also:   peopleIDs,
 		list: listPaged("/v1/audit/entries", upTrustOps, func(q staffQuery, v url.Values) {
 			v.Del("status")
-			if q.Q != "" {
-				v.Set("entityId", q.Q)
-			}
+			findParams(q, v)
 		}),
 		get:     getByPath("/v1/audit/entries/", upTrustOps),
 		titleOf: func(o jobj) string { return jstr(o, "action") + " #" + jstr(o, "seq") },

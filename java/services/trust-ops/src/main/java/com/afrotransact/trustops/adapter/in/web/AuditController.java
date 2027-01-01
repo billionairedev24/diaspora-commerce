@@ -1,5 +1,7 @@
 package com.afrotransact.trustops.adapter.in.web;
 
+import java.util.List;
+import com.afrotransact.platform.web.table.TableQuery;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.Writer;
@@ -45,9 +47,13 @@ class AuditController {
                                             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
                                             @RequestParam(required = false)
                                             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+                                            @RequestParam(required = false) String q,
+                                            @RequestParam(required = false) String sort,
+                                            @RequestParam(required = false) List<String> also,
                                             @RequestParam(required = false) Integer page,
                                             @RequestParam(required = false) Integer size) {
-        return PageResponse.of(audit.search(new AuditQuery(actorId, entityType, entityId, action, orgId, from, to),
+        return PageResponse.of(audit.search(new AuditQuery(actorId, entityType, entityId, action, orgId, from, to,
+                        TableQuery.of(q, sort, also)),
                 CommonDtos.page(page), CommonDtos.size(size)), AuditEntryResponse::of);
     }
 

@@ -1,5 +1,6 @@
 package com.afrotransact.trustops.application;
 
+import com.afrotransact.platform.web.table.TableQuery;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -109,7 +110,7 @@ class TrustOpsTenantIsolationTest {
     void staffOnlyClaimActionsRefuseSellerMembers() {
         tenants.as(TenantFixture.sellerOf(TenantFixture.ORG_A, SELLER_PERMS, "disputes:manage"));
         CrossTenant.assertDenied(() -> claimService().escalate(claimOfA.id(), "why"));
-        CrossTenant.assertDenied(() -> claimService().queue(null, null, null, 0, 20));
+        CrossTenant.assertDenied(() -> claimService().queue(null, null, null, TableQuery.NONE, 0, 20));
     }
 
     // ---- ORG_SCOPED_LIST: claims by seller / mine ------------------------------------------------------------------
@@ -126,11 +127,11 @@ class TrustOpsTenantIsolationTest {
     @Test
     void sellerMembersCannotReadOrWorkThePlatformSupportQueue() {
         tenants.as(TenantFixture.sellerOf(TenantFixture.ORG_B, SELLER_PERMS));
-        CrossTenant.assertDenied(() -> supportService().queue(null, 0, 20));
+        CrossTenant.assertDenied(() -> supportService().queue(null, TableQuery.NONE, 0, 20));
         CrossTenant.assertDenied(() -> supportService().get(customerCase.id()));
         CrossTenant.assertDenied(() -> supportService().assign(customerCase.id(), null));
         CrossTenant.assertDenied(() -> supportService().resolve(customerCase.id(), "done"));
-        verify(cases, never()).search(any(), anyInt(), anyInt());
+        verify(cases, never()).search(any(), any(), anyInt(), anyInt());
         verify(cases, never()).update(any());
     }
 
