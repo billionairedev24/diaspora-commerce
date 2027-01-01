@@ -172,6 +172,7 @@ async function submitCard(form) {
 // ---- a migration step (users, orders, reviews) ---------------------------------------------------------------------
 
 const STEP_TEXT = {
+  accounts: { title: "Sellers", lead: "Every v1 seller becomes a v2 business with its owner, approval status, ship-from address and Stripe account.", noun: "sellers" },
   users: { title: "Users", lead: "Every v1 account with its password (people sign in the next day with the same email and password), social logins, roles and addresses. Each address is checked with Google; a confirmed one is stored in Google's form.", noun: "users" },
   orders: { title: "Orders, payments and refunds", lead: "Paid orders of the customers just imported, with their shipments, items, the payment that paid them and any refunds. Totals are checked to the cent.", noun: "orders" },
   reviews: { title: "Reviews", lead: "Reviews move onto the products the seller re-uploaded. Match each reviewed v1 product to its v2 product first; reviews of products not re-uploaded yet wait for a later run.", noun: "reviews" },
@@ -283,9 +284,17 @@ function drawDry() {
 let sellersView = null;
 
 async function renderSellers() {
-  $("#screen").innerHTML = `<h2>Match v1 stores to v2 sellers</h2>
-    <p class="lead">Every v1 order belongs to a store. Choose the v2 seller each store became (set it up in v2 by hand first) and the v2 pickup point for its pickup orders. Suggestions are matched by name and address; check each one.</p>
+  delete sigs.accounts;
+  $("#screen").innerHTML = `<h2>Move your sellers</h2><p class="lead">${STEP_TEXT.accounts.lead} Run <strong>Users</strong> first: a seller needs its owner's account.</p>
+    <div id="panel">${stepPanel("accounts")}</div>
+    <h3 style="margin-top:28px">Which store each order belongs to</h3>
+    <p class="lead">Filled in for you when the sellers move. Check it, and choose the v2 pickup point for pickup orders.</p>
     <div id="sellersBody" class="empty">Loading the v1 stores…</div>${nextBar("users", "orders", "Next: Orders", (S.sellers || 0) > 0)}`;
+  sigs.accounts = stepSig("accounts");
+  loadSellerMatch();
+}
+
+async function loadSellerMatch() {
   try { sellersView = await api("GET", "/api/sellers"); drawSellers(); }
   catch (e) { $("#sellersBody").className = "status bad"; $("#sellersBody").textContent = e.message; }
 }
@@ -371,7 +380,7 @@ function renderDone() {
     return `<tr><td>${label}</td><td>${v ? (v.problems && v.problems.length ? `<span class="chip bad">${v.problems.length} problems</span>` : `<span class="chip ok">verified</span>`) : `<span class="chip">not migrated</span>`}</td><td>${v ? (v.summary || []).map((s) => `${esc(s.label)}: ${esc(s.value)}`).join(" · ") : ""}</td></tr>`;
   };
   $("#screen").innerHTML = `<h2>Done</h2><p class="lead">Where each step stands. The reports and the exact SQL that ran are kept in <code>${esc(S.folder || "")}</code> (no passwords). Stop the console in the terminal (Ctrl+C) and every connection detail is forgotten.</p>
-    <div class="tablewrap"><table><thead><tr><th>Step</th><th>Result</th><th>Read back from v2</th></tr></thead><tbody>${line("users", "Users")}${line("orders", "Orders, payments, refunds")}${line("reviews", "Reviews")}</tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th>Step</th><th>Result</th><th>Read back from v2</th></tr></thead><tbody>${line("users", "Users")}${line("accounts", "Sellers")}${line("orders", "Orders, payments, refunds")}${line("reviews", "Reviews")}</tbody></table></div>
     <h3 style="margin-top:20px">Files</h3><div class="row">${(S.files || []).map((f) => `<button data-file="${esc(f)}">${esc(f)}</button>`).join("") || `<span class="muted">Nothing yet.</span>`}</div>
     ${nextBar("reviews", null)}`;
 }
@@ -457,6 +466,13 @@ async function refresh() {
   renderShell();
   if (screen === "connect") updateConnect();
   else if (["users", "orders", "reviews"].includes(screen)) updateStep(screen);
+  else if (screen === "sellers") {
+    const next = $('.next [data-go="orders"]');
+    if (next) next.disabled = !(S.sellers > 0);
+    const before = sigs.accounts;
+    updateStep("accounts");
+    if (before !== sigs.accounts && (S.steps.accounts || {}).appliedAt && !S.running) loadSellerMatch();
+  }
 }
 
 (async () => { await refresh(); renderScreen(); setInterval(refresh, 1500); })();

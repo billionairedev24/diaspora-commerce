@@ -50,6 +50,45 @@ var Tables = []Table{
 		"latitude": from("lat"), "longitude": from("lng"), "verified": note("true when Google confirmed it"),
 		"is_default": from("is_default"), "created_at": from("created_at"), "updated_at": from("updated_at"),
 	}},
+	{Schema: "seller", Name: "organisation", Source: "seller.sellers", Fields: map[string]Field{
+		"id": both("org_v1_ + the v1 seller id", "id"), "kind": note("SELLER"), "legal_name": from("business_name"),
+		"display_name": both("or the store's name", "dba_name", "business_name"), "country": from("business_country", "stripe_connect_country"),
+		"offering": note("PRODUCTS"), "status": from("status", "approved_at", "suspended_at", "reinstated_at"),
+		"created_at": from("created_at"), "updated_at": from("updated_at"), "version": note("0"),
+	}},
+	{Schema: "seller", Name: "org_member", Fields: map[string]Field{
+		"org_id": note("the seller's organisation"), "user_id": note("seller.sellers.user_id"), "role_key": note("seller.owner"),
+		"created_at": note("the seller's"), "updated_at": note("the seller's"),
+	}},
+	{Schema: "seller", Name: "application", Fields: map[string]Field{
+		"id": note("only for sellers who had not finished: a draft"), "reference": note("V1- + id"), "org_id": note("the organisation"),
+		"applicant_user_id": note("the owner"), "applicant_email": note("the owner's"), "kind": note("SELLER"), "status": note("DRAFT"),
+		"current_step": note("first step"), "data": note("empty: they fill it in v2"), "created_at": note("the seller's"),
+		"updated_at": note("the seller's"), "version": note("0"),
+	}},
+	{Schema: "seller", Name: "connect_account", Fields: map[string]Field{
+		"account_id": note("seller.sellers.stripe_account_id"), "org_id": note("the organisation"),
+		"charges_enabled": note("seller.sellers.charges_enabled"), "payouts_enabled": note("seller.sellers.payouts_enabled"),
+		"details_submitted": note("true when both are"), "status": note("COMPLIANT when both are, else VERIFYING"), "updated_at": note("the seller's"),
+	}},
+	{Schema: "seller", Name: "business_page", Fields: map[string]Field{
+		"org_id": note("approved sellers"), "slug": note("the store's slug"), "created_at": note("the seller's"),
+	}},
+	{Schema: "seller", Name: "ship_from_address", Source: "seller.stores", Fields: map[string]Field{
+		"id": from("id"), "org_id": both("the seller's organisation", "seller_id"), "label": from("name"), "name": note("the business name"),
+		"company": note("the legal name"), "phone": note("seller.sellers.contact_phone"),
+		"line1": both("or the business address", "ship_from_line1"), "line2": note("the business address's"),
+		"city": from("ship_from_city"), "state": from("ship_from_state"), "postal_code": from("ship_from_zip"),
+		"country": from("ship_from_country"), "latitude": from("latitude"), "longitude": from("longitude"),
+		"is_default": note("the first store"), "created_at": note("the seller's"), "updated_at": note("the seller's"),
+	}},
+	{Schema: "identity", Name: "organization", Fields: map[string]Field{
+		"id": note("the seller's organisation"), "kind": note("SELLER"), "name": note("the display name"),
+		"status": note("from the seller's status"), "updated_at": note("the seller's"), "market": note("the country"),
+	}},
+	{Schema: "payments", Name: "connected_account", Fields: map[string]Field{
+		"org_id": note("the organisation"), "stripe_account_id": note("seller.sellers.stripe_account_id"), "updated_at": note("the seller's"),
+	}},
 	{Schema: "orders", Name: "customer_order", Source: "orders.orders", Fields: map[string]Field{
 		"id": from("id"), "number": both("ORD- is dropped only when the number is too long", "order_number"), "customer_id": from("buyer_id"),
 		"currency": from("currency"), "status": both("worked out from the shipments", "status"),
@@ -114,7 +153,6 @@ var Tables = []Table{
 // readOnly are v1 tables the migration reads to fill other rows, without copying them row for row.
 var readOnly = map[string]string{
 	"profile.user_profiles": "read: whose address is whose",
-	"seller.stores":         "read: matched to your v2 seller",
 	"catalog.products":      "read: to match reviews (products are re-uploaded)",
 }
 
@@ -126,7 +164,8 @@ var leftBehind = map[string]string{
 	"orders.cart_items":             "not migrated: carts are temporary",
 	"orders.checkout_sessions":      "not migrated: temporary",
 	"orders.abandoned_checkouts":    "not migrated: temporary",
-	"seller.sellers":                "by hand: set up the seller in v2",
+	"seller.seller_subscriptions":   "read: the plan name is listed for you to assign",
+	"seller.subscription_plans":     "read: plan names",
 	"payment.saved_payment_methods": "NOT COPIED YET: saved cards",
 	"payment.transfers":             "not copied: seller transfers",
 }

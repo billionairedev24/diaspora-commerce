@@ -8,6 +8,7 @@ import (
 
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/carrier"
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/db"
+	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/sellers"
 )
 
 // HouseStore is v1's at.inventory.house-store-id: AfroTransact's own stock, which becomes v2's first-party retail.
@@ -38,6 +39,7 @@ type Org struct {
 type Suggestion struct {
 	StoreID       string                `json:"storeId"`
 	StoreName     string                `json:"storeName"`
+	SellerID      string                `json:"sellerId"` // the v1 seller behind the store, "" for none
 	Shipments     int                   `json:"shipments"`
 	House         bool                  `json:"house"`
 	Seller        Seller                `json:"seller"`
@@ -48,7 +50,8 @@ type Suggestion struct {
 }
 
 const storesSQL = `select coalesce(json_agg(row_to_json(t)), '[]'::json) from (select so.store_id::text as id,
-max(st.name) as name, count(*) as shipments from orders.sub_orders so left join seller.stores st
+max(st.name) as name, max(st.seller_id::text) as seller_id,
+count(*) as shipments from orders.sub_orders so left join seller.stores st
 on st.id = so.store_id group by so.store_id order by count(*) desc) t`
 
 const v1PointsSQL = `select coalesce(json_object_agg(store_id, loc), '{}'::json) from (select distinct on (store_id)
@@ -63,6 +66,7 @@ type v1Store struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Shipments int    `json:"shipments"`
+	SellerID  string `json:"seller_id"`
 }
 
 // Suggest lists every v1 store that has orders with the v2 seller and pickup point it most likely is. seller is v2's seller
@@ -116,7 +120,13 @@ func suggest(stores []v1Store, orgs []Org, v1Points map[string]map[string]any, a
 				}
 			}
 		}
-		s := Suggestion{StoreID: st.ID, StoreName: st.Name, Shipments: st.Shipments, House: house, Orgs: orgs}
+		// The organisation the Sellers step made from this store's v1 seller beats a guess by name.
+		for i := range orgs {
+			if st.SellerID != "" && orgs[i].ID == sellers.OrgID(st.SellerID) {
+				guess = &orgs[i]
+			}
+		}
+		s := Suggestion{StoreID: st.ID, SellerID: st.SellerID, StoreName: st.Name, Shipments: st.Shipments, House: house, Orgs: orgs}
 		switch {
 		case house:
 			s.Seller = Seller{OrgID: RetailOrg, Name: "AfroTransact", Fulfilment: "RETAIL_1P"}

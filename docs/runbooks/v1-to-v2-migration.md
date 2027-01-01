@@ -799,7 +799,10 @@ property is added. It moves the data straight from the v1 databases into v2's da
    database's error. Stores not matched yet are shown under a placeholder seller. Password hashes are never shown.
 4. **Users** → Preview (counts and a table of every account and address: moves, skipped and why) → *Migrate N users* (type
    the environment) → verified, read back from v2.
-5. **Sellers**: each v1 store with a dropdown of v2 sellers and pickup points, suggested by name and address. Save.
+5. **Sellers**, after Users: every v1 seller becomes a v2 organisation with its owner, status (approved, suspended,
+   rejected, or a draft to finish), ship-from address, store page and Stripe account. Not copied: onboarding answers,
+   documents, tax and identity numbers, plans (assigned in the admin console), invites, leads. This replaces "by hand"
+   below. Then each v1 store with a dropdown of v2 sellers and pickup points, suggested by name and address. Save.
 6. **Orders** and 7. **Reviews** (match each reviewed product to its re-uploaded v2 product first): the same Preview →
    Migrate → verified. Every step can be verified again or undone (type `undo <environment>`).
 

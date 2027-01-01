@@ -22,6 +22,7 @@ import (
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/orders"
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/plan"
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/reviews"
+	sellerimport "github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/sellers"
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/users"
 )
 
@@ -40,8 +41,10 @@ const (
 const (
 	StepUsers   = "users"
 	StepSellers = "sellers"
-	StepOrders  = "orders"
-	StepReviews = "reviews"
+	// StepAccounts creates the v1 sellers in v2; StepSellers then matches their stores for the orders.
+	StepAccounts = "accounts"
+	StepOrders   = "orders"
+	StepReviews  = "reviews"
 )
 
 // V2Schemas are the v2 module schemas the migration writes or reads, with their default names on release-1 (one core
@@ -104,7 +107,7 @@ func NewSession(root string) *Session {
 	for _, c := range []string{CardKeycloak, CardV1App, CardV2, CardServices} {
 		s.cards[c] = &CardState{}
 	}
-	for _, st := range []string{StepUsers, StepSellers, StepOrders, StepReviews} {
+	for _, st := range []string{StepUsers, StepAccounts, StepSellers, StepOrders, StepReviews} {
 		s.steps[st] = &StepState{}
 	}
 	return s
@@ -372,6 +375,12 @@ func (s *Session) runner(step string) (stepRunner, error) {
 	switch step {
 	case StepUsers:
 		return s.usersImporter()
+	case StepAccounts:
+		if err := s.need(CardV1App, "seller", "identity", "payments"); err != nil {
+			return nil, err
+		}
+		return sellerimport.New(sellerimport.Deps{V1: s.conns[CardV1App], Seller: s.conns["seller"], Identity: s.conns["identity"],
+			Payment: s.conns["payments"]}), nil
 	case StepOrders:
 		return s.ordersImporter()
 	case StepReviews:
@@ -493,6 +502,11 @@ func (s *Session) apply(ctx context.Context, step string, r stepRunner) error {
 	if err != nil {
 		return fmt.Errorf("verify: %w", err)
 	}
+	if step == StepAccounts {
+		if err := s.matchStores(ctx); err != nil {
+			return fmt.Errorf("match stores to sellers: %w", err)
+		}
+	}
 	st := s.step(step)
 	s.mu.Lock()
 	st.Preview, st.AppliedAt, st.Verification, st.Error = &p, now(), &v, ""
@@ -510,7 +524,7 @@ const placeholderSeller = "org_dry_run_placeholder"
 // DryRun runs every step against v2 inside one transaction, reads the result back next to v1, and rolls it all back.
 func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
 	s.mu.Lock()
-	err := s.need(CardKeycloak, CardV1App, "identity", "orders", "payments", "catalog")
+	err := s.need(CardKeycloak, CardV1App, "identity", "orders", "payments", "catalog", "seller")
 	if err == nil && s.running != "" {
 		err = ErrBusy
 	}
@@ -564,6 +578,10 @@ func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
 			sellers[f.StoreID] = orders.Seller{OrgID: orders.RetailOrg, Name: "AfroTransact Retail", Fulfilment: "RETAIL_1P"}
 			continue
 		}
+		if f.SellerID != "" {
+			sellers[f.StoreID] = orders.Seller{OrgID: sellerimport.OrgID(f.SellerID), Name: f.StoreName, Fulfilment: "SELLER_FULFILLED"}
+			continue
+		}
 		sellers[f.StoreID] = orders.Seller{OrgID: placeholderSeller, Name: "Your v2 seller (not matched yet)", Fulfilment: "SELLER_FULFILLED"}
 		unmatched = append(unmatched, f.StoreName)
 	}
@@ -578,6 +596,8 @@ func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
 	report, err := dryrun.Run(ctx, dryrun.Deps{Keycloak: keycloak, V1App: v1, V2: v2, Steps: []dryrun.Step{
 		{Name: "Users and addresses", Preview: users.New(users.Deps{Keycloak: keycloak, V1App: v1, Identity: v2["identity"],
 			Geo: checker, RoleMap: roles}).Preview},
+		{Name: "Sellers", Preview: sellerimport.New(sellerimport.Deps{V1: v1, Seller: v2["seller"], Identity: v2["identity"],
+			Payment: v2["payments"]}).Preview},
 		{Name: "Orders, payments and refunds", Preview: orders.New(orders.Deps{V1: v1, Orders: v2["orders"],
 			Payments: v2["payments"], Identity: v2["identity"], Sellers: sellers}).Preview},
 		{Name: "Reviews", Preview: reviews.New(reviews.Deps{V1: v1, Catalog: v2["catalog"], Orders: v2["orders"],
@@ -587,14 +607,42 @@ func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
 		s.say("Dry run: failed: %v", err)
 		return report, fmt.Errorf("dry run: %w", err)
 	}
-	if len(unmatched) > 0 && len(report.Steps) > 1 {
-		report.Steps[1].Skipped = append(report.Steps[1].Skipped, "Not matched to a v2 seller yet, shown with a placeholder: "+strings.Join(unmatched, ", "))
+	if len(unmatched) > 0 && len(report.Steps) > 2 {
+		report.Steps[2].Skipped = append(report.Steps[2].Skipped, "Not matched to a v2 seller yet, shown with a placeholder: "+strings.Join(unmatched, ", "))
 	}
 	s.say("Dry run: done and rolled back; v2 is unchanged.")
 	return report, nil
 }
 
 // ---- sellers and products -----------------------------------------------------------------------------------------
+
+// matchStores matches every v1 store to the v2 seller it just became, keeping any match the operator already made.
+func (s *Session) matchStores(ctx context.Context) error {
+	s.mu.Lock()
+	v1, v2, saved, pts := s.conns[CardV1App], s.conns["seller"], s.sellers, s.carrier
+	s.mu.Unlock()
+	var points []carrier.PickupPoint
+	if pts != nil {
+		points, _ = pts.List(ctx)
+	}
+	found, err := orders.Suggest(ctx, v1, v2, points)
+	if err != nil {
+		return fmt.Errorf("v1 stores: %w", err)
+	}
+	merged := orders.Sellers{}
+	for store, sl := range saved {
+		merged[store] = sl
+	}
+	for _, f := range found {
+		if _, have := merged[f.StoreID]; !have && f.Seller.OrgID != "" {
+			merged[f.StoreID] = f.Seller
+		}
+	}
+	if len(merged) == 0 {
+		return nil
+	}
+	return s.SaveSellers(merged)
+}
 
 // SellersView is the Sellers step: each v1 store with the v2 seller and pickup point it maps to.
 type SellersView struct {
@@ -795,7 +843,7 @@ func (s *Session) sayLocked(format string, a ...any) {
 }
 
 func title(step string) string {
-	return map[string]string{StepUsers: "Users", StepSellers: "Sellers", StepOrders: "Orders", StepReviews: "Reviews"}[step]
+	return map[string]string{StepUsers: "Users", StepAccounts: "Sellers", StepSellers: "Sellers", StepOrders: "Orders", StepReviews: "Reviews"}[step]
 }
 
 func now() string { return time.Now().Format(time.RFC3339) }
