@@ -30,6 +30,18 @@ public interface ProductRepository {
 
     Optional<Product> findById(UUID id);
 
+    /** Marks the product deleted; {@link #update} then refuses it until {@link #undelete}. */
+    void delete(UUID id, String by, String reason, boolean tookDown, Instant now);
+
+    /** The deletion of a product; empty when it is not deleted. */
+    Optional<Deletion> deletion(UUID id);
+
+    void undelete(UUID id);
+
+    /** When and how a product was deleted. */
+    record Deletion(Instant at, boolean tookDown) {
+    }
+
     /**
      * LIVE products that have a variant without a stored, resolved tax decision (or no variant), ordered by id. This must
      * always be empty: it is the audit behind {@code catalog_live_without_tax_decision}.
@@ -155,7 +167,12 @@ public interface ProductRepository {
 
     /** Filter for listing products. Null fields are ignored. */
     record ProductQuery(String ownerOrgId, ProductStatus status, String text, int page, int size, boolean heldForTax,
-                        TableQuery table) {
+                        TableQuery table, boolean deleted) {
+
+        public ProductQuery(String ownerOrgId, ProductStatus status, String text, int page, int size, boolean heldForTax,
+                            TableQuery table) {
+            this(ownerOrgId, status, text, page, size, heldForTax, table, false);
+        }
 
         public ProductQuery(String ownerOrgId, ProductStatus status, String text, int page, int size) {
             this(ownerOrgId, status, text, page, size, false);

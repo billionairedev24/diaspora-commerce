@@ -25,6 +25,7 @@ import com.afrotransact.catalog.domain.ProductStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -88,10 +89,12 @@ class ProductController {
                              @RequestParam(defaultValue = "25") int size,
                              @RequestParam(required = false) String sort,
                              @RequestParam(required = false) String words,
-                             @RequestParam(required = false) List<String> also) {
+                             @RequestParam(required = false) List<String> also,
+                             @RequestParam(defaultValue = "false") boolean deleted) {
         // `words` searches every column of a table (and `also` the sellers behind a typed name); `q` is title or ATIN.
-        PageView<Product> result = products.list(orgId, status, heldForTax, q, TableQuery.of(words, sort, also), page,
-                size);
+        TableQuery table = TableQuery.of(words, sort, also);
+        PageView<Product> result = deleted ? products.listDeleted(orgId, q, table, page, size)
+                : products.list(orgId, status, heldForTax, q, table, page, size);
         return new ProductPageResponse(result.items().stream().map(ProductResponse::of).toList(), result.total(),
                 result.page(), result.size());
     }
@@ -99,7 +102,8 @@ class ProductController {
     @Operation(summary = "Get a product by id")
     @GetMapping("/{id}")
     ProductResponse get(@PathVariable UUID id) {
-        return ProductResponse.of(products.get(id));
+        ProductResponse found = ProductResponse.of(products.get(id));
+        return listings.deletedAt(id).map(found::deleted).orElse(found);
     }
 
     @Operation(summary = "Get a product by ATIN")
@@ -171,5 +175,23 @@ class ProductController {
     @PostMapping("/{id}/restore")
     ProductResponse restore(@PathVariable UUID id, @Valid @RequestBody(required = false) RestoreRequest body) {
         return ProductResponse.of(listings.restore(id, body == null ? null : body.note()));
+    }
+
+    @StaffOrServiceOnly
+    @Operation(summary = "Delete a product (catalog:moderate; soft delete: off sale, hidden, kept and restorable)")
+    @PostMapping("/{id}/delete")
+    ProductResponse delete(@PathVariable UUID id, @Valid @RequestBody DeleteProductRequest body) {
+        ProductResponse gone = ProductResponse.of(listings.delete(id, body.reason()));
+        return listings.deletedAt(id).map(gone::deleted).orElse(gone);
+    }
+
+    @StaffOrServiceOnly
+    @Operation(summary = "Restore a deleted product (catalog:moderate)")
+    @PostMapping("/{id}/undelete")
+    ProductResponse undelete(@PathVariable UUID id) {
+        return ProductResponse.of(listings.undelete(id));
+    }
+
+    record DeleteProductRequest(@Size(max = 300) String reason) {
     }
 }

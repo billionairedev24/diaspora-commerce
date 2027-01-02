@@ -336,6 +336,14 @@ func productAllows(action string, fallback ...string) func(staffCtx, jobj) strin
 	}
 }
 
+// notDeleted refuses an action on a deleted record.
+func notDeleted(_ staffCtx, o jobj) string {
+	if jstr(o, "deletedAt") != "" {
+		return "Already deleted."
+	}
+	return ""
+}
+
 func productsResource() *staffResource {
 	act := func(path string, body func(v jobj) jobj) func(context.Context, staffCtx, jobj, jobj) error {
 		return func(ctx context.Context, sc staffCtx, o jobj, v jobj) error {
@@ -346,7 +354,7 @@ func productsResource() *staffResource {
 		key: "products", module: "catalog", title: "Products", statusKey: "status", exportable: true, searchPlaceholder: "Title or ATIN",
 		columns: []domain.Column{col("atin", "ATIN", "mono", 15), col("title", "Product", "strong", 30), col("ownerOrgName", "Seller", "text", 20),
 			col("productType", "Type", "text", 15), col("status", "Status", "status", 20)},
-		facets: domain.StaffFacets("IN_REVIEW", productHeldForTax, "PENDING_CATEGORY_APPROVAL", "LIVE", "PAUSED", "REJECTED", "TAKEN_DOWN"),
+		facets: domain.StaffFacets("IN_REVIEW", productHeldForTax, "PENDING_CATEGORY_APPROVAL", "LIVE", "PAUSED", "REJECTED", "TAKEN_DOWN", "DELETED"),
 		finds:  true,
 		also: func(ctx context.Context, sc staffCtx, text string) []string {
 			return sc.names.orgIDsNamed(ctx, sc, text)
@@ -363,11 +371,16 @@ func productsResource() *staffResource {
 				v.Del("status")
 				v.Set("heldForTax", "true")
 			}
+			// Nor is "Deleted": it is a separate list.
+			if q.Status == "DELETED" {
+				v.Del("status")
+				v.Set("deleted", "true")
+			}
 		}),
 		get:        getByPath("/v1/products/", upCatalog),
 		status:     productStatusOf,
 		cells:      func(o jobj) map[string]any { return map[string]any{"status": productStatusOf(o)} },
-		rowActions: []string{"approve", "reject", "takedown", "restore"},
+		rowActions: []string{"approve", "reject", "takedown", "restore", "delete", "undelete"},
 		names:      []nameRef{sellerRef("ownerOrgId")},
 		titleOf:    func(o jobj) string { return jstr(o, "title") },
 		subtitleOf: func(o jobj) string { return jstr(o, "atin") + " · " + jstr(o, "ownerOrgName") },
@@ -402,6 +415,19 @@ func productsResource() *staffResource {
 				run: act("/takedown", func(v jobj) jobj { return omitEmpty(jobj{"reasonCode": vs(v, "reasonCode"), "note": vs(v, "note")}) })},
 			{key: "restore", label: "Restore", tone: "neutral", permission: "catalog:moderate", form: noteForm("Restore the listing", "Restore", false), when: productAllows("restore", "TAKEN_DOWN"),
 				run: act("/restore", func(v jobj) jobj { return omitEmpty(jobj{"note": vs(v, "note")}) })},
+			{key: "delete", label: "Delete", tone: "danger", permission: "catalog:moderate", when: notDeleted,
+				form: func(context.Context, staffCtx, jobj) *domain.Form {
+					return &domain.Form{Title: "Delete the product (you can restore it)", SubmitLabel: "Delete", Fields: []domain.FormField{withMax(ff("reason", "Reason", "textarea", true), 300)}}
+				},
+				run: act("/delete", func(v jobj) jobj { return jobj{"reason": vs(v, "reason")} })},
+			{key: "undelete", label: "Restore deleted", tone: "primary", permission: "catalog:moderate", confirm: "Restore this product? One that was selling goes back on sale.",
+				when: func(_ staffCtx, o jobj) string {
+					if jstr(o, "deletedAt") == "" {
+						return "Not deleted."
+					}
+					return ""
+				},
+				run: act("/undelete", func(jobj) jobj { return jobj{} })},
 		},
 	}
 }

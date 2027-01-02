@@ -17,6 +17,8 @@ POST /v1/products/{id}/approve | STAFF_ONLY | ProductServiceImpl.approve: catalo
 POST /v1/products/{id}/reject | STAFF_ONLY | ProductServiceImpl.reject: catalog:moderate [principal-guard] | -
 POST /v1/products/{id}/takedown | STAFF_ONLY | ListingModerationServiceImpl: catalog:moderate [principal-guard] | -
 POST /v1/products/{id}/restore | STAFF_ONLY | ListingModerationServiceImpl: catalog:moderate [principal-guard] | -
+POST /v1/products/{id}/undelete | STAFF_ONLY | ListingModerationServiceImpl: catalog:moderate [principal-guard] | -
+POST /v1/products/{id}/delete | STAFF_ONLY | ListingModerationServiceImpl: catalog:moderate [principal-guard] | -
 POST /v1/products/{id}/flags | STAFF_ONLY | ListingModerationServiceImpl.flag: catalog:moderate [principal-guard] | -
 GET /v1/variants/{atin} | ORG_OWNED | ProductServiceImpl.variant: WRITE path ensureOwnerOrStaff, READ path requireOwned(RBAC owner org) | CatalogTenantIsolationTest
 @PublicProductController | PUBLIC | live, not-suppressed product pages only (PublicCatalogServiceImpl.onSale) | -

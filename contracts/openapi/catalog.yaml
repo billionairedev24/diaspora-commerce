@@ -1450,6 +1450,11 @@ paths:
       summary: List products (own organisation; staff may filter by org)
       operationId: list
       parameters:
+      - name: deleted
+        in: query
+        required: false
+        schema:
+          type: boolean
       - name: orgId
         in: query
         required: false
@@ -2079,6 +2084,56 @@ paths:
       - Products
       summary: Resume a paused product
       operationId: resume
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Product'
+  /v1/products/{id}/delete:
+    post:
+      tags:
+      - Products
+      summary: 'Delete a product (soft delete: off sale, hidden, kept and restorable)'
+      operationId: deleteProduct
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 300
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Product'
+  /v1/products/{id}/undelete:
+    post:
+      tags:
+      - Products
+      summary: 'Restore a deleted product'
+      operationId: undeleteProduct
       parameters:
       - name: id
         in: path
@@ -4531,6 +4586,10 @@ components:
     Product:
       type: object
       properties:
+        deletedAt:
+          type: string
+          format: date-time
+          description: When it was deleted; absent for a product that is not
         id:
           type: string
           format: uuid

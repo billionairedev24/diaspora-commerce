@@ -138,10 +138,36 @@ class JdbcProductRepository implements ProductRepository {
             throw new GtinAlreadyUsed(null, null);
         }
         if (rows == 0) {
+            if (deletion(p.id()).isPresent()) {
+                throw new ConflictException("catalog.product-deleted",
+                        "This listing was deleted; restore it before changing it");
+            }
             throw new ConflictException("catalog.concurrent-update",
                     "Product " + p.id() + " was changed by someone else; reload and try again");
         }
         return findById(p.id()).orElseThrow();
+    }
+
+    @Override
+    public void delete(UUID id, String by, String reason, boolean tookDown, Instant now) {
+        jdbc.sql("update product set deleted_at = :now, deleted_by = :by, delete_reason = :reason, "
+                        + "deleted_took_down = :took, updated_at = :now where id = :id and deleted_at is null")
+                .param("id", id).param("by", by).param("reason", reason).param("took", tookDown)
+                .param("now", Timestamp.from(now)).update();
+    }
+
+    @Override
+    public Optional<Deletion> deletion(UUID id) {
+        return jdbc.sql("select deleted_at, deleted_took_down from product where id = :id and deleted_at is not null")
+                .param("id", id)
+                .query((rs, row) -> new Deletion(rs.getTimestamp(1).toInstant(), rs.getBoolean(2))).optional();
+    }
+
+    @Override
+    public void undelete(UUID id) {
+        jdbc.sql("update product set deleted_at = null, deleted_by = null, delete_reason = null, "
+                        + "deleted_took_down = false where id = :id")
+                .param("id", id).update();
     }
 
     private int updateRow(Map<String, Object> params) {
@@ -151,7 +177,7 @@ class JdbcProductRepository implements ProductRepository {
                        variation_theme = :theme, status = :status, moderation_note = :note,
                        preorder_eligible = :preorderEligible, ships_now = :shipsNow,
                        listing = cast(:listing as jsonb), updated_at = :updatedAt, version = version + 1
-                where id = :id and version = :version
+                where id = :id and version = :version and deleted_at is null
                 """)
                 .params(params)
                 .update();
@@ -209,7 +235,7 @@ class JdbcProductRepository implements ProductRepository {
 
     @Override
     public List<Product> findByTaxProfile(String taxProfileId, UUID afterId, int limit) {
-        String sql = SELECT + " where category_id in (select id from category where tax_profile_id = :profile "
+        String sql = SELECT + " where deleted_at is null and category_id in (select id from category where tax_profile_id = :profile "
                 + "or parent_id in (select id from category where tax_profile_id = :profile)) "
                 + (afterId == null ? "" : "and id > :after ") + "order by id limit :limit";
         JdbcClient.StatementSpec spec = jdbc.sql(sql).param("profile", taxProfileId).param("limit", limit);
@@ -297,13 +323,13 @@ class JdbcProductRepository implements ProductRepository {
 
     @Override
     public List<Product> findByCategoryRequest(UUID categoryRequestId) {
-        return withVariants(jdbc.sql(SELECT + " where category_request_id = :v").param("v", categoryRequestId)
+        return withVariants(jdbc.sql(SELECT + " where category_request_id = :v and deleted_at is null").param("v", categoryRequestId)
                 .query(this::mapProduct).list());
     }
 
     @Override
     public List<Product> findByOwnerOrg(String orgId) {
-        return withVariants(jdbc.sql(SELECT + " where owner_org = :org order by created_at").param("org", orgId)
+        return withVariants(jdbc.sql(SELECT + " where owner_org = :org and deleted_at is null order by created_at").param("org", orgId)
                 .query(this::mapProduct).list());
     }
 
@@ -368,7 +394,8 @@ class JdbcProductRepository implements ProductRepository {
 
     @Override
     public ProductPage search(ProductQuery q) {
-        StringBuilder where = new StringBuilder(" where 1 = 1");
+        StringBuilder where = new StringBuilder(q.deleted() ? " where deleted_at is not null"
+                : " where deleted_at is null");
         Map<String, Object> params = new HashMap<>();
         if (q.ownerOrgId() != null) {
             where.append(" and owner_org = :org");

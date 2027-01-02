@@ -1,5 +1,7 @@
 package com.afrotransact.catalog.application;
 
+import java.util.Optional;
+import java.time.Instant;
 import java.util.UUID;
 
 import com.afrotransact.catalog.domain.ListingReasonCode;
@@ -36,4 +38,13 @@ public interface ListingModerationService {
     /** Result of {@link #report}: the stored report and whether it was new. */
     record ReportResult(ProductFlag flag, boolean created) {
     }
+
+    /** Soft delete (catalog:moderate): taken off sale if it is selling, hidden from lists, kept and restorable. */
+    Product delete(UUID productId, String reason);
+
+    /** Restores a deleted product; one that was selling goes back on sale. */
+    Product undelete(UUID productId);
+
+    /** When the product was deleted; empty when it is not. */
+    Optional<Instant> deletedAt(UUID productId);
 }

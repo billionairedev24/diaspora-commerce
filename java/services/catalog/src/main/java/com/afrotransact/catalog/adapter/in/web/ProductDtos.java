@@ -294,7 +294,13 @@ final class ProductDtos {
                            List<String> allowedActions,
                            @Schema(description = "True while the tax gate holds the listing (in review, not live, until tax "
                                    + "review approves its tax details)")
-                           boolean heldForTax) {
+                           boolean heldForTax,
+                           @Schema(description = "When it was deleted; absent for a product that is not") Instant deletedAt) {
+
+        /** This product marked as deleted: nothing can be done with it but restoring it. */
+        ProductResponse deleted(Instant when) {
+            return new ProductResponse(id, atin, ownerKind, ownerOrgId, categoryId, categoryRequestId, productType, title, attributes, images, variationTheme, variants, status, moderationNote, createdAt, updatedAt, version, preorderEligible, shipsNow, listing, List.of(), heldForTax, when);
+        }
 
         static ProductResponse of(Product p) {
             return new ProductResponse(p.id(), p.atin().value(), p.owner().kind().name(), p.owner().orgId(),
@@ -303,7 +309,7 @@ final class ProductDtos {
                     p.variants().stream().map(VariantResponse::of).toList(), p.status().name(), p.moderationNote(),
                     p.createdAt(), p.updatedAt(), p.version(), p.preorderEligible(), p.shipsNow(),
                     ListingDto.of(p.details()), p.allowedActions().stream().map(ProductAction::key).toList(),
-                    p.heldForTax());
+                    p.heldForTax(), null);
         }
     }
 

@@ -25,19 +25,23 @@ func productMenu(sc staffCtx, o jobj) []string {
 func TestProductRowMenuFollowsTheCatalogsAllowedActions(t *testing.T) {
 	sc := moderator()
 	live := jobj{"id": "p1", "status": "LIVE", "allowedActions": []any{"pause", "takedown"}}
-	if got := productMenu(sc, live); !slices.Equal(got, []string{"takedown"}) {
+	if got := productMenu(sc, live); !slices.Equal(got, []string{"takedown", "delete"}) {
 		t.Errorf("a live product must not offer Approve; got %v", got)
 	}
 	review := jobj{"id": "p2", "status": "IN_REVIEW", "allowedActions": []any{"approve", "reject"}}
-	if got := productMenu(sc, review); !slices.Equal(got, []string{"approve", "reject"}) {
+	if got := productMenu(sc, review); !slices.Equal(got, []string{"approve", "reject", "delete"}) {
 		t.Errorf("in review: %v", got)
 	}
 	taken := jobj{"id": "p3", "status": "TAKEN_DOWN", "allowedActions": []any{"restore"}}
-	if got := productMenu(sc, taken); !slices.Equal(got, []string{"restore"}) {
+	if got := productMenu(sc, taken); !slices.Equal(got, []string{"restore", "delete"}) {
 		t.Errorf("taken down: %v", got)
 	}
-	if got := productMenu(sc, jobj{"id": "p4", "status": "REJECTED", "allowedActions": []any{}}); len(got) != 0 {
-		t.Errorf("rejected offers nothing, got %v", got)
+	if got := productMenu(sc, jobj{"id": "p4", "status": "REJECTED", "allowedActions": []any{}}); !slices.Equal(got, []string{"delete"}) {
+		t.Errorf("rejected offers only Delete, got %v", got)
+	}
+	gone := jobj{"id": "p5", "status": "TAKEN_DOWN", "deletedAt": "2027-01-02T00:00:00Z", "allowedActions": []any{}}
+	if got := productMenu(sc, gone); !slices.Equal(got, []string{"undelete"}) {
+		t.Errorf("a deleted product offers only Restore, got %v", got)
 	}
 }
 

@@ -116,6 +116,43 @@ class ListingModerationServiceImpl implements ListingModerationService {
         return updated;
     }
 
+    @Override
+    @Transactional
+    public Product delete(UUID productId, String reason) {
+        Actor actor = permissions.require(CatalogPermissions.MODERATE);
+        Product product = find(productId);
+        if (products.deletion(productId).isPresent()) {
+            return product;
+        }
+        String why = reason == null || reason.isBlank() ? null : reason.strip();
+        // A listing that is selling leaves search, the buy box and shoppers the same way a takedown does.
+        boolean selling = product.status() == ProductStatus.LIVE || product.status() == ProductStatus.PAUSED;
+        if (selling) {
+            takeDown(productId, ListingReasonCode.OTHER, why == null ? "Deleted" : why);
+        }
+        products.delete(productId, actor.subject(), why, selling, Instant.now(clock));
+        return find(productId);
+    }
+
+    @Override
+    @Transactional
+    public Product undelete(UUID productId) {
+        permissions.require(CatalogPermissions.MODERATE);
+        Product product = find(productId);
+        Optional<ProductRepository.Deletion> deletion = products.deletion(productId);
+        if (deletion.isEmpty()) {
+            return product;
+        }
+        products.undelete(productId);
+        return deletion.get().tookDown() ? restore(productId, "Restored after deletion") : product;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Instant> deletedAt(UUID productId) {
+        return products.deletion(productId).map(ProductRepository.Deletion::at);
+    }
+
     /** LIVE and not hidden by seller-service enforcement; anything else is "not found" for shoppers. */
     private Product publicProduct(String raw) {
         Atin atin;

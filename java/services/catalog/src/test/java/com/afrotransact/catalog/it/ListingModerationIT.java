@@ -40,13 +40,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.ActiveProfiles;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -55,13 +54,26 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(properties = {"at.events.relay-enabled=false", "at.consumers.enabled=false",
     "spring.kafka.bootstrap-servers=localhost:1"})
 @ActiveProfiles("local")
-@Testcontainers
 @Import({ListingModerationIT.Actors.class, PermissiveRulesConfiguration.class})
 class ListingModerationIT {
 
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = PostgresTestContainer.create();
+    static final String EXTERNAL_DB = System.getenv("AT_IT_POSTGRES_URL");
+    static final PostgreSQLContainer POSTGRES = EXTERNAL_DB == null ? PostgresTestContainer.create() : null;
+
+    static {
+        if (POSTGRES != null) {
+            POSTGRES.start();
+        }
+    }
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", () -> EXTERNAL_DB != null ? EXTERNAL_DB : POSTGRES.getJdbcUrl());
+        registry.add("spring.datasource.username", () -> EXTERNAL_DB != null
+                ? System.getenv().getOrDefault("AT_IT_POSTGRES_USER", "postgres") : POSTGRES.getUsername());
+        registry.add("spring.datasource.password", () -> EXTERNAL_DB != null
+                ? System.getenv().getOrDefault("AT_IT_POSTGRES_PASSWORD", "") : POSTGRES.getPassword());
+    }
 
     private static final ProductImage IMAGE = new ProductImage("https://utfs.io/f/ankara.jpg", 1600, 1600, 300_000,
             "image/jpeg");
@@ -112,6 +124,23 @@ class ListingModerationIT {
 
     private static Actor service(String clientId, String... permissions) {
         return new Actor(clientId, PrincipalType.SERVICE, Optional.empty(), Set.of(), Set.of(permissions));
+    }
+
+    @Test
+    void aDeletedProductLeavesSaleAndTheListsAndComesBack() {
+        Product live = liveProduct("Adire Wrap Indigo Delete Test");
+
+        assertThat(listings.delete(live.id(), "duplicate page").status()).isEqualTo(ProductStatus.TAKEN_DOWN);
+        assertThat(listings.deletedAt(live.id())).isPresent();
+        assertThat(products.list(null, null, false, "Adire Wrap Indigo Delete Test", 0, 10).items()).isEmpty();
+        assertThat(products.listDeleted(null, "Adire Wrap Indigo Delete Test",
+                com.afrotransact.platform.web.table.TableQuery.NONE, 0, 10).items()).hasSize(1);
+        // lifting a takedown is not the way back: the deletion has to be restored first
+        assertThatThrownBy(() -> listings.restore(live.id(), "x")).hasMessageContaining("deleted");
+
+        assertThat(listings.undelete(live.id()).status()).isEqualTo(ProductStatus.LIVE);
+        assertThat(listings.deletedAt(live.id())).isEmpty();
+        assertThat(products.list(null, null, false, "Adire Wrap Indigo Delete Test", 0, 10).items()).hasSize(1);
     }
 
     @Test

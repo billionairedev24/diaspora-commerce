@@ -67,4 +67,7 @@ public interface ProductService {
      * {@code catalog.product.updated}.
      */
     Product setPreorderFlags(UUID id, boolean preorderEligible, boolean shipsNow);
+
+    /** The deleted products (same scoping as {@link #list}); restorable. */
+    PageView<Product> listDeleted(String ownerOrgId, String text, TableQuery table, int page, int size);
 }
