@@ -50,9 +50,7 @@ const exportSQL = `select coalesce(json_agg(row_to_json(t) order by t.created_at
             where sub.seller_id = s.id order by sub.created_at desc limit 1) as plan_name,
          (select coalesce(json_agg(row_to_json(st) order by st.created_at, st.id), '[]'::json) from (
             select x.id::text, x.name, x.slug, x.created_at, x.ship_from_same_as_business, x.ship_from_line1,
-                   x.ship_from_city, x.ship_from_state, x.ship_from_zip, x.ship_from_country, x.latitude, x.longitude,
-                   x.address_line1, x.address_city, x.address_state, x.address_zip, x.address_country,
-                   x.pickup_line1, x.pickup_line2, x.pickup_city, x.pickup_state, x.pickup_zip, x.pickup_country
+                   x.ship_from_city, x.ship_from_state, x.ship_from_zip, x.ship_from_country, x.latitude, x.longitude
             from seller.stores x where x.seller_id = s.id) st) as stores
   from seller.sellers s left join profile.user_profiles p on p.id = s.user_id
 ) t`
@@ -67,17 +65,6 @@ type v1Store struct {
 	State          string   `json:"ship_from_state"`
 	Zip            string   `json:"ship_from_zip"`
 	Country        string   `json:"ship_from_country"`
-	AddressLine1   string   `json:"address_line1"`
-	AddressCity    string   `json:"address_city"`
-	AddressState   string   `json:"address_state"`
-	AddressZip     string   `json:"address_zip"`
-	AddressCountry string   `json:"address_country"`
-	PickupLine1    string   `json:"pickup_line1"`
-	PickupLine2    string   `json:"pickup_line2"`
-	PickupCity     string   `json:"pickup_city"`
-	PickupState    string   `json:"pickup_state"`
-	PickupZip      string   `json:"pickup_zip"`
-	PickupCountry  string   `json:"pickup_country"`
 	Latitude       *float64 `json:"latitude"`
 	Longitude      *float64 `json:"longitude"`
 }
@@ -113,16 +100,6 @@ type v1Seller struct {
 type address struct {
 	id, label, line1, line2, city, state, zip, country string
 	lat, lng                                           *float64
-}
-
-// completeAddress is the first choice with a street, city, state and postal code.
-func completeAddress(choices []address) (address, bool) {
-	for _, a := range choices {
-		if first(a.line1) != "" && first(a.city) != "" && first(a.state) != "" && first(a.zip) != "" {
-			return a, true
-		}
-	}
-	return address{}, false
 }
 
 // seller is one v1 seller as it will be in v2, or why it cannot move.
@@ -209,25 +186,15 @@ func convert(v v1Seller, emails, owns map[string]string) seller {
 		s.slug = slug(first(store.Slug, s.name))
 	}
 	for _, st := range v.Stores {
-		// v1 keeps a store's address in several places; the first complete one wins, ship-from before the others.
-		business := address{line1: v.Line1, line2: v.Line2, city: v.City, state: v.State, zip: v.Zip, country: v.Country}
-		choices := []address{
-			{line1: st.Line1, city: st.City, state: st.State, zip: st.Zip, country: st.Country},
-			business,
-			{line1: st.AddressLine1, city: st.AddressCity, state: st.AddressState, zip: st.AddressZip, country: st.AddressCountry},
-			{line1: st.PickupLine1, line2: st.PickupLine2, city: st.PickupCity, state: st.PickupState, zip: st.PickupZip,
-				country: st.PickupCountry},
+		a := address{id: st.ID, label: clip(first(st.Name, "Main"), 60), line1: st.Line1, city: st.City, state: st.State,
+			zip: st.Zip, country: country(st.Country, v.Country), lat: st.Latitude, lng: st.Longitude}
+		if st.SameAsBusiness || a.line1 == "" {
+			a.line1, a.line2, a.city, a.state, a.zip = v.Line1, v.Line2, v.City, v.State, v.Zip
 		}
-		if st.SameAsBusiness {
-			choices[0] = business
-		}
-		a, found := completeAddress(choices)
-		if !found {
-			s.notes = append(s.notes, "no complete address for store "+first(st.Name, st.ID)+": add their ship-from address in v2")
+		if first(a.line1) == "" || first(a.city) == "" || first(a.state) == "" || first(a.zip) == "" {
+			s.notes = append(s.notes, "ship-from is new in v2: the seller of store "+first(st.Name, st.ID)+" adds it in Seller Center")
 			continue
 		}
-		a.id, a.label = st.ID, clip(first(st.Name, "Main"), 60)
-		a.country, a.lat, a.lng = country(a.country, v.Country), st.Latitude, st.Longitude
 		s.addresses = append(s.addresses, a)
 	}
 	switch s.status {
