@@ -95,6 +95,7 @@ type Session struct {
 	steps    map[string]*StepState
 	sellers  orders.Sellers
 	products reviews.ProductMap
+	charges  []orders.Charge // Stripe's successful payments, from the operator's export; kept in memory only
 	running  string
 	log      []string
 	http     *http.Client
@@ -350,7 +351,7 @@ func (s *Session) ordersImporter() (orders.Importer, error) {
 		return nil, errors.New("match the v1 stores to v2 sellers first (the Sellers step)")
 	}
 	return orders.New(orders.Deps{V1: s.conns[CardV1App], Orders: s.conns["orders"], Payments: s.conns["payments"],
-		Identity: s.conns["identity"], Sellers: s.sellers}), nil
+		Identity: s.conns["identity"], Sellers: s.sellers, Charges: s.charges}), nil
 }
 
 func (s *Session) reviewsImporter() (reviews.Importer, error) {
@@ -405,6 +406,9 @@ func (s *Session) Start(step, action, confirm string) error {
 		return err
 	}
 	st := s.steps[step]
+	if step == StepOrders && action == "apply" && len(s.charges) == 0 {
+		return errors.New("check the Stripe export first: every payment must be recorded before orders move")
+	}
 	switch action {
 	case "preview", "verify":
 	case "apply":
@@ -482,6 +486,19 @@ func (s *Session) apply(ctx context.Context, step string, r stepRunner) error {
 	if err != nil {
 		return fmt.Errorf("preview: %w", err)
 	}
+	if importer, ok := r.(orders.Importer); ok && step == StepOrders {
+		s.mu.Lock()
+		charges := s.charges
+		s.mu.Unlock()
+		check, err := importer.Reconcile(ctx, charges)
+		if err != nil {
+			return fmt.Errorf("stripe check: %w", err)
+		}
+		if !check.Complete() {
+			return fmt.Errorf("nothing written: %s of %s paid in Stripe is not accounted for (see Check against Stripe)",
+				check.Missing, check.Stripe)
+		}
+	}
 	s.record(step+"-applied.sql", p.SQL())
 	for _, b := range p.Batches {
 		s.mu.Lock()
@@ -534,6 +551,7 @@ func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
 	}
 	base, ok := s.conns["identity"].(db.Sandboxer)
 	keycloak, v1, saved, products, checker := s.conns[CardKeycloak], s.conns[CardV1App], s.sellers, s.products, s.geo
+	charges := s.charges
 	schemas := map[string]string{}
 	for name, schema := range s.schemas {
 		schemas[name] = schema
@@ -599,7 +617,7 @@ func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
 		{Name: "Sellers", Preview: sellerimport.New(sellerimport.Deps{V1: v1, Seller: v2["seller"], Identity: v2["identity"],
 			Payment: v2["payments"]}).Preview},
 		{Name: "Orders, payments and refunds", Preview: orders.New(orders.Deps{V1: v1, Orders: v2["orders"],
-			Payments: v2["payments"], Identity: v2["identity"], Sellers: sellers}).Preview},
+			Payments: v2["payments"], Identity: v2["identity"], Sellers: sellers, Charges: charges}).Preview},
 		{Name: "Reviews", Preview: reviews.New(reviews.Deps{V1: v1, Catalog: v2["catalog"], Orders: v2["orders"],
 			Identity: v2["identity"], Sellers: orgs, Edited: products}).Preview},
 	}})
@@ -622,6 +640,12 @@ func (s *Session) StripeCheck(ctx context.Context, file string) (orders.Reconcil
 		return orders.Reconciliation{}, fmt.Errorf("stripe export: %w", err)
 	}
 	s.mu.Lock()
+	if s.running != "" {
+		s.mu.Unlock()
+		return orders.Reconciliation{}, ErrBusy
+	}
+	// Previews and imports from now on record what Stripe took, so an older preview no longer holds.
+	s.charges, s.steps[StepOrders].Preview = charges, nil
 	importer, err := s.ordersImporter()
 	s.mu.Unlock()
 	if err != nil {

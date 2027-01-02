@@ -226,7 +226,7 @@ function renderStep(step, prev, next, nextLabel) {
     ${step === "reviews" ? `<div class="card" id="matching"><header><h3>Match products</h3><span class="chip" id="matchChip"></span></header><div id="matchBody" class="muted">Loading…</div></div><h3 style="margin-top:24px">Migrate the reviews</h3>` : ""}
     ${step === "orders" && !(S.sellers > 0) ? `<div class="status warn">Match the v1 stores to v2 sellers first (Sellers).</div>` : ""}
     <div id="panel">${stepPanel(step)}</div>${step === "orders" ? `<div class="card" style="margin-top:24px"><header><h3>Check against Stripe</h3></header>
-      <p class="what">In the Stripe dashboard open Payments, press Export, choose all time and all columns, then pick the file here. Every successful payment is accounted for. The file stays on this computer.</p>
+      <p class="what">In the Stripe dashboard open Payments, press Export, choose all time and all columns, then pick the file here. Its amounts are what gets recorded, and orders cannot be migrated until every successful payment is accounted for. Check the file before you preview. It stays on this computer.</p>
       <input type="file" id="stripeFile" accept=".csv,text/csv"><div id="stripeBody"></div></div>` : ""}${nextBar(prev, next, nextLabel, true)}`;
   sigs[step] = stepSig(step);
   if (step === "reviews") loadProducts();

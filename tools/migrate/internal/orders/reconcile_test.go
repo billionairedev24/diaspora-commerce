@@ -19,7 +19,7 @@ func TestEveryStripePaymentIsAccountedFor(t *testing.T) {
 	results := []result{
 		{row: v1Order{ID: "a", OrderNumber: "ORD-1", TotalCents: 100000, Payments: []v1Payment{{ProviderPaymentID: "pi_1", Status: "succeeded"}}}, order: &order{}},
 		{row: v1Order{ID: "b", OrderNumber: "ORD-2", Payments: []v1Payment{{ProviderPaymentID: "pi_2", Status: "pending"}}}, reason: "never paid"},
-		{row: v1Order{ID: "c", OrderNumber: "ORD-3", TotalCents: 100}, order: &order{}},
+		{row: v1Order{ID: "c", OrderNumber: "ORD-3", TotalCents: 100}, order: &order{Payment: &payment{AmountMinor: 100}}},
 	}
 	r := reconcile(results, nil, []v1Link{{ID: "cs", Intent: "pi_4", Status: "PENDING"}}, charges)
 	if r.Stripe != money(102550) || r.Moving != money(100000) || r.Missing != money(2550) || len(r.NotInStripe) != 1 {
@@ -48,5 +48,27 @@ func TestACheckoutOrOrderIDFindsTheOrder(t *testing.T) {
 	r := reconcile(results, []v1Link{{Checkout: "cs-1", Order: "a", Status: "succeeded"}, {Checkout: "cs-3", Status: "succeeded"}}, nil, charges)
 	if r.Moving != money(3000) || r.Missing != money(3000) || !strings.Contains(r.Lines[0].What, "no order for it") {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func TestStripesAmountIsWhatGetsRecorded(t *testing.T) {
+	for _, paid := range []int64{1951, 3000} {
+		row := fixture()
+		row.Payments[1].Refunds = nil
+		c := Charge{IDs: []string{"pi_123"}, AmountCents: paid}
+		o, why := convert(row, testSellers, map[string]bool{buyer: true}, map[string]bool{}, c)
+		if o == nil {
+			t.Fatal(why)
+		}
+		if o.Payment.AmountMinor != paid || o.Payment.CapturedMinor != paid || cardPart(o) != paid {
+			t.Fatalf("paid %d: %+v", paid, o.Payment)
+		}
+		got := reconcile([]result{{row: row, order: o}}, nil, nil, []Charge{c})
+		if !got.Complete() || len(got.NotInStripe) != 0 {
+			t.Fatalf("%+v", got)
+		}
+		if got = reconcile([]result{{row: row, order: o}}, nil, nil, []Charge{c, c}); got.Complete() {
+			t.Fatalf("a second charge must not count as recorded: %+v", got)
+		}
 	}
 }

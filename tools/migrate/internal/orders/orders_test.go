@@ -308,7 +308,7 @@ func TestAnOrderCouponsOrCreditPaidForMovesWithoutACard(t *testing.T) {
 	credit := fixture()
 	credit.Payments, credit.StoreCreditAppliedCents = nil, 2564
 	o := run(t, credit)
-	if p := o.Payment; p.AmountMinor != 2564 || p.CreditMinor != 2564 || p.Status != "CAPTURED" || p.Intent != "" || cardPart(credit, o) != 0 {
+	if p := o.Payment; p.AmountMinor != 2564 || p.CreditMinor != 2564 || p.Status != "CAPTURED" || p.Intent != "" || cardPart(o) != 0 {
 		t.Fatalf("payment %+v", p)
 	}
 	free := fixture()
@@ -318,7 +318,7 @@ func TestAnOrderCouponsOrCreditPaidForMovesWithoutACard(t *testing.T) {
 	}
 	part := fixture()
 	part.Payments[1].AmountCents, part.Payments[1].Refunds, part.CouponCents = 1564, nil, 1000
-	if o = run(t, part); o.TotalMinor != 1564 || o.DiscountMinor != 1200 || cardPart(part, o) != 1564 {
+	if o = run(t, part); o.TotalMinor != 1564 || o.DiscountMinor != 1200 || cardPart(o) != 1564 {
 		t.Fatalf("total %d discount %d", o.TotalMinor, o.DiscountMinor)
 	}
 }

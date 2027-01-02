@@ -137,20 +137,73 @@ type v1Link struct {
 	Status   string `json:"status"`
 }
 
+// Complete is true when every Stripe payment is recorded by an order that moves.
+func (r Reconciliation) Complete() bool { return r.Missing == money(0) }
+
+// links reads what v1's payments and checkouts say about which order each Stripe payment paid.
+func (m *importerImpl) links(ctx context.Context) (payments, sessions []v1Link, err error) {
+	if err := m.d.V1.JSON(ctx, allPaymentsSQL, &payments); err != nil {
+		return nil, nil, fmt.Errorf("v1 payments: %w", err)
+	}
+	if err := m.d.V1.JSON(ctx, sessionsSQL, &sessions); err != nil {
+		return nil, nil, fmt.Errorf("v1 checkouts: %w", err)
+	}
+	return payments, sessions, nil
+}
+
 // Reconcile matches Stripe's successful payments to the v1 orders by payment, checkout and order id.
 func (m *importerImpl) Reconcile(ctx context.Context, charges []Charge) (Reconciliation, error) {
-	in, err := m.load(ctx)
+	with := *m
+	with.d.Charges = charges
+	in, err := with.load(ctx)
 	if err != nil {
 		return Reconciliation{}, err
 	}
-	var payments, sessions []v1Link
-	if err := m.d.V1.JSON(ctx, allPaymentsSQL, &payments); err != nil {
-		return Reconciliation{}, fmt.Errorf("v1 payments: %w", err)
-	}
-	if err := m.d.V1.JSON(ctx, sessionsSQL, &sessions); err != nil {
-		return Reconciliation{}, fmt.Errorf("v1 checkouts: %w", err)
+	payments, sessions, err := m.links(ctx)
+	if err != nil {
+		return Reconciliation{}, err
 	}
 	return reconcile(convertAll(in, m.d.Sellers), payments, sessions, charges), nil
+}
+
+// orderFor is the v1 order a Stripe payment paid, among those known says exist.
+func orderFor(c Charge, t trail, byIntent map[string]string, known func(string) bool) []string {
+	candidates := t.orders
+	for _, id := range c.IDs {
+		candidates = append(candidates, byIntent[id])
+	}
+	return slices.DeleteFunc(slices.Clone(candidates), func(id string) bool { return !known(id) })
+}
+
+// intents maps each payment intent v1's orders name to its order.
+func intents(rows []v1Order) map[string]string {
+	out := map[string]string{}
+	for _, r := range rows {
+		for _, p := range r.Payments {
+			if p.ProviderPaymentID != "" {
+				out[p.ProviderPaymentID] = r.ID
+			}
+		}
+	}
+	return out
+}
+
+// chargesByOrder gives each order the first Stripe payment that names it; a second one is reported by reconcile.
+func chargesByOrder(rows []v1Order, payments, sessions []v1Link, charges []Charge) map[string]Charge {
+	exists := map[string]bool{}
+	for _, r := range rows {
+		exists[r.ID] = true
+	}
+	byIntent, out := intents(rows), map[string]Charge{}
+	for _, c := range charges {
+		for _, id := range orderFor(c, follow(c, payments, sessions), byIntent, func(id string) bool { return exists[id] }) {
+			if _, taken := out[id]; !taken {
+				out[id] = c
+				break
+			}
+		}
+	}
+	return out
 }
 
 // trail is everything v1 says about one Stripe payment.
@@ -191,15 +244,12 @@ func follow(c Charge, payments, sessions []v1Link) trail {
 
 func reconcile(results []result, payments, sessions []v1Link, charges []Charge) Reconciliation {
 	byOrder := map[string]result{}
-	byIntent := map[string]string{}
+	rows := make([]v1Order, 0, len(results))
 	for _, r := range results {
 		byOrder[r.row.ID] = r
-		for _, p := range r.row.Payments {
-			if p.ProviderPaymentID != "" {
-				byIntent[p.ProviderPaymentID] = r.row.ID
-			}
-		}
+		rows = append(rows, r.row)
 	}
+	byIntent := intents(rows)
 	var out Reconciliation
 	var total, moving int64
 	matched := map[string]bool{}
@@ -207,18 +257,13 @@ func reconcile(results []result, payments, sessions []v1Link, charges []Charge) 
 		total += c.AmountCents
 		line := ReconcileLine{Stripe: c.IDs[0], Created: c.Created, Amount: money(c.AmountCents)}
 		t := follow(c, payments, sessions)
-		candidates := t.orders
-		for _, id := range c.IDs {
-			candidates = append(candidates, byIntent[id])
-		}
+		candidates := orderFor(c, t, byIntent, func(id string) bool { _, ok := byOrder[id]; return ok })
 		var r result
 		found := false
 		for _, id := range candidates {
-			if x, ok := byOrder[id]; ok {
-				// An order that moves beats one that does not.
-				if !found || (r.order == nil && x.order != nil) {
-					r, found = x, true
-				}
+			// The first order nothing else paid for, as the import chooses it.
+			if x := byOrder[id]; !found || (matched[r.row.ID] && !matched[x.row.ID]) {
+				r, found = x, true
 			}
 		}
 		switch {
@@ -237,16 +282,29 @@ func reconcile(results []result, payments, sessions []v1Link, charges []Charge) 
 		default:
 			matched[r.row.ID] = true
 			line.Order, line.Moves = r.row.OrderNumber, true
-			moving += c.AmountCents
 			line.What = "moves"
-			if want := cardPart(r.row, r.order); want != c.AmountCents {
-				line.What = "moves, but v1's order total is " + money(want)
+			var refunded int64
+			if r.order.Payment != nil {
+				refunded = r.order.Payment.RefundedMinor
+			}
+			want := int64(r.row.TotalCents) - int64(r.row.StoreCreditAppliedCents)
+			switch {
+			case c.Refunded != refunded:
+				line.What = "not recorded in full: Stripe refunded " + money(c.Refunded) + ", v1 records " + money(refunded)
+			case c.AmountCents < want:
+				moving += c.AmountCents
+				line.What = "moves: Stripe's amount is recorded; the " + money(want-c.AmountCents) + " below v1's total is kept as a discount"
+			case c.AmountCents > want:
+				moving += c.AmountCents
+				line.What = "moves: Stripe's amount is recorded, " + money(c.AmountCents-want) + " more than v1's total (overcharge)"
+			default:
+				moving += c.AmountCents
 			}
 		}
 		out.Lines = append(out.Lines, line)
 	}
 	for _, r := range results {
-		if r.order != nil && cardPart(r.row, r.order) > 0 && !matched[r.row.ID] {
+		if r.order != nil && cardPart(r.order) > 0 && !matched[r.row.ID] {
 			out.NotInStripe = append(out.NotInStripe, r.row.OrderNumber+" ("+money(int64(r.row.TotalCents))+")")
 		}
 	}
@@ -256,13 +314,9 @@ func reconcile(results []result, payments, sessions []v1Link, charges []Charge) 
 }
 
 // cardPart is what the card paid of an order: nothing for one coupons or store credit covered.
-func cardPart(row v1Order, o *order) int64 {
-	switch {
-	case o.Payment != nil:
-		return o.Payment.AmountMinor - o.Payment.CreditMinor
-	case row.CouponCents > 0:
+func cardPart(o *order) int64 {
+	if o.Payment == nil {
 		return 0
-	default:
-		return int64(row.TotalCents) - int64(row.StoreCreditAppliedCents)
 	}
+	return o.Payment.AmountMinor - o.Payment.CreditMinor
 }

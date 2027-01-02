@@ -37,6 +37,8 @@ type Deps struct {
 	Orders, Payments, Identity db.Conn // v2 schemas, unqualified tables
 	Sellers                    Sellers
 	FeeScheduleID              string // "" = the schedule in effect now
+	// Charges are Stripe's successful payments. Where one paid an order, its amount is what the card paid, whatever v1 says.
+	Charges []Charge
 }
 
 // Importer previews, verifies and undoes the orders import. Applying is running the preview's batches.
@@ -70,6 +72,7 @@ type loaded struct {
 	rows      []v1Order
 	customers map[string]string // v2 user id -> email
 	taken     map[string]bool   // v2 order numbers used by orders that are not v1's
+	charges   map[string]Charge // v1 order id -> the Stripe payment that paid it
 }
 
 // result is one v1 order converted: the v2 order, or why it cannot move.
@@ -133,6 +136,13 @@ func (m *importerImpl) load(ctx context.Context) (loaded, error) {
 	for _, n := range taken {
 		in.taken[n] = true
 	}
+	if len(m.d.Charges) > 0 {
+		payments, sessions, err := m.links(ctx)
+		if err != nil {
+			return loaded{}, err
+		}
+		in.charges = chargesByOrder(in.rows, payments, sessions, m.d.Charges)
+	}
 	return in, nil
 }
 
@@ -149,7 +159,11 @@ func convertAll(in loaded, sellers Sellers) []result {
 	}
 	out := make([]result, 0, len(in.rows))
 	for _, r := range in.rows {
-		o, why := convert(r, sellers, customers, taken)
+		var paidBy []Charge
+		if c, ok := in.charges[r.ID]; ok {
+			paidBy = []Charge{c}
+		}
+		o, why := convert(r, sellers, customers, taken, paidBy...)
 		if o != nil {
 			taken[o.Number] = true
 		}

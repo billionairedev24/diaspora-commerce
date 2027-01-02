@@ -936,6 +936,9 @@ This is the specification for the one-off SQL script.
 - Pickup orders need the v2 pickup point standing for v1's: `pickupLocationId` per store in `sellers.json` (`stores
   --carrier` suggests it and flags an address that differs). v1's house-store point (109 West 7th Street, Georgetown) has
   no v2 point yet: create it in v2 before the run, or its pickup orders are skipped and listed.
+- Stripe is the authority on money: load its payments export (Orders → Check against Stripe) before migrating. Each
+  order records the amount Stripe took; a shortfall against v1 is kept as a discount, an excess on the payment. Orders
+  are not written while any successful Stripe payment is unaccounted for. v2 ledger entries are not created.
 - Coupons and credit: v1's discount stays on the order. A coupon v1 recorded only in `orders.coupon_usages` becomes a
   discount when it explains the gap to the cent. An order coupons or credit paid for in full moves without a card payment.
   Unused coupons are not copied.
