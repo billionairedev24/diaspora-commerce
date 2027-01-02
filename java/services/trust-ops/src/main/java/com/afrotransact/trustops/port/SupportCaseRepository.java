@@ -1,6 +1,7 @@
 package com.afrotransact.trustops.port;
 
 import com.afrotransact.platform.web.table.TableQuery;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +22,12 @@ public interface SupportCaseRepository {
 
     boolean existsByHandoff(UUID handoffId);
 
-    /** Soonest due first unless the table asks for another order; null status = not resolved. */
+    /** Marks the case DELETED, remembering the status it had; nothing when already deleted. */
+    SupportCase delete(UUID id, String by, String reason, Instant now);
+
+    /** Gives a deleted case its earlier status back. */
+    SupportCase restore(UUID id);
+
+    /** Soonest due first unless the table asks for another order; null status = not resolved and not deleted. */
     Page<SupportCase> search(SupportCaseStatus status, TableQuery table, int page, int size);
 }

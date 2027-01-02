@@ -4,5 +4,7 @@ package com.afrotransact.trustops.domain;
 public enum SupportCaseStatus {
     OPEN,
     IN_PROGRESS,
-    RESOLVED
+    RESOLVED,
+    /** Deleted: out of the queue and read-only, kept for the records, and restorable. */
+    DELETED
 }

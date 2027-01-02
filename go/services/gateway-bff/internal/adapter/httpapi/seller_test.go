@@ -191,6 +191,8 @@ func TestSellerContractConformance(t *testing.T) {
 		"minSpendMinor": 1000, "totalLimit": 100, "perCustomerLimit": 1}), 201)
 	mustStatus(t, b.do("POST", "/v1/seller/coupons/cp-1/status", map[string]any{"status": "PAUSED"}), 200)
 	mustStatus(t, b.do("DELETE", "/v1/seller/coupons/cp-1", nil), 204)
+	mustStatus(t, b.do("GET", "/v1/seller/coupons?deleted=true", nil), 200)
+	mustStatus(t, b.do("POST", "/v1/seller/coupons/cp-1/restore", nil), 200)
 	mustStatus(t, b.do("GET", "/v1/seller/image-library?page=0&size=20", nil), 200)
 	mustStatus(t, b.do("GET", "/v1/seller/image-library?status=NOPE", nil), 422)
 	mustStatus(t, b.do("PATCH", "/v1/seller/image-library/img-1", map[string]any{"fileName": "OFADA-5LB-front.jpg"}), 200)

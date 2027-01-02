@@ -45,6 +45,9 @@ public record SupportCase(UUID id, String reference, String source, UUID handoff
     }
 
     private void requireNotResolved() {
+        if (status == SupportCaseStatus.DELETED) {
+            throw new IllegalStateException("Support case " + reference + " is deleted: restore it first");
+        }
         if (status == SupportCaseStatus.RESOLVED) {
             throw new IllegalStateException("Support case " + reference + " is already resolved");
         }

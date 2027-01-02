@@ -428,7 +428,7 @@ func supportCasesResource() *staffResource {
 		key: "support-cases", module: "support", title: "Support cases", statusKey: "status", exportable: true,
 		columns: []domain.Column{col("reference", "Case", "mono", 12), col("customerName", "Customer", "text", 18), col("reason", "Reason", "text", 22),
 			col("assigneeName", "Assignee", "text", 16), col("openedAt", "Opened", "datetime", 16), col("status", "Status", "status", 16)},
-		facets:  domain.StaffFacets("OPEN", "IN_PROGRESS", "RESOLVED"),
+		facets:  domain.StaffFacets("OPEN", "IN_PROGRESS", "RESOLVED", "DELETED"),
 		list:    listPaged("/v1/support-cases", upTrustOps, findByWords),
 		finds:   true,
 		also:    peopleIDs,
@@ -453,7 +453,19 @@ func supportCasesResource() *staffResource {
 				run: func(ctx context.Context, sc staffCtx, o jobj, v jobj) error {
 					return sc.post(ctx, sc.up.TrustOps, "/v1/support-cases/"+url.PathEscape(jstr(o, "id"))+"/resolve", jobj{"resolution": vs(v, "resolution")}, nil)
 				}},
+			{key: "delete", label: "Delete", tone: "danger", permission: "support:respond", when: inState("OPEN", "IN_PROGRESS", "RESOLVED"),
+				form: func(context.Context, staffCtx, jobj) *domain.Form {
+					return &domain.Form{Title: "Delete the case (you can restore it)", SubmitLabel: "Delete", Fields: []domain.FormField{withMax(ff("reason", "Reason", "textarea", true), 300)}}
+				},
+				run: func(ctx context.Context, sc staffCtx, o jobj, v jobj) error {
+					return sc.post(ctx, sc.up.TrustOps, "/v1/support-cases/"+url.PathEscape(jstr(o, "id"))+"/delete", jobj{"reason": vs(v, "reason")}, nil)
+				}},
+			{key: "restore", label: "Restore", tone: "primary", permission: "support:respond", confirm: "Restore this case?", when: inState("DELETED"),
+				run: func(ctx context.Context, sc staffCtx, o jobj, _ jobj) error {
+					return sc.post(ctx, sc.up.TrustOps, "/v1/support-cases/"+url.PathEscape(jstr(o, "id"))+"/restore", jobj{}, nil)
+				}},
 		},
+		rowActions: []string{"delete", "restore"},
 	}
 }
 

@@ -22,4 +22,10 @@ public interface SupportCaseService {
     SupportCaseView assign(UUID id, String assignee);
 
     SupportCaseView resolve(UUID id, String resolution);
+
+    /** Soft delete: the case leaves the queue and becomes read-only, but is kept. */
+    SupportCaseView delete(UUID id, String reason);
+
+    /** Brings a deleted case back with the status it had. */
+    SupportCaseView restore(UUID id);
 }

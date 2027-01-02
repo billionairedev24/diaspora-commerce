@@ -13,6 +13,7 @@ import com.afrotransact.trustops.domain.SupportCaseStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -58,5 +59,20 @@ class SupportCaseController {
     @PostMapping("/v1/support-cases/{id}/resolve")
     SupportCaseResponse resolve(@PathVariable UUID id, @Valid @RequestBody ResolveRequest body) {
         return SupportCaseResponse.of(cases.resolve(id, body.resolution()));
+    }
+
+    @Operation(summary = "Delete a support case (soft delete: kept and restorable)")
+    @PostMapping("/v1/support-cases/{id}/delete")
+    SupportCaseResponse delete(@PathVariable UUID id, @Valid @RequestBody DeleteCaseRequest body) {
+        return SupportCaseResponse.of(cases.delete(id, body.reason()));
+    }
+
+    @Operation(summary = "Restore a deleted support case to the status it had")
+    @PostMapping("/v1/support-cases/{id}/restore")
+    SupportCaseResponse restore(@PathVariable UUID id) {
+        return SupportCaseResponse.of(cases.restore(id));
+    }
+
+    record DeleteCaseRequest(@Size(max = 300) String reason) {
     }
 }

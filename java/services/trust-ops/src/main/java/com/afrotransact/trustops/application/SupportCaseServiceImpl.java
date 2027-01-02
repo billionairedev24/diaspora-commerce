@@ -99,6 +99,24 @@ class SupportCaseServiceImpl implements SupportCaseService {
         return SupportCaseView.of(saved, now);
     }
 
+    @Override
+    @Transactional
+    public SupportCaseView delete(UUID id, String reason) {
+        Actor actor = staffOnly(permissions.require(TrustOpsPermissions.SUPPORT));
+        find(id);
+        Instant now = Instant.now(clock);
+        String why = reason == null || reason.isBlank() ? null : reason.strip();
+        return SupportCaseView.of(cases.delete(id, actor.subject(), why, now), now);
+    }
+
+    @Override
+    @Transactional
+    public SupportCaseView restore(UUID id) {
+        staffOnly(permissions.require(TrustOpsPermissions.SUPPORT));
+        find(id);
+        return SupportCaseView.of(cases.restore(id), Instant.now(clock));
+    }
+
     /**
      * support:respond is also held by seller and provider roles (to answer claims against their own organisation), so
      * the platform support queue, which holds customers' chat hand-offs, additionally needs a staff principal.

@@ -13,7 +13,11 @@ func (u *Upstreams) libraryRoutes(mux *http.ServeMux) {
 		return map[string]any{"id": "cp-1", "code": "WELCOME10", "description": "10% off your first order", "type": "PERCENT", "value": 10, "currency": "USD",
 			"scope": "SELLER", "scopeRef": SellerOrgID, "minSpendMinor": 2000, "status": status, "funding": "SELLER", "fundedByOrg": SellerOrgID, "version": 1}
 	}
-	mux.HandleFunc("GET /v1/coupons", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /v1/coupons", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("status") == "DELETED" {
+			writeJSON(w, 200, []map[string]any{coupon("DELETED")})
+			return
+		}
 		expired := coupon("EXPIRED")
 		expired["id"], expired["code"] = "cp-0", "OLD5"
 		writeJSON(w, 200, []map[string]any{coupon("ACTIVE"), expired})
@@ -27,6 +31,13 @@ func (u *Upstreams) libraryRoutes(mux *http.ServeMux) {
 		}
 		writeJSON(w, 201, c)
 	})
+	for action, status := range map[string]string{"delete": "DELETED", "restore": "PAUSED"} {
+		mux.HandleFunc("POST /v1/coupons/{id}/"+action, func(w http.ResponseWriter, r *http.Request) {
+			c := coupon(status)
+			c["id"] = r.PathValue("id")
+			writeJSON(w, 200, c)
+		})
+	}
 	mux.HandleFunc("POST /v1/coupons/{id}/status", func(w http.ResponseWriter, r *http.Request) {
 		var b struct {
 			Status string `json:"status"`

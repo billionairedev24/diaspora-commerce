@@ -313,5 +313,14 @@ class ListenersIT extends TrustOpsIntegrationTest {
                 .singleElement().satisfies(r -> assertThat(r).matches("SC-\\d+\\|OPEN\\|cust-kemi"));
 
         assertThat(ok(send("GET", "/v1/support-cases", null)).path("total").asLong()).isPositive();
+
+        String id = jdbc.sql("select id::text from support_case where handoff_id = :h").param("h", handoff)
+                .query(String.class).single();
+        assertThat(ok(send("POST", "/v1/support-cases/" + id + "/delete", java.util.Map.of("reason", "duplicate")))
+                .path("status").asText()).isEqualTo("DELETED");
+        assertThat(ok(send("GET", "/v1/support-cases?status=DELETED", null)).toString()).contains(id);
+        assertThat(ok(send("GET", "/v1/support-cases", null)).toString()).doesNotContain(id);
+        assertThat(ok(send("POST", "/v1/support-cases/" + id + "/restore", null)).path("status").asText())
+                .isEqualTo("OPEN");
     }
 }

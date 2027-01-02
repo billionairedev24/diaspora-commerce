@@ -6,6 +6,7 @@ import com.afrotransact.platform.web.table.TableSql;
 import com.afrotransact.platform.web.table.TableQuery;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -89,6 +90,30 @@ class JdbcSupportCaseRepository implements SupportCaseRepository {
                 .query(Long.class).single() > 0;
     }
 
+    @Override
+    public SupportCase delete(UUID id, String by, String reason, Instant now) {
+        jdbc.sql("""
+                update support_case set deleted_from = status, status = 'DELETED', deleted_at = :now, deleted_by = :by,
+                    delete_reason = :reason, version = version + 1
+                where id = :id and status <> 'DELETED'
+                """)
+                .param("id", id).param("by", by).param("reason", reason).param("now", Sql.ts(now))
+                .update();
+        return findById(id).orElseThrow();
+    }
+
+    @Override
+    public SupportCase restore(UUID id) {
+        jdbc.sql("""
+                update support_case set status = coalesce(deleted_from, 'OPEN'), deleted_from = null, deleted_at = null,
+                    deleted_by = null, delete_reason = null, version = version + 1
+                where id = :id and status = 'DELETED'
+                """)
+                .param("id", id)
+                .update();
+        return findById(id).orElseThrow();
+    }
+
     private static final String WORDS = "lower(concat_ws(' | ', reference, reason, summary, "
             + "replace(status, '_', ' '), status, search_day(opened_at)))";
     private static final Map<String, String> SORTS = Map.of("reference", "reference", "reason", "lower(reason)",
@@ -97,7 +122,7 @@ class JdbcSupportCaseRepository implements SupportCaseRepository {
     @Override
     public Page<SupportCase> search(SupportCaseStatus status, TableQuery table, int page, int size) {
         Map<String, Object> params = new LinkedHashMap<>();
-        String where = " where status <> 'RESOLVED'";
+        String where = " where status not in ('RESOLVED', 'DELETED')";
         if (status != null) {
             where = " where status = :status";
             params.put("status", status.name());

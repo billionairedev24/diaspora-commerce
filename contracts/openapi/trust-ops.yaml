@@ -898,6 +898,7 @@ paths:
           - OPEN
           - IN_PROGRESS
           - RESOLVED
+          - DELETED
       - name: page
         in: query
         required: false
@@ -955,6 +956,56 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AssignCaseRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/SupportCaseResponse'
+  /v1/support-cases/{id}/delete:
+    post:
+      tags:
+      - Support cases
+      summary: 'Delete a support case (soft delete: kept and restorable)'
+      operationId: deleteSupportCase
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 300
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/SupportCaseResponse'
+  /v1/support-cases/{id}/restore:
+    post:
+      tags:
+      - Support cases
+      summary: 'Restore a deleted support case to the status it had'
+      operationId: restoreSupportCase
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
           description: OK
@@ -1050,6 +1101,7 @@ components:
           - OPEN
           - IN_PROGRESS
           - RESOLVED
+          - DELETED
         assignee:
           type: string
         sla:
