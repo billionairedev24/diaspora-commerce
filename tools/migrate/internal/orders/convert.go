@@ -256,6 +256,9 @@ func ptr(s string) *string {
 	return &s
 }
 
+// acceptedByV1 are the v1 statuses of an order v1 accepted (not an abandoned or failed checkout).
+var acceptedByV1 = map[string]bool{"completed": true, "confirmed": true, "processing": true, "shipped": true, "delivered": true}
+
 // convert turns one v1 order into the v2 order, or says in reason why it cannot move. customers is the v2 identity ids;
 // taken is the v2 order numbers already used by other orders.
 func convert(row v1Order, sellers Sellers, customers, taken map[string]bool) (*order, string) {
@@ -267,7 +270,24 @@ func convert(row v1Order, sellers Sellers, customers, taken map[string]bool) (*o
 	}
 	customer := row.BuyerID
 	paid := pickPayment(row.Payments)
-	if paid == nil {
+	var card int64
+	if paid != nil {
+		card = int64(paid.AmountCents)
+	}
+	// A coupon v1 recorded beside the order but left out of its total: counted only when it explains the gap to the cent.
+	couponOff := int64(0)
+	if gap := int64(row.TotalCents) - int64(row.StoreCreditAppliedCents) - card; gap > 0 && gap == int64(row.CouponCents) {
+		couponOff = gap
+	}
+	// No card payment is needed when store credit or coupons paid for everything and v1 took the order.
+	covered := paid == nil && acceptedByV1[strings.ToLower(row.Status)] &&
+		int64(row.TotalCents)-couponOff == int64(row.StoreCreditAppliedCents)
+	if paid == nil && !covered {
+		if acceptedByV1[strings.ToLower(row.Status)] {
+			return nil, fmt.Sprintf("v1 says %s but there is no card payment, and store credit (%s) and coupons (%s) do not cover "+
+				"the total (%s): read it by hand", row.Status, decimal(int64(row.StoreCreditAppliedCents)),
+				decimal(int64(row.CouponCents)), decimal(int64(row.TotalCents)))
+		}
 		return nil, fmt.Sprintf("never paid (v1 status %s): an abandoned checkout, not an order", row.Status)
 	}
 	if !customers[customer] {
@@ -286,6 +306,8 @@ func convert(row v1Order, sellers Sellers, customers, taken map[string]bool) (*o
 	if total != items+shipping+tax-discount {
 		return nil, fmt.Sprintf("totals do not add up (%d + %d + %d - %d != %d): read it by hand", items, shipping, tax, discount, total)
 	}
+	row.DiscountCents += cents(couponOff)
+	discount, total = discount+couponOff, total-couponOff
 	var shipments []shipment
 	var lines []line
 	for i, s := range row.Shipments {
@@ -356,14 +378,18 @@ func convert(row v1Order, sellers Sellers, customers, taken map[string]bool) (*o
 	}
 	spreadTaxAndDiscount(row, lines)
 
-	card := int64(paid.AmountCents)
 	credit := int64(row.StoreCreditAppliedCents)
 	// v2 keeps the whole order on the payment (amount) and the part paid with credit beside it; the card paid the rest.
 	if card+credit != total {
-		return nil, fmt.Sprintf("payment %d + store credit %d != order total %d: read it by hand", card, credit, total)
+		return nil, fmt.Sprintf("card payment %s + store credit %s != order total %s (coupons v1 recorded: %s): read it by hand",
+			decimal(card), decimal(credit), decimal(total), decimal(int64(row.CouponCents)))
 	}
-	if card <= 0 {
-		return nil, fmt.Sprintf("paid entirely with store credit (%d): no card payment to carry, read it by hand", credit)
+	if covered && credit > 0 {
+		// Credit paid it all: v2 keeps a payment with no card, under the order's own id.
+		paid = &v1Payment{ID: row.ID, Status: "succeeded", CreatedAt: row.CreatedAt}
+	}
+	if paid == nil {
+		paid = &v1Payment{}
 	}
 	var captured int64
 	if strings.ToLower(paid.Status) == "succeeded" {
@@ -393,10 +419,17 @@ func convert(row v1Order, sellers Sellers, customers, taken map[string]bool) (*o
 	if strings.HasPrefix(paid.ProviderPaymentID, "pi_") {
 		pay.Intent = paid.ProviderPaymentID
 	}
-	if captured != 0 {
+	switch {
+	case total == 0:
+		pay = nil
+		notes = append(notes, "free after coupon "+or(row.CouponCode, "discount")+": moved with no payment")
+	case captured != 0:
 		pay.Status = "CAPTURED"
-	} else {
+	default:
 		notes = append(notes, "payment authorised but never captured in v1: finish or cancel it in v1 before cut-over")
+	}
+	if couponOff != 0 {
+		notes = append(notes, fmt.Sprintf("%s off by coupon %s, kept as a discount", decimal(couponOff), row.CouponCode))
 	}
 	if credit != 0 {
 		notes = append(notes, fmt.Sprintf("paid %s by card and %s with v1 store credit (kept as credit on the payment)", decimal(card), decimal(credit)))

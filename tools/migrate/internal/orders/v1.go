@@ -15,7 +15,9 @@ select coalesce(json_agg(row_to_json(t) order by t.created_at), '[]'::json) from
   select o.id, o.buyer_id, o.order_number, o.status, o.subtotal_cents, o.tax_cents, o.shipping_cost_cents, o.total_cents,
          o.currency, o.discount_cents, o.shipping_discount_cents, o.store_credit_applied_cents, o.guest_email,
          o.recipient_name, o.ship_line1, o.ship_line2, o.ship_city, o.ship_state_region, o.ship_postal_code,
-         o.ship_country_code, o.ship_phone, o.placed_at, o.created_at, o.updated_at,
+         o.ship_country_code, o.ship_phone, o.placed_at, o.created_at, o.updated_at, o.coupon_code,
+         (select coalesce(sum(cu.discount_cents), 0) from orders.coupon_usages cu
+           where cu.order_id::text = o.id::text) as coupon_cents,
          (select coalesce(json_agg(row_to_json(s) order by s.created_at, s.id), '[]'::json) from (
             select so.id, so.store_id, (select st.name from seller.stores st where st.id = so.store_id) as store_name,
                    so.subtotal_cents, so.shipping_cost_cents, so.discount_cents, so.fulfillment_status,
@@ -73,6 +75,8 @@ type v1Order struct {
 	DiscountCents           cents        `json:"discount_cents"`
 	ShippingDiscountCents   cents        `json:"shipping_discount_cents"`
 	StoreCreditAppliedCents cents        `json:"store_credit_applied_cents"`
+	CouponCode              string       `json:"coupon_code"`
+	CouponCents             cents        `json:"coupon_cents"` // what v1's coupon_usages says coupons took off
 	GuestEmail              string       `json:"guest_email"`
 	RecipientName           string       `json:"recipient_name"`
 	ShipLine1               string       `json:"ship_line1"`

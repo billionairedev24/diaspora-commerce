@@ -239,18 +239,30 @@ func reconcile(results []result, payments, sessions []v1Link, charges []Charge) 
 			line.Order, line.Moves = r.row.OrderNumber, true
 			moving += c.AmountCents
 			line.What = "moves"
-			if want := int64(r.row.TotalCents) - int64(r.row.StoreCreditAppliedCents); want != c.AmountCents {
+			if want := cardPart(r.row, r.order); want != c.AmountCents {
 				line.What = "moves, but v1's order total is " + money(want)
 			}
 		}
 		out.Lines = append(out.Lines, line)
 	}
 	for _, r := range results {
-		if r.order != nil && !matched[r.row.ID] {
+		if r.order != nil && cardPart(r.row, r.order) > 0 && !matched[r.row.ID] {
 			out.NotInStripe = append(out.NotInStripe, r.row.OrderNumber+" ("+money(int64(r.row.TotalCents))+")")
 		}
 	}
 	sort.SliceStable(out.Lines, func(i, j int) bool { return out.Lines[i].What != "moves" && out.Lines[j].What == "moves" })
 	out.Payments, out.Stripe, out.Moving, out.Missing = len(charges), money(total), money(moving), money(total-moving)
 	return out
+}
+
+// cardPart is what the card paid of an order: nothing for one coupons or store credit covered.
+func cardPart(row v1Order, o *order) int64 {
+	switch {
+	case o.Payment != nil:
+		return o.Payment.AmountMinor - o.Payment.CreditMinor
+	case row.CouponCents > 0:
+		return 0
+	default:
+		return int64(row.TotalCents) - int64(row.StoreCreditAppliedCents)
+	}
 }

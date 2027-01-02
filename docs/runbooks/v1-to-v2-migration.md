@@ -936,6 +936,9 @@ This is the specification for the one-off SQL script.
 - Pickup orders need the v2 pickup point standing for v1's: `pickupLocationId` per store in `sellers.json` (`stores
   --carrier` suggests it and flags an address that differs). v1's house-store point (109 West 7th Street, Georgetown) has
   no v2 point yet: create it in v2 before the run, or its pickup orders are skipped and listed.
+- Coupons and credit: v1's discount stays on the order. A coupon v1 recorded only in `orders.coupon_usages` becomes a
+  discount when it explains the gap to the cent. An order coupons or credit paid for in full moves without a card payment.
+  Unused coupons are not copied.
 - Store credit: the payment's `amount` is the order total and `credit_minor` the v1 store credit; the card paid the rest.
 - Orders still open in v1 are listed: finish them in v1 inside the freeze, before the final run.
 
