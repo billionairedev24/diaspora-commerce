@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.afrotransact.seller.application.SellerPermissions;
 import com.afrotransact.seller.application.EscalationService;
 import com.afrotransact.seller.application.SellerEvents;
 import com.afrotransact.seller.domain.Cadence;
@@ -127,6 +128,25 @@ class ReviewWorkflowIT extends SellerIntegrationTest {
         assertThat(back.path("returnCount").asInt()).isEqualTo(1);
         assertThat(back.path("holder").asString()).isEqualTo("any reviewer");
         assertThat(events(SellerEvents.APPLICATION_ASSIGNED, appId)).isGreaterThanOrEqualTo(2);
+    }
+
+    @Test
+    void onlyAnUnfinishedOrRejectedApplicationCanBeDeletedAndItComesBack() {
+        String appId = submit();
+        TestActors.as(TestActors.staff(sue.id(), SellerPermissions.APPLICATIONS_ASSIGN));
+        assertThat(post("/v1/applications/" + appId + "/delete", Map.of("reason", "duplicate")).status())
+                .as("one in review is in use").isGreaterThanOrEqualTo(400);
+
+        jdbc.sql("update application set status = 'REJECTED' where id = :id").param("id", appId).update();
+        Response deleted = post("/v1/applications/" + appId + "/delete", Map.of("reason", "duplicate"));
+        assertThat(deleted.status()).isEqualTo(200);
+        assertThat(deleted.text("/deletedAt")).isNotBlank();
+        assertThat(row("ALL", appId)).isNull();
+        assertThat(row("DELETED", appId)).isNotNull();
+
+        assertThat(post("/v1/applications/" + appId + "/restore", Map.of()).status()).isEqualTo(200);
+        assertThat(row("ALL", appId)).isNotNull();
+        assertThat(row("DELETED", appId)).isNull();
     }
 
     @Test

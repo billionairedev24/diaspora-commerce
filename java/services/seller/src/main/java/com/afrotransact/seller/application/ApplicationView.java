@@ -1,5 +1,6 @@
 package com.afrotransact.seller.application;
 
+import java.time.Instant;
 import java.util.List;
 
 import com.afrotransact.seller.domain.Application;
@@ -20,20 +21,26 @@ public record ApplicationView(Application application, PiiLevel pii, String taxI
                               List<OnboardingStep> steps, List<OnboardingStep> completedSteps,
                               FirstCharge firstCharge, String planName, List<DocumentRef> documents,
                               List<TimelineEntry> timeline, List<DocumentAccess> accessLog,
-                              PlanFeeCollectionService.Options planFeeOptions, ApplicationCaseView workflow) {
+                              PlanFeeCollectionService.Options planFeeOptions, ApplicationCaseView workflow, Instant deletedAt) {
 
     public ApplicationView(Application application, PiiLevel pii, String taxIdMasked, String taxIdFull,
                            List<OnboardingStep> steps, List<OnboardingStep> completedSteps, FirstCharge firstCharge,
                            String planName, List<DocumentRef> documents, List<TimelineEntry> timeline,
                            List<DocumentAccess> accessLog, PlanFeeCollectionService.Options planFeeOptions) {
         this(application, pii, taxIdMasked, taxIdFull, steps, completedSteps, firstCharge, planName, documents,
-                timeline, accessLog, planFeeOptions, null);
+                timeline, accessLog, planFeeOptions, null, null);
     }
 
     /** The same view with who holds the application (staff only). */
     public ApplicationView withWorkflow(ApplicationCaseView next) {
         return new ApplicationView(application, pii, taxIdMasked, taxIdFull, steps, completedSteps, firstCharge,
-                planName, documents, timeline, accessLog, planFeeOptions, next);
+                planName, documents, timeline, accessLog, planFeeOptions, next, deletedAt);
+    }
+
+    /** The same view saying when the application was deleted (staff only; null when it is not). */
+    public ApplicationView withDeletedAt(Instant when) {
+        return new ApplicationView(application, pii, taxIdMasked, taxIdFull, steps, completedSteps, firstCharge,
+                planName, documents, timeline, accessLog, planFeeOptions, workflow, when);
     }
 
     public ApplicationView {

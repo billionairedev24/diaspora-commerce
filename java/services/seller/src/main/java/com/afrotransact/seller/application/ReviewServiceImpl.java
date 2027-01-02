@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.afrotransact.seller.domain.Application;
+import com.afrotransact.seller.domain.ApplicationStatus;
 import com.afrotransact.seller.domain.ApplicationAlreadyDecided;
 import com.afrotransact.seller.domain.ApplicationCase;
 import com.afrotransact.seller.domain.ReviewSettings;
@@ -109,6 +110,29 @@ class ReviewServiceImpl implements ReviewService {
         Actor actor = access.staffAny(SellerPermissions.APPLICATIONS_REVIEW, SellerPermissions.APPLICATIONS_APPROVE,
                 SellerPermissions.APPLICATIONS_ASSIGN);
         return staffView(find(applicationId), actor);
+    }
+
+    @Override
+    @Transactional
+    public ApplicationView delete(String applicationId, String reason) {
+        Actor actor = access.staff(SellerPermissions.APPLICATIONS_ASSIGN);
+        Application app = apps.lockById(applicationId).orElseThrow(() -> notFound(applicationId));
+        if (app.status() != ApplicationStatus.DRAFT && app.status() != ApplicationStatus.REJECTED) {
+            throw new SellerRuleViolation("seller.application-in-use",
+                    "Only an unfinished or rejected application can be deleted");
+        }
+        apps.delete(app.id(), actor.subject(), reason == null || reason.isBlank() ? null : reason.strip(),
+                Instant.now(clock));
+        return staffView(app, actor);
+    }
+
+    @Override
+    @Transactional
+    public ApplicationView restore(String applicationId) {
+        Actor actor = access.staff(SellerPermissions.APPLICATIONS_ASSIGN);
+        Application app = apps.lockById(applicationId).orElseThrow(() -> notFound(applicationId));
+        apps.restore(app.id());
+        return staffView(app, actor);
     }
 
     @Override
@@ -306,7 +330,8 @@ class ReviewServiceImpl implements ReviewService {
         ApplicationCaseView workflow = assignments.viewFor(app, cases.find(app.id()).orElse(null), actor,
                 assignments.settings());
         return views.view(app, pii ? PiiLevel.FULL : PiiLevel.MASKED, apps.timeline(app.id()),
-                apps.accessLog(app.id())).withWorkflow(workflow);
+                apps.accessLog(app.id())).withWorkflow(workflow)
+                .withDeletedAt(apps.deletedAt(app.id()).orElse(null));
     }
 
     private ReasonCode reason(ReviewCommand cmd) {

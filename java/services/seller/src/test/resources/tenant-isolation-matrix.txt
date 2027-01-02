@@ -4,6 +4,8 @@ DELETE /v1/orgs/{orgId}/billing/payment-methods/{id} | ORG_OWNED | AccessGuard.l
 DELETE /v1/orgs/{orgId}/ship-from-addresses/{id} | ORG_OWNED | AccessGuard.orgRole(orgId path vs actor org claim + role suffix, or members table of that org); ids re-checked against orgId | SellerTenantIsolationTest
 GET /v1/application-review-settings | STAFF_ONLY | AccessGuard.staff/staffAny (STAFF or SERVICE principal + permission); platform admin, KYC documents and reviews included | -
 GET /v1/applications | STAFF_ONLY | AccessGuard.staff/staffAny (STAFF or SERVICE principal + permission); platform admin, KYC documents and reviews included | -
+POST /v1/applications/{id}/delete | STAFF_ONLY | ReviewServiceImpl.delete: AccessGuard.staff(applications:assign) | -
+POST /v1/applications/{id}/restore | STAFF_ONLY | ReviewServiceImpl.restore: AccessGuard.staff(applications:assign) | -
 GET /v1/applications/me | CUSTOMER_SELF | OnboardingServiceImpl/StripeOnboardingServiceImpl: AccessGuard.applicant(); application looked up by actor subject, no id in request | SellerTenantIsolationTest
 GET /v1/applications/{id} | STAFF_ONLY | AccessGuard.staff/staffAny (STAFF or SERVICE principal + permission); platform admin, KYC documents and reviews included | -
 GET /v1/applications/{id}/assignment/candidates | STAFF_ONLY | AccessGuard.staff/staffAny (STAFF or SERVICE principal + permission); platform admin, KYC documents and reviews included | -

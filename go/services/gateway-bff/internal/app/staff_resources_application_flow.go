@@ -26,7 +26,7 @@ func applicationQueues() []domain.Facet {
 	return []domain.Facet{{Value: queueMine, Label: "My queue"}, {Value: queueReview, Label: "Awaiting review"},
 		{Value: queueApproval, Label: "Awaiting approval"}, {Value: queueEscalated, Label: "Escalated"},
 		{Value: queueReturned, Label: "Returned to applicant"}, {Value: queueAll, Label: "All"},
-		{Value: queueOverdue, Label: "Overdue"}, {Value: queueOpen, Label: "Unassigned"}}
+		{Value: queueOverdue, Label: "Overdue"}, {Value: queueOpen, Label: "Unassigned"}, {Value: "DELETED", Label: "Deleted"}}
 }
 
 // applicationQueueParams maps a tab to seller's queue filters.

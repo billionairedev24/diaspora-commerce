@@ -23,6 +23,12 @@ public interface ReviewService {
     /** Full dossier. Tax ID last 4 and DOB year only unless the caller has applications:pii (logged). */
     ApplicationView detail(String applicationId);
 
+    /** Soft delete of an unfinished or rejected application: hidden from the queues, kept and restorable. */
+    ApplicationView delete(String applicationId, String reason);
+
+    /** Puts a deleted application back in the queues. */
+    ApplicationView restore(String applicationId);
+
     /** Opens an uploaded document; every view is written to the access log. */
     DocumentView viewDocument(String applicationId, String assetId);
 

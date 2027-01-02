@@ -70,6 +70,7 @@ class ReviewServiceImplTest {
         when(apps.timeline("app_1")).thenReturn(List.of(finalApproval));
         ApplicationView shown = mock(ApplicationView.class);
         when(shown.withWorkflow(any())).thenReturn(shown);
+        when(shown.withDeletedAt(any())).thenReturn(shown);
         when(views.view(any(), any(), any(), any())).thenReturn(shown);
     }
 

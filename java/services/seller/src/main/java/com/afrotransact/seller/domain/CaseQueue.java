@@ -9,5 +9,7 @@ public enum CaseQueue {
     ESCALATED,
     /** With the applicant after a request for information. */
     RETURNED,
-    ALL
+    ALL,
+    /** Deleted applications, which no other tab shows. */
+    DELETED
 }

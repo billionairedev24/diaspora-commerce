@@ -1,5 +1,6 @@
 package com.afrotransact.seller.port;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -39,6 +40,15 @@ public interface ApplicationRepository {
 
     /** The queue with who holds each application, oldest wait first. */
     Page<CaseRow> searchCases(CaseSearch search);
+
+    /** Hides the application from the review queues. */
+    void delete(String id, String by, String reason, Instant now);
+
+    /** Puts a deleted application back in the queues. */
+    void restore(String id);
+
+    /** When it was deleted; empty when it is not. */
+    Optional<Instant> deletedAt(String id);
 
     /** Human reference such as {@code APP-30131}. */
     String nextReference();

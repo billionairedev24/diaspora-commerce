@@ -2,6 +2,7 @@ package com.afrotransact.seller.adapter.out.persistence;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -77,7 +78,8 @@ class JdbcApplicationRepository implements ApplicationRepository {
                        final_approver_id = :approver, decided_at = :decidedAt,
                        failed_checks = cast(:checks as jsonb), requested_items = cast(:items as jsonb),
                        reason_code = :reason, submission_count = :submissions, submitted_at = :submittedAt,
-                       updated_at = :updated, version = version + 1
+                       updated_at = :updated, version = version + 1,
+                       deleted_at = case when :status in ('DRAFT', 'REJECTED') then deleted_at end
                 where id = :id and version = :version
                 """)
                 .param("email", a.applicantEmail())
@@ -95,6 +97,25 @@ class JdbcApplicationRepository implements ApplicationRepository {
             throw new ConflictException("seller.concurrent-update", "Application changed; reload and retry");
         }
         return findById(a.id()).orElseThrow();
+    }
+
+    @Override
+    public void delete(String id, String by, String reason, Instant now) {
+        jdbc.sql("update application set deleted_at = :now, deleted_by = :by, delete_reason = :reason "
+                        + "where id = :id and deleted_at is null")
+                .param("id", id).param("by", by).param("reason", reason).param("now", Sql.ts(now)).update();
+    }
+
+    @Override
+    public void restore(String id) {
+        jdbc.sql("update application set deleted_at = null, deleted_by = null, delete_reason = null where id = :id")
+                .param("id", id).update();
+    }
+
+    @Override
+    public Optional<Instant> deletedAt(String id) {
+        return jdbc.sql("select deleted_at from application where id = :id and deleted_at is not null").param("id", id)
+                .query((rs, row) -> rs.getTimestamp(1).toInstant()).optional();
     }
 
     @Override
@@ -141,9 +162,9 @@ class JdbcApplicationRepository implements ApplicationRepository {
     public Page<Application> search(List<ApplicationStatus> statuses, OrgKind kind, int page, int size) {
         List<String> names = statuses.stream().map(Enum::name).toList();
         String kindFilter = kind == null ? "" : " and kind = :kind";
-        JdbcClient.StatementSpec count = jdbc.sql("select count(*) from application where status in (:s)"
+        JdbcClient.StatementSpec count = jdbc.sql("select count(*) from application where deleted_at is null and status in (:s)"
                 + kindFilter).param("s", names);
-        JdbcClient.StatementSpec rows = jdbc.sql("select * from application where status in (:s)" + kindFilter
+        JdbcClient.StatementSpec rows = jdbc.sql("select * from application where deleted_at is null and status in (:s)" + kindFilter
                 + " order by submitted_at nulls last, created_at limit :limit offset :offset")
                 .param("s", names).param("limit", size).param("offset", page * size);
         if (kind != null) {
@@ -165,6 +186,7 @@ class JdbcApplicationRepository implements ApplicationRepository {
         params.put("canReview", q.canReview());
         params.put("canApprove", q.canApprove());
         CaseQueue queue = q.queue();
+        where.add(queue == CaseQueue.DELETED ? "a.deleted_at is not null" : "a.deleted_at is null");
         if (queue == null || queue == CaseQueue.ALL) {
             List<ApplicationStatus> statuses = q.statuses();
             if (statuses.isEmpty() && queue == null) {

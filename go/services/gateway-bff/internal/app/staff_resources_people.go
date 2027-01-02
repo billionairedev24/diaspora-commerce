@@ -417,6 +417,29 @@ func applicationsResource() *staffResource {
 			{key: "send-back", label: "Send back to reviewer", tone: "neutral", permission: "applications:approve", level: domain.LevelApprove, form: backForm, when: finalStep, settled: decided, run: backRun},
 			{key: "reject", label: "Reject", tone: "danger", permission: "applications:approve", level: domain.LevelApprove, form: rejectForm, when: finalStep, settled: decided, run: rejectRun},
 			{key: "review-flag", label: "Flag for senior review", tone: "neutral", more: true, permission: "applications:review", level: domain.LevelApprove, form: flagForm, when: inState("PENDING_REVIEW"), settled: stepOneDone, run: flagRun},
+			{key: "delete", label: "Delete", tone: "danger", more: true, permission: "applications:assign",
+				when: func(_ staffCtx, o jobj) string {
+					if jstr(o, "deletedAt") != "" {
+						return "Already deleted."
+					}
+					return stateReason(jstr(o, "status"), "DRAFT", "REJECTED")
+				},
+				form: func(context.Context, staffCtx, jobj) *domain.Form {
+					return &domain.Form{Title: "Delete the application (you can restore it)", SubmitLabel: "Delete", Fields: []domain.FormField{withMax(ff("reason", "Reason", "textarea", true), 300)}}
+				},
+				run: func(ctx context.Context, sc staffCtx, o jobj, v jobj) error {
+					return sc.post(ctx, sc.up.Seller, "/v1/applications/"+url.PathEscape(jstr(o, "id"))+"/delete", jobj{"reason": vs(v, "reason")}, nil)
+				}},
+			{key: "restore", label: "Restore", tone: "primary", permission: "applications:assign", confirm: "Restore this application?",
+				when: func(_ staffCtx, o jobj) string {
+					if jstr(o, "deletedAt") == "" {
+						return "Not deleted."
+					}
+					return ""
+				},
+				run: func(ctx context.Context, sc staffCtx, o jobj, _ jobj) error {
+					return sc.post(ctx, sc.up.Seller, "/v1/applications/"+url.PathEscape(jstr(o, "id"))+"/restore", jobj{}, nil)
+				}},
 		}, applicationAssignmentActions()...),
 	}
 }

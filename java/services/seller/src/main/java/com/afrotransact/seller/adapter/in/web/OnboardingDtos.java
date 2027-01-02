@@ -228,7 +228,8 @@ final class OnboardingDtos {
                                @Schema(description = "When step 1 was decided") Instant reviewedAt,
                                @Schema(description = "When the final decision was made") Instant decidedAt,
                                @Schema(description = "Staff only: who holds the application, for how long, the SLA "
-                                       + "state, escalation, and what the viewer may do") ApplicationCaseView workflow) {
+                                       + "state, escalation, and what the viewer may do") ApplicationCaseView workflow,
+                               @Schema(description = "Staff only: when it was deleted") Instant deletedAt) {
 
         static ApplicationResponse of(ApplicationView v) {
             Application a = v.application();
@@ -268,7 +269,7 @@ final class OnboardingDtos {
                     v.timeline().stream().map(t -> TimelineView.of(t, v.pii() != PiiLevel.APPLICANT)).toList(),
                     applicant ? List.of() : v.accessLog().stream().map(AccessView::of).toList(), a.createdAt(),
                     a.updatedAt(), v.planFeeOptions() == null ? null : PlanFeeDtos.OptionView.of(v.planFeeOptions()),
-                    applicant ? null : a.reviewedAt(), a.decidedAt(), applicant ? null : v.workflow());
+                    applicant ? null : a.reviewedAt(), a.decidedAt(), applicant ? null : v.workflow(), v.deletedAt());
         }
 
         private static String dob(LocalDate d, boolean mask) {

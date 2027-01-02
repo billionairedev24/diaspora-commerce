@@ -110,6 +110,21 @@ class ReviewController {
         return assignments.candidates(id).stream().map(p -> new Person(p.id(), p.name())).toList();
     }
 
+    @Operation(summary = "Delete an unfinished or rejected application (soft delete: kept and restorable)")
+    @PostMapping("/v1/applications/{id}/delete")
+    ApplicationResponse delete(@PathVariable String id, @Valid @RequestBody DeleteRequest body) {
+        return ApplicationResponse.of(reviews.delete(id, body.reason()));
+    }
+
+    @Operation(summary = "Restore a deleted application")
+    @PostMapping("/v1/applications/{id}/restore")
+    ApplicationResponse restore(@PathVariable String id) {
+        return ApplicationResponse.of(reviews.restore(id));
+    }
+
+    record DeleteRequest(@Size(max = 300) String reason) {
+    }
+
     @Operation(summary = "Full application dossier",
             description = "SSN/EIN shown as last 4 and dates of birth as year only, unless the reviewer has "
                     + "applications:pii (the view is logged).")
