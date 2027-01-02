@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,6 +15,8 @@ import (
 // Charge is one successful payment in Stripe's export.
 type Charge struct {
 	IDs         []string // every Stripe id on the row (payment intent, charge, checkout session)
+	Checkout    string   // v1's checkout session, from the payment's metadata
+	OrderID     string   // v1's order, from the payment's metadata
 	AmountCents int64
 	Refunded    int64
 	Created     string
@@ -92,6 +95,14 @@ func ReadStripeCSV(text string) ([]Charge, error) {
 				c.IDs = append(c.IDs, v)
 			}
 		}
+		if i, ok := column["checkout_session_id (metadata)"]; ok {
+			c.Checkout = cell(i)
+		}
+		if i, ok := column["order_id (metadata)"]; ok {
+			c.OrderID = cell(i)
+		}
+		// The payment intent names the payment best; v1 stores it.
+		sort.SliceStable(c.IDs, func(a, b int) bool { return strings.HasPrefix(c.IDs[a], "pi_") && !strings.HasPrefix(c.IDs[b], "pi_") })
 		if len(c.IDs) > 0 {
 			out = append(out, c)
 		}
@@ -109,32 +120,83 @@ func parseCents(s string) int64 {
 	return int64(f*100 + 0.5)
 }
 
-const sessionsSQL = `select coalesce(json_object_agg(payment_intent_id, status), '{}'::json) from orders.checkout_sessions
-where payment_intent_id is not null`
+// Every payment and checkout v1 has, including those no order points at: a charge can be known to v1 only there.
+const (
+	allPaymentsSQL = `select coalesce(json_agg(json_build_object('intent', provider_payment_id, 'order', order_id,
+'checkout', checkout_session_id, 'status', status)), '[]'::json) from payment.payments`
+	sessionsSQL = `select coalesce(json_agg(json_build_object('id', id, 'intent', payment_intent_id, 'order', converted_order_id,
+'status', status)), '[]'::json) from orders.checkout_sessions`
+)
 
-// Reconcile matches Stripe's successful payments to the v1 orders by payment id.
+// v1Link is a v1 payment or checkout: what it says about which order a Stripe payment paid.
+type v1Link struct {
+	ID       string `json:"id"`
+	Intent   string `json:"intent"`
+	Order    string `json:"order"`
+	Checkout string `json:"checkout"`
+	Status   string `json:"status"`
+}
+
+// Reconcile matches Stripe's successful payments to the v1 orders by payment, checkout and order id.
 func (m *importerImpl) Reconcile(ctx context.Context, charges []Charge) (Reconciliation, error) {
 	in, err := m.load(ctx)
 	if err != nil {
 		return Reconciliation{}, err
 	}
-	sessions := map[string]string{}
-	if err := m.d.V1.JSON(ctx, sessionsSQL, &sessions); err != nil {
-		sessions = map[string]string{} // a v1 without that table: nothing more to say about unknown payments
+	var payments, sessions []v1Link
+	if err := m.d.V1.JSON(ctx, allPaymentsSQL, &payments); err != nil {
+		return Reconciliation{}, fmt.Errorf("v1 payments: %w", err)
 	}
-	return reconcile(convertAll(in, m.d.Sellers), sessions, charges), nil
+	if err := m.d.V1.JSON(ctx, sessionsSQL, &sessions); err != nil {
+		return Reconciliation{}, fmt.Errorf("v1 checkouts: %w", err)
+	}
+	return reconcile(convertAll(in, m.d.Sellers), payments, sessions, charges), nil
 }
 
-func reconcile(results []result, sessions map[string]string, charges []Charge) Reconciliation {
-	type hit struct {
-		r       result
-		payment v1Payment
+// trail is everything v1 says about one Stripe payment.
+type trail struct {
+	payment, checkout *v1Link
+	orders            []string // order ids named, best first
+}
+
+func follow(c Charge, payments, sessions []v1Link) trail {
+	var t trail
+	has := func(id string) bool { return id != "" && slices.Contains(c.IDs, id) }
+	for i := range payments {
+		if has(payments[i].Intent) {
+			t.payment = &payments[i]
+		}
 	}
-	byID := map[string]hit{}
+	for i := range sessions {
+		if (c.Checkout != "" && sessions[i].ID == c.Checkout) || has(sessions[i].Intent) {
+			t.checkout = &sessions[i]
+		}
+	}
+	if t.payment == nil && c.Checkout != "" {
+		for i := range payments {
+			if payments[i].Checkout == c.Checkout {
+				t.payment = &payments[i]
+			}
+		}
+	}
+	if t.payment != nil {
+		t.orders = append(t.orders, t.payment.Order)
+	}
+	t.orders = append(t.orders, c.OrderID)
+	if t.checkout != nil {
+		t.orders = append(t.orders, t.checkout.Order)
+	}
+	return t
+}
+
+func reconcile(results []result, payments, sessions []v1Link, charges []Charge) Reconciliation {
+	byOrder := map[string]result{}
+	byIntent := map[string]string{}
 	for _, r := range results {
+		byOrder[r.row.ID] = r
 		for _, p := range r.row.Payments {
 			if p.ProviderPaymentID != "" {
-				byID[p.ProviderPaymentID] = hit{r: r, payment: p}
+				byIntent[p.ProviderPaymentID] = r.row.ID
 			}
 		}
 	}
@@ -144,34 +206,40 @@ func reconcile(results []result, sessions map[string]string, charges []Charge) R
 	for _, c := range charges {
 		total += c.AmountCents
 		line := ReconcileLine{Stripe: c.IDs[0], Created: c.Created, Amount: money(c.AmountCents)}
-		var h hit
-		found := false
+		t := follow(c, payments, sessions)
+		candidates := t.orders
 		for _, id := range c.IDs {
-			if x, ok := byID[id]; ok {
-				h, found, line.Stripe = x, true, id
-				break
+			candidates = append(candidates, byIntent[id])
+		}
+		var r result
+		found := false
+		for _, id := range candidates {
+			if x, ok := byOrder[id]; ok {
+				// An order that moves beats one that does not.
+				if !found || (r.order == nil && x.order != nil) {
+					r, found = x, true
+				}
 			}
 		}
 		switch {
+		case !found && t.payment != nil:
+			line.What = "charged: v1 has the payment (" + t.payment.Status + ") but no order for it"
+		case !found && t.checkout != nil:
+			line.What = "charged: v1 only has a checkout (" + t.checkout.Status + ") that never became an order"
 		case !found:
-			line.What = "NO v1 PAYMENT has this id"
-			for _, id := range c.IDs {
-				if st, ok := sessions[id]; ok {
-					line.What = "charged, but v1 only has a checkout (" + st + ") and no order"
-				}
-			}
-		case h.r.order == nil:
-			line.Order = h.r.row.OrderNumber
-			line.What = "charged, but not moving: " + h.r.reason + " (v1 payment status " + h.payment.Status + ")"
-		case matched[h.r.row.ID]:
-			line.Order = h.r.row.OrderNumber
+			line.What = "charged: nothing in v1 knows this payment"
+		case r.order == nil:
+			line.Order = r.row.OrderNumber
+			line.What = "charged, but not moving: " + r.reason
+		case matched[r.row.ID]:
+			line.Order = r.row.OrderNumber
 			line.What = "a SECOND charge for an order that already has one: check whether to refund it"
 		default:
-			matched[h.r.row.ID] = true
-			line.Order, line.Moves = h.r.row.OrderNumber, true
+			matched[r.row.ID] = true
+			line.Order, line.Moves = r.row.OrderNumber, true
 			moving += c.AmountCents
 			line.What = "moves"
-			if want := int64(h.r.row.TotalCents) - int64(h.r.row.StoreCreditAppliedCents); want != c.AmountCents {
+			if want := int64(r.row.TotalCents) - int64(r.row.StoreCreditAppliedCents); want != c.AmountCents {
 				line.What = "moves, but v1's order total is " + money(want)
 			}
 		}

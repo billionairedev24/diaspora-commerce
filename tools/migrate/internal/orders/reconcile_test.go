@@ -21,7 +21,7 @@ func TestEveryStripePaymentIsAccountedFor(t *testing.T) {
 		{row: v1Order{ID: "b", OrderNumber: "ORD-2", Payments: []v1Payment{{ProviderPaymentID: "pi_2", Status: "pending"}}}, reason: "never paid"},
 		{row: v1Order{ID: "c", OrderNumber: "ORD-3", TotalCents: 100}, order: &order{}},
 	}
-	r := reconcile(results, map[string]string{"pi_4": "PENDING"}, charges)
+	r := reconcile(results, nil, []v1Link{{ID: "cs", Intent: "pi_4", Status: "PENDING"}}, charges)
 	if r.Stripe != money(102550) || r.Moving != money(100000) || r.Missing != money(2550) || len(r.NotInStripe) != 1 {
 		t.Fatalf("%+v", r)
 	}
@@ -33,5 +33,20 @@ func TestEveryStripePaymentIsAccountedFor(t *testing.T) {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in %s", want, all)
 		}
+	}
+}
+
+// The dashboard's export carries v1's own checkout and order ids: either finds the order when the payment id does not.
+func TestACheckoutOrOrderIDFindsTheOrder(t *testing.T) {
+	charges, err := ReadStripeCSV("id,Amount,Status,PaymentIntent ID,checkout_session_id (metadata),order_id (metadata)\n" +
+		"ch_1,10.00,Paid,pi_1,cs-1,\nch_2,20.00,Paid,pi_2,,b\nch_3,30.00,Paid,pi_3,cs-3,\n")
+	if err != nil || charges[0].IDs[0] != "pi_1" {
+		t.Fatalf("%v %+v", err, charges)
+	}
+	results := []result{{row: v1Order{ID: "a", OrderNumber: "ORD-A", TotalCents: 1000}, order: &order{}},
+		{row: v1Order{ID: "b", OrderNumber: "ORD-B", TotalCents: 2000}, order: &order{}}}
+	r := reconcile(results, []v1Link{{Checkout: "cs-1", Order: "a", Status: "succeeded"}, {Checkout: "cs-3", Status: "succeeded"}}, nil, charges)
+	if r.Moving != money(3000) || r.Missing != money(3000) || !strings.Contains(r.Lines[0].What, "no order for it") {
+		t.Fatalf("%+v", r)
 	}
 }
