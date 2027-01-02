@@ -80,10 +80,12 @@ function nextBar(prev, next, nextLabel, nextEnabled = true) {
 
 // ---- 1. connect ----------------------------------------------------------------------------------------------------
 
+// Local databases: the usual Postgres login on this computer; only the v1 database names are left to type.
+const POSTGRES = { host: "localhost", port: 5432, user: "postgres", password: "postgres", sslMode: "disable" };
 const LOCAL = {
-  "v1-keycloak": { host: "localhost", port: 5433, database: "afrotransact", schema: "keycloak", realm: "afrotransact", user: "afrotransact", sslMode: "disable" },
-  "v1-app": { host: "localhost", port: 5433, database: "afrotransact", user: "afrotransact", sslMode: "disable" },
-  v2: { host: "localhost", port: 5432, database: "core", user: "postgres", sslMode: "disable" },
+  "v1-keycloak": { ...POSTGRES, schema: "keycloak", realm: "afrotransact" },
+  "v1-app": { ...POSTGRES },
+  v2: { ...POSTGRES, database: "core" },
   "v2-services": { geo: "http://localhost:8200/modules/geo", carrier: "http://localhost:8200/modules/carrier-gateway" },
 };
 const REMOTE = {
@@ -103,7 +105,7 @@ function dbFields(card, opts) {
     <label class="f3">Database<input name="database" value="${v("database")}" autocomplete="off"></label>
     ${opts.schema ? `<label class="f3">Schema <span class="hint">Keycloak's tables</span><input name="schema" value="${v("schema")}" placeholder="keycloak"></label>` : `<label class="f3">SSL<select name="sslMode">${["disable", "require", "verify-full"].map((m) => `<option ${m === ssl ? "selected" : ""}>${m}</option>`).join("")}</select></label>`}
     <label class="f3">User<input name="user" value="${v("user")}" autocomplete="off"></label>
-    <label class="f3">Password<input name="password" type="password" autocomplete="new-password"></label>
+    <label class="f3">Password<input name="password" type="password" value="${v("password")}" autocomplete="new-password"></label>
     ${opts.schema ? `<label class="f3">Realm<input name="realm" value="${v("realm")}"></label><label class="f3">SSL<select name="sslMode">${["disable", "require", "verify-full"].map((m) => `<option ${m === ssl ? "selected" : ""}>${m}</option>`).join("")}</select></label>` : ""}
     ${opts.schemas ? `<details class="f6"><summary class="hint">Schema of each v2 module (release-1 defaults)</summary><div class="fields" style="margin-top:8px">${["identity", "orders", "payments", "catalog", "seller"].map((s) => `<label class="f2">${s}<input name="schema_${s}" value="${s}"></label>`).join("")}</div></details>` : ""}
   </div>`;
@@ -163,7 +165,7 @@ async function submitCard(form) {
   }
   try {
     await api("POST", `/api/cards/${card}`, body);
-    const pw = form.querySelector('[name="password"]'); if (pw) pw.value = "";
+    const pw = form.querySelector('[name="password"]'); if (pw && S.env !== "local") pw.value = "";
   } catch (e) { box.className = "status bad"; box.textContent = e.message; }
   delete box.dataset.busy;
   await refresh();
