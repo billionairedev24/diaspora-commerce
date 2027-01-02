@@ -128,6 +128,28 @@ var Tables = []Table{
 		"status": from("status"), "reason": from("reason"), "lines": note("empty"), "created_at": from("created_at"),
 		"settled_at": from("succeeded_at"),
 	}},
+	{Schema: "offers", Name: "coupon", Source: "orders.coupons", Fields: map[string]Field{
+		"id": from("id"), "code": from("code"), "description": both("what v1 said", "type", "value", "discount_target"),
+		"type": from("type", "discount_target"), "value": from("value"), "currency": note("USD"),
+		"max_discount_minor": from("max_discount_cents"), "scope": from("scope"), "scope_ref": note("empty"),
+		"min_spend_minor": from("min_order_cents"), "total_limit": from("usage_limit"), "per_customer_limit": from("per_user_limit"),
+		"clip_required": note("no"), "funding": from("seller_id"), "funded_by_org": from("seller_id"), "starts_at": from("starts_at"),
+		"ends_at": from("expires_at"), "status": from("enabled", "expires_at", "bound_email"), "redeemed_count": from("usage_count"),
+		"created_by": note("v1-migration"), "created_at": from("created_at"), "updated_at": from("updated_at"), "version": note("0"),
+	}},
+	{Schema: "offers", Name: "coupon_redemption", Source: "orders.coupon_usages", Fields: map[string]Field{
+		"id": from("id"), "coupon_id": from("coupon_id"), "code": note("the coupon's"), "customer_id": from("user_id"),
+		"order_id": from("order_id"), "idempotency_key": note("v1- + id"), "fingerprint": note("made from the id"),
+		"currency": note("USD"), "discount_minor": from("discount_cents"), "shipping_discount_minor": from("discount_cents"),
+		"funding": note("the coupon's"), "funded_by_org": note("the coupon's"), "lines": note("empty: v1 kept no split"),
+		"status": note("REDEEMED"), "created_at": from("used_at"),
+	}},
+	{Schema: "orders", Name: "order_coupon", Fields: map[string]Field{
+		"order_id": note("the order it was used on"), "code": note("the coupon's"), "redemption_id": note("the use's id"),
+		"discount_minor": note("what came off the items"), "shipping_discount_minor": note("what came off shipping"),
+		"funding": note("the coupon's"), "funded_by_org": note("the coupon's"), "status": note("REDEEMED"),
+		"created_at": note("when it was used"),
+	}},
 	{Schema: "catalog", Name: "product_review", Source: "review.reviews", Fields: map[string]Field{
 		"id": from("id"), "product_id": both("the re-uploaded v2 product you match", "product_id"), "atin": note("that product's"),
 		"product_title": note("that product's"), "seller_org_id": note("the matched seller"), "customer_id": from("user_id"),

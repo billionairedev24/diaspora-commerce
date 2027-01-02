@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/carrier"
+	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/coupons"
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/db"
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/dryrun"
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/geo"
@@ -45,11 +46,12 @@ const (
 	StepAccounts = "accounts"
 	StepOrders   = "orders"
 	StepReviews  = "reviews"
+	StepCoupons  = coupons.Step
 )
 
 // V2Schemas are the v2 module schemas the migration writes or reads, with their default names on release-1 (one core
 // database, a schema per module).
-var V2Schemas = []string{"identity", "orders", "payments", "catalog", "seller"}
+var V2Schemas = []string{"identity", "orders", "payments", "catalog", "seller", "offers"}
 
 // CardState is what the page shows for a database card: never its password.
 type CardState struct {
@@ -108,7 +110,7 @@ func NewSession(root string) *Session {
 	for _, c := range []string{CardKeycloak, CardV1App, CardV2, CardServices} {
 		s.cards[c] = &CardState{}
 	}
-	for _, st := range []string{StepUsers, StepAccounts, StepSellers, StepOrders, StepReviews} {
+	for _, st := range []string{StepUsers, StepAccounts, StepSellers, StepOrders, StepCoupons, StepReviews} {
 		s.steps[st] = &StepState{}
 	}
 	return s
@@ -176,7 +178,7 @@ func (s *Session) ConnectV1App(ctx context.Context, c db.Config) error {
 // ConnectV2 opens one connection per v2 module schema with the same login.
 func (s *Session) ConnectV2(ctx context.Context, card V2Card) error {
 	probe := map[string]string{"identity": "user_account", "orders": "customer_order", "payments": "payment",
-		"catalog": "product", "seller": "organisation"}
+		"catalog": "product", "seller": "organisation", "offers": "coupon"}
 	opened := map[string]db.Conn{}
 	closeAll := func() {
 		for _, c := range opened {
@@ -385,6 +387,12 @@ func (s *Session) runner(step string) (stepRunner, error) {
 			Payment: s.conns["payments"], Keycloak: s.conns[CardKeycloak]}), nil
 	case StepOrders:
 		return s.ordersImporter()
+	case StepCoupons:
+		if err := s.need(CardV1App, "offers", "orders", "identity"); err != nil {
+			return nil, err
+		}
+		return coupons.New(coupons.Deps{V1: s.conns[CardV1App], Offers: s.conns["offers"], Orders: s.conns["orders"],
+			Identity: s.conns["identity"], Keycloak: s.conns[CardKeycloak]}), nil
 	case StepReviews:
 		return s.reviewsImporter()
 	}
@@ -542,7 +550,7 @@ const placeholderSeller = "org_dry_run_placeholder"
 // DryRun runs every step against v2 inside one transaction, reads the result back next to v1, and rolls it all back.
 func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
 	s.mu.Lock()
-	err := s.need(CardKeycloak, CardV1App, "identity", "orders", "payments", "catalog", "seller")
+	err := s.need(CardKeycloak, CardV1App, "identity", "orders", "payments", "catalog", "seller", "offers")
 	if err == nil && s.running != "" {
 		err = ErrBusy
 	}
@@ -624,6 +632,8 @@ func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
 		{Name: "Orders, payments and refunds", Preview: orders.New(orders.Deps{V1: v1, Orders: v2["orders"],
 			Payments: v2["payments"], Identity: v2["identity"], Sellers: sellers, Charges: charges,
 			Keycloak: keycloak}).Preview},
+		{Name: "Coupons", Preview: coupons.New(coupons.Deps{V1: v1, Offers: v2["offers"], Orders: v2["orders"],
+			Identity: v2["identity"], Keycloak: keycloak}).Preview},
 		{Name: "Reviews", Preview: reviews.New(reviews.Deps{V1: v1, Catalog: v2["catalog"], Orders: v2["orders"],
 			Identity: v2["identity"], Sellers: orgs, Edited: products}).Preview},
 	}})
@@ -894,7 +904,7 @@ func (s *Session) sayLocked(format string, a ...any) {
 }
 
 func title(step string) string {
-	return map[string]string{StepUsers: "Users", StepAccounts: "Sellers", StepSellers: "Sellers", StepOrders: "Orders", StepReviews: "Reviews"}[step]
+	return map[string]string{StepUsers: "Users", StepAccounts: "Sellers", StepSellers: "Sellers", StepOrders: "Orders", StepCoupons: "Coupons", StepReviews: "Reviews"}[step]
 }
 
 func now() string { return time.Now().Format(time.RFC3339) }

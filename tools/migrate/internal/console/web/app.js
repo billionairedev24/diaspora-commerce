@@ -25,8 +25,9 @@ const SCREENS = [
   { id: "users", n: 3, title: "Users" },
   { id: "sellers", n: 4, title: "Sellers" },
   { id: "orders", n: 5, title: "Orders" },
-  { id: "reviews", n: 6, title: "Reviews" },
-  { id: "done", n: 7, title: "Done" },
+  { id: "coupons", n: 6, title: "Coupons" },
+  { id: "reviews", n: 7, title: "Reviews" },
+  { id: "done", n: 8, title: "Done" },
 ];
 const ENV_NAMES = { local: "Local", uat: "UAT", prod: "Production" };
 
@@ -47,7 +48,7 @@ function canOpen(id) {
 }
 function doneScreen(id) {
   return { connect: connected("v1-keycloak") && connected("v1-app") && connected("v2"), dryrun: !!dry, users: verified("users"),
-    sellers: (S.sellers || 0) > 0, orders: verified("orders"), reviews: verified("reviews"), done: false }[id];
+    sellers: (S.sellers || 0) > 0, orders: verified("orders"), coupons: verified("coupons"), reviews: verified("reviews"), done: false }[id];
 }
 
 function renderShell() {
@@ -107,14 +108,14 @@ function dbFields(card, opts) {
     <label class="f3">User<input name="user" value="${v("user")}" autocomplete="off"></label>
     <label class="f3">Password<input name="password" type="password" value="${v("password")}" autocomplete="new-password"></label>
     ${opts.schema ? `<label class="f3">Realm<input name="realm" value="${v("realm")}"></label><label class="f3">SSL<select name="sslMode">${["disable", "require", "verify-full"].map((m) => `<option ${m === ssl ? "selected" : ""}>${m}</option>`).join("")}</select></label>` : ""}
-    ${opts.schemas ? `<details class="f6"><summary class="hint">Schema of each v2 module (release-1 defaults)</summary><div class="fields" style="margin-top:8px">${["identity", "orders", "payments", "catalog", "seller"].map((s) => `<label class="f2">${s}<input name="schema_${s}" value="${s}"></label>`).join("")}</div></details>` : ""}
+    ${opts.schemas ? `<details class="f6"><summary class="hint">Schema of each v2 module (release-1 defaults)</summary><div class="fields" style="margin-top:8px">${["identity", "orders", "payments", "catalog", "seller", "offers"].map((s) => `<label class="f2">${s}<input name="schema_${s}" value="${s}"></label>`).join("")}</div></details>` : ""}
   </div>`;
 }
 
 const CARDS = [
   { id: "v1-keycloak", title: "v1 Keycloak", what: "Where v1's users, passwords and social logins are. A schema of v1's database, or a database of its own.", fields: () => dbFields("v1-keycloak", { schema: true }) },
   { id: "v1-app", title: "v1 application database", what: "v1's profiles and addresses, orders, payments, reviews and stores (schemas profile, orders, payment, review, catalog, seller). For UAT and production: the restored copy of the final dump.", fields: () => dbFields("v1-app", {}) },
-  { id: "v2", title: "v2 database", what: "Where everything lands: one login that can write identity, orders, payments and catalog.", fields: () => dbFields("v2", { schemas: true }) },
+  { id: "v2", title: "v2 database", what: "Where everything lands: one login that can write identity, orders, payments, catalog, seller and offers.", fields: () => dbFields("v2", { schemas: true }) },
   { id: "v2-services", title: "v2 address check and pickup points", what: "Optional. Checks every address with Google and lists v2 pickup points. In UAT and production, reach them with kubectl port-forward.",
     fields: () => { const d = (S.env === "local" ? LOCAL : REMOTE)["v2-services"]; return `<div class="fields"><label class="f6">Address check (geo)<input name="geo" value="${esc(d.geo)}"></label><label class="f6">Pickup points (carrier-gateway)<input name="carrier" value="${esc(d.carrier)}"></label></div>`; } },
 ];
@@ -161,7 +162,7 @@ async function submitCard(form) {
   else {
     body = { host: f.host, port: Number(f.port) || 5432, database: f.database, user: f.user, password: f.password, sslMode: f.sslMode, schema: f.schema || "" };
     if (card === "v1-keycloak") body.realm = f.realm;
-    if (card === "v2") body = { ...body, schemas: Object.fromEntries(["identity", "orders", "payments", "catalog", "seller"].map((s) => [s, f["schema_" + s] || s])) };
+    if (card === "v2") body = { ...body, schemas: Object.fromEntries(["identity", "orders", "payments", "catalog", "seller", "offers"].map((s) => [s, f["schema_" + s] || s])) };
   }
   try {
     await api("POST", `/api/cards/${card}`, body);
@@ -177,6 +178,7 @@ const STEP_TEXT = {
   accounts: { title: "Sellers", lead: "Each approved v1 seller with a Stripe account becomes a v2 business with its owner and that account. The others are listed as skipped.", noun: "sellers" },
   users: { title: "Users", lead: "Every v1 account with its password (people sign in the next day with the same email and password), social logins, roles and addresses. Each address is checked with Google; a confirmed one is stored in Google's form.", noun: "users" },
   orders: { title: "Orders, payments and refunds", lead: "Paid orders of the customers just imported, with their shipments, items, the payment that paid them and any refunds. Totals are checked to the cent.", noun: "orders" },
+  coupons: { title: "Coupons", lead: "Every v1 coupon and each time it was used, linked to the order, so every discount can be traced. Migrate Orders first. Undo this step before undoing Orders.", noun: "coupons" },
   reviews: { title: "Reviews", lead: "Reviews move onto the products the seller re-uploaded. Match each reviewed v1 product to its v2 product first; reviews of products not re-uploaded yet wait for a later run.", noun: "reviews" },
 };
 
@@ -398,7 +400,7 @@ function renderDone() {
     return `<tr><td>${label}</td><td>${v ? (v.problems && v.problems.length ? `<span class="chip bad">${v.problems.length} problems</span>` : `<span class="chip ok">verified</span>`) : `<span class="chip">not migrated</span>`}</td><td>${v ? (v.summary || []).map((s) => `${esc(s.label)}: ${esc(s.value)}`).join(" · ") : ""}</td></tr>`;
   };
   $("#screen").innerHTML = `<h2>Done</h2><p class="lead">Where each step stands. The reports and the exact SQL that ran are kept in <code>${esc(S.folder || "")}</code> (no passwords). Stop the console in the terminal (Ctrl+C) and every connection detail is forgotten.</p>
-    <div class="tablewrap"><table><thead><tr><th>Step</th><th>Result</th><th>Read back from v2</th></tr></thead><tbody>${line("users", "Users")}${line("accounts", "Sellers")}${line("orders", "Orders, payments, refunds")}${line("reviews", "Reviews")}</tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th>Step</th><th>Result</th><th>Read back from v2</th></tr></thead><tbody>${line("users", "Users")}${line("accounts", "Sellers")}${line("orders", "Orders, payments, refunds")}${line("coupons", "Coupons")}${line("reviews", "Reviews")}</tbody></table></div>
     <h3 style="margin-top:20px">Files</h3><div class="row">${(S.files || []).map((f) => `<button data-file="${esc(f)}">${esc(f)}</button>`).join("") || `<span class="muted">Nothing yet.</span>`}</div>
     ${nextBar("reviews", null)}`;
 }
@@ -476,14 +478,14 @@ $("#env").addEventListener("change", async (e) => {
 
 function renderScreen() {
   ({ connect: renderConnect, dryrun: renderDryRun, users: () => renderStep("users", "dryrun", "sellers", "Next: Sellers"), sellers: renderSellers,
-    orders: () => renderStep("orders", "sellers", "reviews", "Next: Reviews"), reviews: () => renderStep("reviews", "orders", "done", "Next: Done"), done: renderDone })[screen]();
+    orders: () => renderStep("orders", "sellers", "coupons", "Next: Coupons"), coupons: () => renderStep("coupons", "orders", "reviews", "Next: Reviews"), reviews: () => renderStep("reviews", "coupons", "done", "Next: Done"), done: renderDone })[screen]();
 }
 
 async function refresh() {
   try { S = await api("GET", "/api/state"); } catch (e) { $("#screen").innerHTML = `<div class="status bad">${esc(e.message)}</div>`; return; }
   renderShell();
   if (screen === "connect") updateConnect();
-  else if (["users", "orders", "reviews"].includes(screen)) updateStep(screen);
+  else if (["users", "orders", "coupons", "reviews"].includes(screen)) updateStep(screen);
   else if (screen === "sellers") {
     const next = $('.next [data-go="orders"]');
     if (next) next.disabled = !(S.sellers > 0);

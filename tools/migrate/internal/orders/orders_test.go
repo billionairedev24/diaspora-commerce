@@ -532,7 +532,7 @@ func TestUndoStatementsUseOnlyV1IDs(t *testing.T) {
 	oids, pids := undoIDs([]v1IDs{{Order: "o1", Payments: []string{"p1", "p2"}}, {Order: "o2"}})
 	payments, orders := undoStatements(oids, pids)
 	if payments[1] != "delete from payment where id = any(array['p1','p2']::uuid[]);" ||
-		orders[2] != "delete from customer_order where id = any(array['o1','o2']::uuid[]);" || len(orders) != 3 {
+		orders[3] != "delete from customer_order where id = any(array['o1','o2']::uuid[]);" || len(orders) != 4 {
 		t.Fatalf("%v %v", payments, orders)
 	}
 	if p, _ := undoStatements(nil, nil); p[0] != "delete from payment_refund where payment_id = any(array[null]::uuid[]);" {

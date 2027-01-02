@@ -579,6 +579,7 @@ func undoStatements(oids, pids []string) (payments, orders []string) {
 		fmt.Sprintf("delete from payment where id = any(array[%s]::uuid[]);", p),
 	}
 	orders = []string{
+		fmt.Sprintf("delete from order_coupon where order_id = any(array[%s]::uuid[]);", o),
 		fmt.Sprintf("delete from order_line where order_id = any(array[%s]::uuid[]);", o),
 		fmt.Sprintf("delete from shipment where order_id = any(array[%s]::uuid[]);", o),
 		fmt.Sprintf("delete from customer_order where id = any(array[%s]::uuid[]);", o),

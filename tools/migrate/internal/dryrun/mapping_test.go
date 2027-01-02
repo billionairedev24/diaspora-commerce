@@ -16,7 +16,7 @@ func TestEveryInsertedColumnIsDescribed(t *testing.T) {
 	insert := regexp.MustCompile(`insert into ([a-z_]+) \(([a-z0-9_, ]+)\)`)
 	glue := regexp.MustCompile(`"\s*\+\s*"`)
 	seen := map[string]bool{}
-	for _, file := range []string{"../users/sql.go", "../sellers/sellers.go", "../orders/statements.go", "../reviews/rules.go"} {
+	for _, file := range []string{"../users/sql.go", "../sellers/sellers.go", "../orders/statements.go", "../reviews/rules.go", "../coupons/coupons.go"} {
 		src, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
