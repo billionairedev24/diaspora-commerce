@@ -628,7 +628,7 @@ func toolPlanBilling(ctx context.Context, r *assistantRun, _ map[string]any) (an
 }
 
 func toolMyCoupons(ctx context.Context, r *assistantRun, _ map[string]any) (any, error) {
-	list, err := r.s.a.Coupons.List(ctx, r.c)
+	list, err := r.s.a.Coupons.List(ctx, r.c, false)
 	if err != nil {
 		return nil, fmt.Errorf("list coupons: %w", err)
 	}

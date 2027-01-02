@@ -89,6 +89,9 @@ final class CouponDtos {
     }
 
     @Schema(name = "CouponStatusRequest")
+    record DeleteRequest(@Size(max = 300) String reason) {
+    }
+
     record StatusRequest(@NotNull CouponStatus status) {
     }
 

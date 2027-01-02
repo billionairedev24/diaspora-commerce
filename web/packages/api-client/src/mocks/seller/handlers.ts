@@ -3289,7 +3289,8 @@ export const sellerHandlers = [
   })),
   http.get(`${W}/coupons`, route((ctx) => {
     require(ctx, 'coupons', 'VIEW', 'SELLER');
-    return { items: ctx.db.coupons.filter((c) => c.funding === 'SELLER') };
+    const deleted = new URL(ctx.request.url).searchParams.get('deleted') === 'true';
+    return { items: ctx.db.coupons.filter((c) => c.funding === 'SELLER' && (c.status === 'DELETED') === deleted) };
   })),
   http.post(`${W}/coupons`, route(async (ctx) => {
     require(ctx, 'coupons', 'EDIT', 'SELLER');
@@ -3321,11 +3322,18 @@ export const sellerHandlers = [
     row.version += 1;
     return row;
   })),
+  http.post(`${W}/coupons/:couponId/restore`, route((ctx, p) => {
+    require(ctx, 'coupons', 'EDIT', 'SELLER');
+    const row = ctx.db.coupons.find((c) => c.id === p.couponId);
+    if (!row) throw new Error('coupon not found');
+    row.status = 'PAUSED';
+    return row;
+  })),
   http.delete(`${W}/coupons/:couponId`, route((ctx, p) => {
     require(ctx, 'coupons', 'EDIT', 'SELLER');
     const idx = ctx.db.coupons.findIndex((c) => c.id === p.couponId);
     if (idx === -1) throw notFound('No such coupon.');
-    ctx.db.coupons.splice(idx, 1);
+    ctx.db.coupons[idx] = { ...ctx.db.coupons[idx]!, status: 'DELETED' };
     return new HttpResponse(null, { status: 204 });
   })),
   /* Reviews (S324): read, one public reply, report. There is deliberately no route to edit, hide or delete a review. */

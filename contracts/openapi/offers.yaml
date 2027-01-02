@@ -250,6 +250,56 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/Coupon'
+  /v1/coupons/{id}/delete:
+    post:
+      tags:
+      - Coupons
+      summary: 'Delete a coupon (soft delete: kept, unusable and restorable)'
+      operationId: deleteCoupon
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 300
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Coupon'
+  /v1/coupons/{id}/restore:
+    post:
+      tags:
+      - Coupons
+      summary: 'Restore a deleted coupon to the status it had'
+      operationId: restoreCoupon
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/Coupon'
   /v1/coupons/{id}/status:
     post:
       tags:
@@ -1597,6 +1647,7 @@ components:
           - ACTIVE
           - PAUSED
           - EXPIRED
+          - DELETED
       required:
       - status
     CouponCartLine:

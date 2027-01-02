@@ -38,6 +38,7 @@ export function CouponsView() {
   const editable = can('coupons', 'EDIT') || role === 'seller.owner' || role === 'seller.admin' || role === 'seller.ads';
   const state = useTableState({ searchParams: useSearchParams(), defaultPageSize: 20 });
   const [createOpen, setCreateOpen] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
   const [draft, setDraft] = useState<CreateSellerCoupon>({
     code: '',
     type: 'PERCENT',
@@ -47,7 +48,7 @@ export function CouponsView() {
     description: ''
   });
 
-  const q = useQuery(sellerQueries.coupons(api, orgId));
+  const q = useQuery(sellerQueries.coupons(api, orgId, showDeleted));
 
   const create = useMutation({
     mutationFn: () => api.createCoupon({
@@ -78,6 +79,15 @@ export function CouponsView() {
     onSuccess: () => {
       toast.show(t('sc.coupons.deleted'));
       setToDelete(null);
+      void qc.invalidateQueries({ queryKey: sellerKeys.coupons(orgId) });
+    },
+    onError: (e) => toast.show(problemMessage(e), 'error')
+  });
+
+  const restoreCoupon = useMutation({
+    mutationFn: (id: string) => api.restoreCoupon(id),
+    onSuccess: () => {
+      toast.show(t('sc.coupons.restored'));
       void qc.invalidateQueries({ queryKey: sellerKeys.coupons(orgId) });
     },
     onError: (e) => toast.show(problemMessage(e), 'error')
@@ -142,7 +152,9 @@ export function CouponsView() {
         header: t('sc.rows.actionsHeader'),
         name: (c) => c.code,
         label: (c) => t('sc.rows.actionsFor', { name: c.code }),
-        items: (c) => [
+        items: (c) => c.status === 'DELETED' ? [
+          editable && c.editable && { label: t('sc.coupons.restore'), onSelect: () => restoreCoupon.mutate(c.id) }
+        ] : [
           editable && c.editable && (c.status === 'ACTIVE'
             ? { label: t('sc.coupons.pause'), onSelect: () => setStatus.mutate({ id: c.id, status: 'PAUSED' }) }
             : { label: t('sc.coupons.activate'), onSelect: () => setStatus.mutate({ id: c.id, status: 'ACTIVE' }) }),
@@ -150,7 +162,7 @@ export function CouponsView() {
         ]
       })
     ],
-    [editable, setStatus, t]
+    [editable, setStatus, restoreCoupon, t]
   );
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -176,6 +188,12 @@ export function CouponsView() {
       />
 
       <Notice tone="info" title={t('sc.coupons.platformNote')} />
+
+      <div>
+        <Button variant="neutral" aria-pressed={showDeleted} onClick={() => setShowDeleted((v) => !v)}>
+          {showDeleted ? t('sc.coupons.showCurrent') : t('sc.coupons.showDeleted')}
+        </Button>
+      </div>
 
       <DataTable<SellerCoupon>
         id="seller.coupons"

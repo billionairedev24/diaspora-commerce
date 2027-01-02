@@ -4,5 +4,7 @@ package com.afrotransact.offers.domain;
 public enum CouponStatus {
     ACTIVE,
     PAUSED,
-    EXPIRED
+    EXPIRED,
+    /** Deleted: hidden from lists and unusable, kept for the records, and restorable. Set only by delete and restore. */
+    DELETED
 }

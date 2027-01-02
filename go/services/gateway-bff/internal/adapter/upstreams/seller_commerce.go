@@ -211,9 +211,13 @@ func (o *offersImpl) SetStatus(ctx context.Context, bearer, id, action string, v
 	return out, err
 }
 
-func (o *offersImpl) ListCoupons(ctx context.Context, bearer string) ([]port.SellerCouponUp, error) {
+func (o *offersImpl) ListCoupons(ctx context.Context, bearer string, deleted bool) ([]port.SellerCouponUp, error) {
+	q := url.Values{"funding": {"SELLER"}}
+	if deleted {
+		q.Set("status", "DELETED")
+	}
 	var out []port.SellerCouponUp
-	_, err := call(ctx, o.c, httpclient.Request{Path: "/v1/coupons", Bearer: bearer, UserBearer: true, Query: url.Values{"funding": {"SELLER"}}}, &out)
+	_, err := call(ctx, o.c, httpclient.Request{Path: "/v1/coupons", Bearer: bearer, UserBearer: true, Query: q}, &out)
 	return out, err
 }
 
@@ -227,6 +231,19 @@ func (o *offersImpl) SetCouponStatus(ctx context.Context, bearer, id, status str
 	var out port.SellerCouponUp
 	_, err := call(ctx, o.c, httpclient.Request{Method: http.MethodPost, Path: "/v1/coupons/" + url.PathEscape(id) + "/status", Bearer: bearer, UserBearer: true,
 		JSON: map[string]any{"status": status}}, &out)
+	return out, err
+}
+
+func (o *offersImpl) DeleteCoupon(ctx context.Context, bearer, id string) error {
+	_, err := call(ctx, o.c, httpclient.Request{Method: http.MethodPost, Path: "/v1/coupons/" + url.PathEscape(id) + "/delete", Bearer: bearer,
+		UserBearer: true, JSON: map[string]any{}}, nil)
+	return err
+}
+
+func (o *offersImpl) RestoreCoupon(ctx context.Context, bearer, id string) (port.SellerCouponUp, error) {
+	var out port.SellerCouponUp
+	_, err := call(ctx, o.c, httpclient.Request{Method: http.MethodPost, Path: "/v1/coupons/" + url.PathEscape(id) + "/restore", Bearer: bearer,
+		UserBearer: true}, &out)
 	return out, err
 }
 

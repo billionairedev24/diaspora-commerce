@@ -80,7 +80,7 @@ func (s *sellerDashboardImpl) gatherModules(ctx context.Context, c *domain.Calle
 		}
 		if can("coupons") && s.r.d.Offers != nil {
 			run(func() {
-				if v, err := s.r.d.Offers.ListCoupons(ctx, b); err == nil {
+				if v, err := s.r.d.Offers.ListCoupons(ctx, b, false); err == nil {
 					src.mu.Lock()
 					src.coupons, src.couponsOK = v, true
 					src.mu.Unlock()

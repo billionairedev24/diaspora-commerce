@@ -257,8 +257,12 @@ export const sellerQueries = {
     queryOptions({ queryKey: sellerKeys.earnings(orgId, from, to), queryFn: ({ signal }) => api.getEarnings(from, to, signal), staleTime: MINUTE }),
   reviews: (api: SellerApiClient, orgId: string, unanswered: boolean, page: number) =>
     queryOptions({ queryKey: sellerKeys.reviewList(orgId, unanswered, page), queryFn: ({ signal }) => api.listReviews({ unanswered, page, size: 20 }, signal), staleTime: MINUTE }),
-  coupons: (api: SellerApiClient, orgId: string) =>
-    queryOptions({ queryKey: sellerKeys.coupons(orgId), queryFn: ({ signal }) => api.listCoupons(signal), staleTime: MINUTE }),
+  coupons: (api: SellerApiClient, orgId: string, deleted = false) =>
+    queryOptions({
+      queryKey: [...sellerKeys.coupons(orgId), deleted ? 'deleted' : 'current'],
+      queryFn: ({ signal }) => api.listCoupons(signal, deleted),
+      staleTime: MINUTE
+    }),
   returns: (api: SellerApiClient, orgId: string, status?: string) =>
     queryOptions({ queryKey: sellerKeys.returns(orgId, status), queryFn: ({ signal }) => api.listReturns(status, signal), staleTime: MINUTE }),
   disputes: (api: SellerApiClient, orgId: string, status?: string) =>

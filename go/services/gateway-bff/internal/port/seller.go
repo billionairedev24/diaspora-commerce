@@ -869,8 +869,11 @@ type OffersClient interface {
 	Update(ctx context.Context, bearer, id string, body map[string]any) (SellerOfferUp, error)
 	// SetStatus is POST /v1/offers/{id}/pause or /resume (action "pause" or "resume"); version, when above zero, is sent as If-Match.
 	SetStatus(ctx context.Context, bearer, id, action string, version int64) (SellerOfferUp, error)
-	// ListCoupons is GET /v1/coupons (seller-funded for the token's organisation).
-	ListCoupons(ctx context.Context, bearer string) ([]SellerCouponUp, error)
+	// ListCoupons is GET /v1/coupons (seller-funded for the token's organisation); deleted lists the deleted ones instead.
+	ListCoupons(ctx context.Context, bearer string, deleted bool) ([]SellerCouponUp, error)
+	// DeleteCoupon is POST /v1/coupons/{id}/delete (soft) and RestoreCoupon POST /v1/coupons/{id}/restore.
+	DeleteCoupon(ctx context.Context, bearer, id string) error
+	RestoreCoupon(ctx context.Context, bearer, id string) (SellerCouponUp, error)
 	CreateCoupon(ctx context.Context, bearer string, body map[string]any) (SellerCouponUp, error)
 	SetCouponStatus(ctx context.Context, bearer, id, status string) (SellerCouponUp, error)
 }

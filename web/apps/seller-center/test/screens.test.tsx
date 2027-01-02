@@ -110,7 +110,7 @@ describe('Seller Center screens (against the seller mocks)', () => {
     await chooseRowAction('ADE10', 'Delete');
     const dialog = await screen.findByRole('dialog', { name: /Delete ADE10/ });
     expect(dialog).toBeInTheDocument();
-    expect(within(dialog).getByText(/Customers will no longer be able to use it/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Customers can no longer use it/)).toBeInTheDocument();
 
     // Confirm deletion
     const deleteBtn = within(dialog).getByRole('button', { name: 'Delete' });

@@ -127,7 +127,37 @@ class CouponServiceImpl implements CouponService {
     public Coupon changeStatus(UUID id, CouponStatus status) {
         Coupon c = coupons.lockById(id).orElseThrow(() -> notFound(id.toString()));
         ensureManager(c);
+        if (status == CouponStatus.DELETED || c.status() == CouponStatus.DELETED) {
+            throw new OfferRuleViolation("Use delete or restore for a deleted coupon");
+        }
         Coupon saved = coupons.update(c.withStatus(status, Instant.now(clock)));
+        publish(OffersEvents.COUPON_UPDATED, saved);
+        return saved;
+    }
+
+    @Override
+    @Transactional
+    public Coupon delete(UUID id, String reason) {
+        Coupon c = coupons.lockById(id).orElseThrow(() -> notFound(id.toString()));
+        ensureManager(c);
+        if (c.status() == CouponStatus.DELETED) {
+            return c;
+        }
+        String why = reason == null || reason.isBlank() ? null : reason.strip();
+        Coupon saved = coupons.delete(c, actors.current().subject(), why, Instant.now(clock));
+        publish(OffersEvents.COUPON_UPDATED, saved);
+        return saved;
+    }
+
+    @Override
+    @Transactional
+    public Coupon restore(UUID id) {
+        Coupon c = coupons.lockById(id).orElseThrow(() -> notFound(id.toString()));
+        ensureManager(c);
+        if (c.status() != CouponStatus.DELETED) {
+            return c;
+        }
+        Coupon saved = coupons.restore(c, Instant.now(clock));
         publish(OffersEvents.COUPON_UPDATED, saved);
         return saved;
     }

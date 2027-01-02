@@ -97,6 +97,7 @@ func (h *handlersImpl) registerSeller(route func(pattern string, fn http.Handler
 		route("POST /v1/seller/coupons", h.sellerCreateCoupon)
 		route("POST /v1/seller/coupons/{couponId}/status", h.sellerCouponStatus)
 		route("DELETE /v1/seller/coupons/{couponId}", h.sellerDeleteCoupon)
+		route("POST /v1/seller/coupons/{couponId}/restore", h.sellerRestoreCoupon)
 	}
 	// Listings, builder, stock
 	route("GET /v1/seller/listings", h.listings)
@@ -984,7 +985,7 @@ func (h *handlersImpl) sellerDisputes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlersImpl) sellerCoupons(w http.ResponseWriter, r *http.Request) {
-	v, err := h.s.SellerCoupons.List(r.Context(), callerFrom(r.Context()))
+	v, err := h.s.SellerCoupons.List(r.Context(), callerFrom(r.Context()), r.URL.Query().Get("deleted") == "true")
 	h.reply(w, r, http.StatusOK, map[string]any{"items": v}, err)
 }
 
@@ -1013,6 +1014,11 @@ func (h *handlersImpl) sellerCouponStatus(w http.ResponseWriter, r *http.Request
 func (h *handlersImpl) sellerDeleteCoupon(w http.ResponseWriter, r *http.Request) {
 	err := h.s.SellerCoupons.Delete(r.Context(), callerFrom(r.Context()), r.PathValue("couponId"))
 	h.reply(w, r, http.StatusNoContent, nil, err)
+}
+
+func (h *handlersImpl) sellerRestoreCoupon(w http.ResponseWriter, r *http.Request) {
+	v, err := h.s.SellerCoupons.Restore(r.Context(), callerFrom(r.Context()), r.PathValue("couponId"))
+	h.reply(w, r, http.StatusOK, v, err)
 }
 
 // ---------------------------------------------------------------- exports

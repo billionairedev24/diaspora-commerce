@@ -445,11 +445,14 @@ export function createSellerApiClient(options: ApiClientOptions) {
       request(`/v1/seller/reviews/${enc(id)}/reply`, SellerReviewSchema, { method: 'POST', body: { text } }),
     reportReview: (id: string, body: ReviewReportInput): Promise<ReviewReportResult> =>
       request(`/v1/seller/reviews/${enc(id)}/reports`, ReviewReportResultSchema, { method: 'POST', body }),
-    listCoupons: async (signal?: AbortSignal) => (await request('/v1/seller/coupons', SellerCouponListSchema, { signal })).items,
+    listCoupons: async (signal?: AbortSignal, deleted = false) =>
+      (await request(`/v1/seller/coupons${deleted ? '?deleted=true' : ''}`, SellerCouponListSchema, { signal })).items,
     createCoupon: (body: CreateSellerCoupon): Promise<SellerCoupon> =>
       request('/v1/seller/coupons', SellerCouponSchema, { method: 'POST', body }),
     setCouponStatus: (id: string, status: 'ACTIVE' | 'PAUSED' | 'EXPIRED'): Promise<SellerCoupon> =>
       request(`/v1/seller/coupons/${enc(id)}/status`, SellerCouponSchema, { method: 'POST', body: { status } }),
+    restoreCoupon: (id: string): Promise<SellerCoupon> =>
+      request(`/v1/seller/coupons/${enc(id)}/restore`, SellerCouponSchema, { method: 'POST' }),
     deleteCoupon: async (id: string): Promise<void> => {
       await request(`/v1/seller/coupons/${enc(id)}`, z.unknown(), { method: 'DELETE' });
     },

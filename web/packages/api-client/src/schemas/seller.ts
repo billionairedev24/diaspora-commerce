@@ -769,7 +769,7 @@ export const SellerCouponSchema = z.object({
   scope: z.string(),
   scopeRef: z.string().optional(),
   minSpendMinor: z.number().int(),
-  status: z.enum(['ACTIVE', 'PAUSED', 'EXPIRED']),
+  status: z.enum(['ACTIVE', 'PAUSED', 'EXPIRED', 'DELETED']),
   funding: z.enum(['PLATFORM', 'SELLER']),
   editable: z.boolean(),
   version: z.number().int()

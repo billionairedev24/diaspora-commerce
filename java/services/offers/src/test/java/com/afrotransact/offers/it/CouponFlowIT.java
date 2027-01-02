@@ -46,6 +46,25 @@ class CouponFlowIT extends OffersIntegrationTest {
     }
 
     @Test
+    void aDeletedCouponLeavesTheListsAndComesBackAsItWas() {
+        TestActors.as(TestActors.staff("coupons:platform:write"));
+        String code = "GONE" + suffix();
+        Coupon coupon = coupons.create(platform(code, CouponType.PERCENT, 10, 1));
+        coupons.changeStatus(coupon.id(), CouponStatus.PAUSED);
+
+        assertThat(coupons.delete(coupon.id(), "duplicate").status()).isEqualTo(CouponStatus.DELETED);
+        assertThat(coupons.delete(coupon.id(), null).status()).isEqualTo(CouponStatus.DELETED);
+        assertThat(coupons.list(CouponFunding.PLATFORM, null, null)).extracting(Coupon::code).doesNotContain(code);
+        assertThat(coupons.list(CouponFunding.PLATFORM, null, CouponStatus.DELETED)).extracting(Coupon::code)
+                .contains(code);
+        assertThatThrownBy(() -> coupons.changeStatus(coupon.id(), CouponStatus.ACTIVE))
+                .hasMessageContaining("restore");
+
+        assertThat(coupons.restore(coupon.id()).status()).isEqualTo(CouponStatus.PAUSED);
+        assertThat(coupons.list(CouponFunding.PLATFORM, null, null)).extracting(Coupon::code).contains(code);
+    }
+
+    @Test
     void platformCouponIsValidatedRedeemedIdempotentlyLimitedAndReleased() {
         OfferView lagos = offer(LAGOS, 2500);
         OfferView mamatee = offer(MAMATEE, 1000);

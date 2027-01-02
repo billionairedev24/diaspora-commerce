@@ -17,6 +17,12 @@ public interface CouponRepository {
 
     Coupon update(Coupon coupon);
 
+    /** Marks the coupon DELETED, remembering the status it had. */
+    Coupon delete(Coupon coupon, String by, String reason, Instant now);
+
+    /** Gives a deleted coupon its earlier status back. */
+    Coupon restore(Coupon coupon, Instant now);
+
     Optional<Coupon> findById(UUID id);
 
     Optional<Coupon> findByCode(String code);

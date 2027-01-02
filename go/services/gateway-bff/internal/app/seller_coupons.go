@@ -10,10 +10,11 @@ import (
 
 // SellerCouponsService lists and manages seller-funded coupons (offers-service).
 type SellerCouponsService interface {
-	List(ctx context.Context, c *domain.Caller) ([]domain.SellerCoupon, error)
+	List(ctx context.Context, c *domain.Caller, deleted bool) ([]domain.SellerCoupon, error)
 	Create(ctx context.Context, c *domain.Caller, in domain.CreateSellerCoupon) (domain.SellerCoupon, error)
 	SetStatus(ctx context.Context, c *domain.Caller, id, status string) (domain.SellerCoupon, error)
 	Delete(ctx context.Context, c *domain.Caller, id string) error
+	Restore(ctx context.Context, c *domain.Caller, id string) (domain.SellerCoupon, error)
 }
 
 type sellerCouponsImpl struct{ r *orgResolver }
@@ -34,21 +35,21 @@ func sellerCouponOf(c port.SellerCouponUp, editable bool) domain.SellerCoupon {
 	}
 }
 
-func (s *sellerCouponsImpl) List(ctx context.Context, c *domain.Caller) ([]domain.SellerCoupon, error) {
+func (s *sellerCouponsImpl) List(ctx context.Context, c *domain.Caller, deleted bool) ([]domain.SellerCoupon, error) {
 	if _, err := s.r.requireCap(ctx, c, "coupons", domain.LevelView, domain.CapCoupons); err != nil {
 		return nil, err
 	}
 	if s.r.d.Offers == nil {
 		return nil, domain.UpstreamUnavailable("offers")
 	}
-	raw, err := s.r.d.Offers.ListCoupons(ctx, c.BearerToken)
+	raw, err := s.r.d.Offers.ListCoupons(ctx, c.BearerToken, deleted)
 	if err != nil {
 		return nil, mapErr("offers", err)
 	}
 	out := make([]domain.SellerCoupon, 0, len(raw))
 	for _, row := range raw {
-		// When expired, it can be deleted or hidden
-		if strings.EqualFold(row.Status, "EXPIRED") {
+		// Expired coupons stay out of the seller's list, as before; deleted ones have their own list.
+		if !deleted && strings.EqualFold(row.Status, "EXPIRED") {
 			continue
 		}
 		out = append(out, sellerCouponOf(row, strings.EqualFold(row.Funding, "SELLER")))
@@ -101,10 +102,22 @@ func (s *sellerCouponsImpl) Delete(ctx context.Context, c *domain.Caller, id str
 	if s.r.d.Offers == nil {
 		return domain.UpstreamUnavailable("offers")
 	}
-	// Expire the coupon in offers upstream so it can never be used again.
-	_, err := s.r.d.Offers.SetCouponStatus(ctx, c.BearerToken, id, "EXPIRED")
-	if err != nil {
+	if err := s.r.d.Offers.DeleteCoupon(ctx, c.BearerToken, id); err != nil {
 		return mapErr("offers", err)
 	}
 	return nil
+}
+
+func (s *sellerCouponsImpl) Restore(ctx context.Context, c *domain.Caller, id string) (domain.SellerCoupon, error) {
+	if _, err := s.r.requireCap(ctx, c, "coupons", domain.LevelEdit, domain.CapCoupons); err != nil {
+		return domain.SellerCoupon{}, err
+	}
+	if s.r.d.Offers == nil {
+		return domain.SellerCoupon{}, domain.UpstreamUnavailable("offers")
+	}
+	row, err := s.r.d.Offers.RestoreCoupon(ctx, c.BearerToken, id)
+	if err != nil {
+		return domain.SellerCoupon{}, mapErr("offers", err)
+	}
+	return sellerCouponOf(row, true), nil
 }

@@ -78,6 +78,30 @@ class JdbcCouponRepository implements CouponRepository {
         return findById(c.id()).orElseThrow();
     }
 
+    @Override
+    public Coupon delete(Coupon c, String by, String reason, Instant now) {
+        jdbc.sql("""
+                update coupon set deleted_from = status, status = 'DELETED', deleted_at = :now, deleted_by = :by,
+                       delete_reason = :reason, updated_at = :now, version = version + 1
+                where id = :id and status <> 'DELETED'
+                """)
+                .param("id", c.id()).param("by", by).param("reason", reason).param("now", Timestamp.from(now))
+                .update();
+        return findById(c.id()).orElseThrow();
+    }
+
+    @Override
+    public Coupon restore(Coupon c, Instant now) {
+        jdbc.sql("""
+                update coupon set status = coalesce(deleted_from, 'PAUSED'), deleted_from = null, deleted_at = null,
+                       deleted_by = null, delete_reason = null, updated_at = :now, version = version + 1
+                where id = :id and status = 'DELETED'
+                """)
+                .param("id", c.id()).param("now", Timestamp.from(now))
+                .update();
+        return findById(c.id()).orElseThrow();
+    }
+
     private static Map<String, Object> params(Coupon c) {
         Map<String, Object> p = new HashMap<>();
         p.put("id", c.id());
@@ -143,6 +167,8 @@ class JdbcCouponRepository implements CouponRepository {
         if (status != null) {
             where.append(" and status = :status");
             p.put("status", status.name());
+        } else {
+            where.append(" and status <> 'DELETED'");
         }
         return jdbc.sql(SELECT + where + " order by created_at desc limit 500").params(p)
                 .query(JdbcCouponRepository::map).list();

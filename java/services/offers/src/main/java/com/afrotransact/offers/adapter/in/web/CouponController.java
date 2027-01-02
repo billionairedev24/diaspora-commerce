@@ -8,6 +8,7 @@ import java.util.UUID;
 import com.afrotransact.offers.adapter.in.web.CouponDtos.CartRequest;
 import com.afrotransact.offers.adapter.in.web.CouponDtos.CouponResponse;
 import com.afrotransact.offers.adapter.in.web.CouponDtos.CreateCouponRequest;
+import com.afrotransact.offers.adapter.in.web.CouponDtos.DeleteRequest;
 import com.afrotransact.offers.adapter.in.web.CouponDtos.PublicCouponResponse;
 import com.afrotransact.offers.adapter.in.web.CouponDtos.QuoteResponse;
 import com.afrotransact.offers.adapter.in.web.CouponDtos.RedemptionResponse;
@@ -72,6 +73,18 @@ class CouponController {
     @PostMapping("/v1/coupons/{id}/status")
     CouponResponse status(@PathVariable UUID id, @Valid @RequestBody StatusRequest body) {
         return CouponResponse.of(coupons.changeStatus(id, body.status()));
+    }
+
+    @Operation(summary = "Delete a coupon (soft delete: kept, unusable and restorable)")
+    @PostMapping("/v1/coupons/{id}/delete")
+    CouponResponse delete(@PathVariable UUID id, @Valid @RequestBody DeleteRequest body) {
+        return CouponResponse.of(coupons.delete(id, body.reason()));
+    }
+
+    @Operation(summary = "Restore a deleted coupon to the status it had")
+    @PostMapping("/v1/coupons/{id}/restore")
+    CouponResponse restore(@PathVariable UUID id) {
+        return CouponResponse.of(coupons.restore(id));
     }
 
     @Operation(summary = "Clip a coupon (signed-in customer; idempotent)")

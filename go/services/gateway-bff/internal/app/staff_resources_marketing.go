@@ -41,7 +41,7 @@ func couponsResource() *staffResource {
 			col("value", "Value", "number", 8), col("scope", "Scope", "text", 12), col("status", "Status", "status", 10),
 			col("redeemedCount", "Redeemed", "number", 8),
 		},
-		facets: domain.StaffFacets("ACTIVE", "PAUSED", "EXPIRED"),
+		facets: domain.StaffFacets("ACTIVE", "PAUSED", "EXPIRED", "DELETED"),
 		idOf:   func(o jobj) string { return jstr(o, "id") },
 		list:   list, get: findIn(list, "id"),
 		titleOf:    func(o jobj) string { return jstr(o, "code") },
@@ -56,7 +56,20 @@ func couponsResource() *staffResource {
 				run: func(ctx context.Context, sc staffCtx, o jobj, _ jobj) error {
 					return sc.post(ctx, sc.up.Offers, "/v1/coupons/"+url.PathEscape(jstr(o, "id"))+"/status", jobj{"status": "ACTIVE"}, nil)
 				}},
+			{key: "delete", label: "Delete", tone: "danger", permission: "coupons:manage", form: func(context.Context, staffCtx, jobj) *domain.Form {
+				return &domain.Form{Title: "Delete the coupon (you can restore it)", SubmitLabel: "Delete",
+					Fields: []domain.FormField{withMax(ff("reason", "Reason", "textarea", true), 300)}}
+			},
+				when: inState("ACTIVE", "PAUSED", "EXPIRED"),
+				run: func(ctx context.Context, sc staffCtx, o jobj, v jobj) error {
+					return sc.post(ctx, sc.up.Offers, "/v1/coupons/"+url.PathEscape(jstr(o, "id"))+"/delete", jobj{"reason": vs(v, "reason")}, nil)
+				}},
+			{key: "restore", label: "Restore", tone: "primary", permission: "coupons:manage", confirm: "Restore this coupon?", when: inState("DELETED"),
+				run: func(ctx context.Context, sc staffCtx, o jobj, _ jobj) error {
+					return sc.post(ctx, sc.up.Offers, "/v1/coupons/"+url.PathEscape(jstr(o, "id"))+"/restore", jobj{}, nil)
+				}},
 		},
+		rowActions: []string{"delete", "restore"},
 		create: &staffCreate{permission: "coupons:manage",
 			form: func(context.Context, staffCtx) domain.Form {
 				return domain.Form{Title: "New platform coupon", SubmitLabel: "Create coupon", Fields: []domain.FormField{

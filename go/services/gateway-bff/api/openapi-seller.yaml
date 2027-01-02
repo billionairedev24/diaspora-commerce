@@ -1227,6 +1227,8 @@ paths:
       operationId: listSellerCoupons
       security: [{sessionCookie: []}]
       summary: Seller-funded coupons for the active organisation
+      parameters:
+        - {name: deleted, in: query, required: false, schema: {type: boolean}, description: List the deleted coupons instead}
       responses:
         '200': {description: Coupons, content: {application/json: {schema: {$ref: '#/components/schemas/SellerCouponList'}}}}
         '401': {$ref: '#/components/responses/Problem'}
@@ -1261,6 +1263,20 @@ paths:
         '200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/SellerCoupon'}}}}
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
+  /v1/seller/coupons/{couponId}/restore:
+    post:
+      operationId: restoreSellerCoupon
+      tags: [Growth]
+      summary: Restore a deleted coupon to the status it had
+      parameters:
+        - {name: couponId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Restored, content: {application/json: {schema: {$ref: '#/components/schemas/SellerCoupon'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
+  # ───────────────────────────────────────────────────────────── listings
   /v1/seller/coupons/{couponId}:
     delete:
       tags: [Growth]
@@ -4846,7 +4862,7 @@ components:
         scope: {type: string}
         scopeRef: {type: string}
         minSpendMinor: {type: integer, format: int64}
-        status: {type: string, enum: [ACTIVE, PAUSED, EXPIRED]}
+        status: {type: string, enum: [ACTIVE, PAUSED, EXPIRED, DELETED]}
         funding: {type: string, enum: [PLATFORM, SELLER]}
         editable: {type: boolean}
         version: {type: integer, format: int64}

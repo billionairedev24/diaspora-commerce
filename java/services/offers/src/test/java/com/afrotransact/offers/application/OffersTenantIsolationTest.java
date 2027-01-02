@@ -267,7 +267,11 @@ class OffersTenantIsolationTest {
         asSellerA();
         CrossTenant.assertDenied(() -> couponService.get(couponOfB.id()));
         CrossTenant.assertDenied(() -> couponService.changeStatus(couponOfB.id(), CouponStatus.PAUSED));
+        CrossTenant.assertDenied(() -> couponService.delete(couponOfB.id(), null));
+        CrossTenant.assertDenied(() -> couponService.restore(couponOfB.id()));
         verify(coupons, never()).update(any());
+        verify(coupons, never()).delete(any(), any(), any(), any());
+        verify(coupons, never()).restore(any(), any());
     }
 
     @Test

@@ -22,6 +22,8 @@ POST /v1/coupons | ORG_OWNED | CouponServiceImpl.create: SELLER funding fundedBy
 GET /v1/coupons | ORG_SCOPED_LIST | CouponServiceImpl.list: non-staff list pinned to (SELLER, actor org); params ignored | OffersTenantIsolationTest
 GET /v1/coupons/{id} | ORG_OWNED | CouponServiceImpl.get: findById then ensureManager (requireForOrg(coupon.fundedByOrg)) | OffersTenantIsolationTest
 POST /v1/coupons/{id}/status | ORG_OWNED | CouponServiceImpl.changeStatus: lockById then ensureManager | OffersTenantIsolationTest
+POST /v1/coupons/{id}/delete | ORG_OWNED | CouponServiceImpl.delete: lockById then ensureManager | OffersTenantIsolationTest
+POST /v1/coupons/{id}/restore | ORG_OWNED | CouponServiceImpl.restore: lockById then ensureManager | OffersTenantIsolationTest
 POST /v1/coupons/{code}/clip | CUSTOMER_SELF | CouponServiceImpl.clip: CUSTOMER principal only, clip stored for token subject | OffersTenantIsolationTest
 POST /v1/coupons/validate | CUSTOMER_SELF | CouponServiceImpl.validate: customers use token subject; non-customers never get a customer's usage | OffersTenantIsolationTest
 POST /v1/coupons/redemptions | SERVICE_ONLY | CouponServiceImpl.redeem: staff or service principal only (orders-service); org members and customers get 403 | OffersTenantIsolationTest

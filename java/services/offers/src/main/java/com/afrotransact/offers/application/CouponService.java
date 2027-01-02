@@ -19,6 +19,12 @@ public interface CouponService {
 
     Coupon changeStatus(UUID id, CouponStatus status);
 
+    /** Soft delete: the coupon stops working and leaves the lists, but is kept. Deleting a deleted coupon does nothing. */
+    Coupon delete(UUID id, String reason);
+
+    /** Brings a deleted coupon back with the status it had. */
+    Coupon restore(UUID id);
+
     /** The signed-in customer clips a coupon (idempotent). */
     Coupon clip(String code);
 
