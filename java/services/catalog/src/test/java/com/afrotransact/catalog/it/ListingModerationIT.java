@@ -29,6 +29,7 @@ import com.afrotransact.catalog.domain.ProductImage;
 import com.afrotransact.catalog.domain.ProductStatus;
 import com.afrotransact.catalog.domain.VariantDraft;
 import com.afrotransact.catalog.testsupport.PermissiveRulesConfiguration;
+import com.afrotransact.platform.web.table.TableQuery;
 import com.afrotransact.platform.security.Actor;
 import com.afrotransact.platform.security.ActorResolver;
 import com.afrotransact.platform.security.PrincipalType;
@@ -134,7 +135,7 @@ class ListingModerationIT {
         assertThat(listings.deletedAt(live.id())).isPresent();
         assertThat(products.list(null, null, false, "Adire Wrap Indigo Delete Test", 0, 10).items()).isEmpty();
         assertThat(products.listDeleted(null, "Adire Wrap Indigo Delete Test",
-                com.afrotransact.platform.web.table.TableQuery.NONE, 0, 10).items()).hasSize(1);
+                TableQuery.NONE, 0, 10).items()).hasSize(1);
         // lifting a takedown is not the way back: the deletion has to be restored first
         assertThatThrownBy(() -> listings.restore(live.id(), "x")).hasMessageContaining("deleted");
 

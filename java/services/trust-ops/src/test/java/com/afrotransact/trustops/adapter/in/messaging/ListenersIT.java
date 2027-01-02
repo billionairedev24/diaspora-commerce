@@ -3,6 +3,7 @@ package com.afrotransact.trustops.adapter.in.messaging;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Map;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -316,7 +317,7 @@ class ListenersIT extends TrustOpsIntegrationTest {
 
         String id = jdbc.sql("select id::text from support_case where handoff_id = :h").param("h", handoff)
                 .query(String.class).single();
-        assertThat(ok(send("POST", "/v1/support-cases/" + id + "/delete", java.util.Map.of("reason", "duplicate")))
+        assertThat(ok(send("POST", "/v1/support-cases/" + id + "/delete", Map.of("reason", "duplicate")))
                 .path("status").asText()).isEqualTo("DELETED");
         assertThat(ok(send("GET", "/v1/support-cases?status=DELETED", null)).toString()).contains(id);
         assertThat(ok(send("GET", "/v1/support-cases", null)).toString()).doesNotContain(id);
