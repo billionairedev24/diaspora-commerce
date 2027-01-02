@@ -799,8 +799,8 @@ property is added. It moves the data straight from the v1 databases into v2's da
    database's error. Stores not matched yet are shown under a placeholder seller. Password hashes are never shown.
 4. **Users** → Preview (counts and a table of every account and address: moves, skipped and why) → *Migrate N users* (type
    the environment) → verified, read back from v2.
-5. **Sellers**, after Users: every v1 seller becomes a v2 organisation with its owner, status (approved, suspended,
-   rejected, or a draft to finish), ship-from address, store page and Stripe account. Not copied: onboarding answers,
+5. **Sellers**, after Users: only approved sellers with a Stripe account move, each as a v2 organisation with its
+   owner, store page and that account (a ship-from address only if v1 has one). Not copied: onboarding answers,
    documents, tax and identity numbers, plans (assigned in the admin console), invites, leads. This replaces "by hand"
    below. Then each v1 store with a dropdown of v2 sellers and pickup points, suggested by name and address. Save.
 6. **Orders** and 7. **Reviews** (match each reviewed product to its re-uploaded v2 product first): the same Preview →
@@ -939,6 +939,10 @@ This is the specification for the one-off SQL script.
 - Stripe is the authority on money: load its payments export (Orders → Check against Stripe) before migrating. Each
   order records the amount Stripe took; a shortfall against v1 is kept as a discount, an excess on the payment. Orders
   are not written while any successful Stripe payment is unaccounted for. v2 ledger entries are not created.
+- Every order v1 took moves, abandoned checkouts excepted. A buyer whose email v2 already has under another id gets the
+  orders on that account. A pickup order without a matched v2 pickup point is marked
+  `v1-pickup` (v2 needs a value there); finish any still open one by hand. An order v1 shows no money
+  for moves with no payment recorded, and says so.
 - Coupons and credit: v1's discount stays on the order. A coupon v1 recorded only in `orders.coupon_usages` becomes a
   discount when it explains the gap to the cent. An order coupons or credit paid for in full moves without a card payment.
   Unused coupons are not copied.

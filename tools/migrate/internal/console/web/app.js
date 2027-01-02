@@ -174,7 +174,7 @@ async function submitCard(form) {
 // ---- a migration step (users, orders, reviews) ---------------------------------------------------------------------
 
 const STEP_TEXT = {
-  accounts: { title: "Sellers", lead: "Every v1 seller becomes a v2 business with its owner, approval status, ship-from address and Stripe account.", noun: "sellers" },
+  accounts: { title: "Sellers", lead: "Each approved v1 seller with a Stripe account becomes a v2 business with its owner and that account. The others are listed as skipped.", noun: "sellers" },
   users: { title: "Users", lead: "Every v1 account with its password (people sign in the next day with the same email and password), social logins, roles and addresses. Each address is checked with Google; a confirmed one is stored in Google's form.", noun: "users" },
   orders: { title: "Orders, payments and refunds", lead: "Paid orders of the customers just imported, with their shipments, items, the payment that paid them and any refunds. Totals are checked to the cent.", noun: "orders" },
   reviews: { title: "Reviews", lead: "Reviews move onto the products the seller re-uploaded. Match each reviewed v1 product to its v2 product first; reviews of products not re-uploaded yet wait for a later run.", noun: "reviews" },

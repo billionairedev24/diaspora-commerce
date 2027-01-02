@@ -60,12 +60,6 @@ var Tables = []Table{
 		"org_id": note("the seller's organisation"), "user_id": note("seller.sellers.user_id"), "role_key": note("seller.owner"),
 		"created_at": note("the seller's"), "updated_at": note("the seller's"),
 	}},
-	{Schema: "seller", Name: "application", Fields: map[string]Field{
-		"id": note("only for sellers who had not finished: a draft"), "reference": note("V1- + id"), "org_id": note("the organisation"),
-		"applicant_user_id": note("the owner"), "applicant_email": note("the owner's"), "kind": note("SELLER"), "status": note("DRAFT"),
-		"current_step": note("first step"), "data": note("empty: they fill it in v2"), "created_at": note("the seller's"),
-		"updated_at": note("the seller's"), "version": note("0"),
-	}},
 	{Schema: "seller", Name: "connect_account", Fields: map[string]Field{
 		"account_id": note("seller.sellers.stripe_account_id"), "org_id": note("the organisation"),
 		"charges_enabled": note("seller.sellers.charges_enabled"), "payouts_enabled": note("seller.sellers.payouts_enabled"),

@@ -257,6 +257,9 @@ func ptr(s string) *string {
 	return &s
 }
 
+// v1Pickup stands for a v1 pickup point nobody matched to a v2 one.
+const v1Pickup = "v1-pickup"
+
 // acceptedByV1 are the v1 statuses of an order v1 accepted (not an abandoned or failed checkout).
 var acceptedByV1 = map[string]bool{"completed": true, "confirmed": true, "processing": true, "shipped": true, "delivered": true}
 
@@ -318,12 +321,9 @@ func convert(row v1Order, sellers Sellers, customers, taken map[string]bool, pai
 	// No card payment is needed when store credit or coupons paid for everything and v1 took the order.
 	covered := paid == nil && acceptedByV1[strings.ToLower(row.Status)] &&
 		int64(row.TotalCents)-off == int64(row.StoreCreditAppliedCents)
-	if paid == nil && !covered {
-		if acceptedByV1[strings.ToLower(row.Status)] {
-			return nil, fmt.Sprintf("v1 says %s but there is no card payment, and store credit (%s) and coupons (%s) do not cover "+
-				"the total (%s): read it by hand", row.Status, decimal(int64(row.StoreCreditAppliedCents)),
-				decimal(int64(row.CouponCents)), decimal(int64(row.TotalCents)))
-		}
+	// v1 took the order but shows no money for it: the order still moves, with no payment recorded.
+	noMoney := paid == nil && !covered
+	if noMoney && !acceptedByV1[strings.ToLower(row.Status)] {
 		return nil, fmt.Sprintf("never paid (v1 status %s): an abandoned checkout, not an order", row.Status)
 	}
 	if !customers[customer] {
@@ -345,6 +345,7 @@ func convert(row v1Order, sellers Sellers, customers, taken map[string]bool, pai
 	row.DiscountCents += cents(off)
 	discount, total = discount+off, total-off
 	var shipments []shipment
+	var unplaced []string
 	var lines []line
 	for i, s := range row.Shipments {
 		seller, mapped := sellers[s.StoreID]
@@ -372,10 +373,10 @@ func convert(row v1Order, sellers Sellers, customers, taken map[string]bool, pai
 		name := cut(or(seller.Name, seller.OrgID), 200)
 		point := ""
 		if pickup {
-			point = seller.PickupLocationID
-			if point == "" {
+			if point = seller.PickupLocationID; point == "" {
 				where := or(joinSet(text(s.PickupLocation, "name"), text(s.PickupLocation, "line1"), text(s.PickupLocation, "city")), "pickup point")
-				return nil, fmt.Sprintf("pickup order: set pickupLocationId for store %s in sellers.json (the v2 pickup point for v1's %s)", s.StoreID, where)
+				// v2 cannot load a pickup shipment without a point, so it carries a marker naming where it came from.
+				point, unplaced = v1Pickup, append(unplaced, where)
 			}
 		}
 		shipments = append(shipments, shipment{
@@ -416,7 +417,7 @@ func convert(row v1Order, sellers Sellers, customers, taken map[string]bool, pai
 
 	credit := int64(row.StoreCreditAppliedCents)
 	// v2 keeps the whole order on the payment (amount) and the part paid with credit beside it; the card paid the rest.
-	if card+credit != total+over {
+	if !noMoney && card+credit != total+over {
 		return nil, fmt.Sprintf("card payment %s + store credit %s != order total %s (coupons v1 recorded: %s): read it by hand",
 			decimal(card), decimal(credit), decimal(total), decimal(int64(row.CouponCents)))
 	}
@@ -459,6 +460,10 @@ func convert(row v1Order, sellers Sellers, customers, taken map[string]bool, pai
 		pay.Intent = intent
 	}
 	switch {
+	case noMoney:
+		pay = nil
+		notes = append(notes, fmt.Sprintf("v1 says %s with no card payment (total %s, coupon %s): moved with no money recorded",
+			row.Status, decimal(total), or(row.CouponCode, "none named")))
 	case total == 0:
 		pay = nil
 		notes = append(notes, "free after coupon "+or(row.CouponCode, "discount")+": moved with no payment")
@@ -475,6 +480,9 @@ func convert(row v1Order, sellers Sellers, customers, taken map[string]bool, pai
 	}
 	if credit != 0 {
 		notes = append(notes, fmt.Sprintf("paid %s by card and %s with v1 store credit (kept as credit on the payment)", decimal(card), decimal(credit)))
+	}
+	if len(unplaced) > 0 {
+		notes = append(notes, "no v2 pickup point matched, marked "+v1Pickup+" (v1: "+strings.Join(unplaced, "; ")+")")
 	}
 	if number != row.OrderNumber {
 		notes = append(notes, fmt.Sprintf("number %s in v2 (v1 %s)", number, row.OrderNumber))

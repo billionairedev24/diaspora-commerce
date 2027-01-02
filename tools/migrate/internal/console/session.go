@@ -351,7 +351,8 @@ func (s *Session) ordersImporter() (orders.Importer, error) {
 		return nil, errors.New("match the v1 stores to v2 sellers first (the Sellers step)")
 	}
 	return orders.New(orders.Deps{V1: s.conns[CardV1App], Orders: s.conns["orders"], Payments: s.conns["payments"],
-		Identity: s.conns["identity"], Sellers: s.sellers, Charges: s.charges}), nil
+		Identity: s.conns["identity"], Sellers: s.sellers, Charges: s.charges,
+		Keycloak: s.conns[CardKeycloak]}), nil
 }
 
 func (s *Session) reviewsImporter() (reviews.Importer, error) {
@@ -381,7 +382,7 @@ func (s *Session) runner(step string) (stepRunner, error) {
 			return nil, err
 		}
 		return sellerimport.New(sellerimport.Deps{V1: s.conns[CardV1App], Seller: s.conns["seller"], Identity: s.conns["identity"],
-			Payment: s.conns["payments"]}), nil
+			Payment: s.conns["payments"], Keycloak: s.conns[CardKeycloak]}), nil
 	case StepOrders:
 		return s.ordersImporter()
 	case StepReviews:
@@ -587,6 +588,10 @@ func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
 	if err != nil {
 		return dryrun.Report{}, fmt.Errorf("v1 stores: %w", err)
 	}
+	eligible, err := sellerimport.Eligible(ctx, v1)
+	if err != nil {
+		return dryrun.Report{}, fmt.Errorf("dry run: %w", err)
+	}
 	var unmatched []string
 	for _, f := range found {
 		if _, have := sellers[f.StoreID]; have {
@@ -596,7 +601,7 @@ func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
 			sellers[f.StoreID] = orders.Seller{OrgID: orders.RetailOrg, Name: "AfroTransact Retail", Fulfilment: "RETAIL_1P"}
 			continue
 		}
-		if f.SellerID != "" {
+		if eligible[f.SellerID] {
 			sellers[f.StoreID] = orders.Seller{OrgID: sellerimport.OrgID(f.SellerID), Name: f.StoreName, Fulfilment: "SELLER_FULFILLED"}
 			continue
 		}
@@ -615,9 +620,10 @@ func (s *Session) DryRun(ctx context.Context) (dryrun.Report, error) {
 		{Name: "Users and addresses", Preview: users.New(users.Deps{Keycloak: keycloak, V1App: v1, Identity: v2["identity"],
 			Geo: checker, RoleMap: roles}).Preview},
 		{Name: "Sellers", Preview: sellerimport.New(sellerimport.Deps{V1: v1, Seller: v2["seller"], Identity: v2["identity"],
-			Payment: v2["payments"]}).Preview},
+			Payment: v2["payments"], Keycloak: keycloak}).Preview},
 		{Name: "Orders, payments and refunds", Preview: orders.New(orders.Deps{V1: v1, Orders: v2["orders"],
-			Payments: v2["payments"], Identity: v2["identity"], Sellers: sellers, Charges: charges}).Preview},
+			Payments: v2["payments"], Identity: v2["identity"], Sellers: sellers, Charges: charges,
+			Keycloak: keycloak}).Preview},
 		{Name: "Reviews", Preview: reviews.New(reviews.Deps{V1: v1, Catalog: v2["catalog"], Orders: v2["orders"],
 			Identity: v2["identity"], Sellers: orgs, Edited: products}).Preview},
 	}})

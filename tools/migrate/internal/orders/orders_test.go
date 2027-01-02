@@ -323,6 +323,27 @@ func TestAnOrderCouponsOrCreditPaidForMovesWithoutACard(t *testing.T) {
 	}
 }
 
+func TestAnOrderV1TookAlwaysMoves(t *testing.T) {
+	unpaid := fixture()
+	unpaid.Payments = unpaid.Payments[:1]
+	if o := run(t, unpaid); o.Payment != nil || o.TotalMinor != 2564 || o.Status != "COMPLETED" {
+		t.Fatalf("%+v", o)
+	}
+	pickup := fixture()
+	pickup.Shipments[0].StoreID, pickup.Shipments[0].DeliveryMethod = HouseStore, "pickup"
+	o := run(t, pickup)
+	if o.Shipments[0].PickupLocationID != v1Pickup || !strings.Contains(strings.Join(o.Notes, " "), "no v2 pickup point matched") {
+		t.Fatalf("%+v %v", o.Shipments[0], o.Notes)
+	}
+	row := fixture()
+	row.BuyerID = "v1-id"
+	got := convertAll(loaded{rows: []v1Order{row}, customers: map[string]string{buyer: "a@example.com"},
+		aliases: map[string]string{"v1-id": buyer}}, testSellers)
+	if got[0].order == nil || got[0].order.CustomerID != buyer {
+		t.Fatalf("%+v", got[0])
+	}
+}
+
 func TestWhatCannotMoveIsSkippedWithItsReason(t *testing.T) {
 	with := func(change func(*v1Order)) v1Order {
 		row := fixture()
@@ -334,17 +355,11 @@ func TestWhatCannotMoveIsSkippedWithItsReason(t *testing.T) {
 		row  v1Order
 	}{
 		{"never paid", with(func(r *v1Order) { r.Status, r.Payments = "abandoned", r.Payments[:1] })},
-		{"do not cover the total (25.64)", with(func(r *v1Order) { r.Payments = r.Payments[:1] })},
 		{"not in v2", with(func(r *v1Order) { r.BuyerID = "someone-else" })},
 		{"guest order (email on file)", with(func(r *v1Order) { r.BuyerID, r.GuestEmail = "", "g@example.com" })},
 		{"has no v2 organisation", with(func(r *v1Order) { r.Shipments[0].StoreID = "unknown" })},
 		{"has no v2 equivalent", with(func(r *v1Order) { r.Shipments[0].FulfillmentStatus = "teleported" })},
 		{"totals do not add up", with(func(r *v1Order) { r.TotalCents = 9999 })},
-		{"set pickupLocationId for store " + HouseStore + " in sellers.json (the v2 pickup point for v1's AfroTransact Pickup, 109 West 7th Street)",
-			with(func(r *v1Order) {
-				r.Shipments[0].StoreID, r.Shipments[0].DeliveryMethod = HouseStore, "pickup"
-				r.Shipments[0].PickupLocation = map[string]any{"name": "AfroTransact Pickup", "line1": "109 West 7th Street"}
-			})},
 		{"does not fit v2's 20 characters", with(func(r *v1Order) { r.OrderNumber = "ORD-17824279623040000-3D515DXX" })},
 		{"shipping 599 is not the sum", with(func(r *v1Order) { r.Shipments[0].ShippingCostCents = 0 })},
 		{"card payment 20.00 + store credit 0.00 != order total 25.64", with(func(r *v1Order) { r.Payments[1].AmountCents = 2000 })},

@@ -24,6 +24,8 @@ func OrgID(v1SellerID string) string {
 type Deps struct {
 	V1                        db.Conn // v1 application database: seller.*, profile.*
 	Seller, Identity, Payment db.Conn // v2 schemas, unqualified tables
+	// Keycloak finds, by email, the v2 account of an owner the Users step left alone (see ByEmail).
+	Keycloak db.Conn
 }
 
 // Importer previews, verifies and undoes the sellers import. Applying is running the preview's batches.
@@ -158,6 +160,32 @@ func slug(s string) string {
 	return strings.Trim(clip(notSlug.ReplaceAllString(strings.ToLower(s), "-"), 80), "-")
 }
 
+// excluded says why a v1 seller does not move: only an approved seller with a Stripe account does.
+func excluded(s v1Seller) string {
+	switch st := status(s); {
+	case st != "APPROVED":
+		return "not approved in v1 (" + strings.ToLower(st) + "): only approved sellers with a Stripe account move"
+	case strings.TrimSpace(s.StripeAccount) == "":
+		return "no Stripe account in v1: only approved sellers with a Stripe account move"
+	}
+	return ""
+}
+
+// Eligible is the ids of the v1 sellers that move.
+func Eligible(ctx context.Context, v1 db.Conn) (map[string]bool, error) {
+	var rows []v1Seller
+	if err := v1.JSON(ctx, exportSQL, &rows); err != nil {
+		return nil, fmt.Errorf("v1 sellers: %w", err)
+	}
+	out := map[string]bool{}
+	for _, r := range rows {
+		if excluded(r) == "" {
+			out[r.ID] = true
+		}
+	}
+	return out, nil
+}
+
 // convert turns one v1 seller into what v2 will hold. emails holds the v2 accounts; owns is the organisation each of
 // them already owns in v2.
 func convert(v v1Seller, emails, owns map[string]string) seller {
@@ -172,6 +200,9 @@ func convert(v v1Seller, emails, owns map[string]string) seller {
 		s.name, s.legal = "Unnamed business", "Unnamed business"
 		s.notes = append(s.notes, "v1 has no business name")
 	}
+	if s.reason = excluded(v); s.reason != "" {
+		return s
+	}
 	email, ok := emails[v.OwnerID]
 	if !ok {
 		s.reason = "its owner is not in v2: run the Users step first (or the Users step skipped them)"
@@ -182,9 +213,7 @@ func convert(v v1Seller, emails, owns map[string]string) seller {
 		s.reason = "its owner already has the business " + other + " in v2: remove it or link this store by hand"
 		return s
 	}
-	if s.status == "APPROVED" {
-		s.slug = slug(first(store.Slug, s.name))
-	}
+	s.slug = slug(first(store.Slug, s.name))
 	for _, st := range v.Stores {
 		a := address{id: st.ID, label: clip(first(st.Name, "Main"), 60), line1: st.Line1, city: st.City, state: st.State,
 			zip: st.Zip, country: country(st.Country, v.Country), lat: st.Latitude, lng: st.Longitude}
@@ -197,17 +226,7 @@ func convert(v v1Seller, emails, owns map[string]string) seller {
 		}
 		s.addresses = append(s.addresses, a)
 	}
-	switch s.status {
-	case "DRAFT":
-		s.notes = append(s.notes, "had not finished signing up: lands as a draft to finish in v2")
-	case "SUSPENDED":
-		s.notes = append(s.notes, "suspended in v1: stays suspended")
-	}
-	if v.StripeAccount == "" {
-		s.notes = append(s.notes, "no Stripe account in v1")
-	} else if s.status == "APPROVED" {
-		s.notes = append(s.notes, "Stripe account kept: check a payout reaches it before launch")
-	}
+	s.notes = append(s.notes, "Stripe account kept: check a payout reaches it before launch")
 	if v.Plan != "" {
 		s.notes = append(s.notes, "v1 plan "+v.Plan+": assign their v2 plan in the admin console")
 	}
@@ -240,6 +259,35 @@ func (m *importerImpl) load(ctx context.Context) ([]seller, error) {
 			return nil, fmt.Errorf("v2 organisations: %w", err)
 		}
 	}
+	var missing []string
+	for _, id := range owners {
+		if _, ok := emails[id]; !ok {
+			missing = append(missing, id)
+		}
+	}
+	aliases, err := ByEmail(ctx, m.d.Keycloak, m.d.Identity, missing)
+	if err != nil {
+		return nil, err
+	}
+	if len(aliases) > 0 {
+		for i := range rows {
+			if a, ok := aliases[rows[i].OwnerID]; ok {
+				rows[i].OwnerID, emails[a.ID] = a.ID, a.Email
+			}
+		}
+		ids := make([]string, 0, len(aliases))
+		for _, a := range aliases {
+			ids = append(ids, a.ID)
+		}
+		theirs := map[string]string{}
+		if err := m.d.Seller.JSON(ctx, "select coalesce(json_object_agg(user_id, org_id), '{}'::json) from org_member "+
+			"where role_key = 'seller.owner' and user_id = any(array["+db.List(ids)+"])", &theirs); err != nil {
+			return nil, fmt.Errorf("v2 organisations: %w", err)
+		}
+		for user, org := range theirs {
+			owns[user] = org
+		}
+	}
 	out := make([]seller, len(rows))
 	for i, r := range rows {
 		out[i] = convert(r, emails, owns)
@@ -261,14 +309,7 @@ func statements(list []seller) (sellerSQL, identitySQL, paymentSQL []string) {
 				"on conflict do nothing;", org, db.Str(s.legal), db.Str(s.name), db.Str(s.country), db.Str(s.status), created, updated),
 			fmt.Sprintf("insert into org_member (org_id, user_id, role_key, created_at, updated_at) values (%s, %s, 'seller.owner', "+
 				"%s::timestamptz, %s::timestamptz) on conflict do nothing;", org, db.Str(v.OwnerID), created, updated))
-		if s.status == "DRAFT" {
-			sellerSQL = append(sellerSQL, fmt.Sprintf("insert into application (id, reference, org_id, applicant_user_id, applicant_email, "+
-				"kind, status, current_step, data, created_at, updated_at, version) values (%s, %s, %s, %s, %s, 'SELLER', 'DRAFT', "+
-				"'BUSINESS', '{}'::jsonb, %s::timestamptz, %s::timestamptz, 0) on conflict do nothing;",
-				db.Str("app_v1_"+strings.TrimPrefix(s.org, "org_v1_")[:24]), db.Str("V1-"+strings.ToUpper(strings.TrimPrefix(s.org, "org_v1_")[:12])),
-				org, db.Str(v.OwnerID), db.Str(s.email), created, updated))
-		}
-		if v.StripeAccount != "" {
+		{
 			state := "VERIFYING"
 			if v.Charges && v.Payouts {
 				state = "COMPLIANT"
@@ -291,10 +332,9 @@ func statements(list []seller) (sellerSQL, identitySQL, paymentSQL []string) {
 				db.Str(clip(a.line1, 120)), db.StrOrNull(clip(a.line2, 120)), db.Str(clip(a.city, 80)), db.Str(clip(a.state, 40)),
 				db.Str(clip(a.zip, 12)), db.Str(a.country), db.Float(a.lat), db.Float(a.lng), db.Bool(i == 0), created, updated))
 		}
-		identityStatus := map[string]string{"APPROVED": "APPROVED", "SUSPENDED": "SUSPENDED", "REJECTED": "REJECTED", "DRAFT": "PENDING"}[s.status]
 		identitySQL = append(identitySQL,
 			fmt.Sprintf("insert into organization (id, kind, name, status, updated_at, market) values (%s, 'SELLER', %s, %s, "+
-				"%s::timestamptz, %s) on conflict do nothing;", org, db.Str(s.name), db.Str(identityStatus), updated, db.Str(s.country)),
+				"%s::timestamptz, %s) on conflict do nothing;", org, db.Str(s.name), db.Str(s.status), updated, db.Str(s.country)),
 			fmt.Sprintf("insert into org_membership (org_id, user_id, role_key) values (%s, %s::uuid, 'seller.owner') "+
 				"on conflict do nothing;", org, db.Str(v.OwnerID)))
 	}
@@ -305,7 +345,7 @@ func statements(list []seller) (sellerSQL, identitySQL, paymentSQL []string) {
 func usersFirst(list []seller) []string {
 	waiting := 0
 	for _, s := range list {
-		if s.email == "" {
+		if s.email == "" && excluded(s.v1) == "" {
 			waiting++
 		}
 	}

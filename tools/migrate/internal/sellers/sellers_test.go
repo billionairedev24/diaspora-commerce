@@ -26,16 +26,21 @@ func TestAnApprovedSellerKeepsStripeStoreAndOwner(t *testing.T) {
 	}
 }
 
-func TestAnUnfinishedSellerBecomesADraftAndAMissingOwnerWaits(t *testing.T) {
-	v := v1Seller{ID: id, OwnerID: "u2", Status: "in_progress"}
-	s := convert(v, map[string]string{"u2": "b@example.com"}, map[string]string{})
-	if s.status != "DRAFT" || s.name != "Unnamed business" {
-		t.Fatalf("%+v", s)
+func TestOnlyApprovedSellersWithStripeMove(t *testing.T) {
+	emails := map[string]string{"u": "b@example.com"}
+	for _, v := range []v1Seller{
+		{ID: id, OwnerID: "u", Status: "in_progress", StripeAccount: "acct_1"},
+		{ID: id, OwnerID: "u", Status: "approved"},
+		{ID: id, OwnerID: "u", Status: "approved", StripeAccount: "acct_1", SuspendedAt: "2026-05-01T00:00:00Z"},
+		{ID: id, OwnerID: "u", Status: "rejected", StripeAccount: "acct_1"},
+	} {
+		s := convert(v, emails, map[string]string{})
+		if sql, _, _ := statements([]seller{s}); s.reason == "" || len(sql) != 0 {
+			t.Errorf("%+v moved", v)
+		}
 	}
-	if sql, _, _ := statements([]seller{s}); !strings.Contains(strings.Join(sql, "\n"), "'DRAFT', 'BUSINESS', '{}'::jsonb") {
-		t.Error("no draft application")
-	}
-	if s := convert(v, map[string]string{}, map[string]string{}); !strings.Contains(s.reason, "Users step") {
+	ok := v1Seller{ID: id, OwnerID: "u", Status: "approved", StripeAccount: "acct_1"}
+	if s := convert(ok, map[string]string{}, map[string]string{}); !strings.Contains(s.reason, "Users step") {
 		t.Errorf("reason = %q", s.reason)
 	}
 }

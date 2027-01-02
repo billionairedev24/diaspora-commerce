@@ -9,7 +9,8 @@
 // numbers lose the ORD- prefix to fit v2's 20 characters). Lines keep v1's snapshot (title, image, price); the variant
 // becomes LEGACY-<v1 variant id>. v2 requires an order's tax and discount to be the sum of its lines', and v1 kept them per
 // order, so v1's exact totals are split over the lines in proportion to their value, the last cents placed so the parts
-// add up exactly: nothing is recalculated. Pickup orders need the v2 pickup point (Seller.PickupLocationID). The order's
+// add up exactly: nothing is recalculated. A pickup order keeps
+// the matched v2 pickup point (Seller.PickupLocationID), or a marker. The order's
 // status is derived from its shipments as v2 does. Payments come across captured (or authorised, listed as open) with
 // their refunds; failed attempts and abandoned checkouts are counted, not copied. Anything that cannot move is skipped
 // with its reason, never guessed.
@@ -26,6 +27,7 @@ import (
 
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/db"
 	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/plan"
+	"github.com/billionairedev24/diaspora-commerce/tools/migrate/internal/sellers"
 )
 
 // Step is this step's name in a preview or verification.
@@ -39,6 +41,8 @@ type Deps struct {
 	FeeScheduleID              string // "" = the schedule in effect now
 	// Charges are Stripe's successful payments. Where one paid an order, its amount is what the card paid, whatever v1 says.
 	Charges []Charge
+	// Keycloak finds, by email, the v2 account of a buyer the Users step left alone because v2 already had that email.
+	Keycloak db.Conn
 }
 
 // Importer previews, verifies and undoes the orders import. Applying is running the preview's batches.
@@ -73,6 +77,7 @@ type loaded struct {
 	customers map[string]string // v2 user id -> email
 	taken     map[string]bool   // v2 order numbers used by orders that are not v1's
 	charges   map[string]Charge // v1 order id -> the Stripe payment that paid it
+	aliases   map[string]string // v1 buyer id -> the v2 account that has the same email under another id
 }
 
 // result is one v1 order converted: the v2 order, or why it cannot move.
@@ -127,6 +132,9 @@ func (m *importerImpl) load(ctx context.Context) (loaded, error) {
 	for _, u := range users {
 		in.customers[u.ID] = u.Email
 	}
+	if err := m.matchByEmail(ctx, buyerIDs, &in); err != nil {
+		return loaded{}, err
+	}
 	var taken []string
 	if err := m.d.Orders.JSON(ctx, fmt.Sprintf("select coalesce(json_agg(number), '[]'::json) from customer_order where number = any(array[%s]) "+
 		"and id::text <> all(array[%s])", db.List(numbers), db.List(mine)), &taken); err != nil {
@@ -146,6 +154,25 @@ func (m *importerImpl) load(ctx context.Context) (loaded, error) {
 	return in, nil
 }
 
+// matchByEmail attributes the orders of a buyer who is not in v2 under their v1 id to the v2 account with their email.
+func (m *importerImpl) matchByEmail(ctx context.Context, buyers []string, in *loaded) error {
+	var missing []string
+	for _, id := range buyers {
+		if _, ok := in.customers[id]; !ok {
+			missing = append(missing, id)
+		}
+	}
+	found, err := sellers.ByEmail(ctx, m.d.Keycloak, m.d.Identity, missing)
+	if err != nil {
+		return fmt.Errorf("v2 customers by email: %w", err)
+	}
+	in.aliases = map[string]string{}
+	for v1ID, account := range found {
+		in.aliases[v1ID], in.customers[account.ID] = account.ID, account.Email
+	}
+	return nil
+}
+
 // convertAll converts every v1 order in order. A number one order of this import takes is taken for the next, so two
 // v1 numbers that shorten to the same v2 number do not both move.
 func convertAll(in loaded, sellers Sellers) []result {
@@ -163,7 +190,14 @@ func convertAll(in loaded, sellers Sellers) []result {
 		if c, ok := in.charges[r.ID]; ok {
 			paidBy = []Charge{c}
 		}
-		o, why := convert(r, sellers, customers, taken, paidBy...)
+		row, alias := r, in.aliases[r.BuyerID]
+		if alias != "" {
+			row.BuyerID = alias
+		}
+		o, why := convert(row, sellers, customers, taken, paidBy...)
+		if o != nil && alias != "" {
+			o.Notes = append(o.Notes, "attributed to "+in.customers[alias]+"'s existing v2 account (same email)")
+		}
 		if o != nil {
 			taken[o.Number] = true
 		}
@@ -209,7 +243,7 @@ func (m *importerImpl) Preview(ctx context.Context) (plan.Preview, error) {
 func usersFirst(in loaded) []string {
 	waiting := 0
 	for _, o := range in.rows {
-		if _, ok := in.customers[o.BuyerID]; !ok && o.BuyerID != "" {
+		if _, ok := in.customers[o.BuyerID]; !ok && o.BuyerID != "" && in.aliases[o.BuyerID] == "" {
 			waiting++
 		}
 	}
@@ -252,6 +286,12 @@ func buildPreview(in loaded, results []result, sellers Sellers, fee string) plan
 	if len(breakdown) == 0 {
 		breakdown = []string{"none"}
 	}
+	paid := 0
+	for _, o := range orders {
+		if o.Payment != nil {
+			paid++
+		}
+	}
 	attempts := 0
 	for _, r := range in.rows {
 		attempts += len(r.Payments)
@@ -265,7 +305,7 @@ func buildPreview(in loaded, results []result, sellers Sellers, fee string) plan
 			{Label: "shipments", Value: strconv.Itoa(shipments)},
 			{Label: "lines", Value: strconv.Itoa(lines)},
 			{Label: "money", Value: fmt.Sprintf("USD %s in totals, %s captured, %s refunded", decimal(total), decimal(captured), decimal(refunded))},
-			{Label: "payments", Value: fmt.Sprintf("%d of %d v1 payment rows (the rest are failed or abandoned attempts)", len(orders), attempts)},
+			{Label: "payments", Value: fmt.Sprintf("%d of %d v1 payment rows (the rest are failed or abandoned attempts)", paid, attempts)},
 			{Label: "refunds", Value: strconv.Itoa(refunds)},
 			{Label: "skipped", Value: strconv.Itoa(skipped), Tone: tone(skipped, "warn")},
 			{Label: "to read before cut-over", Value: fmt.Sprintf("%d orders", noted), Tone: tone(noted, "warn")},
