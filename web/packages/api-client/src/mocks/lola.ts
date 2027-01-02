@@ -30,7 +30,7 @@ function turn(req: LolaChatRequest, session: MockSession, now: Date, emit: Emit)
   };
   if (/\b(human|agent|person|support)\b/.test(text)) {
     emit('handoff', { handoffId: `ho_${sessionId}`, reason: 'customer-request', summary: req.message.slice(0, 140) });
-    answer = 'I’ve passed our chat to the support team with the context. An agent will join shortly.';
+    answer = 'I’ve passed our chat to the support team with the context. They’ll follow up by email.';
   } else if (/\b(return|refund)\b/.test(text)) {
     emit('tool_call', { id: 't1', tool: 'start_return', label: 'Looking at your delivered orders', arguments: {} });
     propose({ id: 'p_return', type: 'START_RETURN', label: 'Start a return for order AT-2026-104221', payload: { orderId: 'AT-2026-104221', reason: 'DAMAGED', items: [] } });

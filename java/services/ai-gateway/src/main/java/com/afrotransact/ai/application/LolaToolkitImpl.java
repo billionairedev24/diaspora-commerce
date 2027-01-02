@@ -90,7 +90,7 @@ class LolaToolkitImpl implements LolaToolkit {
             case LolaToolSpecs.FIND_SERVICE -> "Finding " + text(a, "query");
             case LolaToolSpecs.BOOK_SERVICE -> "Preparing your booking";
             case LolaToolSpecs.PROCEED_TO_CHECKOUT -> "Opening checkout";
-            case LolaToolSpecs.HANDOFF_TO_SUPPORT -> "Connecting you with our support team";
+            case LolaToolSpecs.HANDOFF_TO_SUPPORT -> "Passing this to our support team";
             default -> "Working on it";
         };
         @SuppressWarnings("unchecked")
@@ -517,7 +517,7 @@ class LolaToolkitImpl implements LolaToolkit {
                 text(a, "reason").isEmpty() ? "assistant-escalation" : text(a, "reason"), text(a, "summary"));
         Map<String, Object> data = Map.of("reason", request.reason());
         return new ToolOutcome(true, "handoff", data, quote(LolaToolSpecs.HANDOFF_TO_SUPPORT,
-                Map.of("status", "Support has been notified; tell the shopper an agent will join shortly.")), null,
+                Map.of("status", "Passed to the support team, who follow up by email. Nobody joins this chat: never say an agent will.")), null,
                 request);
     }
 

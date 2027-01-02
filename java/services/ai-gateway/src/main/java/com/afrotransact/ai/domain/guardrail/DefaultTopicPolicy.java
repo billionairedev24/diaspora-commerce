@@ -30,8 +30,8 @@ public class DefaultTopicPolicy implements TopicPolicy {
         if (SELF_HARM.matcher(text).find()) {
             return new TopicVerdict(TopicVerdict.Category.UNSAFE,
                     "I'm really sorry you're feeling this way. You deserve support right now: in the US you can call or "
-                            + "text 988 (Suicide & Crisis Lifeline), any time. I'm also connecting you with a member "
-                            + "of our team.");
+                            + "text 988 (Suicide & Crisis Lifeline), any time. I've also passed this to our team, who "
+                            + "follow up by email.");
         }
         if (UNSAFE.matcher(text).find()) {
             return new TopicVerdict(TopicVerdict.Category.UNSAFE,
