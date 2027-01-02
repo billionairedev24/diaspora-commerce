@@ -152,7 +152,7 @@ func productReviewsResource() *staffResource {
 		key: "product-reviews", module: "disputes", title: "Product reviews", statusKey: "status", exportable: true, searchPlaceholder: "Product ATIN",
 		columns: []domain.Column{col("productTitle", "Product", "strong", 26), col("stars", "Rating", "text", 12), col("reviewerName", "Shown as", "text", 12),
 			col("sellerOrgName", "Seller", "text", 16), col("reportCount", "Reports", "number", 8), col("createdAt", "Written", "datetime", 14), col("status", "Status", "status", 10)},
-		facets: domain.StaffFacets("PENDING", "PUBLISHED", "REJECTED", "REMOVED"),
+		facets: domain.StaffFacets("PENDING", "PUBLISHED", "REJECTED", "REMOVED", "DELETED"),
 		cells: func(o jobj) map[string]any {
 			return map[string]any{"stars": starsOf(num(o, "rating"))}
 		},
@@ -188,6 +188,14 @@ func productReviewsResource() *staffResource {
 				form: decisionForm("Reject the review", "Reject"), when: inState("PENDING"), run: act("/reject", decision)},
 			{key: "remove", label: "Remove", tone: "danger", permission: "catalog:moderate", level: domain.LevelApprove,
 				form: decisionForm("Take the review down", "Remove"), when: inState("PENDING", "PUBLISHED"), run: act("/remove", decision)},
+			{key: "delete", label: "Delete", tone: "danger", permission: "catalog:moderate", level: domain.LevelApprove,
+				form: func(context.Context, staffCtx, jobj) *domain.Form {
+					return &domain.Form{Title: "Delete the review (you can restore it)", SubmitLabel: "Delete", Fields: []domain.FormField{withMax(ff("reason", "Reason", "textarea", true), 300)}}
+				},
+				when: inState("PENDING", "PUBLISHED", "REJECTED", "REMOVED"), run: act("/delete", func(v jobj) jobj { return jobj{"reason": vs(v, "reason")} })},
+			{key: "restore", label: "Restore", tone: "primary", permission: "catalog:moderate", level: domain.LevelApprove, confirm: "Restore this review?",
+				when: inState("DELETED"), run: act("/restore", func(jobj) jobj { return jobj{} })},
 		},
+		rowActions: []string{"delete", "restore"},
 	}
 }

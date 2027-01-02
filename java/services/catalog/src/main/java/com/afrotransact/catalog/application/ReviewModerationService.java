@@ -25,4 +25,10 @@ public interface ReviewModerationService {
 
     /** Takes a review down, published or not, with a reason the customer sees. */
     ProductReview remove(UUID reviewId, ReviewReasonCode reasonCode, String note);
+
+    /** Soft delete by staff: gone from the product page and its rating, kept and restorable. */
+    ProductReview delete(UUID reviewId, String reason);
+
+    /** Brings back a review staff deleted, as it was. */
+    ProductReview restore(UUID reviewId);
 }

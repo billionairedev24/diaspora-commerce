@@ -12,6 +12,7 @@ import com.afrotransact.catalog.domain.ReviewStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -71,5 +72,20 @@ class ReviewModerationController {
     @PostMapping("/v1/product-reviews/{reviewId}/remove")
     StaffReviewResponse remove(@PathVariable UUID reviewId, @Valid @RequestBody RemoveReviewRequest body) {
         return StaffReviewResponse.of(reviews.remove(reviewId, body.reasonCode(), body.note()));
+    }
+
+    @Operation(summary = "Delete a review (soft delete: off the product page and rating, kept and restorable)")
+    @PostMapping("/v1/product-reviews/{reviewId}/delete")
+    StaffReviewResponse delete(@PathVariable UUID reviewId, @Valid @RequestBody DeleteReviewRequest body) {
+        return StaffReviewResponse.of(reviews.delete(reviewId, body.reason()));
+    }
+
+    @Operation(summary = "Restore a review staff deleted, as it was")
+    @PostMapping("/v1/product-reviews/{reviewId}/restore")
+    StaffReviewResponse restore(@PathVariable UUID reviewId) {
+        return StaffReviewResponse.of(reviews.restore(reviewId));
+    }
+
+    record DeleteReviewRequest(@Size(max = 300) String reason) {
     }
 }

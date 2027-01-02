@@ -33,7 +33,19 @@ public interface ProductReviewRepository {
 
     Optional<ProductReview> findById(UUID id);
 
-    /** The customer's review of the product, unless they deleted it. */
+    /** Staff soft delete: marks the review DELETED and remembers its state; nothing when already deleted. */
+    void staffDelete(UUID id, String by, String reason, Instant now);
+
+    /**
+     * Gives a review staff deleted its earlier state back; nothing for one the customer deleted.
+     *
+     * @throws com.afrotransact.catalog.domain.ReviewStateConflict when the customer has since written another one
+     */
+    void staffRestore(UUID id, Instant now);
+
+    boolean deletedByStaff(UUID id);
+
+    /** The customer's review of the product, unless it is deleted. */
     Optional<ProductReview> findLive(UUID productId, String customerId);
 
     /** Published reviews of a product; {@code stars} null = every rating. */
@@ -42,7 +54,7 @@ public interface ProductReviewRepository {
     /** Published reviews of the organisation's products, newest first; {@code unanswered} = no reply yet. */
     Page<ProductReview> publishedForOwner(String orgId, boolean unansweredOnly, int page, int size);
 
-    /** Reviews in a state (null = any state but deleted), optionally of one product, newest first. */
+    /** Reviews in a state (null = any state but deleted; DELETED = those staff deleted), optionally of one product, newest first. */
     Page<ProductReview> byStatus(ReviewStatus status, String atin, int page, int size);
 
     /**

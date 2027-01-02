@@ -1231,6 +1231,56 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/ProductReview'
+  /v1/product-reviews/{reviewId}/delete:
+    post:
+      tags:
+      - Review moderation
+      summary: 'Delete a review (soft delete: kept and restorable)'
+      operationId: deleteProductReview
+      parameters:
+      - name: reviewId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 300
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ProductReview'
+  /v1/product-reviews/{reviewId}/restore:
+    post:
+      tags:
+      - Review moderation
+      summary: 'Restore a review staff deleted'
+      operationId: restoreProductReview
+      parameters:
+      - name: reviewId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ProductReview'
   /v1/product-reviews/{reviewId}/remove:
     post:
       tags:

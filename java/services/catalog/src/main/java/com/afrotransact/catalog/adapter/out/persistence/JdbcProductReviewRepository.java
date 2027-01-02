@@ -88,6 +88,33 @@ class JdbcProductReviewRepository implements ProductReviewRepository {
     }
 
     @Override
+    public void staffDelete(UUID id, String by, String reason, Instant now) {
+        jdbc.sql("update product_review set deleted_from = status, status = 'DELETED', deleted_at = :now, "
+                        + "deleted_by = :by, delete_reason = :reason, updated_at = :now, version = version + 1 "
+                        + "where id = :id and status <> 'DELETED'")
+                .param("id", id).param("by", by).param("reason", reason).param("now", Timestamp.from(now)).update();
+    }
+
+    @Override
+    public void staffRestore(UUID id, Instant now) {
+        try {
+            jdbc.sql("update product_review set status = deleted_from, deleted_from = null, deleted_at = null, "
+                            + "deleted_by = null, delete_reason = null, updated_at = :now, version = version + 1 "
+                            + "where id = :id and status = 'DELETED' and deleted_from is not null")
+                    .param("id", id).param("now", Timestamp.from(now)).update();
+        } catch (DuplicateKeyException e) {
+            throw new ReviewStateConflict("catalog.review-already-exists",
+                    "The customer has written another review of this product since: delete that one first");
+        }
+    }
+
+    @Override
+    public boolean deletedByStaff(UUID id) {
+        return jdbc.sql("select count(*) from product_review where id = :id and status = 'DELETED' "
+                + "and deleted_from is not null").param("id", id).query(Long.class).single() > 0;
+    }
+
+    @Override
     public Optional<ProductReview> findById(UUID id) {
         return jdbc.sql("select " + COLUMNS + " from product_review where id = :id").param("id", id)
                 .query(this::map).optional();
@@ -131,6 +158,7 @@ class JdbcProductReviewRepository implements ProductReviewRepository {
     @Override
     public Page<ProductReview> byStatus(ReviewStatus status, String atin, int page, int size) {
         String where = " where " + (status == null ? "status <> 'DELETED'" : "status = :status")
+                + (status == ReviewStatus.DELETED ? " and deleted_from is not null" : "")
                 + (atin == null ? "" : " and atin = :atin");
         JdbcClient.StatementSpec count = jdbc.sql("select count(*) from product_review" + where);
         JdbcClient.StatementSpec list = jdbc.sql("select " + COLUMNS + " from product_review" + where

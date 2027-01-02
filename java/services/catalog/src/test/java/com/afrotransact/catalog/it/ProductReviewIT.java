@@ -415,6 +415,26 @@ class ProductReviewIT {
     }
 
     @Test
+    void staffCanDeleteAReviewAndBringItBackButNotOneTheCustomerDeleted() {
+        Product p = liveProduct();
+        String customer = cust();
+        ProductReview r = reviewed(p, customer, "Ada Obi", 5, "Lovely fabric and fit.");
+        CURRENT.set(ADMIN);
+
+        assertThat(moderation.delete(r.id(), "spam").status()).isEqualTo(ReviewStatus.DELETED);
+        assertThat(moderation.list(ReviewStatus.DELETED, p.atin().value(), 0, 10).items()).hasSize(1);
+        assertThat(moderation.list(null, p.atin().value(), 0, 10).items()).isEmpty();
+        assertThat(moderation.restore(r.id()).status()).isEqualTo(ReviewStatus.PUBLISHED);
+        assertThat(moderation.list(null, p.atin().value(), 0, 10).items()).hasSize(1);
+
+        CURRENT.set(customer(customer));
+        reviews.delete(p.atin().value());
+        CURRENT.set(ADMIN);
+        assertThat(moderation.list(ReviewStatus.DELETED, p.atin().value(), 0, 10).items()).isEmpty();
+        assertThatThrownBy(() -> moderation.restore(r.id())).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
     void staffListReviewsByStateAndProduct() {
         Product p = liveProduct();
         ProductReview a = reviewed(p, cust(), "Ada Obi", 5, "Fine");
@@ -425,8 +445,8 @@ class ProductReviewIT {
         PageView<ProductReview> all = moderation.list(null, p.atin().value().toLowerCase(Locale.ROOT), 0, 10);
         assertThat(all.items()).extracting(ProductReview::id).containsExactlyInAnyOrder(a.id(), b.id());
         assertThat(moderation.get(a.id()).customerId()).startsWith("cust-");
-        assertThatThrownBy(() -> moderation.list(ReviewStatus.DELETED, null, 0, 10))
-                .isInstanceOf(CatalogRuleViolation.class);
+        // only reviews staff deleted are listed as deleted; none of these are
+        assertThat(moderation.list(ReviewStatus.DELETED, p.atin().value(), 0, 10).items()).isEmpty();
         CURRENT.set(sellerMember(RETAIL_ORG));
         assertThatThrownBy(() -> moderation.list(null, null, 0, 10)).isInstanceOf(ForbiddenActionException.class);
     }

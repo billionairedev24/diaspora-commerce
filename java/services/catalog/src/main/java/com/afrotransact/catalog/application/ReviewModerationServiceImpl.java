@@ -48,9 +48,6 @@ class ReviewModerationServiceImpl implements ReviewModerationService {
             throw new CatalogRuleViolation("page must be 0 or more and size 1 to " + MAX_PAGE_SIZE,
                     Map.of("page", "Invalid page"));
         }
-        if (status == ReviewStatus.DELETED) {
-            throw new CatalogRuleViolation("Deleted reviews are not listed", Map.of("status", "Not listed"));
-        }
         String key = atin == null || atin.isBlank() ? null : atin.strip().toUpperCase(Locale.ROOT);
         return ProductReviewServiceImpl.view(reviews.byStatus(status, key, page, size));
     }
@@ -86,6 +83,41 @@ class ReviewModerationServiceImpl implements ReviewModerationService {
                 CatalogEvents.REVIEW_REMOVED);
     }
 
+    @Override
+    @Transactional
+    public ProductReview delete(UUID reviewId, String reason) {
+        Actor actor = permissions.require(CatalogPermissions.MODERATE);
+        ProductReview current = find(reviewId);
+        if (current.status() == ReviewStatus.DELETED) {
+            return current;
+        }
+        Instant now = Instant.now(clock);
+        reviews.staffDelete(reviewId, actor.subject(), reason == null || reason.isBlank() ? null : reason.strip(), now);
+        ProductReview saved = find(reviewId);
+        events.publish(CatalogEvents.REVIEW_DELETED, saved);
+        refreshRating(saved, now);
+        return saved;
+    }
+
+    @Override
+    @Transactional
+    public ProductReview restore(UUID reviewId) {
+        permissions.require(CatalogPermissions.MODERATE);
+        if (!reviews.deletedByStaff(reviewId)) {
+            return find(reviewId);
+        }
+        Instant now = Instant.now(clock);
+        reviews.staffRestore(reviewId, now);
+        ProductReview saved = find(reviewId);
+        events.publishOutcome(saved, false);
+        refreshRating(saved, now);
+        return saved;
+    }
+
+    private void refreshRating(ProductReview review, Instant now) {
+        events.refreshRating(products.findById(review.productId()).orElseThrow(() -> notFound(review.id())), now);
+    }
+
     /** Applies a decision; a decision that changes nothing (a retry) publishes nothing. */
     private ProductReview decide(UUID reviewId, UnaryOperator<ProductReview> decision, String eventType) {
         ProductReview current = find(reviewId);
@@ -101,7 +133,8 @@ class ReviewModerationServiceImpl implements ReviewModerationService {
     }
 
     private ProductReview find(UUID reviewId) {
-        return reviews.findById(reviewId).filter(r -> r.status() != ReviewStatus.DELETED)
+        // A review the customer deleted is gone for staff too; one staff deleted can still be read and restored.
+        return reviews.findById(reviewId).filter(r -> r.status() != ReviewStatus.DELETED || reviews.deletedByStaff(r.id()))
                 .orElseThrow(() -> notFound(reviewId));
     }
 
